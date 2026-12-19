@@ -157,7 +157,7 @@ test('a matching draw slot absorbs before an opposite slot can double the damage
   expect(10 - opposed.health!.current).toBe(3);
   expect(10 - opposed.health!.current).toBeGreaterThan(10 - lone.health!.current);
   const absorbing = exposed(['water:push', 'fire:draw'], [{ kind: 'water', expression: 'push', stacks: 1 },
-    { kind: 'fire', expression: 'draw', stacks: 1 }]);
+    { kind: 'fire', expression: 'draw', stacks: 1, intensity: 2 }]);
   expect(absorbing.health!.current).toBe(10);
   expect(absorbing.mana!.current).toBeGreaterThan(0);
 });

@@ -124,7 +124,8 @@ export const AFFINITY_TABLE: readonly AffinityTableRow[] = Object.freeze([
 
 /**
  * The receiver rules every effect meets, from a field or a cast alike (#348):
- * - a same-kind `draw` on the receiver absorbs an incoming outward effect into its mana;
+ * - a lit same-kind `draw` on the receiver absorbs an incoming outward effect into its mana, up to its own
+ *   magnitude (#900); the rest lands;
  * - a same-kind slot the expression interaction table marks resistant cancels incoming harm of its
  *   kind up to its own magnitude, the strongest such slot once (#831); the rest lands;
  * - any opposite slot multiplies `amplifies` operations by `oppositeAmplification`;

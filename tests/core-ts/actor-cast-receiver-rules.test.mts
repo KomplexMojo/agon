@@ -32,7 +32,8 @@ const registry = (actors: ActorRecord[]) => createActorRegistry({ dimensions: { 
 
 const RECEIVERS: Record<string, (kind: Kind) => ActorAffinityEntry[]> = {
   none: () => [],
-  'same draw': kind => [{ kind, expression: 'draw', stacks: 1 }],
+  // #900: a draw absorbs up to its own magnitude; intensity 3 (9) takes the whole intensity-2 push (8).
+  'same draw': kind => [{ kind, expression: 'draw', stacks: 1, intensity: 3 }],
   'same emit': kind => [{ kind, expression: 'emit', stacks: 1, intensity: 1 }],
   'same push': kind => [{ kind, expression: 'push', stacks: 1, intensity: 1 }],
   opposite: kind => [{ kind: opposite(kind), expression: 'emit', stacks: 1, intensity: 1 }],

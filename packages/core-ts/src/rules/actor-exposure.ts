@@ -2,7 +2,7 @@ import type { createActorRegistry } from '../state/actor-registry.ts';
 import type { ActorAffinityKey, AffinityExpression, AffinityKind } from '../state/actor-types.ts';
 import { activeActorAffinity, affinityKey, equippedActorAffinities } from '../state/actor-inventory.ts';
 import { getActorAffinityEffect, resolveActorAffinity, type ActorVitalChange } from './actor-affinity.ts';
-import { receiverAbsorbsAffinity } from './actor-receiver.ts';
+import { receiverAbsorbedAmount } from './actor-receiver.ts';
 
 /** Core-projected exposure; never accepted as an authored action magnitude. */
 export interface ActorExposureSource {
@@ -79,11 +79,12 @@ export function resolveActorExposures(
       const amount = Math.min(strength, target.amount);
       if (amount <= 0) continue;
       delivered += amount;
-      if (receiverAbsorbsAffinity(receiver, pair) && source.sourceId !== target.targetId) {
-        absorb(source.sourceId, target.targetId, amount);
-      } else {
+      // #900: a lit draw takes up to its own magnitude into mana; the rest lands.
+      const absorbed = source.sourceId !== target.targetId ? receiverAbsorbedAmount(receiver, pair, amount) : 0;
+      if (absorbed > 0) absorb(source.sourceId, target.targetId, absorbed);
+      if (amount - absorbed > 0) {
         const changes = resolveActorAffinity(registry, source.sourceId, target.targetId,
-          pair.kind, pair.expression, amount).changes;
+          pair.kind, pair.expression, amount - absorbed).changes;
         result.changes.push(...changes);
         const harm = changes.filter(change => change.actorId === target.targetId && change.delta < 0);
         if (harm.length > 0) {

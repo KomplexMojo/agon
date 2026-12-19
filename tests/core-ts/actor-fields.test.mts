@@ -18,7 +18,7 @@ const fire = { kind: 'fire', expression: 'emit', stacks: 3, intensity: 2 } as co
 test('equipment alternatives reproject fire absorption and water opposition without a pulse', () => {
   const source = actor('source', 0, fire);
   const receiver = actor('receiver', 0);
-  receiver.affinities = [{ kind: 'fire', expression: 'draw', stacks: 2 }, { kind: 'water', expression: 'emit', stacks: 3, intensity: 2 }];
+  receiver.affinities = [{ kind: 'fire', expression: 'draw', stacks: 2, intensity: 3 }, { kind: 'water', expression: 'emit', stacks: 3, intensity: 2 }];
   const before = structuredClone([source, receiver]);
   for (const activeAffinityKey of ['fire:draw', 'water:emit'] as const) {
     const alternative = { ...receiver, activeAffinityKey };
@@ -46,7 +46,7 @@ test('receiver forecast uses durability overflow without mutating the observatio
   expect(receiver).toEqual(before);
 });
 test('receiver forecast caps matching draw mana and stops effects at defeat', () => {
-  const receiver = actor('receiver', 0, { kind: 'fire', expression: 'draw', stacks: 2 });
+  const receiver = actor('receiver', 0, { kind: 'fire', expression: 'draw', stacks: 2, intensity: 3 });
   receiver.vitals.mana!.current = 9;
   const field = { ...fire, sourceId: 'source', position: receiver.position, intensity: 2, falloff: 1 };
   expect(previewActorFieldChanges(receiver, [field])).toEqual([{ actorId: receiver.id, vital: 'mana', delta: 1 }]);
@@ -75,7 +75,7 @@ test('receiver forecast agrees with a real field pass for all area affinities wi
   }
 });
 test('forecast cannot credit the same source twice or invent a missing vital', () => {
-  const receiver = actor('receiver', 0, { kind: 'fire', expression: 'draw', stacks: 1 });
+  const receiver = actor('receiver', 0, { kind: 'fire', expression: 'draw', stacks: 1, intensity: 3 });
   const field = { ...fire, sourceId: 'source', position: receiver.position, intensity: 2, falloff: 1 };
   expect(previewActorFieldChanges(receiver, [field, field])).toEqual([{ actorId: receiver.id, vital: 'mana', delta: 4 }]);
   delete receiver.vitals.mana;
@@ -120,7 +120,7 @@ test('projection and receiver evaluation agree across every active affinity pair
   }
 });
 test('projected emit and matching draw resolve finite absorption from actual owned equipment', () => {
-  const state = registry([actor('fire', 0, fire), actor('absorber', 0, { kind: 'fire', expression: 'draw', stacks: 2 })]);
+  const state = registry([actor('fire', 0, fire), actor('absorber', 0, { kind: 'fire', expression: 'draw', stacks: 2, intensity: 3 })]);
   const before = state.snapshot(); const result = resolveActorFields(state);
   expect(result.absorptions.reduce((sum, item) => sum + item.amount, 0)).toBe(4);
   expect(state.getActor('absorber')!.vitals.mana!.current).toBe(4);
@@ -160,7 +160,7 @@ test('light and dark retain net field observations independently of vital pools'
 });
 test('canceled emission cannot be harvested by a nearby matching draw', () => {
   const state = registry([actor('fire', 0, fire), actor('water', 0, { ...fire, kind: 'water' }),
-    actor('absorber', 0, { kind: 'fire', expression: 'draw', stacks: 2 })]);
+    actor('absorber', 0, { kind: 'fire', expression: 'draw', stacks: 2, intensity: 3 })]);
   const result = resolveActorFields(state);
   expect(result.absorptions).toEqual([]);
   expect(state.getActor('absorber')!.vitals.mana!.current).toBe(0);
