@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "agon-benchmark-result/v2",
+  "run": {
+    "id": "2026-12-19T15-45-29-143Z-53f085160e4e-a0b9b1baad21",
+    "key": "a0b9b1baad210f706758a4c89abbf3a12efb62aaf61f7281dcd3b22d202817c3",
+    "status": "infrastructure_error",
+    "startedAt": "2026-12-19T15:45:29.143Z",
+    "completedAt": "2026-12-19T15:49:41.864Z",
+    "durationMs": 252721,
+    "runnerContractVersion": "benchmark-agent-v3"
+  },
+  "source": {
+    "repository": "agon",
+    "ref": "main",
+    "commit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "tree": "eda2665e75df9d1cf28860a6eb186fe7ba080cc4"
+  },
+  "harness": {
+    "repository": "agon-ops",
+    "ref": "main",
+    "commit": "c5009927d9fe0bae8b31e73f3261128f22874cd0",
+    "tree": "bbae1f48eabb1914c9bda7658ea82192f7bf2444"
+  },
+  "runner": {
+    "id": "871bf244fdb6d05d",
+    "platform": "linux",
+    "arch": "x64",
+    "label": null
+  },
+  "trigger": {
+    "previousEvaluatedCommit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "reasons": [
+      "relevant_harness"
+    ],
+    "relevantPaths": [
+      "tools/remote-ollama-control/config/llm-profiles.json",
+      "tools/remote-ollama-control/config/models.json",
+      "tools/remote-ollama-control/scripts/remote-ollama-mac.js"
+    ],
+    "pathClasses": [
+      "authoring"
+    ],
+    "modes": {
+      "authoring": true,
+      "runtimeExecution": false,
+      "generatedExecution": true
+    },
+    "scenarioHashChanged": false,
+    "matrixHashChanged": false,
+    "executionSuiteHashChanged": false
+  },
+  "scenarioSet": {
+    "catalogPath": "tools/remote-ollama-control/benchmarks/content-gen",
+    "count": 0,
+    "sha256": "c32fb5db97e3dd6c3a141dad01bde4fdef8a04efc7cad9481024091ef528d1d6",
+    "tierCounts": {}
+  },
+  "matrix": {
+    "sha256": "3def36d7d6cd0fca73a357bf1080887c3e191505814167fc60fbe211b05efc4e",
+    "configurationIds": [],
+    "repeatPolicy": {}
+  },
+  "thresholds": {},
+  "configurations": [],
+  "execution": {
+    "status": "not_run",
+    "identity": {
+      "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b"
+    }
+  },
+  "minimumSuccessfulConfiguration": null,
+  "paretoFrontier": [],
+  "comparison": {
+    "comparable": false,
+    "incomparabilityReasons": [
+      "no prior comparable result"
+    ]
+  },
+  "failures": {
+    "infrastructure": {
+      "count": 1,
+      "reasons": [
+        "authoring evidence identity mismatch"
+      ]
+    }
+  },
+  "artifacts": {
+    "retentionId": null
+  },
+  "qualifies": false
+}
