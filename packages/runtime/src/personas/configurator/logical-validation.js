@@ -177,7 +177,10 @@ export function assessActorLogicalValidity({ card, path = "actor" } = {}) {
           + "regen alone cannot accumulate past max.",
       });
     }
-    if (staminaRegen <= 0) {
+    // #918: a regen of 0 beside a pool that covers one move is an unset regen (the MCP argv
+    // builder writes an omitted regen as 0); the movement floor fills it (#371), so it is not a
+    // conflict. A pool below the floor stays refused with both reasons.
+    if (staminaRegen <= 0 && !(staminaMax >= floor)) {
       issues.push({
         code: "movement_requires_stamina_regen",
         path: `${path}.vitals.stamina.regen`,
