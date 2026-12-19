@@ -67,7 +67,7 @@ export function renderAffinityTableDoc() {
     "",
     "The same for fields and casts:",
     "",
-    `- A same-kind \`${AFFINITY_RECEIVER_RULES.absorbedBy}\` on the receiver absorbs an incoming ${AFFINITY_RECEIVER_RULES.absorbs.join(" or ")} into its mana.`,
+    `- A same-kind \`${AFFINITY_RECEIVER_RULES.absorbedBy}\` on the receiver, while lit, absorbs an incoming ${AFFINITY_RECEIVER_RULES.absorbs.join(" or ")} into its mana, up to its own magnitude (intensity², #900); the rest lands.`,
     `- A same-kind slot cancels incoming harm of its kind up to ${AFFINITY_RECEIVER_RULES.sameKindResist}. The rest lands.`,
     `- Any opposite slot multiplies ${AFFINITY_RECEIVER_RULES.amplifies.join(" and ")} by ${AFFINITY_RECEIVER_RULES.oppositeAmplification}.`,
     `- A breach kind multiplies ${AFFINITY_RECEIVER_RULES.amplifies.join(" and ")} by ${AFFINITY_RECEIVER_RULES.breachAmplification} against a receiver whose defeat vital is ${AFFINITY_RECEIVER_RULES.breachesDefeatVital}.`,

@@ -103,7 +103,7 @@ test("inactive owned fire does not confer immunity", async () => {
 test("A.2 — a DRAW actor converts the fire field into mana instead of taking harm", async () => {
   // The whole reason the core signature moved to vital deltas: this actor must not merely
   // resist the field, it must come out with mana it did not have.
-  const drawFire = [{ kind: "fire", expression: "draw", stacks: 2, mana: 1, manaMax: 9, manaRegen: 0 }];
+  const drawFire = [{ kind: "fire", expression: "draw", stacks: 2, intensity: 3, mana: 1, manaMax: 9, manaRegen: 0 }];
   const ranks = await fieldRanksFor(drawFire);
 
   assert.equal(ranks.safety, 0, "the health harm is gone, not merely halved");

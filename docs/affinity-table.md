@@ -77,7 +77,7 @@ Breach (#535): the kind's damage and steal, from fields and casts alike, are mul
 
 The same for fields and casts:
 
-- A same-kind `draw` on the receiver absorbs an incoming push or emit into its mana.
+- A same-kind `draw` on the receiver, while lit, absorbs an incoming push or emit into its mana, up to its own magnitude (intensity², #900); the rest lands.
 - A same-kind slot cancels incoming harm of its kind up to its own magnitude (push 2 × intensity², emit intensity²), where the expression interaction table (AffinityEffect.None) marks it; the strongest such slot counts once. The rest lands.
 - Any opposite slot multiplies damage and drain by 2.
 - A breach kind multiplies damage and drain by 2 against a receiver whose defeat vital is durability.

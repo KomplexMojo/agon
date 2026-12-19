@@ -2,7 +2,7 @@ import type { createActorRegistry } from '../state/actor-registry.ts';
 import type { ActorAffinityEntry, ActorAffinityKey, ActorPosition, ActorRecord } from '../state/actor-types.ts';
 import { affinityIntensity, affinityKey, equippedActorAffinities } from '../state/actor-inventory.ts';
 import { actorAffinityMagnitude, getActorAffinityEffect, resolveActorAffinity, type ActorVitalChange } from './actor-affinity.ts';
-import { receiverAbsorbsAffinity, receiverAffinityAmount } from './actor-receiver.ts';
+import { receiverAbsorbedAmount, receiverUnabsorbedAmount } from './actor-receiver.ts';
 import { affinityTableRow } from '../state/affinity-table.ts';
 import { lineOfSightSteps } from '../state/visibility.ts';
 
@@ -169,18 +169,24 @@ export function castFocusedActorAffinity(
   // The receiver rules fields apply (#348): a same-kind draw absorbs into mana, a same-kind
   // slot resists by its own size (#831), an opposite slot doubles harm.
   // A cast at oneself meets none of them, as a field never exposes its own source.
-  if (sourceId !== targetId && receiverAbsorbsAffinity(target, pair)) {
+  // #900: a lit draw takes up to its own magnitude into mana; the rest meets the other slots.
+  const absorbed = sourceId !== targetId ? receiverAbsorbedAmount(target, pair, amount) : 0;
+  if (absorbed > 0 && absorbed >= amount) {
     pay();
-    const mana = registry.changeVital(targetId, 'mana', amount);
+    const mana = registry.changeVital(targetId, 'mana', absorbed);
     return { accepted: true, changes: mana !== 0 ? [...changes, { actorId: targetId, vital: 'mana', delta: mana }] : changes,
       reception: 'resisted' as const };
   }
-  const received = sourceId === targetId ? amount : receiverAffinityAmount(target, pair, amount);
+  const received = sourceId === targetId ? amount : receiverUnabsorbedAmount(target, pair, amount - absorbed);
   // #692: how the receiver took it, in words a surface may show the attacker (no amounts).
-  const reception: ActorCastReception | undefined = sourceId === targetId || received === amount ? undefined : received > amount ? 'amplified' : 'resisted';
+  const reception: ActorCastReception | undefined = sourceId === targetId || received + absorbed === amount ? undefined : received + absorbed > amount ? 'amplified' : 'resisted';
   // #369: every use costs mana. The price is taken after the effect, so mana the cast brings
   // back to the caster (a mana steal, a mana restore on itself) cannot refund it.
   const effects = resolveActorAffinity(registry, sourceId, targetId, pair.kind, pair.expression, received).changes;
+  if (absorbed > 0) {
+    const mana = registry.changeVital(targetId, 'mana', absorbed);
+    if (mana !== 0) effects.push({ actorId: targetId, vital: 'mana', delta: mana });
+  }
   const paid = cost > 0 ? registry.changeVital(sourceId, 'mana', -cost) : 0;
   // #419: a hit that lands (not a self-cast, not one the receiver takes nothing from) displaces.
   const lands = sourceId !== targetId && received > 0;

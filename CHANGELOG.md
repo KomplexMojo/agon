@@ -6,6 +6,12 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - Releasing is automatic (no API change): merging a PR that bumps the engine `version` publishes `@agon-engine/engine` and tags `v<version>` (`publish-engine.yml`). The manual tag step is gone.
 
+## 0.10.0
+
+### Changed
+
+- A same-kind `draw` now absorbs an incoming push or emit only up to its own magnitude (intensity squared), the way a same-kind slot resists (#831); the rest lands. Only a lit draw absorbs: one that is off, exhausted or dormant takes nothing. Before, any equipped same-kind draw turned the whole hit into mana for free (#900). Affects casts, fields and the forecast alike.
+
 ## 0.9.2
 
 ### Fixed

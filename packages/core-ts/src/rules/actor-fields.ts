@@ -7,7 +7,7 @@ import { computeAffinityFalloff, computeAffinityRadius, cancelAffinityOverlap } 
 import { actorAffinityMagnitude, evaluateActorAffinityReceiver, getActorAffinityEffect, type ActorVitalChange } from './actor-affinity.ts';
 import { changeActorVital } from '../state/actor-vitals.ts';
 import { resolveActorExposures, type ActorExposureSource } from './actor-exposure.ts';
-import { receiverAffinityAmount } from './actor-receiver.ts';
+import { receiverAbsorbedAmount, receiverAffinityAmount } from './actor-receiver.ts';
 import { litActorAffinities } from './actor-upkeep.ts';
 import { soakTurns } from './actor-cast.ts';
 import { lineOfSightSteps } from '../state/visibility.ts';
@@ -63,11 +63,11 @@ export function previewActorFieldChanges(receiver: ActorRecord, localCells: read
     const amount = Math.min(budget, actorFieldExposureAmount(actor, cell, localCells));
     remaining.set(slot, budget - amount);
     if (amount <= 0) continue;
-    if (cell.expression === 'emit' && equippedActorAffinities(actor)
-      .some(pair => pair.kind === cell.kind && pair.expression === 'draw')) {
-      change('mana', amount);
-    } else {
-      evaluateActorAffinityReceiver(cell.kind, cell.expression, amount, actor.defeatVital, change);
+    // #900: a lit draw takes up to its own magnitude into mana; the rest lands.
+    const absorbed = cell.expression === 'emit' ? receiverAbsorbedAmount(actor, cell, amount) : 0;
+    if (absorbed > 0) change('mana', absorbed);
+    if (amount - absorbed > 0) {
+      evaluateActorAffinityReceiver(cell.kind, cell.expression, amount - absorbed, actor.defeatVital, change);
     }
   }
   return changes;

@@ -12,7 +12,8 @@ function actor(id: string, affinity?: ActorAffinityEntry): ActorRecord {
     holdings: [] };
 }
 const emit = { kind: 'fire', expression: 'emit', stacks: 8 } as const;
-const draw = { kind: 'fire', expression: 'draw', stacks: 2 } as const;
+// #900: a draw absorbs up to its own magnitude (intensity squared), so these draws are sized to take the whole exposure.
+const draw = { kind: 'fire', expression: 'draw', stacks: 2, intensity: 3 } as const;
 function registry(actors: ActorRecord[]) {
   return createActorRegistry({ dimensions: { width: 1, height: 1 }, terrain: ['floor'], actors });
 }
