@@ -13,7 +13,7 @@ import { terrainPositions } from "./terrain-layout.js";
 export const TORCH_ROLES = Object.freeze(["wall", "standing"]);
 const INTENSITY = 1;
 // A torch lights for this many turns on a full pool, then waits to refill.
-const TORCH_BURN_TURNS = 2;
+export const TORCH_BURN_TURNS = 2;
 const TORCH_REGEN = 1;
 
 /**
@@ -21,10 +21,13 @@ const TORCH_REGEN = 1;
  * enough to pay `TORCH_BURN_TURNS` of upkeep; regen is the cheapest non-zero point, below
  * upkeep, so it goes dark and recovers. Durability is 1: a fixture, not a fighter.
  */
-export function composeTorchFixture(id, role, range = 1) {
+export function composeTorchFixture(id, role, range = 1, { burn = TORCH_BURN_TURNS, sustain = false } = {}) {
   if (!TORCH_ROLES.includes(role)) throw new Error(`torch: role must be one of ${TORCH_ROLES.join(", ")}.`);
   const upkeep = computeInternalManaUpkeep(range + INTENSITY);
-  const mana = upkeep * TORCH_BURN_TURNS;
+  const mana = upkeep * burn;
+  // #917: `sustain` raises regen to the upkeep, so a woken torch stays lit; the Allocator prices
+  // the larger regen through the ordinary hazard path.
+  const regen = sustain ? upkeep : TORCH_REGEN;
   return {
     id,
     affinity: "light",
@@ -33,7 +36,7 @@ export function composeTorchFixture(id, role, range = 1) {
     fixture: role,
     affinityStacks: [{ kind: "light", expression: "emit", stacks: range, intensity: INTENSITY, targetType: "floor" }],
     vitals: {
-      mana: { kind: "regen", current: mana, max: mana, regen: TORCH_REGEN },
+      mana: { kind: "regen", current: mana, max: mana, regen },
       durability: { kind: "regen", current: 1, max: 1, regen: 0 },
     },
     blocking: false,
@@ -41,8 +44,8 @@ export function composeTorchFixture(id, role, range = 1) {
   };
 }
 
-const TORCH_PARAMS = Object.freeze(["wall", "standing", "range", "room"]);
-const DEFAULTS = Object.freeze({ wall: 2, standing: 1, range: 1 });
+const TORCH_PARAMS = Object.freeze(["wall", "standing", "range", "room", "burn", "sustain"]);
+const DEFAULTS = Object.freeze({ wall: 2, standing: 1, range: 1, burn: TORCH_BURN_TURNS });
 const key = ({ x, y }) => `${x},${y}`;
 const chebyshev = (left, right) => Math.max(Math.abs(left.x - right.x), Math.abs(left.y - right.y));
 
@@ -60,6 +63,8 @@ export function readTorchParams(params = {}) {
     wall: readCount(params, "wall", 0),
     standing: readCount(params, "standing", 0),
     range: readCount(params, "range", 1),
+    burn: readCount(params, "burn", 1),
+    sustain: ["1", "true", "yes"].includes(String(params.sustain ?? "").toLowerCase()),
     room: params.room === undefined ? null : String(params.room),
   };
 }
@@ -107,7 +112,7 @@ export function composeTorches({ layout, room, params, takenIds = new Set(), occ
     let ordinal = index;
     do { ordinal += 1; id = `torch_${room.id}_${ordinal}`; } while (takenIds.has(id));
     takenIds.add(id);
-    hazards.push(composeTorchFixture(id, role, params.range));
+    hazards.push(composeTorchFixture(id, role, params.range, { burn: params.burn, sustain: params.sustain }));
     ids.push({ id, kind: "light", role });
     placement.push({ label: `torch ${room.id}: hazard:${id} (${role}) at ${key(cell)}`,
       subject: { kind: "hazard", ref: id }, near: { target: { kind: "cells", cells: [cell] }, distance: 0 } });

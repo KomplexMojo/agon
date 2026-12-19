@@ -601,7 +601,7 @@ lists `shrines: [{ id, kind, restores, name }]`; `name` is `healing well` when t
 shrines and minefield hazards alike from the end of the last such tactic.
 
 `torch` (#906, `torch.js`): cheap light fixtures, `wall=<n>` (2) on a room's edge cells and `standing=<n>` (1) on its
-interior cells, `range=<n>` (1), `room=` (else seeded). A torch is a light emit hazard with a small mana pool and regen below
+interior cells, `range=<n>` (1), `burn=<turns>` (2), `sustain=1` (regen = upkeep, stays lit; #917), `room=` (else seeded). A torch is a light emit hazard with a small mana pool and regen below
 its own upkeep, so it lights for a couple of turns, goes dark, and refills (#412). Hazards are never raised to the actor
 viability floor, so no exemption is needed; the Allocator prices it through the hazard path at far less than a
 `composeFieldHazard` hazard. `fitTacticHazards` drops torches the hazard share cannot afford. Not in the Director's auto plan.
