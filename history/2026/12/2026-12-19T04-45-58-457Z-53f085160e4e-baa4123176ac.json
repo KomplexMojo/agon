@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "agon-benchmark-result/v2",
+  "run": {
+    "id": "2026-12-19T04-45-58-457Z-53f085160e4e-baa4123176ac",
+    "key": "baa4123176acaea136d38d709e6736aede6eb079b9ed14c254fd16d8a3258589",
+    "status": "infrastructure_error",
+    "startedAt": "2026-12-19T04:45:58.457Z",
+    "completedAt": "2026-12-19T04:51:32.490Z",
+    "durationMs": 334033,
+    "runnerContractVersion": "benchmark-agent-v3"
+  },
+  "source": {
+    "repository": "agon",
+    "ref": "main",
+    "commit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "tree": "eda2665e75df9d1cf28860a6eb186fe7ba080cc4"
+  },
+  "harness": {
+    "repository": "agon-ops",
+    "ref": "main",
+    "commit": "80363c2a9b137ee655d47c4b3d309d7b57db4840",
+    "tree": "a03aa4eda76e57a5a849c3df62f4efa13f06ecfa"
+  },
+  "runner": {
+    "id": "871bf244fdb6d05d",
+    "platform": "linux",
+    "arch": "x64",
+    "label": null
+  },
+  "trigger": {
+    "previousEvaluatedCommit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "reasons": [
+      "relevant_harness"
+    ],
+    "relevantPaths": [
+      "tools/remote-ollama-control/config/llm-profiles.json",
+      "tools/remote-ollama-control/config/models.json"
+    ],
+    "pathClasses": [
+      "authoring"
+    ],
+    "modes": {
+      "authoring": true,
+      "runtimeExecution": false,
+      "generatedExecution": true
+    },
+    "scenarioHashChanged": false,
+    "matrixHashChanged": false,
+    "executionSuiteHashChanged": false
+  },
+  "scenarioSet": {
+    "catalogPath": "tools/remote-ollama-control/benchmarks/content-gen",
+    "count": 0,
+    "sha256": "c32fb5db97e3dd6c3a141dad01bde4fdef8a04efc7cad9481024091ef528d1d6",
+    "tierCounts": {}
+  },
+  "matrix": {
+    "sha256": "3def36d7d6cd0fca73a357bf1080887c3e191505814167fc60fbe211b05efc4e",
+    "configurationIds": [],
+    "repeatPolicy": {}
+  },
+  "thresholds": {},
+  "configurations": [],
+  "execution": {
+    "status": "not_run",
+    "identity": {
+      "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b"
+    }
+  },
+  "minimumSuccessfulConfiguration": null,
+  "paretoFrontier": [],
+  "comparison": {
+    "comparable": false,
+    "incomparabilityReasons": [
+      "no prior comparable result"
+    ]
+  },
+  "failures": {
+    "infrastructure": {
+      "count": 1,
+      "reasons": [
+        "content generation failed: [route] auto-detected: internal\nERROR: Content-gen infrastructure failure: socket hang up\n"
+      ]
+    }
+  },
+  "artifacts": {
+    "retentionId": null
+  },
+  "qualifies": false
+}
