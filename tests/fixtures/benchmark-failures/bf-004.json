@@ -5,7 +5,7 @@
   "scenarioIndex": 57,
   "scenarioTitle": "Constrained Delver Versus Warden",
   "expectedOutcome": "success",
-  "observedOutcome": "execution_failed",
+  "observedOutcome": "budget_denied",
   "scenarioBudget": 450,
   "toolArgs": {
     "text": "Create a base room with one attacking delver and one defending warden. Use a 450 token hard budget, prefer MCP tools over shell commands, emit intermediates, remember that create/agon_create room specs are generic so affinity pressure belongs in hazards, and report generated artifact paths plus budget receipt cost details.",
@@ -60,5 +60,5 @@
   "observedError": "create infeasible (conflicting_requirements): explicit hard requirements conflict with the minimum support needed for the requested configuration. Blocking constraints: delver[1] movement requires stamina.regen >= 1.\n",
   "occurrences": 12,
   "disposition": "model-error",
-  "dispositionNote": "pending M2: may be a viability-floor regression, not yet determined."
+  "dispositionNote": "#918: the movement floor now fills the unset stamina regen, so the request reaches the allocator and is correctly denied on the 450 token budget (delver and warden pools short)."
 }

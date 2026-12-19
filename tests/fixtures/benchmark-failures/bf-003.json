@@ -16,6 +16,6 @@
   },
   "observedError": "delver[1] segment \"[{\"count\": 1, \"affinity\": \"fire\", \"motivation\": \"attacking\", \"vitals\": {\"health\": {\"max\": 120}, \"stamina\": {\"max\": 80}, \"mana\": {\"max\": 60}}}, {\"count\": 1, \"affinity\": \"earth\", \"motivation\": \"defending\", \"vitals\": {\"health\": {\"max\": 150}, \"stamina\": {\"max\": 90}, \"mana\": {\"max\": 40}}}, {\"count\": 1, \"affinity\": \"wind\", \"motivation\": \"reflexive\", \"vitals\": {\"health\": {\"max\": 100}, \"stamina\": {\"max\": 70}, \"mana\": {\"max\": 80}}}]}\" is invalid; expected key=value.\n",
   "occurrences": 13,
-  "disposition": "model-error",
-  "dispositionNote": "M3 fixed the JSON array parse; the request now reaches the movement floor and is refused: the model set stamina max with no regen on moving actors (#186). Unbudgeted creates used to skip that check; every create is priced now (#274)."
+  "disposition": "harness-defect",
+  "dispositionNote": "Fixed by #918: an unset stamina regen (written as 0 by the MCP argv builder) beside a pool that covers one move is filled by the movement floor instead of refused."
 }

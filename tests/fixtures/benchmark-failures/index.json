@@ -32,7 +32,7 @@
       "id": "bf-004",
       "scenarioIndex": 57,
       "expectedOutcome": "success",
-      "observedOutcome": "execution_failed",
+      "observedOutcome": "budget_denied",
       "occurrences": 12,
       "disposition": "model-error"
     },

@@ -75,6 +75,17 @@ test("vitals left unset still get the movement and cast floors", () => {
   assert.ok(vitals["w-1"].mana.max > 30, JSON.stringify(vitals["w-1"].mana));
 });
 
+// #918: the MCP argv builder writes an omitted regen as 0, so `{ stamina: { max: 80 } }` reaches
+// create as `stamina:80:0`. A pool that covers a step with regen left 0 is an unset regen: the
+// movement floor fills it (#371) rather than refusing the call.
+test("a mover's stamina pool with regen left at 0 gets the movement floor instead of a refusal", () => {
+  const { vitals } = create([
+    "--delver", "count=1;id=a;motivation=attacking;vitals=health:100:0,mana:0:0,stamina:80:0,durability:10:0",
+  ]);
+  assert.equal(vitals["a-1"].stamina.max, 80);
+  assert.ok(vitals["a-1"].stamina.regen >= 1, JSON.stringify(vitals["a-1"].stamina));
+});
+
 test("a delver pool too small for one step is refused with the reason", () => {
   const outDir = mkdtempSync(join(tmpdir(), "agon-vitals-"));
   try {

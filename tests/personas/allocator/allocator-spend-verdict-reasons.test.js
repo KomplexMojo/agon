@@ -252,12 +252,13 @@ test("a request whose minimum spend exceeds the budget is refused as insufficien
 test("a request whose card contradicts itself is refused as conflicting_requirements", async () => {
   const { protocol, createAllocatorPersona, priceListArtifact, capabilities } = await load();
 
-  // A moving delver with no stamina regen: the configuration cannot function, and no
-  // budget makes it work. That is a different refusal from "cannot afford it", which is
+  // A moving delver whose pool cannot cover one move and has no regen: the configuration cannot
+  // function, and no budget makes it work. (#918: a regen of 0 beside a pool that covers a move
+  // is an unset regen, which the movement floor fills.) That is a different refusal from "cannot afford it", which is
   // why the two outcomes are distinct rather than one "infeasible".
   const stalled = {
     ...DELVER,
-    vitals: { ...PRICED_VITALS, stamina: { max: 5, current: 5, regen: 0 } },
+    vitals: { ...PRICED_VITALS, stamina: { max: 1, current: 1, regen: 0 } },
   };
 
   assert.throws(
