@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "agon-benchmark-result/v2",
+  "run": {
+    "id": "2026-12-19T21-06-38-326Z-53f085160e4e-3ef50c2c7735",
+    "key": "3ef50c2c7735a0914c857f6462f0c34b1b755935f23b39e486e3b7151e90bdcd",
+    "status": "infrastructure_error",
+    "startedAt": "2026-12-19T21:06:38.326Z",
+    "completedAt": "2026-12-19T23:19:11.984Z",
+    "durationMs": 7953658,
+    "runnerContractVersion": "benchmark-agent-v3"
+  },
+  "source": {
+    "repository": "agon",
+    "ref": "main",
+    "commit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "tree": "eda2665e75df9d1cf28860a6eb186fe7ba080cc4"
+  },
+  "harness": {
+    "repository": "agon-ops",
+    "ref": "main",
+    "commit": "05a45dae7b656eb6f79d0dded2e567c7f1b2a0a9",
+    "tree": "4d35bf873a2b3330e56dcbe4d7e351d9c0509bb7"
+  },
+  "runner": {
+    "id": "871bf244fdb6d05d",
+    "platform": "linux",
+    "arch": "x64",
+    "label": null
+  },
+  "trigger": {
+    "previousEvaluatedCommit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "reasons": [
+      "relevant_harness"
+    ],
+    "relevantPaths": [
+      "tools/remote-ollama-control/benchmarks/content-gen/result.schema.json",
+      "tools/remote-ollama-control/config/llm-profiles.json",
+      "tools/remote-ollama-control/config/models.json",
+      "tools/remote-ollama-control/scripts/lib/agon-agent-loop.js",
+      "tools/remote-ollama-control/scripts/lib/agon-compare.js",
+      "tools/remote-ollama-control/scripts/lib/agon-runner.js",
+      "tools/remote-ollama-control/scripts/remote-ollama-mac.js"
+    ],
+    "pathClasses": [
+      "authoring"
+    ],
+    "modes": {
+      "authoring": true,
+      "runtimeExecution": false,
+      "generatedExecution": true
+    },
+    "scenarioHashChanged": false,
+    "matrixHashChanged": false,
+    "executionSuiteHashChanged": false
+  },
+  "scenarioSet": {
+    "catalogPath": "tools/remote-ollama-control/benchmarks/content-gen",
+    "count": 0,
+    "sha256": "c32fb5db97e3dd6c3a141dad01bde4fdef8a04efc7cad9481024091ef528d1d6",
+    "tierCounts": {}
+  },
+  "matrix": {
+    "sha256": "3def36d7d6cd0fca73a357bf1080887c3e191505814167fc60fbe211b05efc4e",
+    "configurationIds": [],
+    "repeatPolicy": {}
+  },
+  "thresholds": {},
+  "configurations": [],
+  "execution": {
+    "status": "not_run",
+    "identity": {
+      "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b"
+    }
+  },
+  "minimumSuccessfulConfiguration": null,
+  "paretoFrontier": [],
+  "comparison": {
+    "comparable": false,
+    "incomparabilityReasons": [
+      "no prior comparable result"
+    ]
+  },
+  "failures": {
+    "infrastructure": {
+      "count": 1,
+      "reasons": [
+        "authoring evidence identity mismatch"
+      ]
+    }
+  },
+  "artifacts": {
+    "retentionId": null
+  },
+  "qualifies": false
+}

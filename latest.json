@@ -1,12 +1,12 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-19T20-24-25-542Z-53f085160e4e-a0b9b1baad21",
-    "key": "a0b9b1baad210f706758a4c89abbf3a12efb62aaf61f7281dcd3b22d202817c3",
+    "id": "2026-12-19T21-06-38-326Z-53f085160e4e-3ef50c2c7735",
+    "key": "3ef50c2c7735a0914c857f6462f0c34b1b755935f23b39e486e3b7151e90bdcd",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-19T20:24:25.542Z",
-    "completedAt": "2026-12-19T20:28:34.089Z",
-    "durationMs": 248547,
+    "startedAt": "2026-12-19T21:06:38.326Z",
+    "completedAt": "2026-12-19T23:19:11.984Z",
+    "durationMs": 7953658,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
@@ -18,8 +18,8 @@
   "harness": {
     "repository": "agon-ops",
     "ref": "main",
-    "commit": "c5009927d9fe0bae8b31e73f3261128f22874cd0",
-    "tree": "bbae1f48eabb1914c9bda7658ea82192f7bf2444"
+    "commit": "05a45dae7b656eb6f79d0dded2e567c7f1b2a0a9",
+    "tree": "4d35bf873a2b3330e56dcbe4d7e351d9c0509bb7"
   },
   "runner": {
     "id": "871bf244fdb6d05d",
@@ -33,8 +33,12 @@
       "relevant_harness"
     ],
     "relevantPaths": [
+      "tools/remote-ollama-control/benchmarks/content-gen/result.schema.json",
       "tools/remote-ollama-control/config/llm-profiles.json",
       "tools/remote-ollama-control/config/models.json",
+      "tools/remote-ollama-control/scripts/lib/agon-agent-loop.js",
+      "tools/remote-ollama-control/scripts/lib/agon-compare.js",
+      "tools/remote-ollama-control/scripts/lib/agon-runner.js",
       "tools/remote-ollama-control/scripts/remote-ollama-mac.js"
     ],
     "pathClasses": [
