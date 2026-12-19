@@ -6,6 +6,16 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - Releasing is automatic (no API change): merging a PR that bumps the engine `version` publishes `@agon-engine/engine` and tags `v<version>` (`publish-engine.yml`). The manual tag step is gone.
 
+## 0.9.2
+
+### Fixed
+
+- `agon create` no longer refuses a mover whose stamina pool covers one move but whose regen was left at 0 (the MCP argv builder writes an omitted regen as 0); the movement floor fills it (#918).
+
+### Added
+
+- Torch tactic params `burn=<turns>` (default 2, unchanged) and `sustain=1` (regen pays the upkeep, so a woken torch stays lit) (#917).
+
 ## 0.9.1
 
 ### Added

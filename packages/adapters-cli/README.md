@@ -540,7 +540,7 @@ Inputs/outputs:
   needs no `--hazard`: the Allocator prices it from the hazard share, and one the share can't afford is dropped. The row
   has `room`, `hazards: [{ id, kind }]`, `shrines: [{ id, kind, restores, name }]`, `note`.
   `torch` (#906) seats cheap light fixtures in a room: `wall=<n>` (2) against its walls, `standing=<n>` (1) inside it,
-  `range=<n>` (1), `room=<id>`. Each is a small light emit hazard that dims when its mana runs out and refills; priced from the hazard share. Not in `auto`.
+  `range=<n>` (1), `room=<id>`, `burn=<turns>` (2: turns lit per full pool), `sustain=1` (regen pays the upkeep, so a woken torch stays lit; costs more, #917). Each is a small light emit hazard that dims when its mana runs out and refills; priced from the hazard share. Not in `auto`.
   `--tactic auto` (alone; #401) lets the Director pick the mix from the build seed: a minefield and a shrine (#531) always
   fit, a retinue needs a warden, an ambush a warden and a resource, each with a seeded size (a shrine's `count` is 1 or 2). The result's `tactics` lists the picks.
   `--tactic llm` (alone; #402) asks a model for the mix instead (`--fixture` replays a recorded reply; live needs

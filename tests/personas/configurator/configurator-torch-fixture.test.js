@@ -84,3 +84,20 @@ test("applyTorchActivation gives fixtures a dormancy and leaves other actors and
   assert.deepEqual(applyTorchActivation({ initialState, layout, mode: "proximity", radius: 4 }).actors[0].dormant, { mode: "proximity", radius: 4 });
   assert.throws(() => applyTorchActivation({ initialState, layout, mode: "x" }), /must be one of/);
 });
+
+// #917: a torch can burn longer (`burn`) or stay lit while a delver is near (`sustain`).
+test("burn lengthens a torch's pool and sustain raises its regen to its upkeep", async () => {
+  const { composeTorchFixture, readTorchParams } = await import("../../../packages/runtime/src/personas/configurator/torch.js");
+  const base = composeTorchFixture("t", "wall", 1);
+  const longer = composeTorchFixture("t", "wall", 1, { burn: 6 });
+  assert.equal(longer.vitals.mana.max, base.vitals.mana.max * 3);
+  assert.equal(longer.vitals.mana.regen, base.vitals.mana.regen, "burn leaves regen alone");
+  const steady = composeTorchFixture("t", "wall", 1, { sustain: true });
+  const upkeep = base.vitals.mana.max / 2;
+  assert.equal(steady.vitals.mana.regen, upkeep, "regen pays one turn of upkeep, so it stays lit");
+  assert.deepEqual(
+    [readTorchParams({}).burn, readTorchParams({}).sustain, readTorchParams({ burn: "5", sustain: "1" }).burn, readTorchParams({ sustain: "1" }).sustain],
+    [2, false, 5, true],
+  );
+  assert.throws(() => readTorchParams({ burn: 0 }), /burn must be a whole number >= 1/);
+});
