@@ -1,12 +1,12 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-19T04-45-58-457Z-53f085160e4e-baa4123176ac",
-    "key": "baa4123176acaea136d38d709e6736aede6eb079b9ed14c254fd16d8a3258589",
+    "id": "2026-12-19T05-37-32-565Z-53f085160e4e-7efcc18f2c12",
+    "key": "7efcc18f2c12d3714195bd11c48ef4a926fbdad2f372df9ddb146dd726836311",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-19T04:45:58.457Z",
-    "completedAt": "2026-12-19T04:51:32.490Z",
-    "durationMs": 334033,
+    "startedAt": "2026-12-19T05:37:32.565Z",
+    "completedAt": "2026-12-19T11:29:04.828Z",
+    "durationMs": 21092263,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
@@ -18,8 +18,8 @@
   "harness": {
     "repository": "agon-ops",
     "ref": "main",
-    "commit": "80363c2a9b137ee655d47c4b3d309d7b57db4840",
-    "tree": "a03aa4eda76e57a5a849c3df62f4efa13f06ecfa"
+    "commit": "6e923cc631506769048ffd59af1e269e94a05017",
+    "tree": "36f7785d4a407e7ac5651c9a058022ed21ba0144"
   },
   "runner": {
     "id": "871bf244fdb6d05d",
@@ -79,7 +79,7 @@
     "infrastructure": {
       "count": 1,
       "reasons": [
-        "content generation failed: [route] auto-detected: internal\nERROR: Content-gen infrastructure failure: socket hang up\n"
+        "authoring evidence identity mismatch"
       ]
     }
   },
