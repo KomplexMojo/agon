@@ -20,7 +20,7 @@
  */
 import BASE_COSTS from "./base-costs.json" with { type: "json" };
 import { buildDefaultPriceList } from "./default-price-list.js";
-import { normalizePriceItems, buildPriceMap, validateSpendProposal } from "./validate-spend.js";
+import { normalizePriceItems, buildPriceMap, validateSpendProposal, withObjectiveReceiptLines } from "./validate-spend.js";
 import { evaluateLayoutSpend, evaluateRoomCardLayoutSpend, resolveLayoutTileCosts } from "./layout-spend.js";
 import { calculateMotivationStackCost } from "./motivation-price-policy.js";
 import { buildScenarioSpendReport } from "./incentive-model.js";
@@ -351,6 +351,9 @@ export function attachAllocatorServices({
   function scenarioSpendReport(args = {}) {
     return buildScenarioSpendReport(args);
   }
+
+  // #893 item 2 (#867): the receipt-line construction lives in validate-spend.js, the one receipt authority.
+  const withObjectiveLines = withObjectiveReceiptLines;
 
   // CR.4 M5b.2b — the three decisions `llm-budget-loop.js` used to make by importing this
   // persona's internals. All three are pricing (charter: "Economy — Allocator Authority"),
@@ -686,6 +689,7 @@ export function attachAllocatorServices({
     evaluateLayoutSpend: boundEvaluateLayoutSpend,
     evaluateRoomCardLayoutSpend: boundEvaluateRoomCardLayoutSpend,
     scenarioSpendReport,
+    withObjectiveLines,
     assessFeasibility,
     maximizeFulfillment,
     // CR.4 M5b.2b — published so the Orchestrator's budget loop can ASK for these

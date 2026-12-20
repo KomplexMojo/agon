@@ -126,6 +126,28 @@ function copyAttribution(item, lineItem) {
 const REGEN_LINE = /^vital_(health|mana|stamina|durability)_regen_tick$/;
 
 /**
+ * #893 item 2 (#867): objectives are free, and the receipt lists them: one zero-cost line per
+ * objective. Totals, status and every existing line are untouched; the input is not mutated.
+ * A receipt that already lists an objective keeps one line for it.
+ */
+export function withObjectiveReceiptLines({ receipt, objectives } = {}) {
+  if (!receipt || !Array.isArray(objectives) || objectives.length === 0) return receipt;
+  const existing = new Set((receipt.lineItems || []).map((line) => line.id));
+  const lines = objectives
+    .filter((objective) => objective && typeof objective.id === "string" && !existing.has(`objective:${objective.id}`))
+    .map((objective) => ({
+      id: `objective:${objective.id}`,
+      kind: "objective",
+      quantity: 1,
+      unitCost: 0,
+      totalCost: 0,
+      status: "approved",
+      detail: { objectiveKind: objective.kind, required: objective.required !== false },
+    }));
+  return lines.length === 0 ? receipt : { ...receipt, lineItems: [...(receipt.lineItems || []), ...lines] };
+}
+
+/**
  * The regen a receipt charged for above each vital's max: one entry per subject and vital,
  * `{ subjectId, category, vital, regen, usableRegen, wastedTokens }`. Empty when none.
  */

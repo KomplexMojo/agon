@@ -184,6 +184,7 @@ export function createAllocatorPersona({
     evaluateLayoutSpend: services.evaluateLayoutSpend,
     evaluateRoomCardLayoutSpend: services.evaluateRoomCardLayoutSpend,
     scenarioSpendReport: services.scenarioSpendReport,
+    withObjectiveLines: services.withObjectiveLines,
     assessFeasibility: services.assessFeasibility,
     maximizeFulfillment: services.maximizeFulfillment,
     // CR.4 M5b.2b — the three pricing decisions the Orchestrator's budget loop used to

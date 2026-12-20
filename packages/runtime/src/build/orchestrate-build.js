@@ -745,6 +745,8 @@ export async function orchestrateBuild({
     });
     // #867 — the level's objectives, checked by the Configurator against the roster it just built.
     simConfig = configuratorBuild.withLevelObjectives({ simConfig, initialState, objectives: configuratorInputs?.objectives });
+    // #893 — objectives are free; the Allocator lists them on the receipt as zero-cost lines.
+    if (budgetReceipt) budgetReceipt = buildAllocator.withObjectiveLines({ receipt: budgetReceipt, objectives: simConfig?.objectives });
 
     if (affinityPresets && affinityLoadouts) {
       const ambientPressure = buildAmbientAffinityPressure({
