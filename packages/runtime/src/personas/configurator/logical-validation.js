@@ -165,7 +165,9 @@ export function assessActorLogicalValidity({ card, path = "actor" } = {}) {
     }
   });
 
-  if (requiresMovementStamina(card)) {
+  // #920: a stamina vital the author never named is unset, not an explicit zero pool: the movement
+  // floor gives the mover one (#371), so only a stamina that was written can conflict with it.
+  if (requiresMovementStamina(card) && vitals?.stamina && typeof vitals.stamina === "object") {
     const floor = resolveWorstCaseMoveCost(card?.capabilities?.movementCost);
     const staminaMax = requirementValues(vitals, "max").stamina;
     const staminaRegen = requirementValues(vitals, "regen").stamina;

@@ -6,6 +6,12 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - Releasing is automatic (no API change): merging a PR that bumps the engine `version` publishes `@agon-engine/engine` and tags `v<version>` (`publish-engine.yml`). The manual tag step is gone.
 
+## 0.11.1
+
+### Fixed
+
+- A mover whose `vitals` spec names no stamina vital is no longer refused (#920); the movement floor gives it a stamina pool. A stamina vital that is written and conflicts is still refused.
+
 ## 0.11.0
 
 ### Added

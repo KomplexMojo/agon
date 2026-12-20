@@ -86,6 +86,16 @@ test("a mover's stamina pool with regen left at 0 gets the movement floor instea
   assert.ok(vitals["a-1"].stamina.regen >= 1, JSON.stringify(vitals["a-1"].stamina));
 });
 
+// #920: a vitals spec that names no stamina at all is an unset stamina, not an explicit zero pool.
+// The movement floor gives the mover a pool and regen instead of refusing the whole request.
+test("a mover whose vitals spec has no stamina gets the movement floor instead of a refusal", () => {
+  const { vitals } = create([
+    "--delver", "count=1;id=a;motivation=attacking;vitals=health:100:0,durability:10:0",
+  ]);
+  assert.ok(vitals["a-1"].stamina.max >= 2, JSON.stringify(vitals["a-1"].stamina));
+  assert.ok(vitals["a-1"].stamina.regen >= 1, JSON.stringify(vitals["a-1"].stamina));
+});
+
 test("a delver pool too small for one step is refused with the reason", () => {
   const outDir = mkdtempSync(join(tmpdir(), "agon-vitals-"));
   try {
