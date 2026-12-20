@@ -6,6 +6,13 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - Releasing is automatic (no API change): merging a PR that bumps the engine `version` publishes `@agon-engine/engine` and tags `v<version>` (`publish-engine.yml`). The manual tag step is gone.
 
+## 0.11.0
+
+### Added
+
+- The play view contract (#822): `PLAY_VIEW_VERSION`, `PLAY_VIEW_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`, `PLAY_VIEW_ACTOR_FIELDS` and `PLAY_VIEW_STATUS_FIELDS` from `@agon-engine/engine/vocabulary`. They list which fields of `session.view()` are public, which are always present and which come and go; a test pins them against a live view, so a field cannot change without this list and the changelog changing too.
+- The budget receipt lists a level's objectives as zero-cost `objective` lines (#893); totals and status are unchanged.
+
 ## 0.10.0
 
 ### Changed
