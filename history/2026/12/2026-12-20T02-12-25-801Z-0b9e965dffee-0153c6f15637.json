@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "agon-benchmark-result/v2",
+  "run": {
+    "id": "2026-12-20T02-12-25-801Z-0b9e965dffee-0153c6f15637",
+    "key": "0153c6f1563773aa6fd746bee4a92d86ad1a47796826bad50b6e1c0dacff82ee",
+    "status": "infrastructure_error",
+    "startedAt": "2026-12-20T02:12:25.801Z",
+    "completedAt": "2026-12-20T02:27:01.002Z",
+    "durationMs": 875201,
+    "runnerContractVersion": "benchmark-agent-v3"
+  },
+  "source": {
+    "repository": "agon",
+    "ref": "main",
+    "commit": "0b9e965dffee8b3e85c136affdb0d0770c106b53",
+    "tree": "3d8098060a44b032c9bb16ecf75892e3b7105fde"
+  },
+  "harness": {
+    "repository": "agon-ops",
+    "ref": "main",
+    "commit": "05a45dae7b656eb6f79d0dded2e567c7f1b2a0a9",
+    "tree": "4d35bf873a2b3330e56dcbe4d7e351d9c0509bb7"
+  },
+  "runner": {
+    "id": "871bf244fdb6d05d",
+    "platform": "linux",
+    "arch": "x64",
+    "label": null
+  },
+  "trigger": {
+    "previousEvaluatedCommit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "reasons": [
+      "relevant_source",
+      "relevant_harness"
+    ],
+    "relevantPaths": [
+      "packages/core-ts/src/rules/actor-cast.ts",
+      "packages/core-ts/src/rules/actor-exposure.ts",
+      "packages/core-ts/src/rules/actor-fields.ts",
+      "packages/core-ts/src/rules/actor-receiver.ts",
+      "packages/core-ts/src/state/affinity-table.ts",
+      "packages/runtime/src/contracts/engine-version.js",
+      "packages/runtime/src/personas/configurator/README.md",
+      "packages/runtime/src/personas/configurator/logical-validation.js",
+      "packages/runtime/src/personas/configurator/torch.js",
+      "packages/runtime/src/personas/orchestrator/tactic-prompt.js",
+      "tools/remote-ollama-control/benchmarks/content-gen/result.schema.json",
+      "tools/remote-ollama-control/config/llm-profiles.json",
+      "tools/remote-ollama-control/config/models.json",
+      "tools/remote-ollama-control/scripts/lib/agon-agent-loop.js",
+      "tools/remote-ollama-control/scripts/lib/agon-compare.js",
+      "tools/remote-ollama-control/scripts/lib/agon-runner.js",
+      "tools/remote-ollama-control/scripts/remote-ollama-mac.js"
+    ],
+    "pathClasses": [
+      "runtimeExecution",
+      "authoring"
+    ],
+    "modes": {
+      "authoring": true,
+      "runtimeExecution": true,
+      "generatedExecution": true
+    },
+    "scenarioHashChanged": false,
+    "matrixHashChanged": false,
+    "executionSuiteHashChanged": false
+  },
+  "scenarioSet": {
+    "catalogPath": "tools/remote-ollama-control/benchmarks/content-gen",
+    "count": 0,
+    "sha256": "c32fb5db97e3dd6c3a141dad01bde4fdef8a04efc7cad9481024091ef528d1d6",
+    "tierCounts": {}
+  },
+  "matrix": {
+    "sha256": "3def36d7d6cd0fca73a357bf1080887c3e191505814167fc60fbe211b05efc4e",
+    "configurationIds": [],
+    "repeatPolicy": {}
+  },
+  "thresholds": {},
+  "configurations": [],
+  "execution": {
+    "status": "not_run",
+    "identity": {
+      "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b"
+    }
+  },
+  "minimumSuccessfulConfiguration": null,
+  "paretoFrontier": [],
+  "comparison": {
+    "comparable": false,
+    "incomparabilityReasons": [
+      "no prior comparable result"
+    ]
+  },
+  "failures": {
+    "infrastructure": {
+      "count": 1,
+      "reasons": [
+        "content generation failed: [route] auto-detected: internal\nERROR: Content-gen infrastructure failure: Timed out after 600000ms: http://127.0.0.1:21436/v1/chat/completions\n"
+      ]
+    }
+  },
+  "artifacts": {
+    "retentionId": null
+  },
+  "qualifies": false
+}
