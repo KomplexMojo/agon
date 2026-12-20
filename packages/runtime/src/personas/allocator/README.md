@@ -382,6 +382,8 @@ vocabularies refer to them and neither matches:
 Both maps live beside the pools they name, for the reason the split itself does: the pools are
 declared here, so the translation onto them is this file's formula.
 
+**Objectives on the receipt (#893).** Objectives are free (#867). `withObjectiveLines({ receipt, objectives })` appends one zero-cost `objective` line per objective (`objective:<id>`, detail `{ objectiveKind, required }`) and changes no total or status; the build calls it after the Configurator has checked the objectives. The line is built in `validate-spend.js`, the one receipt authority.
+
 **The `rooms` row of `scenarioSpendReport` is a POOL rollup, not the `rooms` category.** Its
 target is the rooms pool's allocation, so its actual is every category drawing on that pool —
 `rooms + floor_tiles + shared_system`, derived from the map rather than restated. Categories
