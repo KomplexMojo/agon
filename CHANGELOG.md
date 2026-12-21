@@ -4,6 +4,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+## 0.12.0
+
 ### Added
 
 - `@agon-engine/engine/harness` (#931): a harness session with four verbs (`observe`, `propose`, `validate`, `commit`) over the authoring path, the artifacts `agon/HarnessChange`, `agon/HarnessVerdict` and `agon/HarnessReceipt`, and the agent loop (`runHarnessAgent`) with a provider of the person's choice (`createOllamaHarnessProvider`, `createClaudeHarnessProvider`, `createRecordedHarnessProvider`). The loop moved here from agon-ops' agent mode; its defaults are agent mode's.
