@@ -348,7 +348,7 @@ export const HARNESS_RECEIPT_SCHEMA = "agon/HarnessReceipt";
 export const HARNESS_SCENARIO_SCHEMA = "agon/HarnessScenario";
 
 /** H1 authors whole levels; `edit`, `inject` and `order` arrive with later stages (#932-#934). */
-export type HarnessChangeKind = "author";
+export type HarnessChangeKind = "author" | "inject";
 
 /** A proposed change. Nothing is applied by proposing it. */
 export interface HarnessChangeArtifactV1 {
@@ -356,7 +356,11 @@ export interface HarnessChangeArtifactV1 {
   schemaVersion: 1;
   meta: ArtifactMeta;
   kind: HarnessChangeKind;
-  /** For `author`: `agon create` arguments in the `agon_create` tool's shape. */
+  /**
+   * For `author`: `agon create` arguments in the `agon_create` tool's shape. For `inject` (#933):
+   * `{ op: "add", element, spec, at, revealOk?, why? }` (one warden, hazard or resource in the
+   * authoring spec vocabulary, at a cell of the live level) or `{ op: "remove", actorId, why? }`.
+   */
   args: Record<string, unknown>;
   /** `contentIdOf({ kind, args })`: the same request always has the same id. */
   changeId: string;
@@ -397,11 +401,14 @@ export interface HarnessReceiptArtifactV1 {
   changeId: string;
   /** `meta.id` of the verdict that approved the change. */
   verdictId: string;
-  /** Tick the change took effect; null at design time. */
+  /** Tick the change took effect; null at design time. An injection's is the next tick boundary (#933). */
   appliedAtTick: number | null;
   /** The session state after the commit (the built level's content id). */
   stateId: string;
-  budgetReceipt: BudgetReceiptArtifactV1;
+  /** The Allocator's receipt for the build; null for a removal, which builds and costs nothing (#933). */
+  budgetReceipt: BudgetReceiptArtifactV1 | null;
+  /** Tokens the change spent: a level's whole total, an injection its element's lines only (#933). */
+  price?: number;
   /** Counts of what was built, in words, for a model to compare with the request. */
   summary: string;
 }
@@ -2218,7 +2225,8 @@ export interface BattleLogEntryV1 {
   tick: number;
   /** field: a lasting field (emit, draw) of `sourceId` started hurting `targetId` this tick (logged once, when it starts). */
   /** move and vital (#864) feed turn events; the worded battle log leaves them out. */
-  event: "cast" | "take" | "defeat" | "exit" | "field" | "move" | "vital";
+  /** arrive and withdraw (#933): a harness's injection landed at this tick's boundary. */
+  event: "cast" | "take" | "defeat" | "exit" | "field" | "move" | "vital" | "arrive" | "withdraw";
   /** Who acted (a defeat's source is whoever's cast last landed on it, else whose emit field it stood in). */
   sourceId?: string;
   /** Who it was done to (the actor that left, for a defeat or an exit). */
@@ -2234,6 +2242,9 @@ export interface BattleLogEntryV1 {
   from?: { x: number; y: number };
   to?: { x: number; y: number };
   sprint?: boolean;
+  /** arrive (#933): the injected actor's role and the cell it arrived on. */
+  category?: string;
+  at?: { x: number; y: number };
   /** vital (#864): `targetId`'s vital that changed this tick by `delta`; `regen` is the part regeneration gave back (the rest is casts, fields and upkeep). */
   vital?: string;
   delta?: number;

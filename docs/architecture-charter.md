@@ -564,6 +564,19 @@ prices or state of its own: it proposes, and the personas decide. One seam, four
 - `commit` it: only a change its verdict approved on the current state (a changed state is
   refused as stale); the **Allocator** issues `agon/HarnessReceipt` with its budget receipt.
 
+An `inject` change (#933) adds one element to a live game, or takes off one the session added. Its
+validate is the authoring path for that element alone: the **Director** drafts it, the
+**Configurator** judges it against the live level and its fairness (placement, out of the party's
+sight unless `revealOk`, never within its own reach of the party on arrival, a rate limit, a cap on
+injected elements alive), and the **Allocator** prices its own receipt lines against an injection
+pool the player's difficulty grade grants, separate from the level budget. Commit queues it on the
+game; the **Moderator** applies queued injections at the next tick boundary, before the tick reads
+the level (withdrawals first, then arrivals, in commit order), and core admits an arrival exactly as
+it loads an actor (`addActor`, `withdrawActor`). The **Annotator** logs each one (`arrive`,
+`withdraw`): the party hears that something happened, and sees what and where only in sight. The
+injection is in the play capture, so a save and a replay reproduce it; one core refuses at the
+boundary is refunded.
+
 State and change ids are `contentIdOf` (#921). The agent loop is an Orchestrator FSM
 (`harness-loop.js`) that returns requests and performs none: the model call is a
 `harness_completion` effect routed through `ports/effects.js` to a provider adapter
@@ -573,7 +586,7 @@ A failed or denied run is exported as `agon/HarnessScenario` (#935, built by the
 loop's record): the model's replies in order, with what the run did. A replay (`commands/harness-scenario.js`)
 puts those replies through the current engine with no model, so a failure becomes a deterministic
 regression test; the harness and its benchmark host keep the scenario catalog and the per-release scoring.
-H2-H4 (observation levels, live injection, prototypes) extend the same verbs.
+H4 (prototypes) extends the same verbs.
 
 ## Solver Adapter Boundary
 

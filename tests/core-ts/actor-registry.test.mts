@@ -152,5 +152,52 @@ describe('actor registry', () => {
   });
 });
 
+// #933 (H3): an element a harness injects arrives at a tick boundary as an ordinary actor, and one
+// it added can be taken off again. Core admits it exactly as the loader admits an actor.
+describe('actor registry: arrivals and withdrawals', () => {
+  test('an actor arrives on an open cell and is then an ordinary actor', () => {
+    const registry = createActorRegistry(world([actor('a')]));
+    expect(registry.addActor(actor('newcomer', 2))).toBe(true);
+    expect(registry.getActor('newcomer')?.position).toEqual({ x: 2, y: 1 });
+    expect(registry.isMovementBlocked({ x: 2, y: 1 })).toBe(true);
+    expect(registry.snapshot().actors.map(entry => entry.id)).toEqual(['a', 'newcomer']);
+    // The snapshot loads as it is, as any level would.
+    expect(createActorRegistry(registry.snapshot()).snapshot()).toEqual(registry.snapshot());
+  });
+  test('an arrival is refused, and nothing changes, where the loader would refuse it or the cell is taken', () => {
+    const registry = createActorRegistry(world([actor('a')]));
+    const before = registry.snapshot();
+    const wall = actor('w'); wall.position = { x: 0, y: 0 };
+    const outside = actor('o'); outside.position = { x: 9, y: 9 };
+    const defeated = actor('d', 2); defeated.lifecycle = 'defeated'; defeated.vitals.durability!.current = 0;
+    const minion = actor('m', 2); minion.minionOf = 'a';
+    const escort = actor('e', 2); escort.escortOf = 'a';
+    const raised = actor('r', 2); raised.raisedBy = 'a';
+    const broken = actor('b', 2); broken.vitals.durability!.current = 9;
+    const unknown = { ...actor('u', 2), sparkle: true } as unknown as ActorRecord;
+    for (const record of [wall, outside, actor('a', 2), actor('taken', 1, false), defeated, minion, escort, raised, broken, unknown]) {
+      expect(registry.addActor(record), record.id).toBe(false);
+    }
+    expect(registry.snapshot()).toEqual(before);
+  });
+  test('the arrival is a copy: the caller cannot reach into the registry through it', () => {
+    const registry = createActorRegistry(world());
+    const record = actor('n', 2);
+    registry.addActor(record);
+    record.position.x = 1;
+    expect(registry.getActor('n')?.position).toEqual({ x: 2, y: 1 });
+  });
+  test('a living actor is withdrawn: it leaves as one that exits does, and blocks nothing', () => {
+    const registry = createActorRegistry(world([actor('a')]));
+    expect(registry.withdrawActor('a')).toBe(true);
+    expect(registry.getActor('a')?.lifecycle).toBe('exited');
+    expect(registry.isMovementBlocked({ x: 1, y: 1 })).toBe(false);
+    expect(registry.getActorsAt({ x: 1, y: 1 })).toEqual([]);
+    expect(registry.withdrawActor('a')).toBe(false);
+    expect(registry.withdrawActor('missing')).toBe(false);
+    expect(createActorRegistry(registry.snapshot()).snapshot()).toEqual(registry.snapshot());
+  });
+});
+
 // ## TODO: Test Permutations
 // - Equipment/holdings milestones: reject duplicate pairs, missing active keys, repeated claims.

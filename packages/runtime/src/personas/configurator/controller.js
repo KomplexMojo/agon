@@ -5,6 +5,15 @@ import { attachConfiguratorServices } from "./configurator-services.js";
 
 /** #931 — the Configurator's judgement of a harness change (pure; reads the authoring outcome). */
 export { buildHarnessVerdict } from "./harness-verdict.js";
+/** #933 — the Configurator's judgement of a harness injection against the live level, and its fairness (pure). */
+export {
+  DEFAULT_INJECTION_FAIRNESS,
+  arrivalReach,
+  buildInjectionVerdict,
+  extractInjectedElement,
+  freeInjectionId,
+  judgeInjection,
+} from "./harness-injection.js";
 
 export const configuratorSubscribePhases = Object.freeze([TickPhases.INIT, TickPhases.OBSERVE]);
 

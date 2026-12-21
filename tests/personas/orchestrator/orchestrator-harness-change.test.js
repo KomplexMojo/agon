@@ -29,7 +29,7 @@ test("a caller cannot stamp the change as another persona", () => {
 });
 
 test("an unknown kind, non-object args or args that cannot round-trip through JSON are refused", () => {
-  assert.throws(() => buildHarnessChange({ kind: "inject", args: {}, basisStateId: "s", meta: META }), /kind/);
+  assert.throws(() => buildHarnessChange({ kind: "teleport", args: {}, basisStateId: "s", meta: META }), /kind/);
   assert.throws(() => buildHarnessChange({ args: ["room"], basisStateId: "s", meta: META }), /args/);
   assert.throws(() => buildHarnessChange({ args: { seed: Number.NaN }, basisStateId: "s", meta: META }), /content id/i);
 });

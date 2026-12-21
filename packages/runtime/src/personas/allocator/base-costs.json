@@ -99,5 +99,9 @@
     "B": 65,
     "A": 65,
     "S": 80
-  }
+  },
+  "_levelGradeInjectionNote": "#933 (Darren, 2026-12-20: the injection budget is a player difficulty setting): a harness that changes a live game spends from its own pool, this percent of the grade's level budget, separate from the level's. Harder grades let it do more. First numbers, tuning to follow from H4 runs.",
+  "levelGradeInjectionPercent": { "H": 5, "G": 6, "F": 7, "E": 8, "D": 9, "C": 10, "B": 12, "A": 14, "S": 16 },
+  "_injectionDraftNote": "#933: the budget of the build that drafts one injected element alone. It is never what refuses an element (the injection pool is checked separately), so it is far above any grade.",
+  "injectionDraftBudgetTokens": 100000
 }

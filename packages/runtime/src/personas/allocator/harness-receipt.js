@@ -12,15 +12,22 @@ import { BUDGET_RECEIPT_ARTIFACT_SCHEMA } from "../../contracts/artifacts.ts";
 import { HARNESS_RECEIPT_SCHEMA } from "../../contracts/harness.js";
 import { stampPersona, PERSONA_IDS } from "../_shared/persona-stamp.js";
 
-export function buildHarnessReceipt({ change, verdict, budgetReceipt, stateId, summary, appliedAtTick = null, meta } = {}) {
+/**
+ * `price` is what the change spends: by default the build's whole total (a level). An injection
+ * (#933) spends only its element's lines (`price` given), and a removal spends nothing and has no
+ * build (`budgetReceipt` null, `price` 0).
+ */
+export function buildHarnessReceipt({ change, verdict, budgetReceipt, price, stateId, summary, appliedAtTick = null, meta } = {}) {
   if (!verdict?.valid || verdict.changeId !== change?.changeId) {
     throw new Error("No receipt: the change was not approved by its verdict.");
   }
-  if (budgetReceipt?.schema !== BUDGET_RECEIPT_ARTIFACT_SCHEMA || budgetReceipt?.meta?.producedBy !== PERSONA_IDS.allocator) {
+  const free = budgetReceipt === null && price === 0;
+  if (!free && (budgetReceipt?.schema !== BUDGET_RECEIPT_ARTIFACT_SCHEMA || budgetReceipt?.meta?.producedBy !== PERSONA_IDS.allocator)) {
     throw new Error("No receipt: the commit has no budget receipt from the Allocator.");
   }
-  if (Number.isFinite(verdict.price) && verdict.price !== budgetReceipt.totalCost) {
-    throw new Error(`No receipt: the commit's price (${budgetReceipt.totalCost}) differs from its verdict's (${verdict.price}).`);
+  const charged = Number.isFinite(price) ? price : budgetReceipt.totalCost;
+  if (Number.isFinite(verdict.price) && verdict.price !== charged) {
+    throw new Error(`No receipt: the commit's price (${charged}) differs from its verdict's (${verdict.price}).`);
   }
   return {
     schema: HARNESS_RECEIPT_SCHEMA,
@@ -31,6 +38,7 @@ export function buildHarnessReceipt({ change, verdict, budgetReceipt, stateId, s
     appliedAtTick,
     stateId,
     budgetReceipt,
+    price: charged,
     summary,
   };
 }

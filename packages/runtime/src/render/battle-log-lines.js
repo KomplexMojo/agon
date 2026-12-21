@@ -203,6 +203,11 @@ export function battleLogLine(entry, { seatId, labelOf = () => null, effect = nu
     }
     case "exit":
       return `${cap(name(entry.targetId))} left by the exit.`;
+    // #933: a harness's injection, at the tick boundary. Unseen, it is only heard.
+    case "arrive":
+      return entry.targetId ? `${cap(name(entry.targetId))} appeared.` : "Something stirred somewhere in the dungeon.";
+    case "withdraw":
+      return entry.targetId ? `${cap(name(entry.targetId))} vanished.` : "Something in the dungeon is gone.";
     default:
       return "";
   }

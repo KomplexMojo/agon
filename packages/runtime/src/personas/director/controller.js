@@ -207,6 +207,8 @@ function buildArtifactProposalEffects({ intentEnvelope, planRef, personaRef = "d
 // Phases this persona listens to (others are ignored).
 // #396 — the tactic vocabulary a plan carries. Pure readers, ungated: they stamp nothing.
 export { PLAN_TACTIC_IDS, AUTO_TACTIC } from "./tactics.js";
+/** #933 — the authoring request that drafts one injected element alone (pure). */
+export { draftInjectionRequest, INJECTION_DRAFT_ROOM } from "./harness-injection.js";
 
 export const directorSubscribePhases = Object.freeze([TickPhases.DECIDE]);
 
