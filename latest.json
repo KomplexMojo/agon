@@ -1,25 +1,25 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-21T19-30-04-615Z-3edc0409671a-23d7e0e353bc",
-    "key": "23d7e0e353bc4e04628ed932cf2636c47db0940f8080a6e82dcc12343a1de23d",
+    "id": "2026-12-21T20-13-36-849Z-933161852b46-1e2a127e5d2c",
+    "key": "1e2a127e5d2cb57670111a2a6b4cc450d311cb5b5ce64139604a021fdaebd4ef",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-21T19:30:04.615Z",
-    "completedAt": "2026-12-21T19:34:44.087Z",
-    "durationMs": 279472,
+    "startedAt": "2026-12-21T20:13:36.849Z",
+    "completedAt": "2026-12-21T23:22:03.965Z",
+    "durationMs": 11307116,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "3edc0409671a2fff17268d97943fc11afc3ebb2a",
-    "tree": "f07ae10034a5397dec0f4c6f2005b9071937e252"
+    "commit": "933161852b46a4dc3f4b59b2e8c45b4da8b13207",
+    "tree": "6b1ad0e5ee983aa65326d9fef7652b21b625c5fa"
   },
   "harness": {
     "repository": "agon-ops",
     "ref": "main",
-    "commit": "cee028231a37edd6e0696049129992960af01c81",
-    "tree": "1d926104a8e2e1375c82bc9200113d542deec231"
+    "commit": "5d60e9e49b8a04d7624fc67b42d1b1cbaea83d64",
+    "tree": "ae045107a02e08cf8e767fb8612c30697854fec5"
   },
   "runner": {
     "id": "871bf244fdb6d05d",
@@ -148,7 +148,7 @@
     "infrastructure": {
       "count": 1,
       "reasons": [
-        "authoring evidence identity mismatch"
+        "content generation failed: [route] auto-detected: internal\nERROR: Content-gen infrastructure failure: unknown infrastructure error\n"
       ]
     }
   },
