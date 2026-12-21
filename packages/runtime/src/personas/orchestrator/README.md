@@ -257,3 +257,5 @@ stronger one: a reachable builder still cannot stamp a round that is not running
 - Keep README, contracts, fixtures, and any state-diagram metadata in sync when states/events/subscriptions change.
 - Table-driven persona tests (phase/transition fixtures) are the safety net; turn off `TS_NODE_TRANSPILE_ONLY` in CI to catch signature drift.
 - Entry points are `.js`. There is no `.mts` twin (no `ts-node/esm` required).
+
+`buildHarnessLivePrompt` (#934): the prompt of a live harness round (director, narrative, strategist). A loop tool may name its `changeKind` (`author` by default; `inject`, `order`, `lore`), which rides on the loop's `propose` request, and the policy `requireTool: false` lets a round pass (answering in words stops it as `passed`).

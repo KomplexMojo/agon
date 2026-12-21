@@ -44,13 +44,18 @@ import {
   projectSeatView,
 } from "../personas/annotator/controller.js";
 import { buildHarnessChange } from "../personas/orchestrator/controller.js";
+import { normalizeActorStrategy } from "../personas/actor/persona.js";
 import { draftInjectionRequest } from "../personas/director/controller.js";
 import {
   DEFAULT_INJECTION_FAIRNESS,
+  DEFAULT_LORE_FAIRNESS,
   buildHarnessVerdict,
   buildInjectionVerdict,
   extractInjectedElement,
   judgeInjection,
+  judgeLoreBeat,
+  judgeOrder,
+  seenSubjects,
 } from "../personas/configurator/controller.js";
 import {
   buildHarnessReceipt,
@@ -105,7 +110,26 @@ function openInjectionPool(injection) {
     lastAppliedAtTick: null, injected: [], removals: [] };
 }
 
-export function createHarnessSession({ author, runId, createdAt, from, knowledgeLevel, play, injection } = {}) {
+/** #934: the story's passages a session may tell, and its rations; the passages are content, never saved. */
+function openLore(lore) {
+  const passages = Array.isArray(lore?.passages) ? lore.passages : [];
+  const seen = new Set();
+  for (const passage of passages) {
+    if (typeof passage?.id !== "string" || !passage.id || seen.has(passage.id)) throw new Error("Every lore passage needs its own id.");
+    seen.add(passage.id);
+    if (typeof passage.text !== "string" || !passage.text.trim()) throw new Error(`Lore passage ${passage.id} needs text.`);
+    if (typeof passage.about?.kind !== "string" || typeof passage.about?.ref !== "string") {
+      throw new Error(`Lore passage ${passage.id} must say what it is about: { kind, ref }.`);
+    }
+  }
+  const { maxBeats = DEFAULT_LORE_FAIRNESS.maxBeats, minTicksBetween = DEFAULT_LORE_FAIRNESS.minTicksBetween } = lore ?? {};
+  for (const [key, value] of Object.entries({ maxBeats, minTicksBetween })) {
+    if (!Number.isInteger(value) || value < 1) throw new Error(`lore.${key} must be a whole number of at least 1.`);
+  }
+  return { passages: structuredClone(passages), limits: { maxBeats, minTicksBetween } };
+}
+
+export function createHarnessSession({ author, runId, createdAt, from, knowledgeLevel, play, injection, lore } = {}) {
   if (typeof author !== "function") throw new Error("A harness session needs an author host (author(args, { dryRun, runId, createdAt })).");
   const state = from
     ? asPersisted(from)
@@ -123,6 +147,9 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
   state.game ??= { seq: 0, tick: -1, signals: null };
   // #933: the injection pool, fixed when the session opens.
   state.injection ??= openInjectionPool(injection);
+  // #934: the beats already told (the passages themselves are the game's content, given each time).
+  state.lore ??= { told: [] };
+  const story = openLore(lore);
 
   const nextMeta = (kind) => {
     state.seq += 1;
@@ -161,6 +188,16 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
     });
   }
 
+  // #934: what the story may tell now. `available` holds only passages about something the player has
+  // seen, so a model reading it learns nothing the player has not found (the seat prompt rule).
+  function loreView(game) {
+    const seen = reading.level === "director" && game?.view ? seenSubjects(game.view) : null;
+    const available = story.passages.filter((passage) => !state.lore.told.some((beat) => beat.passageId === passage.id)
+      && (passage.about.kind === "role" ? seen?.roles.has(passage.about.ref) : seen?.affinities.has(passage.about.ref)))
+      .map(({ id, about, text }) => ({ id, about: { ...about }, text }));
+    return { told: state.lore.told, available };
+  }
+
   function observe() {
     reconcileInjections();
     const events = state.events;
@@ -173,6 +210,7 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
     const game = observeGame();
     return asPersisted({
       knowledgeLevel: state.knowledgeLevel, stateId: state.stateId, level: state.level, budget, events, ...(game ? { game } : {}),
+      ...(story.passages.length > 0 || state.lore.told.length > 0 ? { lore: loreView(game) } : {}),
     });
   }
 
@@ -192,6 +230,10 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
       const judged = await judgeInject(change);
       return { verdict: buildInjectionVerdict({ change, meta, ...judged.verdict }), detail: judged.detail };
     }
+    if (change.kind === "order" || change.kind === "lore") {
+      const judged = change.kind === "order" ? judgeLiveOrder(change) : judgeLiveLore(change);
+      return { verdict: buildInjectionVerdict({ change, meta, price: 0, ...judged.verdict }), detail: judged.detail };
+    }
     const outcome = await runAuthor(change.args, true);
     const verdict = buildHarnessVerdict({ change, stateId: state.stateId, outcome, meta });
     return { verdict, detail: outcome.detail ?? null };
@@ -204,6 +246,8 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
       return refusal("not_approved", "Only a change its verdict approved can be committed: validate this change first.");
     }
     if (change.kind === "inject") return commitInject(change, verdict);
+    if (change.kind === "order") return commitOrder(change, verdict);
+    if (change.kind === "lore") return commitLore(change, verdict);
     if (verdict.stateId !== state.stateId) {
       return refusal("stale", "The level changed since this change was validated: validate it again.");
     }
@@ -383,6 +427,78 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
     }
     state.events.push({ kind: "injected", changeId: change.changeId, op: args.op, actorId: removal ? args.actorId : judged.detail.actor.id, appliedAtTick });
     return { receipt, detail: null };
+  }
+
+  // ── #934: a seat's order, and a lore beat ───────────────────────────────────
+
+  const noGame = (what) => ({ verdict: { stateId: state.stateId, errors: [`${what} changes a live game: open the session with play (a play session)`], fairness: [], ask: [], granted: null, remainingAfter: null }, detail: null });
+
+  function judgeLiveOrder(change) {
+    if (!play) return noGame("an order");
+    const seatId = reading.level === "seat" ? reading.seatId : null;
+    const debug = play.debugView();
+    const record = seatId ? debug.actors.find((actor) => actor.id === seatId) : null;
+    const seat = record ? { id: seatId, label: withSeat(play, seatId, () => play.view().player?.label ?? null),
+      lifecycle: record.lifecycle, exited: Boolean(record.exited) } : null;
+    // The Actor's own check of the strategy, the one `agon_play_order` runs.
+    let strategyError = null;
+    try { normalizeActorStrategy({ goals: change.args.goals }); } catch (error) { strategyError = error.message; }
+    const judged = judgeOrder({ args: change.args, seat, strategyError });
+    return { verdict: { stateId: liveStateId(), errors: judged.errors, fairness: judged.fairness, ask: [], granted: null, remainingAfter: null }, detail: null };
+  }
+
+  function judgeLiveLore(change) {
+    if (!play) return noGame("a lore beat");
+    const level = reading.level;
+    const seen = level === "director" ? seenSubjects(withSeat(play, reading.seatId, () => play.view())) : null;
+    const judged = judgeLoreBeat({ args: change.args, level, passages: story.passages, told: state.lore.told, seen,
+      tick: play.debugView().tick, limits: story.limits });
+    return { verdict: { stateId: liveStateId(), errors: judged.errors, fairness: judged.fairness, ask: [], granted: null, remainingAfter: null },
+      detail: { passage: judged.passage } };
+  }
+
+  // A free change is committed only on the tick it was judged: the game moved on, it is judged again.
+  function freeReceipt({ change, verdict, summary, appliedAtTick }) {
+    return buildHarnessReceipt({ change, verdict, budgetReceipt: null, price: 0, summary, appliedAtTick,
+      stateId: contentIdOf({ basis: verdict.stateId, change: change.changeId }), meta: nextMeta("receipt") });
+  }
+
+  async function commitOrder(change, verdict) {
+    if (!play) return refusal("no_game", "An order changes a live game: open the session with play.");
+    if (verdict.stateId !== liveStateId()) return refusal("stale", "The game moved on since this change was validated: validate it again.");
+    const judged = judgeLiveOrder(change);
+    if (judged.verdict.errors.length > 0) return refusal("not_approved", `The change no longer passes: ${judged.verdict.errors.join("; ")}.`);
+    const seatId = reading.seatId;
+    // The seat gives the order and its actor takes it: one turn, as for a player (`agon_play_order`).
+    const result = await withSeat(play, seatId, () => play.order(seatId, { goals: change.args.goals }));
+    if (!result?.ok) return refusal("order_refused", `The game refused the order: ${result?.reason ?? "refused"}${result?.error ? ` (${result.error})` : ""}.`);
+    let receipt;
+    try {
+      receipt = freeReceipt({ change, verdict, appliedAtTick: result.tick,
+        summary: `order ${seatId}: ${result.strategy.goals.map((goal) => goal.kind).join(", ")} on tick ${result.tick}` });
+    } catch (error) {
+      return refusal("receipt_refused", error.message);
+    }
+    state.events.push({ kind: "ordered", changeId: change.changeId, actorId: seatId, appliedAtTick: result.tick });
+    return { receipt, detail: { strategy: result.strategy } };
+  }
+
+  async function commitLore(change, verdict) {
+    if (!play) return refusal("no_game", "A lore beat changes a live game: open the session with play.");
+    if (verdict.stateId !== liveStateId()) return refusal("stale", "The game moved on since this change was validated: validate it again.");
+    const judged = judgeLiveLore(change);
+    if (judged.verdict.errors.length > 0) return refusal("not_approved", `The change no longer passes: ${judged.verdict.errors.join("; ")}.`);
+    const { passage } = judged.detail;
+    const tick = play.debugView().tick;
+    let receipt;
+    try {
+      receipt = freeReceipt({ change, verdict, appliedAtTick: tick, summary: `lore ${passage.id} on tick ${tick}` });
+    } catch (error) {
+      return refusal("receipt_refused", error.message);
+    }
+    state.lore.told.push({ passageId: passage.id, text: passage.text, about: { ...passage.about }, tick, changeId: change.changeId });
+    state.events.push({ kind: "lore", changeId: change.changeId, passageId: passage.id, tick });
+    return { receipt, detail: { passage: passage.id } };
   }
 
   function save() {

@@ -348,7 +348,7 @@ export const HARNESS_RECEIPT_SCHEMA = "agon/HarnessReceipt";
 export const HARNESS_SCENARIO_SCHEMA = "agon/HarnessScenario";
 
 /** H1 authors whole levels; `edit`, `inject` and `order` arrive with later stages (#932-#934). */
-export type HarnessChangeKind = "author" | "inject";
+export type HarnessChangeKind = "author" | "inject" | "order" | "lore";
 
 /** A proposed change. Nothing is applied by proposing it. */
 export interface HarnessChangeArtifactV1 {
@@ -360,6 +360,8 @@ export interface HarnessChangeArtifactV1 {
    * For `author`: `agon create` arguments in the `agon_create` tool's shape. For `inject` (#933):
    * `{ op: "add", element, spec, at, revealOk?, why? }` (one warden, hazard or resource in the
    * authoring spec vocabulary, at a cell of the live level) or `{ op: "remove", actorId, why? }`.
+   * For `order` (#934): `{ actor, goals, why? }`, a seat's standing order for its own actor. For
+   * `lore` (#934): `{ passage, why? }`, the id of a passage the session holds.
    */
   args: Record<string, unknown>;
   /** `contentIdOf({ kind, args })`: the same request always has the same id. */

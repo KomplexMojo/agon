@@ -564,6 +564,12 @@ prices or state of its own: it proposes, and the personas decide. One seam, four
 - `commit` it: only a change its verdict approved on the current state (a changed state is
   refused as stale); the **Allocator** issues `agon/HarnessReceipt` with its budget receipt.
 
+An `order` change (#934) gives a `seat:<actor>` session's own actor a standing order, and a `lore` change
+tells the player one passage the session holds; the Configurator judges both (seat's own actor and a strategy the
+Actor accepts; the director level, a passage about something the player's view shows, told once, rationed), the
+Allocator's receipt is free (`price` 0), and the session applies them (`play.order`, the told list). The harness
+never writes lore: it picks a passage, and `observe()` lists only passages the player has earned.
+
 An `inject` change (#933) adds one element to a live game, or takes off one the session added. Its
 validate is the authoring path for that element alone: the **Director** drafts it, the
 **Configurator** judges it against the live level and its fairness (placement, out of the party's

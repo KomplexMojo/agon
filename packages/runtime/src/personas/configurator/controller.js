@@ -14,6 +14,8 @@ export {
   freeInjectionId,
   judgeInjection,
 } from "./harness-injection.js";
+/** #934 — the Configurator's judgement of a seat's order and a lore beat: both free, all fairness (pure). */
+export { DEFAULT_LORE_FAIRNESS, LORE_SUBJECT_KINDS, judgeLoreBeat, judgeOrder, seenSubjects } from "./harness-live.js";
 
 export const configuratorSubscribePhases = Object.freeze([TickPhases.INIT, TickPhases.OBSERVE]);
 

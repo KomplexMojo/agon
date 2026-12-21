@@ -9,7 +9,7 @@
 export { createHarnessSession } from "../../runtime/src/runner/harness-session.js";
 export { runHarnessAgent } from "../../runtime/src/commands/harness-host.js";
 export { exportHarnessScenario, replayHarnessScenario, compareReplay } from "../../runtime/src/commands/harness-scenario.js";
-export { DEFAULT_HARNESS_POLICY, buildHarnessDesignPrompt } from "../../runtime/src/personas/orchestrator/controller.js";
+export { DEFAULT_HARNESS_POLICY, buildHarnessDesignPrompt, buildHarnessLivePrompt } from "../../runtime/src/personas/orchestrator/controller.js";
 export {
   HARNESS_CHANGE_SCHEMA,
   HARNESS_VERDICT_SCHEMA,
@@ -39,5 +39,7 @@ export {
   createRecordedHarnessProvider,
   createInProcessAuthorHost,
   defaultHarnessTools,
+  liveHarnessTools,
+  LIVE_HARNESS_MODES,
   describeBuild,
 } from "../../adapters-cli/src/adapters/harness/index.js";

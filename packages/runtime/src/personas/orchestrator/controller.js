@@ -68,7 +68,7 @@ export { buildActorPlanPrompt, readActorPlanResponse } from "./actor-prompt.js";
  */
 export { buildHarnessChange } from "./harness-change.js";
 export { buildHarnessScenario, repliesFromRun, scenarioReasons } from "./harness-scenario.js";
-export { buildHarnessDesignPrompt } from "./harness-prompt.js";
+export { buildHarnessDesignPrompt, buildHarnessLivePrompt } from "./harness-prompt.js";
 export { createHarnessLoop, DEFAULT_HARNESS_POLICY, resolveHarnessPolicy, HarnessLoopStates } from "./harness-loop.js";
 
 /**

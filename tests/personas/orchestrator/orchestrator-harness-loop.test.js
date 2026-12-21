@@ -293,3 +293,35 @@ test("a provider without forced tool choice is asked with auto, and its raw turn
   assert.deepEqual(completes.map((r) => r.toolChoice), ["auto", "auto"]);
   assert.deepEqual(completes[1].messages[2].raw, raw);
 });
+
+// #934: a tool says what kind of change it proposes (default author), and a live loop may let the
+// model pass: a round that asks for no tool ends it without a build and without an error.
+test("a tool's changeKind rides on the propose request", () => {
+  const tools = [
+    { name: "tell_lore", description: "tell", parameters: { type: "object" }, verb: "commit", changeKind: "lore" },
+    { name: "check_lore", description: "check", parameters: { type: "object" }, verb: "validate", changeKind: "lore" },
+  ];
+  const { requests } = drive({ replies: [call("check_lore", {}), call("tell_lore", {})], tools, policy: { finalCheck: false } });
+  assert.deepEqual(requests.filter((r) => r.type === "propose").map((r) => r.kind), ["lore", "lore"]);
+});
+
+test("a tool with no changeKind proposes an author change, as before", () => {
+  const { requests } = drive({ replies: [call("agon_create", { room: ["size=small"] })], policy: { finalCheck: false } });
+  assert.deepEqual(requests.filter((r) => r.type === "propose").map((r) => r.kind), ["author"]);
+});
+
+test("an unknown changeKind is refused when the loop is made", () => {
+  assert.throws(() => createHarnessLoop({ prompt: PROMPT, now: () => 0,
+    tools: [{ name: "x", description: "", parameters: { type: "object" }, verb: "commit", changeKind: "teleport" }] }), /changeKind/);
+});
+
+test("requireTool false lets a model pass: words end the round as passed, not as an error", () => {
+  const { result } = drive({ replies: [words("Nothing to do this round.")], policy: { requireTool: false, finalCheck: false } });
+  assert.equal(result.stopReason, "passed");
+  assert.equal(result.turnsUsed, 0);
+});
+
+test("requireTool false asks for a tool by choice, not by force", () => {
+  const { requests } = drive({ replies: [words("pass")], policy: { requireTool: false } });
+  assert.equal(requests[0].effect.request.toolChoice, "auto");
+});
