@@ -25,8 +25,22 @@ export const HARNESS_MISSING_PROVIDER_REASON = "missing_harness_provider";
 /** H1 authors whole levels. `edit`, `inject` and `order` arrive with H2-H4. */
 export const HARNESS_CHANGE_KINDS = Object.freeze(["author"]);
 
-/** What a harness may see. H1 has the design-time view only; H2 adds `director` and `seat:<actor>`. */
-export const HARNESS_KNOWLEDGE_LEVELS = Object.freeze(["designer"]);
+/**
+ * What a harness may see (#932), chosen when its session opens and kept for its life:
+ *   designer       the whole level, no fog (the analysis console, #500)
+ *   director       what the player has seen, plus play signals (turns, vital bands, kills, stuck)
+ *   seat:<actor>   one actor's fogged view (the #681 dungeon-master seat), written `seat:<actorId>`
+ */
+export const HARNESS_KNOWLEDGE_LEVELS = Object.freeze(["designer", "director", "seat"]);
+
+/** `designer`, `director` or `seat:<actor>` as `{ level, actorId? }`; anything else throws. */
+export function parseHarnessKnowledgeLevel(value) {
+  if (value === "designer" || value === "director") return { level: value };
+  if (typeof value === "string" && value.startsWith("seat:") && value.length > "seat:".length) {
+    return { level: "seat", actorId: value.slice("seat:".length) };
+  }
+  throw new Error(`A harness knowledge level is designer, director or seat:<actor> (got ${JSON.stringify(value)}).`);
+}
 
 /** The loop's tool verbs: what each tool the model is offered asks the session (or host) to do. */
 export const HARNESS_TOOL_VERBS = Object.freeze(["commit", "validate", "observe", "info"]);

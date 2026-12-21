@@ -12,8 +12,11 @@
  * the authoring path the host's `author` runs (`agon create`: Director, Configurator, Allocator, no
  * persona skipped), and each artifact is built and stamped by its persona through its controller.
  *
- * H1 is design time: the knowledge level is `designer` and a change authors a whole level. Later
- * stages add observation levels (H2) and live injection (H3) on the same four verbs.
+ * A change authors a whole level (H1). The knowledge level (#932, H2) is chosen when the session
+ * opens and never changes: `designer` (the default), `director` or `seat:<actor>`. Below the
+ * designer's, a level needs a live, fogged game (`play`, a play session) to read, and `observe`
+ * builds what it returns from that game's own views for the level's seat, shaped by the Annotator,
+ * never from raw state. Live injection (H3) arrives on the same four verbs.
  *
  * The `author` host runs the build: `author(args, { dryRun, runId, createdAt })` resolves to
  *   { ok: true, budgetReceipt?, estimate?, level?, levelId?, summary?, warnings?, detail? }
@@ -25,7 +28,14 @@
  * No clock, no IO: ids come from `runId` and a counter, times from `createdAt`, both injected.
  */
 import { contentIdOf } from "../contracts/content-id.js";
-import { HARNESS_EMPTY_STATE_ID, validateHarnessChange } from "../contracts/harness.js";
+import { HARNESS_EMPTY_STATE_ID, parseHarnessKnowledgeLevel, validateHarnessChange } from "../contracts/harness.js";
+import {
+  directorSignals,
+  foldDirectorSignals,
+  projectDesignerView,
+  projectDirectorView,
+  projectSeatView,
+} from "../personas/annotator/controller.js";
 import { buildHarnessChange } from "../personas/orchestrator/controller.js";
 import { buildHarnessVerdict } from "../personas/configurator/controller.js";
 import { buildHarnessReceipt } from "../personas/allocator/controller.js";
@@ -36,13 +46,50 @@ function refusal(code, message, detail = null) {
   return { refused: { code, message }, detail };
 }
 
-export function createHarnessSession({ author, runId, createdAt, from } = {}) {
+/** The game seat a level reads from, checked against the live game when the session opens. */
+function openKnowledgeLevel(knowledgeLevel, play) {
+  const { level, actorId } = parseHarnessKnowledgeLevel(knowledgeLevel);
+  if (level === "designer") return { level, written: level };
+  if (!play) throw new Error(`The ${level} knowledge level reads a live game: open the session with play (a play session).`);
+  if (play.fogged !== true) throw new Error(`The ${level} knowledge level needs a game played with fog: without it the view shows everything.`);
+  if (level === "director") return { level, seatId: play.playerActorId, written: level };
+  const seatId = play.resolveActorRef(actorId);
+  if (seatId === undefined) throw new Error(`seat:${actorId} is not an actor in this game.`);
+  // The game's own rule for who may be seated (the party and the dungeon side's ai_controlled actors).
+  withSeat(play, seatId, () => {}, `seat:${actorId} cannot be seated: only the party and ai_controlled actors have a seat.`);
+  return { level, seatId, written: `seat:${seatId}` };
+}
+
+/** Run `read` from `seatId`'s seat, then give the seat back to whoever had it. Plays nothing. */
+function withSeat(play, seatId, read, refusal = `${seatId} cannot be seated.`) {
+  const previous = play.activeActorId();
+  if (previous !== seatId) {
+    const switched = play.switchTo(seatId);
+    if (!switched?.ok) throw new Error(refusal);
+  }
+  try {
+    return read();
+  } finally {
+    if (previous !== seatId && previous !== undefined) play.switchTo(previous);
+  }
+}
+
+export function createHarnessSession({ author, runId, createdAt, from, knowledgeLevel, play } = {}) {
   if (typeof author !== "function") throw new Error("A harness session needs an author host (author(args, { dryRun, runId, createdAt })).");
   const state = from
     ? asPersisted(from)
-    : { runId, createdAt, seq: 0, stateId: HARNESS_EMPTY_STATE_ID, knowledgeLevel: "designer", level: null, events: [] };
+    : { runId, createdAt, seq: 0, stateId: HARNESS_EMPTY_STATE_ID, knowledgeLevel: knowledgeLevel ?? "designer", level: null, events: [] };
   if (typeof state.runId !== "string" || !state.runId) throw new Error("A harness session needs a runId.");
   if (typeof state.createdAt !== "string" || !state.createdAt) throw new Error("A harness session needs createdAt.");
+  // The level is chosen once, when the session opens, and written into its save (#932).
+  state.knowledgeLevel ??= "designer";
+  if (from && knowledgeLevel !== undefined && knowledgeLevel !== state.knowledgeLevel) {
+    throw new Error(`The knowledge level is chosen when the session opened (${state.knowledgeLevel}); it cannot become ${knowledgeLevel}.`);
+  }
+  const reading = openKnowledgeLevel(state.knowledgeLevel, play);
+  state.knowledgeLevel = reading.written;
+  // Where the last look at the game ended (turn-event seq, tick), and the director's tally.
+  state.game ??= { seq: 0, tick: -1, signals: null };
 
   const nextMeta = (kind) => {
     state.seq += 1;
@@ -59,10 +106,36 @@ export function createHarnessSession({ author, runId, createdAt, from } = {}) {
     }
   }
 
+  // The live game at this level: its view, the events since the last look, and (director) signals.
+  function observeGame() {
+    if (!play) return null;
+    if (reading.level === "designer") {
+      const view = projectDesignerView(play.debugView());
+      const events = (view.events ?? []).filter((event) => event.tick > state.game.tick);
+      state.game.tick = view.tick;
+      return { tick: view.tick, view, events };
+    }
+    return withSeat(play, reading.seatId, () => {
+      const seen = play.view();
+      const events = play.eventsSince(state.game.seq);
+      state.game.seq = Math.max(state.game.seq, ...events.map((event) => event.seq));
+      if (reading.level === "seat") return { tick: seen.tick, view: projectSeatView(seen), events };
+      const view = projectDirectorView(seen);
+      state.game.signals = foldDirectorSignals(state.game.signals, {
+        events, playerId: reading.seatId, partyIds: (view.party ?? []).map((member) => member.id),
+      });
+      return { tick: seen.tick, view, events, signals: directorSignals(state.game.signals, view) };
+    });
+  }
+
   function observe() {
     const events = state.events;
     state.events = [];
-    return asPersisted({ knowledgeLevel: state.knowledgeLevel, stateId: state.stateId, level: state.level, events });
+    const budget = state.level?.budget ?? { granted: null, spent: null, remaining: null };
+    const game = observeGame();
+    return asPersisted({
+      knowledgeLevel: state.knowledgeLevel, stateId: state.stateId, level: state.level, budget, events, ...(game ? { game } : {}),
+    });
   }
 
   function propose(args, { kind = "author" } = {}) {
@@ -128,5 +201,5 @@ export function createHarnessSession({ author, runId, createdAt, from } = {}) {
     return asPersisted(state);
   }
 
-  return { observe, propose, validate, commit, save };
+  return { observe, propose, validate, commit, save, knowledgeLevel: state.knowledgeLevel };
 }
