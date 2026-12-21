@@ -12,7 +12,10 @@
  * the authoring path the host's `author` runs (`agon create`: Director, Configurator, Allocator, no
  * persona skipped), and each artifact is built and stamped by its persona through its controller.
  *
- * A change authors a whole level (H1). The knowledge level (#932, H2) is chosen when the session
+ * An `author` change adds to the committed level (#953): the Orchestrator lays its arguments over the
+ * committed ones and the whole request is built and priced again, so the level and its budget are
+ * always the total. `propose(args, { replaces: "level" })` starts the level over; `replaces: <changeId>`
+ * redoes one committed change. The knowledge level (#932, H2) is chosen when the session
  * opens and never changes: `designer` (the default), `director` or `seat:<actor>`. Below the
  * designer's, a level needs a live, fogged game (`play`, a play session) to read, and `observe`
  * builds what it returns from that game's own views for the level's seat, shaped by the Annotator,
@@ -35,7 +38,7 @@
  * No clock, no IO: ids come from `runId` and a counter, times from `createdAt`, both injected.
  */
 import { contentIdOf } from "../contracts/content-id.js";
-import { HARNESS_EMPTY_STATE_ID, parseHarnessKnowledgeLevel, validateHarnessChange } from "../contracts/harness.js";
+import { HARNESS_EMPTY_STATE_ID, HARNESS_REPLACES_LEVEL, parseHarnessKnowledgeLevel, validateHarnessChange } from "../contracts/harness.js";
 import {
   directorSignals,
   foldDirectorSignals,
@@ -43,7 +46,7 @@ import {
   projectDirectorView,
   projectSeatView,
 } from "../personas/annotator/controller.js";
-import { buildHarnessChange } from "../personas/orchestrator/controller.js";
+import { buildHarnessChange, layerHarnessChange } from "../personas/orchestrator/controller.js";
 import { normalizeActorStrategy } from "../personas/actor/persona.js";
 import { draftInjectionRequest } from "../personas/director/controller.js";
 import {
@@ -149,6 +152,9 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
   state.injection ??= openInjectionPool(injection);
   // #934: the beats already told (the passages themselves are the game's content, given each time).
   state.lore ??= { told: [] };
+  // #953: the committed author changes the level is built from, oldest first. Kept out of
+  // `state.level`, which every knowledge level observes. A save from before #953 has a level and none.
+  state.layers ??= state.level ? null : [];
   const story = openLore(lore);
 
   const nextMeta = (kind) => {
@@ -214,8 +220,16 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
     });
   }
 
-  function propose(args, { kind = "author" } = {}) {
-    const change = buildHarnessChange({ kind, args, basisStateId: state.stateId, meta: nextMeta("change") });
+  // The change on top of the committed level: what to build, and the layers it would leave.
+  function layered(change) {
+    if (state.layers === null && change.replaces !== HARNESS_REPLACES_LEVEL) {
+      return { ok: false, error: "This session was saved before changes could be added to a level: replace the whole level (replaces: \"level\"), or start a new session." };
+    }
+    return layerHarnessChange({ layers: state.layers ?? [], change });
+  }
+
+  function propose(args, { kind = "author", replaces } = {}) {
+    const change = buildHarnessChange({ kind, args, replaces, basisStateId: state.stateId, meta: nextMeta("change") });
     return { change };
   }
 
@@ -234,8 +248,9 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
       const judged = change.kind === "order" ? judgeLiveOrder(change) : judgeLiveLore(change);
       return { verdict: buildInjectionVerdict({ change, meta, price: 0, ...judged.verdict }), detail: judged.detail };
     }
-    const outcome = await runAuthor(change.args, true);
-    const verdict = buildHarnessVerdict({ change, stateId: state.stateId, outcome, meta });
+    const whole = layered(change);
+    const outcome = whole.ok ? await runAuthor(whole.args, true) : { ok: false, errors: [whole.error] };
+    const verdict = buildHarnessVerdict({ change, request: whole.args, stateId: state.stateId, outcome, meta });
     return { verdict, detail: outcome.detail ?? null };
   }
 
@@ -251,7 +266,9 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
     if (verdict.stateId !== state.stateId) {
       return refusal("stale", "The level changed since this change was validated: validate it again.");
     }
-    const outcome = await runAuthor(change.args, false);
+    const whole = layered(change);
+    if (!whole.ok) return refusal("not_approved", whole.error);
+    const outcome = await runAuthor(whole.args, false);
     if (!outcome.ok) return refusal("build_failed", (outcome.errors || ["the build failed"]).join("\n"), outcome.detail ?? null);
     const levelId = outcome.levelId || (outcome.level ? contentIdOf(asPersisted(outcome.level)) : null);
     if (!levelId) return refusal("build_failed", "The author host returned no level to commit.", outcome.detail ?? null);
@@ -270,6 +287,7 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
       return refusal("receipt_refused", error.message, outcome.detail ?? null);
     }
     state.stateId = levelId;
+    state.layers = asPersisted(whole.layers);
     state.level = {
       changeId: change.changeId,
       receiptId: receipt.meta.id,
@@ -505,5 +523,8 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
     return asPersisted(state);
   }
 
-  return { observe, propose, validate, commit, save, knowledgeLevel: state.knowledgeLevel };
+  /** Whether a level is committed, so an author change would add to it. */
+  const hasLevel = () => state.level !== null;
+
+  return { observe, propose, validate, commit, save, hasLevel, knowledgeLevel: state.knowledgeLevel };
 }

@@ -564,6 +564,11 @@ prices or state of its own: it proposes, and the personas decide. One seam, four
 - `commit` it: only a change its verdict approved on the current state (a changed state is
   refused as stale); the **Allocator** issues `agon/HarnessReceipt` with its budget receipt.
 
+An `author` change adds to the committed level (#953): the **Orchestrator** lays its arguments over
+the committed ones and the whole request goes through the authoring build again, so nothing is
+patched in beside the personas and the price is always the whole level's. A change may instead say
+what it `replaces`: the level, or one committed change (the agent loop's own correction).
+
 An `order` change (#934) gives a `seat:<actor>` session's own actor a standing order, and a `lore` change
 tells the player one passage the session holds; the Configurator judges both (seat's own actor and a strategy the
 Actor accepts; the director level, a passage about something the player's view shows, told once, rationed), the

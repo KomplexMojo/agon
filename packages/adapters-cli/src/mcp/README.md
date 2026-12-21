@@ -285,7 +285,7 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 | agon_play_start | Sandbox / Interactive | Start a live game on a level, kept between calls, for turn-by-turn play. | session, runId, dir, simConfig, initialState, level, load, actor, commands, keys |
 | agon_play_act | Sandbox / Interactive | Play turns in a live game: a seat change, structured commands (labels allowed), keys. | session, actor, commands, keys, save |
 | agon_harness_observe | Harness | The design session as the harness may see it: state id, committed level and budget, changes since the last look. | session |
-| agon_harness_propose | Harness | Propose a level (agon_create arguments); applies nothing. | session, args |
+| agon_harness_propose | Harness | Propose a change (agon_create arguments), added to the committed level unless replace; applies nothing. | session, args, replace |
 | agon_harness_validate | Harness | Dry-run a proposed change: valid, errors, price, budget left, ask. | session, changeId |
 | agon_harness_commit | Harness | Build a change its verdict approved; stale verdicts are refused. | session, changeId, verdictId |
 | agon_harness_run | Harness | Run the harness agent with a chosen provider and model, or recorded replies. | session, request, provider, model, baseUrl, fixture, maxTurns, exportScenario |

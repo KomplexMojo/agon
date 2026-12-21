@@ -93,9 +93,15 @@ export function parseHarnessKnowledgeLevel(value) {
 /** The loop's tool verbs: what each tool the model is offered asks the session (or host) to do. */
 export const HARNESS_TOOL_VERBS = Object.freeze(["commit", "validate", "observe", "info"]);
 
+/**
+ * #953: a change's `replaces` when it takes the place of the whole committed level. Any other value
+ * is the changeId of one committed change, whose place it takes. Absent: the change adds to the level.
+ */
+export const HARNESS_REPLACES_LEVEL = "level";
+
 /** The id of a change: the content id of what it asks for, whatever its key order. */
-export function harnessChangeId({ kind, args } = {}) {
-  return contentIdOf({ kind, args });
+export function harnessChangeId({ kind, args, replaces } = {}) {
+  return contentIdOf({ kind, args, ...(replaces === undefined ? {} : { replaces }) });
 }
 
 /** The session state with no level committed. */
@@ -160,13 +166,16 @@ export function validateHarnessChange(artifact) {
   else if (artifact.kind === "inject") errors.push(...injectArgsErrors(artifact.args));
   else if (artifact.kind === "order") errors.push(...orderArgsErrors(artifact.args));
   else if (artifact.kind === "lore") errors.push(...loreArgsErrors(artifact.args));
+  if (artifact.replaces !== undefined && !(artifact.kind === "author" && isString(artifact.replaces))) {
+    errors.push(`replaces is for an author change: "${HARNESS_REPLACES_LEVEL}" or the changeId of a committed change`);
+  }
   if (!isString(artifact.basisStateId)) errors.push("basisStateId is required");
   if (!isString(artifact.changeId)) {
     errors.push("changeId is required");
   } else if (isObject(artifact.args)) {
     let expected = null;
-    try { expected = harnessChangeId({ kind: artifact.kind, args: artifact.args }); } catch (error) { errors.push(`args: ${error.message}`); }
-    if (expected && artifact.changeId !== expected) errors.push("changeId must be the content id of { kind, args }");
+    try { expected = harnessChangeId({ kind: artifact.kind, args: artifact.args, replaces: artifact.replaces }); } catch (error) { errors.push(`args: ${error.message}`); }
+    if (expected && artifact.changeId !== expected) errors.push("changeId must be the content id of { kind, args, replaces? }");
   }
   return result(errors);
 }

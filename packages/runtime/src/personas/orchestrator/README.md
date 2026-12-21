@@ -221,6 +221,7 @@ The Orchestrator is therefore a **boundary guardian**, responsible for safely in
 | `buildLlmCaptureArtifact` | the LLM capture-artifact builder, re-exported from `llm-capture.js` |
 | `buildTacticPlanPrompt` / `readTacticPlanResponse` | `--tactic llm`'s prompt and reply reader (#402), from `tactic-prompt.js` |
 | `buildHarnessChange` | a harness request taken in as an `agon/HarnessChange` (#931): a content-addressed request envelope, stamped `orchestrator`; proposing applies nothing |
+| `layerHarnessChange` | the whole request a level stands for once a change joins the committed ones (#953): lists run on, single values take the latest, `replaces` drops the level or one change |
 | `createHarnessLoop` / `DEFAULT_HARNESS_POLICY` / `resolveHarnessPolicy` / `HarnessLoopStates` | the harness agent loop (#931), moved from agon-ops' agent mode: a pure FSM that returns requests (a `harness_completion` effect for the model, or a session verb) and never performs one; `commands/harness-host.js` performs them |
 | `buildHarnessScenario` / `repliesFromRun` / `scenarioReasons` | a failed or denied harness run taken in as an `agon/HarnessScenario` (#935): the request, tools, policy and the model's replies in order, content-addressed and stamped `orchestrator`. `commands/harness-scenario.js` exports it and replays it with no model; a replay says reproduced, fixed or diverged |
 | `buildHarnessDesignPrompt` | the harness's default design-time system prompt (#931) |

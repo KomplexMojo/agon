@@ -49,13 +49,16 @@ export async function runHarnessAgent({ provider, session, tools, request, syste
   if (!session) throw new Error("runHarnessAgent needs a harness session.");
   const profile = capability ?? provider.capability ?? {};
   const loop = createHarnessLoop({
-    prompt: { system: system ?? buildHarnessDesignPrompt({ tools, maxTurns: policy.maxTurns ?? 3 }), user: request },
+    prompt: { system: system ?? buildHarnessDesignPrompt({ tools, maxTurns: policy.maxTurns ?? 3, addsToLevel: session.hasLevel?.() === true }), user: request },
     tools,
     policy,
     capability: profile,
     now,
   });
 
+  // #953: a second build in one run is the model correcting its own first one (the final check), so
+  // it takes that build's place on whatever level the run started from.
+  let built;
   let step = loop.begin();
   while (step.request) {
     const pending = step.request;
@@ -64,14 +67,17 @@ export async function runHarnessAgent({ provider, session, tools, request, syste
         step = loop.fulfill(await complete(provider, pending.effect));
         break;
       case "propose":
-        step = loop.fulfill(session.propose(pending.args, { kind: pending.kind }));
+        step = loop.fulfill(session.propose(pending.args, { kind: pending.kind, ...(pending.kind === "author" && built ? { replaces: built } : {}) }));
         break;
       case "validate":
         step = loop.fulfill(await session.validate(pending.change));
         break;
-      case "commit":
-        step = loop.fulfill(await session.commit(pending.change, pending.verdict));
+      case "commit": {
+        const outcome = await session.commit(pending.change, pending.verdict);
+        if (outcome.receipt && pending.change.kind === "author") built = pending.change.changeId;
+        step = loop.fulfill(outcome);
         break;
+      }
       case "observe":
         step = loop.fulfill({ observation: session.observe() });
         break;
