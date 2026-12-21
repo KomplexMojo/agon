@@ -12,7 +12,7 @@ import {
   withCommonOutput,
 } from "./shared.mjs";
 
-const authoringProperties = withCommonOutput({
+export const authoringProperties = withCommonOutput({
   text: stringSchema("A label recorded with the authored objects. It authors nothing by itself: give at least one room, hazard, resource, delver or warden spec."),
   room: entitySpecSchema("Room authoring specs. Accepts spec strings or structured objects."),
   floorTile: entitySpecSchema("Floor tile specs. Accepts spec strings or structured objects."),

@@ -11,6 +11,7 @@ import { scenarioCommand } from "./commands/scenario.mjs";
 import { diffCommand, runsCommand, showCommand } from "./commands/inspection.mjs";
 import { sandboxCreateCommand, sandboxMoveCommand, sandboxPlaceCommand } from "./commands/sandbox.mjs";
 import { playCommand, playSessionCommand } from "./commands/play.mjs";
+import { harnessCommand } from "./commands/harness.mjs";
 import { emitJsonStdout, usage } from "./commands/shared.mjs";
 export { resolveFromRunArtifactPathsFromCommandOutDirs, summarizeRunDiff, summarizeRunShowFromCommandOutDirs } from "./commands/inspection.mjs";
 export { PLAY_SESSIONS_DIR } from "./commands/play.mjs";
@@ -21,6 +22,7 @@ const STRUCTURED_STDOUT_COMMANDS = new Set([
   "recipe",
   "play",
   "play-session",
+  "harness",
   "solve",
   "build",
   "budget",
@@ -81,6 +83,7 @@ export const COMMANDS = {
   "sandbox-move": sandboxMoveCommand,
   play: playCommand,
   "play-session": playSessionCommand,
+  harness: harnessCommand,
   recipes: recipesCommand,
   recipe: recipeCommand,
 };

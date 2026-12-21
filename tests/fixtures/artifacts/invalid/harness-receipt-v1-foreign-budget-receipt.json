@@ -1,0 +1,291 @@
+{
+  "schema": "agon/HarnessReceipt",
+  "schemaVersion": 1,
+  "meta": {
+    "id": "harness-1-receipt-1",
+    "runId": "harness-1",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "producedBy": "allocator"
+  },
+  "changeId": "sha256:71345dc2811b2437eba4bd1f4dac0bd0b7ea03f5f7dc21f3d941c5b3927c65d3",
+  "verdictId": "harness-1-verdict-1",
+  "appliedAtTick": null,
+  "stateId": "sha256:dd0c9eed2a528f419a67803acdf21db2598ed6d5096e0fb5b7739f0cb28b6377",
+  "budgetReceipt": {
+    "schema": "agon/BudgetReceiptArtifact",
+    "schemaVersion": 1,
+    "meta": {
+      "id": "harness-1-level-1_budget_receipt",
+      "runId": "harness-1-level-1",
+      "createdAt": "2026-12-21T00:00:00.000Z",
+      "producedBy": "cli-create"
+    },
+    "budgetRef": {
+      "id": "budget_harness-1-level-1",
+      "schema": "agon/BudgetArtifact",
+      "schemaVersion": 1
+    },
+    "priceListRef": {
+      "id": "harness-1-level-1_default_price_list",
+      "schema": "agon/PriceList",
+      "schemaVersion": 1
+    },
+    "proposalRef": {
+      "id": "harness-1-level-1_spend_proposal",
+      "schema": "agon/SpendProposal",
+      "schemaVersion": 1
+    },
+    "allocationRef": {
+      "id": "harness-1-level-1_budget_allocation",
+      "schema": "agon/BudgetAllocationArtifact",
+      "schemaVersion": 1
+    },
+    "status": "approved",
+    "totalCost": 79,
+    "remaining": 521,
+    "lineItems": [
+      {
+        "id": "actor_spawn",
+        "kind": "actor",
+        "quantity": 1,
+        "unitCost": 5,
+        "totalCost": 5,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "motivation_user_controlled",
+        "kind": "motivation",
+        "quantity": 1,
+        "unitCost": 18,
+        "totalCost": 18,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "vital_durability_point",
+        "kind": "vital",
+        "quantity": 10,
+        "unitCost": 1,
+        "totalCost": 10,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "vital_durability_regen_tick",
+        "kind": "vital",
+        "quantity": 1,
+        "unitCost": 1,
+        "totalCost": 1,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "vital_health_point",
+        "kind": "vital",
+        "quantity": 10,
+        "unitCost": 1,
+        "totalCost": 10,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "vital_health_regen_tick",
+        "kind": "vital",
+        "quantity": 1,
+        "unitCost": 1,
+        "totalCost": 1,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "vital_mana_point",
+        "kind": "vital",
+        "quantity": 10,
+        "unitCost": 1,
+        "totalCost": 10,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "vital_mana_regen_tick",
+        "kind": "vital",
+        "quantity": 1,
+        "unitCost": 3,
+        "totalCost": 3,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "vital_stamina_point",
+        "kind": "vital",
+        "quantity": 2,
+        "unitCost": 1,
+        "totalCost": 2,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "vital_stamina_regen_tick",
+        "kind": "vital",
+        "quantity": 2,
+        "unitCost": 1,
+        "totalCost": 4,
+        "status": "approved",
+        "category": "delvers",
+        "subjectRef": {
+          "id": "hero-1",
+          "schema": "agon/ActorArtifact",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "id": "tile_floor",
+        "kind": "tile",
+        "quantity": 15,
+        "unitCost": 1,
+        "totalCost": 15,
+        "status": "approved",
+        "category": "floor_tiles",
+        "subjectRef": {
+          "id": "layout",
+          "schema": "agon/LayoutArtifact",
+          "schemaVersion": 1
+        }
+      }
+    ],
+    "poolStatuses": [
+      {
+        "id": "rooms",
+        "capTokens": 312,
+        "spentTokens": 15,
+        "remainingTokens": 297,
+        "status": "approved"
+      },
+      {
+        "id": "hazards",
+        "capTokens": 0,
+        "spentTokens": 0,
+        "remainingTokens": 0,
+        "status": "approved"
+      },
+      {
+        "id": "wardens",
+        "capTokens": 0,
+        "spentTokens": 0,
+        "remainingTokens": 0,
+        "status": "approved"
+      },
+      {
+        "id": "resources",
+        "capTokens": 0,
+        "spentTokens": 0,
+        "remainingTokens": 0,
+        "status": "approved"
+      },
+      {
+        "id": "delver",
+        "capTokens": 288,
+        "spentTokens": 64,
+        "remainingTokens": 224,
+        "status": "approved"
+      }
+    ],
+    "scenarioSpendReport": {
+      "budget": 600,
+      "totalSpend": 79,
+      "remainingBudget": 521,
+      "overBudget": false,
+      "categories": {
+        "rooms": {
+          "actual": 15,
+          "target": 312,
+          "usagePercent": 5
+        },
+        "floor_tiles": {
+          "actual": 15,
+          "target": 312,
+          "usagePercent": 5
+        },
+        "hazards": {
+          "actual": 0,
+          "target": 0,
+          "usagePercent": 0
+        },
+        "resources": {
+          "actual": 0,
+          "target": 0,
+          "usagePercent": 0
+        },
+        "delvers": {
+          "actual": 64,
+          "target": 288,
+          "usagePercent": 22
+        },
+        "wardens": {
+          "actual": 0,
+          "target": 0,
+          "usagePercent": 0
+        },
+        "shared_system": {
+          "actual": 0,
+          "target": 312,
+          "usagePercent": 0
+        }
+      },
+      "totalBudgetUsagePercent": 13,
+      "incentive": {
+        "actualRatio": 0,
+        "targetRatio": 0.8,
+        "mismatch": 0.8,
+        "multiplier": 0
+      }
+    }
+  },
+  "summary": "1 room, 1 delver, total cost 79 tokens"
+}

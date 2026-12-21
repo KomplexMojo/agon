@@ -120,6 +120,11 @@ export function usage() {
   node ${rel} play-session order [--session id] --actor id|label --strategy goals|json|file.json
   node ${rel} play-session advance [--session id] [--ticks n] [--until orders_done|contact]
   node ${rel} play-session tick [--session id] --actor-commands json
+  node ${rel} harness observe|end [--session name]
+  node ${rel} harness propose [--session name] --args '<agon_create arguments as JSON>'
+  node ${rel} harness validate [--session name] --change-id id
+  node ${rel} harness commit [--session name] --change-id id --verdict-id id
+  node ${rel} harness run [--session name] --request text (--provider ollama|claude --model model [--base-url url] | --fixture replies.json) [--max-turns n] [--no-final-check]
 
 Options:
   --out-dir       Output directory (default: ./artifacts/runs/<runId>/<command>)

@@ -845,3 +845,7 @@ The Allocator is therefore a **policy authority**, not a rule engine, designed t
 - Keep README, contracts, fixtures, and any state-diagram metadata in sync when states/events/subscriptions change.
 - Table-driven persona tests (phase/transition fixtures) are the safety net; turn off `TS_NODE_TRANSPILE_ONLY` in CI to catch signature drift.
 - Entry points are `.js`. There is no `.mts` twin (no `ts-node/esm` required).
+
+## Harness session (#931)
+
+`buildHarnessReceipt` (#931): the receipt for a committed harness change, carrying this persona's own budget receipt; refuses a change its verdict did not approve, a budget receipt another module stamped, or a price that moved since the verdict. Pure. Published on the controller; called by `runner/harness-session.js`.

@@ -1,0 +1,21 @@
+{
+  "schema": "agon/HarnessVerdict",
+  "schemaVersion": 1,
+  "meta": {
+    "id": "harness-1-verdict-1",
+    "runId": "harness-1",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "producedBy": "configurator"
+  },
+  "changeId": "sha256:71345dc2811b2437eba4bd1f4dac0bd0b7ea03f5f7dc21f3d941c5b3927c65d3",
+  "valid": true,
+  "errors": [],
+  "warnings": [],
+  "ask": [],
+  "price": 79,
+  "budget": {
+    "granted": 600,
+    "remainingAfter": 521
+  },
+  "fairness": []
+}

@@ -18,6 +18,8 @@ export {
 } from "./spend-proposal.js";
 export { buildDefaultPriceList } from "./default-price-list.js";
 export { readWastedRegen } from "./validate-spend.js";
+/** #931 — the Allocator's receipt for a committed harness change (pure; refuses what it did not price). */
+export { buildHarnessReceipt } from "./harness-receipt.js";
 import { TickPhases } from "../_shared/tick-state-machine.mts";
 import { buildAction, buildRequestActionsFromEffects, buildSolverRequestEffect } from "../_shared/persona-helpers.mts";
 import { attachAllocatorServices } from "./allocator-services.js";

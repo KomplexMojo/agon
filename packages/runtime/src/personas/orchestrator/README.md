@@ -220,6 +220,9 @@ The Orchestrator is therefore a **boundary guardian**, responsible for safely in
 | `runLlmBudgetLoop` | the LLM budget loop — a plain function, re-exported from `llm-budget-loop.js` |
 | `buildLlmCaptureArtifact` | the LLM capture-artifact builder, re-exported from `llm-capture.js` |
 | `buildTacticPlanPrompt` / `readTacticPlanResponse` | `--tactic llm`'s prompt and reply reader (#402), from `tactic-prompt.js` |
+| `buildHarnessChange` | a harness request taken in as an `agon/HarnessChange` (#931): a content-addressed request envelope, stamped `orchestrator`; proposing applies nothing |
+| `createHarnessLoop` / `DEFAULT_HARNESS_POLICY` / `resolveHarnessPolicy` / `HarnessLoopStates` | the harness agent loop (#931), moved from agon-ops' agent mode: a pure FSM that returns requests (a `harness_completion` effect for the model, or a session verb) and never performs one; `commands/harness-host.js` performs them |
+| `buildHarnessDesignPrompt` | the harness's default design-time system prompt (#931) |
 | `buildActorPlanPrompt` / `readActorPlanResponse` | `--actors llm`'s prompt (the recipe catalogue with costs) and reply reader into spec strings (#721), from `actor-prompt.js`; the spec parser judges every spec, and no seat prompt ever shows a recipe |
 
 `runLlmBudgetLoop` is **published on the controller surface** (CR.7 / WP-5, 2026-08-12) for the same

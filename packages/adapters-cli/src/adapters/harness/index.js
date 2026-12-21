@@ -1,0 +1,93 @@
+/**
+ * #931 — the CLI side of the harness: model providers, the in-process author host, and the
+ * default design-time tools. Runtime names no vendor; providers are chosen here, by the person.
+ */
+import { authorLevel } from "../../../../runtime/src/commands/author-level.js";
+import { authoringProperties, authoringSpec } from "../../mcp/tools/authoring.mjs";
+import { buildArgv } from "../../mcp/tools/shared.mjs";
+import { createClaudeHarnessProvider } from "./claude-provider.js";
+import { createOllamaHarnessProvider } from "./ollama-provider.js";
+
+export { createClaudeHarnessProvider, claudeCapabilityProfile, DEFAULT_CLAUDE_HARNESS_MODEL } from "./claude-provider.js";
+export { createOllamaHarnessProvider, ollamaCapabilityProfile } from "./ollama-provider.js";
+export { createRecordedHarnessProvider } from "./recorded-provider.js";
+
+export const HARNESS_PROVIDERS = Object.freeze(["ollama", "claude"]);
+
+/** The person's chosen provider and model. */
+export function createHarnessProvider({ provider, ...options } = {}) {
+  if (provider === "ollama") return createOllamaHarnessProvider(options);
+  if (provider === "claude") return createClaudeHarnessProvider(options);
+  throw new Error(`Unknown harness provider ${provider}; choose one of: ${HARNESS_PROVIDERS.join(", ")}.`);
+}
+
+// What the session fixes, not the model: where output goes, ids, time, file reads and live models.
+const HOST_OWNED = new Set(["outDir", "out", "runId", "createdAt", "dryRun", "budget", "priceList", "emitIntermediates",
+  "actorFixture", "tacticFixture", "model", "baseUrl"]);
+
+export const HARNESS_AUTHOR_PARAMETERS = Object.freeze({
+  type: "object",
+  properties: Object.fromEntries(Object.entries(authoringProperties).filter(([key]) => !HOST_OWNED.has(key))),
+});
+
+/** The default design-time tools: build (commit), check (validate) and look (observe). */
+export function defaultHarnessTools() {
+  return [
+    {
+      name: "agon_create",
+      verb: "commit",
+      description: "Build the level from structured specs (rooms, hazards, resources, delvers, wardens). The engine checks and prices it; a refusal names what to fix.",
+      parameters: HARNESS_AUTHOR_PARAMETERS,
+    },
+    {
+      name: "agon_validate",
+      verb: "validate",
+      description: "Check agon_create arguments WITHOUT building anything: whether the engine would accept them, what they cost and what budget is left. Does not use up an agon_create attempt.",
+      parameters: HARNESS_AUTHOR_PARAMETERS,
+    },
+    {
+      name: "agon_observe",
+      verb: "observe",
+      description: "Show the level as it stands (if one was built) and its budget.",
+      parameters: { type: "object", properties: {} },
+    },
+  ];
+}
+
+/** Counts per element kind from the built spec, in the words a person would compare with a request. */
+export function describeBuild(buildResult) {
+  const cards = buildResult?.spec?.plan?.hints?.cardSet || [];
+  const counts = {};
+  for (const card of cards) counts[card.type || "unknown"] = (counts[card.type || "unknown"] || 0) + (card.count || 1);
+  const parts = Object.entries(counts).map(([type, count]) => `${count} ${type}`);
+  const spend = buildResult?.budgetReceipt?.totalCost;
+  if (Number.isFinite(spend)) parts.push(`total cost ${spend} tokens`);
+  return parts.length > 0 ? parts.join(", ") : "nothing recorded";
+}
+
+/**
+ * The author host that runs `agon create`'s build in this process (`authorLevel`): the same
+ * personas, no files written. `onBuilt(buildResult, ctx)` lets a caller persist a committed level.
+ * `seed` is used when a tactic needs one and the request gave none.
+ */
+export function createInProcessAuthorHost({ adapter, seed, onBuilt } = {}) {
+  return async (args, { dryRun, runId, createdAt }) => {
+    const request = Object.fromEntries(Object.entries(args || {}).filter(([key]) => !HOST_OWNED.has(key)));
+    const argv = [...buildArgv(request, authoringSpec), "--run-id", runId, "--created-at", createdAt];
+    if (request.seed === undefined && seed !== undefined) argv.push("--seed", String(seed));
+    try {
+      const { buildResult, prepared } = await authorLevel(argv, { adapter });
+      if (!dryRun && onBuilt) await onBuilt(buildResult, { runId, createdAt, prepared });
+      return {
+        ok: true,
+        budgetReceipt: buildResult.budgetReceipt,
+        level: { simConfig: buildResult.simConfig, initialState: buildResult.initialState },
+        summary: describeBuild(buildResult),
+        warnings: prepared?.warnings || [],
+        detail: { runId },
+      };
+    } catch (error) {
+      return { ok: false, errors: [error?.message || String(error)], detail: { runId } };
+    }
+  };
+}
