@@ -7,10 +7,10 @@
  * request in, the Configurator judges it, the Allocator prices it. Nothing here names a model
  * vendor; providers are adapters (`adapters-*`), reached through the `harness_completion` effect.
  */
-import { BUDGET_RECEIPT_ARTIFACT_SCHEMA, HARNESS_CHANGE_SCHEMA, HARNESS_RECEIPT_SCHEMA, HARNESS_VERDICT_SCHEMA } from "./artifacts.ts";
+import { BUDGET_RECEIPT_ARTIFACT_SCHEMA, HARNESS_CHANGE_SCHEMA, HARNESS_RECEIPT_SCHEMA, HARNESS_SCENARIO_SCHEMA, HARNESS_VERDICT_SCHEMA } from "./artifacts.ts";
 import { contentIdOf } from "./content-id.js";
 
-export { HARNESS_CHANGE_SCHEMA, HARNESS_RECEIPT_SCHEMA, HARNESS_VERDICT_SCHEMA };
+export { HARNESS_CHANGE_SCHEMA, HARNESS_RECEIPT_SCHEMA, HARNESS_SCENARIO_SCHEMA, HARNESS_VERDICT_SCHEMA };
 
 /**
  * The structured effect the harness loop returns instead of calling a model. `ports/effects.js`
@@ -173,6 +173,38 @@ export function validateHarnessReceipt(artifact) {
   const free = receipt === null && artifact.price === 0;
   if (!free && (!isObject(receipt) || receipt.schema !== BUDGET_RECEIPT_ARTIFACT_SCHEMA || receipt.meta?.producedBy !== "allocator")) {
     errors.push("budgetReceipt must be the Allocator's BudgetReceiptArtifact");
+  }
+  return result(errors);
+}
+
+/** The scenario's id: the content id of everything a replay depends on. */
+export function harnessScenarioId({ request, system = null, tools, policy, capability, replies, authorSeed = null } = {}) {
+  return contentIdOf({ request, system, tools, policy, capability, replies, authorSeed });
+}
+
+export function validateHarnessScenario(artifact) {
+  const errors = envelopeErrors(artifact, HARNESS_SCENARIO_SCHEMA, "orchestrator");
+  if (!isObject(artifact)) return result(errors);
+  if (!isString(artifact.request)) errors.push("request is required");
+  if (!(artifact.system === null || typeof artifact.system === "string")) errors.push("system must be a string or null");
+  for (const key of ["tools", "replies"]) if (!Array.isArray(artifact[key])) errors.push(`${key} must be a list`);
+  for (const key of ["policy", "capability"]) if (!isObject(artifact[key])) errors.push(`${key} must be an object`);
+  if (Array.isArray(artifact.replies) && artifact.replies.length === 0) errors.push("a scenario needs at least one recorded reply");
+  if (!(artifact.authorSeed === null || Number.isInteger(artifact.authorSeed))) errors.push("authorSeed must be an integer or null");
+  if (!isStringList(artifact.reasons) || artifact.reasons.length === 0) errors.push("reasons must name why it was exported");
+  const expect = artifact.expect;
+  if (!isObject(expect) || !isString(expect.stopReason) || !isStringList(expect.outcomes) || !isStringList(expect.errors)
+    || !(expect.firstSuccessTurn === null || Number.isInteger(expect.firstSuccessTurn))) {
+    errors.push("expect must be { stopReason, outcomes, firstSuccessTurn, errors }");
+  }
+  const source = artifact.source;
+  if (!isObject(source) || !isString(source.engineVersion)) errors.push("source.engineVersion is required");
+  if (!isString(artifact.scenarioId)) {
+    errors.push("scenarioId is required");
+  } else if (Array.isArray(artifact.tools) && Array.isArray(artifact.replies) && isObject(artifact.policy) && isObject(artifact.capability)) {
+    let expected = null;
+    try { expected = harnessScenarioId(artifact); } catch (error) { errors.push(`scenario: ${error.message}`); }
+    if (expected && artifact.scenarioId !== expected) errors.push("scenarioId must be the content id of what a replay depends on");
   }
   return result(errors);
 }

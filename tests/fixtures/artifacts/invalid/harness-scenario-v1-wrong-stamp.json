@@ -1,0 +1,438 @@
+{
+  "schema": "agon/HarnessScenario",
+  "schemaVersion": 1,
+  "meta": {
+    "id": "harness-fx-mxws9fg5-scenario",
+    "runId": "harness-fx-mxws9fg5",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "producedBy": "director"
+  },
+  "scenarioId": "sha256:a8e48283a981250cb55eba4b10952edc0e071308623cdb71934dc725d330c392",
+  "request": "One small room with a hero.",
+  "system": null,
+  "tools": [
+    {
+      "name": "agon_create",
+      "verb": "commit",
+      "description": "Build the level from structured specs (rooms, hazards, resources, delvers, wardens). The engine checks and prices it; a refusal names what to fix.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "A label recorded with the authored objects. It authors nothing by itself: give at least one room, hazard, resource, delver or warden spec."
+          },
+          "room": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Room authoring specs. Accepts spec strings or structured objects."
+          },
+          "floorTile": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Floor tile specs. Accepts spec strings or structured objects."
+          },
+          "hazard": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Hazard specs. Accepts spec strings or structured objects. `stacks` is the range (how far it reaches); `intensity` (default 1) is its strength: a hit is base \u00d7 intensity\u00b2."
+          },
+          "resource": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Resource specs. Accepts spec strings or structured objects. A vital payload is permanenceMode + vital + delta (or regen), e.g. { permanenceMode: \"level\", vital: \"health\", delta: 10 }; the actor-style map { vital: { health: { delta: 10 } } } (or vitals:) is the same thing. One vital per resource."
+          },
+          "delver": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Delver specs. Accepts spec strings or structured objects. `recipe` names a configuration recipe (agon_recipe_list lists them; e.g. shadowblade, tank, lantern-bearer) that fills affinities, equip and vitals as if typed; any field given beside it wins, `kind` sets a {K} recipe's kind, and a warden keeps the recipe's first two affinities. `affinities` are kind:expression[:range[:intensity]]: range is how far it reaches, intensity (default 1) its strength, a hit being base \u00d7 intensity\u00b2. `slots` sets its affinity slots (1-6; each above the preset costs a slot unlock), `equip` its starting equips in order (kind:expression[:stacks], or objects). `strategy` gives each actor a standing order: { goals: [{kind: reach|defeat|take|guard|follow|lead|hold|survive, ...}], tactics?: [{when, do}] }, or compact goals like \"follow:hero-1:2,reach:exit\". goal_oriented follows goals; strategy_focused and user_controlled also follow tactics; other actors ignore it (reported in strategyReport). `strategyRecipe` (or `strategy-recipe`) names one of the Actor's strategy recipes instead (agon_recipe_list kind strategy; e.g. kite, structure-breaker) and adds the posture, mobility and strategy_focused it needs; an explicit motivation that clashes is refused."
+          },
+          "warden": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Warden specs. Accepts spec strings or structured objects. `recipe` names a configuration recipe (agon_recipe_list lists them; e.g. shadowblade, tank, lantern-bearer) that fills affinities, equip and vitals as if typed; any field given beside it wins, `kind` sets a {K} recipe's kind, and a warden keeps the recipe's first two affinities. `affinities` are kind:expression[:range[:intensity]]: range is how far it reaches, intensity (default 1) its strength, a hit being base \u00d7 intensity\u00b2. `slots` sets its affinity slots (1-6; each above the preset costs a slot unlock), `equip` its starting equips in order (kind:expression[:stacks], or objects). `strategy` gives each actor a standing order: { goals: [{kind: reach|defeat|take|guard|follow|lead|hold|survive, ...}], tactics?: [{when, do}] }, or compact goals like \"follow:hero-1:2,reach:exit\". goal_oriented follows goals; strategy_focused and user_controlled also follow tactics; other actors ignore it (reported in strategyReport). `strategyRecipe` (or `strategy-recipe`) names one of the Actor's strategy recipes instead (agon_recipe_list kind strategy; e.g. kite, structure-breaker) and adds the posture, mobility and strategy_focused it needs; an explicit motivation that clashes is refused."
+          },
+          "place": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Placement constraints: \"<subject>[;near=<target>:<d>][;far=<target>:<d>][;count=<n>][;onRoute|offRoute][;spread|clump][;outOfSight=room:<id>]\". Subject hazard|resource|delver|warden:<id|n|*>; target spawn, exit, room:<id> or one hazard|resource|delver|warden:<id|n>. Distances are king moves. count=<n> with near= means at least n of the subjects. onRoute is a cell every spawn-to-exit route passes; outOfSight=room:<id> a cell no doorway of that room can see. A constraint that cannot hold refuses the level, naming it; placementReport says how each held."
+          },
+          "tactics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Placement tactics: \"<ambush|retinue|minefield|shrine>[;key=value...]\". An unknown tactic is refused, naming the known ones. The plan records each tactic and placementReport says how it was handled. \"ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true]\" puts that many of the level's resources in a room (room=, else picked from the seed) and seats that many of its wardens there hidden from the room's doorways (visible=true: in the open by the loot). \"retinue[;leader=<warden id>][;size=<n>]\" gives the leader (default: the first free warden) that many minions (default 3) within 2 of it, by role from the affinity table (shield, support, striker); they are priced as wardens and a retinue the warden share can't afford shrinks. \"minefield[;room=<id>][;hazards=<n>][;range=<n>][;kinds=<kind>+<kind>...]\" fills a room on the spawn-to-exit route with that many emit hazards (default 4) clear of a safe line along the room's edge, plus one free resource as the reward; kinds default to damaging kinds drawn from the seed, no two opposite; priced from the hazard share, which shrinks a minefield it can't afford. \"shrine[;room=<id>][;count=<n>][;range=<n>][;kinds=<kind>+<kind>...]\" seats that many emit hazards (default 1) whose field restores a vital in a room off the spawn-to-exit route (room=, else picked from the seed); kinds default to restoring kinds drawn from the seed, and kinds= must name restoring kinds; a health shrine is reported as a healing well; priced from the hazard share like a minefield. \"llm\" (alone) asks the model (tacticFixture, or AGON_LLM_LIVE=1) for the mix; an invalid reply or no model falls back to the seeded pick and the result's tacticPlan says which decided. \"auto\" (alone) lets the Director pick a mix of these, with their sizes, from the seed. With a tactic and no seed, a seed is drawn and reported (seed)."
+          },
+          "objectives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Level objectives (default: reach the exit): \"kind=<reach_exit|defeat|survive|collect|escort|within>[;id=<id>][;required=false][;role=<role>|actorIds=<a>,<b>][;actorId=<id>][;ticks=<n>][;count=<n>][;holdingKind=vital|affinity]\". defeat needs role= or actorIds=; survive and within need ticks=; collect needs count=; escort needs actorId=. within times the other required objectives; required=false is for score only. One the built level cannot satisfy (no such actor or role, too few holdings to collect) refuses the level, naming it. The SimConfig carries the list; a session's status reports each objective and the outcome."
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Build seed. Given, the same inputs rebuild the same level; with tactics and no seed, one is drawn and reported."
+          },
+          "actors": {
+            "type": "string",
+            "enum": [
+              "llm"
+            ],
+            "description": "\"llm\": the model picks the delvers and wardens from `text` and the recipe catalogue (configuration recipes with their cost, strategy recipes), replying with specs like recipe=shadowblade;motivation=user_controlled. They join any delver/warden given here and are parsed the same way, so an unknown recipe is refused; the result's actorPlan records the reply. Needs actorFixture or AGON_LLM_LIVE=1; not with tactics [\"llm\"]."
+          },
+          "goal": {
+            "type": "string",
+            "description": "Goal text override."
+          },
+          "dungeonAffinity": {
+            "type": "string",
+            "description": "Dungeon affinity override."
+          },
+          "budgetTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Hard budget cap in tokens. Omitted: the Allocator's reference budget (2500) applies."
+          },
+          "dungeonBudgetTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Separate hard budget cap for dungeon-side authored objects."
+          },
+          "delverBudgetTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Separate hard budget cap for delver-side authored objects."
+          },
+          "grade": {
+            "type": "string",
+            "description": "Level difficulty grade, H (easiest) to S (ultra hard): the Allocator's budget and dungeon/delver split for that grade (#422); an unknown grade is refused, naming the known ones. budgetTokens still wins and is reported as an override (grade.budgetOverride)."
+          }
+        }
+      }
+    },
+    {
+      "name": "agon_validate",
+      "verb": "validate",
+      "description": "Check agon_create arguments WITHOUT building anything: whether the engine would accept them, what they cost and what budget is left. Does not use up an agon_create attempt.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "A label recorded with the authored objects. It authors nothing by itself: give at least one room, hazard, resource, delver or warden spec."
+          },
+          "room": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Room authoring specs. Accepts spec strings or structured objects."
+          },
+          "floorTile": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Floor tile specs. Accepts spec strings or structured objects."
+          },
+          "hazard": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Hazard specs. Accepts spec strings or structured objects. `stacks` is the range (how far it reaches); `intensity` (default 1) is its strength: a hit is base \u00d7 intensity\u00b2."
+          },
+          "resource": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Resource specs. Accepts spec strings or structured objects. A vital payload is permanenceMode + vital + delta (or regen), e.g. { permanenceMode: \"level\", vital: \"health\", delta: 10 }; the actor-style map { vital: { health: { delta: 10 } } } (or vitals:) is the same thing. One vital per resource."
+          },
+          "delver": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Delver specs. Accepts spec strings or structured objects. `recipe` names a configuration recipe (agon_recipe_list lists them; e.g. shadowblade, tank, lantern-bearer) that fills affinities, equip and vitals as if typed; any field given beside it wins, `kind` sets a {K} recipe's kind, and a warden keeps the recipe's first two affinities. `affinities` are kind:expression[:range[:intensity]]: range is how far it reaches, intensity (default 1) its strength, a hit being base \u00d7 intensity\u00b2. `slots` sets its affinity slots (1-6; each above the preset costs a slot unlock), `equip` its starting equips in order (kind:expression[:stacks], or objects). `strategy` gives each actor a standing order: { goals: [{kind: reach|defeat|take|guard|follow|lead|hold|survive, ...}], tactics?: [{when, do}] }, or compact goals like \"follow:hero-1:2,reach:exit\". goal_oriented follows goals; strategy_focused and user_controlled also follow tactics; other actors ignore it (reported in strategyReport). `strategyRecipe` (or `strategy-recipe`) names one of the Actor's strategy recipes instead (agon_recipe_list kind strategy; e.g. kite, structure-breaker) and adds the posture, mobility and strategy_focused it needs; an explicit motivation that clashes is refused."
+          },
+          "warden": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "description": "Warden specs. Accepts spec strings or structured objects. `recipe` names a configuration recipe (agon_recipe_list lists them; e.g. shadowblade, tank, lantern-bearer) that fills affinities, equip and vitals as if typed; any field given beside it wins, `kind` sets a {K} recipe's kind, and a warden keeps the recipe's first two affinities. `affinities` are kind:expression[:range[:intensity]]: range is how far it reaches, intensity (default 1) its strength, a hit being base \u00d7 intensity\u00b2. `slots` sets its affinity slots (1-6; each above the preset costs a slot unlock), `equip` its starting equips in order (kind:expression[:stacks], or objects). `strategy` gives each actor a standing order: { goals: [{kind: reach|defeat|take|guard|follow|lead|hold|survive, ...}], tactics?: [{when, do}] }, or compact goals like \"follow:hero-1:2,reach:exit\". goal_oriented follows goals; strategy_focused and user_controlled also follow tactics; other actors ignore it (reported in strategyReport). `strategyRecipe` (or `strategy-recipe`) names one of the Actor's strategy recipes instead (agon_recipe_list kind strategy; e.g. kite, structure-breaker) and adds the posture, mobility and strategy_focused it needs; an explicit motivation that clashes is refused."
+          },
+          "place": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Placement constraints: \"<subject>[;near=<target>:<d>][;far=<target>:<d>][;count=<n>][;onRoute|offRoute][;spread|clump][;outOfSight=room:<id>]\". Subject hazard|resource|delver|warden:<id|n|*>; target spawn, exit, room:<id> or one hazard|resource|delver|warden:<id|n>. Distances are king moves. count=<n> with near= means at least n of the subjects. onRoute is a cell every spawn-to-exit route passes; outOfSight=room:<id> a cell no doorway of that room can see. A constraint that cannot hold refuses the level, naming it; placementReport says how each held."
+          },
+          "tactics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Placement tactics: \"<ambush|retinue|minefield|shrine>[;key=value...]\". An unknown tactic is refused, naming the known ones. The plan records each tactic and placementReport says how it was handled. \"ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true]\" puts that many of the level's resources in a room (room=, else picked from the seed) and seats that many of its wardens there hidden from the room's doorways (visible=true: in the open by the loot). \"retinue[;leader=<warden id>][;size=<n>]\" gives the leader (default: the first free warden) that many minions (default 3) within 2 of it, by role from the affinity table (shield, support, striker); they are priced as wardens and a retinue the warden share can't afford shrinks. \"minefield[;room=<id>][;hazards=<n>][;range=<n>][;kinds=<kind>+<kind>...]\" fills a room on the spawn-to-exit route with that many emit hazards (default 4) clear of a safe line along the room's edge, plus one free resource as the reward; kinds default to damaging kinds drawn from the seed, no two opposite; priced from the hazard share, which shrinks a minefield it can't afford. \"shrine[;room=<id>][;count=<n>][;range=<n>][;kinds=<kind>+<kind>...]\" seats that many emit hazards (default 1) whose field restores a vital in a room off the spawn-to-exit route (room=, else picked from the seed); kinds default to restoring kinds drawn from the seed, and kinds= must name restoring kinds; a health shrine is reported as a healing well; priced from the hazard share like a minefield. \"llm\" (alone) asks the model (tacticFixture, or AGON_LLM_LIVE=1) for the mix; an invalid reply or no model falls back to the seeded pick and the result's tacticPlan says which decided. \"auto\" (alone) lets the Director pick a mix of these, with their sizes, from the seed. With a tactic and no seed, a seed is drawn and reported (seed)."
+          },
+          "objectives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Level objectives (default: reach the exit): \"kind=<reach_exit|defeat|survive|collect|escort|within>[;id=<id>][;required=false][;role=<role>|actorIds=<a>,<b>][;actorId=<id>][;ticks=<n>][;count=<n>][;holdingKind=vital|affinity]\". defeat needs role= or actorIds=; survive and within need ticks=; collect needs count=; escort needs actorId=. within times the other required objectives; required=false is for score only. One the built level cannot satisfy (no such actor or role, too few holdings to collect) refuses the level, naming it. The SimConfig carries the list; a session's status reports each objective and the outcome."
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Build seed. Given, the same inputs rebuild the same level; with tactics and no seed, one is drawn and reported."
+          },
+          "actors": {
+            "type": "string",
+            "enum": [
+              "llm"
+            ],
+            "description": "\"llm\": the model picks the delvers and wardens from `text` and the recipe catalogue (configuration recipes with their cost, strategy recipes), replying with specs like recipe=shadowblade;motivation=user_controlled. They join any delver/warden given here and are parsed the same way, so an unknown recipe is refused; the result's actorPlan records the reply. Needs actorFixture or AGON_LLM_LIVE=1; not with tactics [\"llm\"]."
+          },
+          "goal": {
+            "type": "string",
+            "description": "Goal text override."
+          },
+          "dungeonAffinity": {
+            "type": "string",
+            "description": "Dungeon affinity override."
+          },
+          "budgetTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Hard budget cap in tokens. Omitted: the Allocator's reference budget (2500) applies."
+          },
+          "dungeonBudgetTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Separate hard budget cap for dungeon-side authored objects."
+          },
+          "delverBudgetTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Separate hard budget cap for delver-side authored objects."
+          },
+          "grade": {
+            "type": "string",
+            "description": "Level difficulty grade, H (easiest) to S (ultra hard): the Allocator's budget and dungeon/delver split for that grade (#422); an unknown grade is refused, naming the known ones. budgetTokens still wins and is reported as an override (grade.budgetOverride)."
+          }
+        }
+      }
+    },
+    {
+      "name": "agon_observe",
+      "verb": "observe",
+      "description": "Show the level as it stands (if one was built) and its budget.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "policy": {
+    "maxTurns": 3,
+    "maxRounds": 10,
+    "maxTokens": 100000,
+    "loopTimeoutMs": 1200000,
+    "finalCheck": true,
+    "finalCheckTemplate": "Build succeeded. What was built: {built}.\n\nThe request was:\n{request}\n\nCompare the two. If the build matches the request, reply with the single word DONE. If something is missing or wrong, call {commitTool} again with corrected arguments.",
+    "schemaCheck": "enforce",
+    "invalidCommitUsesTurn": true,
+    "maxValidateOnlyRounds": null,
+    "transportRetries": 1,
+    "temperature": 0.1,
+    "maxOutputTokens": 8192
+  },
+  "capability": {
+    "nativeTools": true,
+    "forcedToolChoice": true,
+    "contextTokens": null,
+    "maxTurns": null
+  },
+  "replies": [
+    {
+      "message": {
+        "content": "",
+        "toolCalls": [
+          {
+            "id": "c1",
+            "name": "agon_create",
+            "arguments": "{\"room\": [{\"size\": \"small\", \"count\": 1}], \"delver\": [{\"count\": 1, \"id\": \"hero\", \"motivation\": \"user_controlled\"}], \"budgetTokens\": 1}"
+          }
+        ]
+      },
+      "usage": {
+        "totalTokens": 100
+      }
+    },
+    {
+      "message": {
+        "content": "",
+        "toolCalls": [
+          {
+            "id": "c2",
+            "name": "agon_create",
+            "arguments": "{\"room\": [{\"size\": \"small\", \"count\": 1}], \"delver\": [{\"count\": 1, \"id\": \"hero\", \"motivation\": \"user_controlled\"}], \"budgetTokens\": 600}"
+          }
+        ]
+      },
+      "usage": {
+        "totalTokens": 100
+      }
+    },
+    {
+      "message": {
+        "content": "",
+        "toolCalls": []
+      },
+      "usage": {
+        "totalTokens": 10
+      }
+    }
+  ],
+  "authorSeed": 1290320123,
+  "reasons": [
+    "refused",
+    "late_success"
+  ],
+  "expect": {
+    "stopReason": "success",
+    "outcomes": [
+      "refused",
+      "committed"
+    ],
+    "firstSuccessTurn": 2,
+    "errors": [
+      "create infeasible (insufficient_budget): hard budget is 1 tokens but minimum required spend is 91 tokens. Blocking constraints: delver[1] requires at least 59 tokens to preserve requested stamina.regen >= 1.; room[1] requires at least 32 tokens to preserve requested room size small with affinities ."
+    ]
+  },
+  "source": {
+    "engineVersion": "0.11.1",
+    "provider": "recorded",
+    "model": "recorded",
+    "transport": "fixture",
+    "policyId": "sha256:ccfb331e913507de1cd0b9959f374f7026b858096559d529cb2d37c3c839ebee",
+    "rounds": 3,
+    "tokens": 210
+  }
+}

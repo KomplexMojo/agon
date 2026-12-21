@@ -55,3 +55,25 @@ test("run refuses a live model without AGON_LLM_LIVE", () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr + result.stdout, /AGON_LLM_LIVE=1/);
 });
+
+// #935: a denied run is saved as a regression scenario, and replayed later with no model.
+test("run --export saves a denied run, and replay says whether the failure still happens", () => {
+  const file = join(WORK, "scenarios", "denied.json");
+  const out = agon("run", "--session", "denied", "--created-at", "2026-12-21T00:00:00.000Z", "--request", "One small room with a hero.",
+    "--fixture", resolve(ROOT, "tests/fixtures/harness/recorded-replies-v1-denied-then-built.json"), "--export", file);
+  assert.equal(out.firstSuccessTurn, 2);
+  assert.equal(out.scenario.path, file);
+  assert.ok(out.scenario.reasons.includes("refused"));
+  const replay = agon("replay", "--scenario", file);
+  assert.equal(replay.status, "reproduced");
+  assert.deepEqual(replay.actual.outcomes, ["refused", "committed"]);
+  assert.equal(replay.scenarioId, out.scenario.scenarioId);
+});
+
+test("run --export writes nothing for a run that passed first time", () => {
+  const file = join(WORK, "scenarios", "clean.json");
+  const out = agon("run", "--session", "clean", "--request", "One small room with a hero.",
+    "--fixture", resolve(ROOT, "tests/fixtures/harness/recorded-replies-v1-one-room.json"), "--export", file);
+  assert.match(out.scenario.skipped, /first attempt/);
+  assert.equal(existsSync(file), false);
+});

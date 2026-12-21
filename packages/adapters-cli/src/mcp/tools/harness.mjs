@@ -57,9 +57,17 @@ export const harnessTools = [
         baseUrl: stringSchema("Ollama only: the server's URL."),
         fixture: pathSchema("Recorded model replies (.json) to use instead of a live model."),
         maxTurns: integerSchema("Build attempts allowed (default 3).", { minimum: 1 }),
+        exportScenario: pathSchema("Where to save a failed or denied run as a replayable regression scenario (#935). Nothing is written for a run that passed first time."),
       },
     },
     buildArgs: (args) => ["run", ...buildArgv(args, [...sessionSpec, { key: "request" }, { key: "provider" }, { key: "model" },
-      { key: "baseUrl", flag: "base-url" }, { key: "fixture" }, { key: "maxTurns", flag: "max-turns" }])],
+      { key: "baseUrl", flag: "base-url" }, { key: "fixture" }, { key: "maxTurns", flag: "max-turns" }, { key: "exportScenario", flag: "export" }])],
+  }),
+  createTool({
+    name: "agon_harness_replay",
+    description: "Replay a saved harness scenario with NO model: its recorded replies go through the current engine. status is reproduced (the failure still happens), fixed (the engine now does better) or diverged (something else changed). Writes nothing. " + RESULT,
+    command: "harness",
+    inputSchema: { required: ["scenario"], properties: { scenario: pathSchema("A scenario .json written by agon_harness_run with exportScenario.") } },
+    buildArgs: (args) => ["replay", ...buildArgv(args, [{ key: "scenario" }])],
   }),
 ];
