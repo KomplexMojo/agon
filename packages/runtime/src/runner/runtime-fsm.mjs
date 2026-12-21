@@ -15,6 +15,7 @@ import {
   orderActorsByIntention,
   orderActorsForDecision,
   filterAwakeActorIds,
+  planInjectionArrivals,
   resolveActorHibernationRadius,
 } from "../personas/moderator/persona.js";
 import { createOrchestratorPersona, collectDeferredEffects } from "../personas/orchestrator/persona.js";
@@ -669,6 +670,12 @@ export function createFsmRuntime({
   const runtimeBudgetOutcomes = [];
   // Last tick's actor intentions: the Moderator orders this tick's DECIDE pass from them (#164).
   let previousTickIntentions = [];
+  // #933: a harness's injections, queued until the next tick boundary; the actors that arrived
+  // (asked to decide like the level's own); every injection's outcome; and this tick's arrivals.
+  let pendingInjections = [];
+  let injectedActorIds = [];
+  let injectionLog = [];
+  let tickInjections = [];
   // Observation + registry-snapshot cache: play-session view()/fog helpers each re-read
   // observation and getActorSnapshot independently. Rebuilding projects fields and
   // deep-copies every actor — dominant cost on vast boards. Invalidate on registry mutate.
@@ -1174,6 +1181,47 @@ export function createFsmRuntime({
       .map((entry) => entry.action);
   }
 
+  /**
+   * #933: apply the injections due at `atTick`, as the Moderator plans them, before the tick reads
+   * its observation. Core admits or refuses each; an arrival joins the level as its own actors do
+   * (presentation, movement cost, decide list). Glue: it sequences and records, deciding nothing.
+   */
+  function applyDueInjections(atTick) {
+    if (pendingInjections.length === 0) return [];
+    const plan = planInjectionArrivals({ queued: pendingInjections, tick: atTick });
+    pendingInjections = [];
+    const applied = [];
+    for (const item of plan) {
+      let reason = null;
+      if (!actorRegistry) {
+        reason = "no_actor_registry";
+      } else if (item.op === "remove") {
+        if (!injectedActorIds.includes(item.actorId)) reason = "not_injected";
+        else if (!actorRegistry.withdrawActor(item.actorId)) reason = "not_alive";
+      } else {
+        const actor = item.actor;
+        const moves = Boolean(actor?.capabilities?.canMove);
+        if (moves && !Number.isInteger(item.movementStamina)) reason = "missing_movement_cost";
+        else if (actorIdMap.has(actor?.id)) reason = "id_taken";
+        else if (!actorRegistry.addActor(actor)) reason = "refused_by_core";
+        if (!reason) {
+          actorPresentation = { ...(actorPresentation ?? {}), [actor.id]: { category: item.category } };
+          if (moves) actorCosts = { ...actorCosts, movementStamina: { ...actorCosts.movementStamina, [actor.id]: item.movementStamina } };
+          actorIdMap.set(actor.id, actorIdMap.size + 1);
+          injectedActorIds.push(actor.id);
+        }
+      }
+      const actorId = item.op === "remove" ? item.actorId : item.actor?.id;
+      const outcome = { injectionId: item.injectionId ?? null, op: item.op, actorId, appliedAtTick: atTick,
+        status: reason ? "refused" : "applied", ...(reason ? { reason } : {}),
+        ...(item.op === "add" && !reason ? { category: item.category, position: { ...item.actor.position } } : {}) };
+      injectionLog.push(outcome);
+      if (!reason) applied.push(outcome);
+    }
+    invalidateObservationCache();
+    return applied;
+  }
+
   function applyActionsToCore(actions) {
     const acceptedActions = [];
     const preCoreRejections = [];
@@ -1305,6 +1353,10 @@ export function createFsmRuntime({
       observationLog.length = 0;
       runtimeBudgetOutcomes.length = 0;
       previousTickIntentions = [];
+      pendingInjections = [];
+      injectedActorIds = [];
+      injectionLog = [];
+      tickInjections = [];
       frameCounter = 0;
       simConfig = options.simConfig || null;
       initialState = options.initialState || null;
@@ -1388,6 +1440,8 @@ export function createFsmRuntime({
         return core.getCounter ? core.getCounter() : null;
       }
 
+      // #933: queued injections land at this tick boundary, before anything reads the level.
+      tickInjections = applyDueInjections(tick + 1);
       const actorCommands = normalizeActorCommands(stepOptions.actorCommands, (id) => actorIdMap.has(id));
       const actorStrategies = normalizeActorStrategies(stepOptions.actorStrategies, (id) => actorIdMap.has(id));
       const currentPhase = orchestrator.view().phase;
@@ -1395,10 +1449,10 @@ export function createFsmRuntime({
       // (Chebyshev radius around the controlled actor — not fog/camera). Hibernating actors skip
       // propose only; fields/regen still run. See moderator/actor-hibernation.js.
       // Exited actors are not asked to decide (maintainer ruling, 2026-09-05).
-      const decideActorIds = Array.isArray(initialState?.actors)
-        ? initialState.actors.map((a) => a?.id).filter((id) => id && actorIdMap.has(id)
+      const decideActorIds = (Array.isArray(initialState?.actors)
+        ? [...initialState.actors.map((a) => a?.id), ...injectedActorIds].filter((id) => id && actorIdMap.has(id)
           && !hasExited(id) && (!actorRegistry || actorRegistry.getActor(id)?.lifecycle === "alive"))
-        : [];
+        : []);
       // A run with no artifacts has no actor registry, so no actors and nothing to observe.
       // Use the cache helper so a mid-tick UI read shares this snapshot until apply mutates.
       const observation = readCachedObservation();
@@ -1639,6 +1693,8 @@ export function createFsmRuntime({
                 ...takenHolding(applied.actorSnapshot, action.params) })),
             lifecycles: Object.fromEntries(applied.actorSnapshot.actors.map((actor) => [actor.id, actor.lifecycle])),
             exitedActorIds: applied.exitedActorIds ?? [],
+            // #933: what a harness injected at this tick's boundary (arrivals and withdrawals).
+            injections: tickInjections.map((entry) => ({ ...entry })),
             defeated: defeatedReadings(applied.actorSnapshot,
               () => {
                 const obs = readCachedObservation();
@@ -1741,6 +1797,24 @@ export function createFsmRuntime({
      * configured id and role — what a UI draws between ticks. Read-only; the same reader
      * the tick uses, so a UI never re-derives core's id-to-index mapping.
      */
+    /**
+     * #933: queue one harness injection for the next tick boundary. `{ op: "add", actor, category,
+     * movementStamina?, injectionId? }` or `{ op: "remove", actorId, injectionId? }`. Applies nothing
+     * now; the Moderator plans it at the next step and core admits or refuses it.
+     */
+    queueInjection(injection) {
+      if (!injection || typeof injection !== "object" || !["add", "remove"].includes(injection.op)) {
+        throw new Error("queueInjection needs { op: \"add\", actor, category } or { op: \"remove\", actorId }.");
+      }
+      pendingInjections.push(structuredClone(injection));
+      return pendingInjections.length;
+    },
+
+    /** #933: every injection's outcome so far, `{ injectionId, op, actorId, appliedAtTick, status, reason? }`. */
+    readInjections() {
+      return structuredClone(injectionLog);
+    },
+
     readObservation() {
       return readCachedObservation();
     },

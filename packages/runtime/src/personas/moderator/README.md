@@ -157,6 +157,14 @@ In short:
 - The Moderator decides **when and in what order** actions are applied, and in what order actors propose them.
 - It also judges when a run is won or lost, from the level's objectives.
 
+### Harness injections at the tick boundary (#933)
+`injection-arrivals.js` (`planInjectionArrivals`): a harness's committed injections are due at the
+next tick boundary, applied before the tick reads its observation, withdrawals first and then
+arrivals, each in commit order (decided, Darren, 2026-12-20). The runner applies the plan through
+core (`addActor`, `withdrawActor`), which admits an arrival exactly as the loader admits an actor;
+the outcome of each (`applied`, or `refused` with a reason) is kept for the session and logged by
+the Annotator. Pure; published on the controller.
+
 ## State machine & phases
 - States: initializing → ticking → pausing → stopping.
 - Subscribed tick phases: all (init, observe, decide, apply, emit, summarize).

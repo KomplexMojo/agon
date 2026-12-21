@@ -73,6 +73,10 @@ flowchart LR
   HarnessSession --> ConfiguratorPersona
   HarnessSession --> AllocatorPersona
   HarnessSession -.->|"harness_completion\n(provider port)"| ACli
+  HarnessSession --> DirectorPersona
+  HarnessSession --> AnnotatorPersona
+  HarnessSession -->|"observe (#932) / inject (#933)"| PlaySession
+  ModeratorPersona -.->|"injections at the tick boundary (#933)"| CoreFacade
   CLI --> ACli
   MCP --> ACli
   AWeb --> CommandKernel

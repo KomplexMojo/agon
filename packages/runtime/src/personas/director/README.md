@@ -348,3 +348,7 @@ mode remain on selections; legacy kind/archetype/traits/tokenCost fields are not
 mechanical configuration. Configurator applies preset defaults and validates the
 request. The remaining card hazard/resource and level generation paths are still
 being migrated; this handoff does not establish a working production runner.
+
+## Harness injection draft (#933)
+
+`draftInjectionRequest`: the `agon create` request that builds one injected element alone in the smallest room, at the Allocator's draft budget, so the whole authoring path drafts, judges and prices it as it would in a level. Pure; called by `runner/harness-session.js`.

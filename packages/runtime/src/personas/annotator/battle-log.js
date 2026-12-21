@@ -87,6 +87,16 @@ export function buildBattleLogEntries({ battle, previous = {}, previousFieldHits
   const tick = Number.isInteger(battle.tick) ? battle.tick : 0;
   const casts = Array.isArray(battle.casts) ? battle.casts : [];
   const drafts = [];
+  // #933: what a harness injected landed at this tick's boundary, before anyone acted: logged first.
+  for (const injection of Array.isArray(battle.injections) ? battle.injections : []) {
+    if (injection?.status !== "applied" || typeof injection.actorId !== "string") continue;
+    if (injection.op === "remove") drafts.push({ event: "withdraw", targetId: injection.actorId });
+    if (injection.op === "add") {
+      drafts.push({ event: "arrive", targetId: injection.actorId,
+        ...(injection.category ? { category: injection.category } : {}),
+        ...(injection.position ? { at: { x: injection.position.x, y: injection.position.y } } : {}) });
+    }
+  }
   for (const move of Array.isArray(battle.moves) ? battle.moves : []) {
     drafts.push({ event: "move", sourceId: move.actorId, from: { ...move.from }, to: { ...move.to }, sprint: Boolean(move.sprint) });
   }

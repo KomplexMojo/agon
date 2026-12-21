@@ -324,6 +324,38 @@ export async function createPlaySession({
       .map((actor) => actor.id);
   }
 
+  // #933: actors a harness injected join the session as the level's own: a role, a label after the
+  // level's (labels never change, so a new one takes the next number of its role), and a name the
+  // session's commands and views resolve.
+  let injectionsSeen = 0;
+  function admitArrivals() {
+    const outcomes = typeof runtime.readInjections === "function" ? runtime.readInjections() : [];
+    for (const outcome of outcomes.slice(injectionsSeen)) {
+      if (outcome.op !== "add" || outcome.status !== "applied" || configuredIds.includes(outcome.actorId)) continue;
+      presentation[outcome.actorId] = { category: outcome.category };
+      const letter = LABEL_LETTERS[outcome.category] ?? "A";
+      const taken = [...labels.values()].filter((label) => label.replace(/\d+$/, "") === letter).length;
+      labels.set(outcome.actorId, `${letter}${taken + 1}`);
+      configuredIds.push(outcome.actorId);
+    }
+    injectionsSeen = outcomes.length;
+  }
+
+  /**
+   * #933: queue a harness injection for the next tick boundary (the Moderator applies it there).
+   * Plays nothing and costs no turn; it is kept in the capture, so a save and a replay reproduce it.
+   * Who may inject, and whether it is fair and paid for, is the harness session's (and its personas').
+   */
+  function inject(injection) {
+    if (!injection || !["add", "remove"].includes(injection.op)) throw new Error("inject needs { op: \"add\", actor, category } or { op: \"remove\", actorId }.");
+    if (injection.op === "add" && configuredIds.includes(injection.actor?.id)) {
+      throw new Error(`inject: ${injection.actor?.id} is already an actor in this game.`);
+    }
+    runtime.queueInjection(injection);
+    commandLog.push({ tick: currentTick(), inject: structuredClone(injection) });
+    return { tick: currentTick(), queued: true };
+  }
+
   // One tick of the world, then the party's memory and the departures it caused.
   async function stepWorld(args) {
     const watched = watchedIds();
@@ -332,6 +364,7 @@ export async function createPlaySession({
     const before = readSnapshot().actors.map((actor) => [actor.id, actor.lifecycle, runtime.hasActorExited(actor.id)]);
     // Hibernation focuses on the seated/controlled actor — not fog or camera (AK-21 follow-up).
     await runtime.step({ focusActorId: activeId, ...args });
+    admitArrivals();
     recordEvents(before);
     rememberParty();
     recordBattleLog();
@@ -445,6 +478,15 @@ export async function createPlaySession({
         || cells.some((cell) => sees(pid, cell)));
       // #573: a party member's (or its minion's) field or cast that hurts one of its own side.
       const side = new Set([...partyIds, ...partyIds.flatMap(escortsOf)]);
+      // #933: the whole party hears that something arrived or left (no silent changes); what and
+      // where, only the members who see its cell.
+      if (entry.event === "arrive" || entry.event === "withdraw") {
+        const cell = entry.at ?? actors.find((actor) => actor.id === entry.targetId)?.position;
+        battleLogSeq += 1;
+        battleLog.push({ seq: battleLogSeq, entry, readers: partyIds.slice(), ally: false,
+          seenBy: cell ? partyIds.filter((pid) => sees(pid, cell)) : [] });
+        continue;
+      }
       if (entry.event === "move" || entry.event === "vital") {
         battleLogSeq += 1;
         // Numbers only for our own side (Darren, #864); a move's start only where the reader saw it.
@@ -487,8 +529,9 @@ export async function createPlaySession({
   function eventsSince(since) {
     const rows = [...battleLog, ...motionLog].filter(({ seq, readers }) => seq > since && readers.includes(activeId))
       .sort((left, right) => left.seq - right.seq);
-    return rows.map(({ seq, entry, ours, fromSeenBy }) => toTurnEvent(entry, seq, {
-      words: Boolean(ours), fromSeen: entry.event !== "move" || fromSeenBy.includes(activeId) }));
+    return rows.map(({ seq, entry, ours, fromSeenBy, seenBy }) => toTurnEvent(entry, seq, {
+      words: Boolean(ours),
+      fromSeen: entry.event === "move" ? fromSeenBy.includes(activeId) : (seenBy ? seenBy.includes(activeId) : true) }));
   }
 
   /** #757: the sound cues of the battle-log rows after `since` that the seat may read, oldest first. */
@@ -500,6 +543,8 @@ export async function createPlaySession({
   /** The last `limit` battle-log lines the seat may read, oldest first: `{ tick, event, text }`. */
   function battleLogView(limit = 30) {
     return battleLog.filter(({ readers }) => readers.includes(activeId)).slice(-limit)
+      // #933: an arrival or withdrawal the seat did not see reads without who or where.
+      .map((row) => (row.seenBy && !row.seenBy.includes(activeId) ? { ...row, entry: { tick: row.entry.tick, event: row.entry.event } } : row))
       .map(({ entry, ally, effect, ours }) => ({ tick: entry.tick, event: entry.event, ...(ally ? { ally: true, targetId: entry.targetId } : {}),
         // #618: the seat's own defeat, as the Annotator logged it, with the vital that ran out (what the player can read on their HUD).
         ...(entry.event === "defeat" && entry.targetId === activeId ? { seatDefeat: true, ...(entry.defeatVital ? { defeatVital: entry.defeatVital } : {}) } : {}),
@@ -1049,6 +1094,9 @@ export async function createPlaySession({
     return {
       tick: currentTick(),
       seed: simConfig.seed ?? 0,
+      // #933: the level's terrain, for judging where a harness may place an element.
+      terrain: { width: simConfig.layout?.data?.width ?? null, height: simConfig.layout?.data?.height ?? null,
+        cells: Array.isArray(simConfig.layout?.data?.terrain) ? [...simConfig.layout.data.terrain] : null },
       budgetReceiptRef: simConfig.budgetReceiptRef ?? null,
       actionCosts: simConfig.actionCosts ? structuredClone(simConfig.actionCosts) : null,
       // #514: the build's receipt and price list when the caller loaded them (evaluation only).
@@ -1133,6 +1181,9 @@ export async function createPlaySession({
     playerActorId: playerId,
     // #932: whether view() is fogged. A harness reading at a level below the designer's needs it.
     fogged: Boolean(fog),
+    // #933: a harness's injections: queue one for the next tick boundary, and read every outcome.
+    inject,
+    injections: () => (typeof runtime.readInjections === "function" ? runtime.readInjections() : []),
     viabilityReport,
     pricingReport,
   };
@@ -1533,6 +1584,11 @@ export async function replayPlaySession({ simConfig, initialState, capturedInput
   for (const entry of commands) {
     let result;
     // Orders and auto ticks depend on who was seated, so the replay reseats first.
+    // #933: an injection queued between ticks is queued again at the same point; it runs no tick.
+    if (entry.inject !== undefined) {
+      session.inject(entry.inject);
+      continue;
+    }
     if (entry.order !== undefined) {
       if (entry.seat !== undefined) session.switchTo(entry.seat);
       result = await session.order(entry.actorId, entry.order);

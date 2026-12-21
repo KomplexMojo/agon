@@ -721,3 +721,5 @@ mechanical record.
 ## Harness session (#931)
 
 `buildHarnessVerdict` (#931): the judgement of a harness change, read from the authoring outcome (`valid`, the engine's errors, the Allocator's numbers) with `ask` questions for an ambiguous or over-budget request; stamped `configurator`. Pure. Published on the controller; called by `runner/harness-session.js`.
+
+`judgeInjection`, `extractInjectedElement`, `buildInjectionVerdict` (#933): an `inject` change judged against the live level. The draft build must have made exactly one actor of the asked role; it must arrive on an open floor cell nobody holds, out of the party's sight unless marked `revealOk`, beyond its own reach of the party (never lethal on arrival), no sooner than `minTicksBetween` after the last injection, and within `maxLive` injected elements alive at once (`DEFAULT_INJECTION_FAIRNESS`); only an element the session added can be removed. Passed checks are named in the verdict's `fairness`. Pure; called by `runner/harness-session.js`.

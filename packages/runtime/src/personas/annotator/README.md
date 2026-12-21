@@ -134,6 +134,12 @@ director's signals: turns, the player's vitals as condition bands (words, never 
 losses and ticks since the player last stepped. The harness session (`runner/harness-session.js`)
 reads the game from the level's seat and calls these through `controller.js`.
 
+### Injections in the battle log (#933)
+A harness's injection is never a silent change: `buildBattleLogEntries` logs each arrival
+(`arrive`, with its role and cell) and withdrawal (`withdraw`) the Moderator applied at the tick
+boundary, first in the tick. The play session lets the whole party read that something arrived,
+and only those who see the cell read what and where.
+
 ---
 
 ### Emission

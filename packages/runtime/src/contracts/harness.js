@@ -22,8 +22,31 @@ export const HARNESS_COMPLETION_EFFECT_KIND = "harness_completion";
 /** Returned by `dispatchEffect` when no provider is wired. Never "fulfilled". */
 export const HARNESS_MISSING_PROVIDER_REASON = "missing_harness_provider";
 
-/** H1 authors whole levels. `edit`, `inject` and `order` arrive with H2-H4. */
-export const HARNESS_CHANGE_KINDS = Object.freeze(["author"]);
+/** `author` a whole level (H1); `inject` an element into a live game, or take one out (H3, #933). */
+export const HARNESS_CHANGE_KINDS = Object.freeze(["author", "inject"]);
+
+/**
+ * #933: what an `inject` may add: one actor of these roles, in the authoring spec vocabulary
+ * (`agon create --warden/--hazard/--resource`). A torch is a hazard with a light emit.
+ */
+export const HARNESS_INJECTABLE_ELEMENTS = Object.freeze(["warden", "hazard", "resource"]);
+
+/** The shape of an `inject` change's args (the engine judges everything else); a list of errors. */
+export function injectArgsErrors(args) {
+  if (!isObject(args)) return ["args must be an object"];
+  const errors = [];
+  if (args.why !== undefined && typeof args.why !== "string") errors.push("why must be a string");
+  if (args.op === "remove") {
+    if (!isString(args.actorId)) errors.push("a remove names the actorId to take off");
+    return errors;
+  }
+  if (args.op !== "add") return [...errors, "op must be add or remove"];
+  if (!HARNESS_INJECTABLE_ELEMENTS.includes(args.element)) errors.push(`element must be one of: ${HARNESS_INJECTABLE_ELEMENTS.join(", ")}`);
+  if (!(isString(args.spec) || isObject(args.spec))) errors.push("spec must be an authoring spec (a string or an object)");
+  if (!isObject(args.at) || !Number.isInteger(args.at.x) || !Number.isInteger(args.at.y)) errors.push("at must be a cell { x, y }");
+  if (args.revealOk !== undefined && typeof args.revealOk !== "boolean") errors.push("revealOk must be a boolean");
+  return errors;
+}
 
 /**
  * What a harness may see (#932), chosen when its session opens and kept for its life:
@@ -109,6 +132,7 @@ export function validateHarnessChange(artifact) {
   if (!isObject(artifact)) return result(errors);
   if (!HARNESS_CHANGE_KINDS.includes(artifact.kind)) errors.push(`kind must be one of: ${HARNESS_CHANGE_KINDS.join(", ")}`);
   if (!isObject(artifact.args)) errors.push("args must be an object");
+  else if (artifact.kind === "inject") errors.push(...injectArgsErrors(artifact.args));
   if (!isString(artifact.basisStateId)) errors.push("basisStateId is required");
   if (!isString(artifact.changeId)) {
     errors.push("changeId is required");
@@ -143,8 +167,11 @@ export function validateHarnessReceipt(artifact) {
   if (!(artifact.appliedAtTick === null || (Number.isInteger(artifact.appliedAtTick) && artifact.appliedAtTick >= 0))) {
     errors.push("appliedAtTick must be a tick or null");
   }
+  if (artifact.price !== undefined && !(Number.isFinite(artifact.price) && artifact.price >= 0)) errors.push("price must be a non-negative number");
   const receipt = artifact.budgetReceipt;
-  if (!isObject(receipt) || receipt.schema !== BUDGET_RECEIPT_ARTIFACT_SCHEMA || receipt.meta?.producedBy !== "allocator") {
+  // #933: a removal builds nothing and spends nothing, so it has no budget receipt.
+  const free = receipt === null && artifact.price === 0;
+  if (!free && (!isObject(receipt) || receipt.schema !== BUDGET_RECEIPT_ARTIFACT_SCHEMA || receipt.meta?.producedBy !== "allocator")) {
     errors.push("budgetReceipt must be the Allocator's BudgetReceiptArtifact");
   }
   return result(errors);

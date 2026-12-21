@@ -91,7 +91,8 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
   function terrainBlocks(point: ActorPosition): boolean {
     return !withinBounds(point) || terrain[index(point)] === 'wall';
   }
-  for (const record of input.actors) {
+  /** One actor record as the registry admits it, the loader's checks and normalization; throws on any refusal. */
+  function admitted(record: ActorRecord): ActorRecord {
     if (typeof record.id !== 'string' || !record.id.trim()) throw new Error('invalid actor id');
     if (actors.has(record.id)) throw new Error(`duplicate actor id: ${record.id}`);
     if (Object.keys(record).some(key => !ACTOR_FIELDS.has(key))) throw new Error('unknown actor field');
@@ -140,6 +141,10 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
     validateActorHoldings(actor);
     if (actor.lifecycle === 'alive' && actor.vitals[actor.defeatVital]!.current === 0) actor.lifecycle = 'defeated';
     exposeDefeatHoldings(actor);
+    return actor;
+  }
+  for (const record of input.actors) {
+    const actor = admitted(record);
     const cell = index(actor.position);
     const occupants = occupancy.get(cell) ?? [];
     if (actor.lifecycle === 'alive' && actor.capabilities.blocksMovement
@@ -259,6 +264,44 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
       occupancy.set(index(point), occupants);
       refreshOrder();
       return id;
+    },
+    /**
+     * #933: one actor arriving at a tick boundary (an element a harness injected), admitted as the
+     * loader admits an actor. False, changing nothing, when the loader would refuse the record, it
+     * is not alive, it serves or was raised by someone (an arrival is its own), or its cell is a
+     * wall, off the map or holds a living actor.
+     */
+    addActor(record: ActorRecord): boolean {
+      if (!record || typeof record !== 'object' || record.lifecycle !== 'alive'
+        || record.minionOf !== undefined || record.escortOf !== undefined || record.raisedBy !== undefined) return false;
+      let actor: ActorRecord;
+      try {
+        actor = admitted(record);
+      } catch {
+        return false;
+      }
+      if (actor.lifecycle !== 'alive') return false;
+      const cell = index(actor.position);
+      const occupants = occupancy.get(cell) ?? [];
+      if (occupants.some(other => other.lifecycle === 'alive')) return false;
+      actors.set(actor.id, actor);
+      occupants.push(actor);
+      occupancy.set(cell, occupants);
+      refreshOrder();
+      return true;
+    },
+    /**
+     * #933: take a living actor off the level at a tick boundary. It leaves as an actor that
+     * exits does: kept, `exited`, off its cell. False for an actor that is not alive.
+     */
+    withdrawActor(id: string): boolean {
+      const actor = actors.get(id);
+      if (!actor || actor.lifecycle !== 'alive') return false;
+      actor.lifecycle = 'exited';
+      delete actor.exitDwell;
+      const cell = index(actor.position);
+      occupancy.set(cell, (occupancy.get(cell) ?? []).filter(other => other.id !== id));
+      return true;
     },
     /** #420: soak a living actor for `turns` turns; a longer soak already running is kept. */
     soakActor(id: string, turns: number): boolean {

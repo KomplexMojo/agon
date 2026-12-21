@@ -1,7 +1,8 @@
 /**
  * `@agon-engine/engine/harness` (#931): an agent on any model designs levels with the player
  * through four verbs (observe, propose, validate, commit), and the engine decides. It reads a live
- * game at the knowledge level chosen when its session opens (designer, director, seat, #932). The session, the
+ * game at the knowledge level chosen when its session opens (designer, director, seat, #932), and
+ * injects elements into it, priced against the player's difficulty grade (#933). The session, the
  * agent loop's host, the artifact contract, and the providers a person can choose from.
  * Re-exports only.
  */
@@ -16,6 +17,7 @@ export {
   HARNESS_KNOWLEDGE_LEVELS,
   HARNESS_TOOL_VERBS,
   HARNESS_EMPTY_STATE_ID,
+  HARNESS_INJECTABLE_ELEMENTS,
   harnessChangeId,
   parseHarnessKnowledgeLevel,
   resolveCapabilityProfile,

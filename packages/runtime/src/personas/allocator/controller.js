@@ -20,6 +20,8 @@ export { buildDefaultPriceList } from "./default-price-list.js";
 export { readWastedRegen } from "./validate-spend.js";
 /** #931 — the Allocator's receipt for a committed harness change (pure; refuses what it did not price). */
 export { buildHarnessReceipt } from "./harness-receipt.js";
+/** #933 — a harness injection's pool (granted by the player's difficulty grade), its price and spend check (pure). */
+export { checkInjectionSpend, injectionBudgetForGrade, injectionDraftBudgetTokens, priceInjectedElement } from "./harness-injection.js";
 import { TickPhases } from "../_shared/tick-state-machine.mts";
 import { buildAction, buildRequestActionsFromEffects, buildSolverRequestEffect } from "../_shared/persona-helpers.mts";
 import { attachAllocatorServices } from "./allocator-services.js";
