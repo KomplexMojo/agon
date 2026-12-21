@@ -146,7 +146,8 @@ export const COMPANION_MOTIVATION = "friendly";
  * @param {object} args.simConfig      agon/SimConfigArtifact (unified terrain)
  * @param {object} args.initialState   agon/InitialStateArtifact (unified actors)
  * @param {string} [args.playerActorId] any configured actor; defaults to the first (by id)
- *                                     `user_controlled` actor, else the first delver, else the first actor
+ *                                     `user_controlled` actor, else the first delver, else the first
+ *                                     actor that is not a barrier, hazard or resource
  * @param {object} [args.core]         a core to drive; a fresh one by default
  * @param {Function} [args.clock]      injected clock for the runtime
  * @param {object}   [args.personas]   persona registry override (ablation tests); the real one by default
@@ -202,6 +203,10 @@ export async function createPlaySession({
     .filter((actor) => typeof actor?.id === "string" && actor.id);
   const configuredIds = sourceActors.map((actor) => actor.id);
   const playerId = playerActorId ?? defaultPlayerActorId(initialState);
+  if (playerId === undefined && configuredIds.length > 0) {
+    throw new Error("createPlaySession: no playable actor in this level (only barriers, hazards or resources); "
+      + "author a delver with motivation=user_controlled");
+  }
   if (playerId !== undefined && !configuredIds.includes(playerId)) {
     throw new Error(`createPlaySession: playerActorId "${playerId}" is not an actor in this level`);
   }
@@ -1502,9 +1507,12 @@ export function playLegend(simConfig) {
   return { ...ASCII_TERRAIN_GLYPHS, ...(simConfig?.layout?.data?.render || {}), actor: "@" };
 }
 
+const UNSEATABLE_CATEGORIES = Object.freeze([BARRIER_CATEGORY, HAZARD_CATEGORY, RESOURCE_CATEGORY]);
+
 /**
  * The actor a play view centres on when the caller names none: the first (by id)
- * `user_controlled` actor, else the first delver, else the first actor.
+ * `user_controlled` actor, else the first delver, else the first actor that is not level
+ * furniture (#951: a barrier, hazard or resource is never seated). Undefined when there is none.
  */
 export function defaultPlayerActorId(initialState) {
   const sourceActors = (Array.isArray(initialState?.actors) ? initialState.actors : [])
@@ -1514,7 +1522,8 @@ export function defaultPlayerActorId(initialState) {
   return (sourceActors.filter((actor) => actor.motivations?.includes?.(PLAYER_MOTIVATION)).sort(byId)[0]
     ?? sourceActors.filter((actor) => actor.motivations?.includes?.(AI_MOTIVATION)).sort(byId)[0]
     ?? sourceActors.filter((actor) => categoryOf(actor.id) === "delver").sort(byId)[0]
-    ?? sourceActors.slice().sort(byId)[0])?.id;
+    ?? sourceActors.filter((actor) => !UNSEATABLE_CATEGORIES.includes(categoryOf(actor.id))
+      && actor.raisedBy === undefined).sort(byId)[0])?.id;
 }
 
 /** Every actor authored `ai_controlled`, by id: the actors an AI may seat and command. */
