@@ -345,6 +345,7 @@ export type PlaySaveArtifact = PlaySaveArtifactV1;
 export const HARNESS_CHANGE_SCHEMA = "agon/HarnessChange";
 export const HARNESS_VERDICT_SCHEMA = "agon/HarnessVerdict";
 export const HARNESS_RECEIPT_SCHEMA = "agon/HarnessReceipt";
+export const HARNESS_SCENARIO_SCHEMA = "agon/HarnessScenario";
 
 /** H1 authors whole levels; `edit`, `inject` and `order` arrive with later stages (#932-#934). */
 export type HarnessChangeKind = "author";
@@ -406,6 +407,52 @@ export interface HarnessReceiptArtifactV1 {
 }
 
 export type HarnessReceiptArtifact = HarnessReceiptArtifactV1;
+
+/**
+ * A failed or denied harness run, exported as a replayable regression scenario (#935). It holds the
+ * request, the tools and policy the run had, and the model's replies in order, so replaying it calls
+ * no model: the same replies go through the CURRENT engine, and the outcome says whether the failure
+ * still happens. `scenarioId` is the content id of what is replayed, so the same failure exported
+ * twice is one scenario.
+ */
+export interface HarnessScenarioArtifactV1 {
+  schema: typeof HARNESS_SCENARIO_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  /** `contentIdOf({ request, system, tools, policy, capability, replies, authorSeed })`. */
+  scenarioId: string;
+  request: string;
+  /** The system prompt the run used; null when it used the Orchestrator's default. */
+  system: string | null;
+  tools: Array<Record<string, unknown>>;
+  policy: Record<string, unknown>;
+  capability: Record<string, unknown>;
+  /** The model's answers in order, in the recorded provider's shape. */
+  replies: Array<Record<string, unknown>>;
+  /** The author host's seed when the request carried none; null when unknown. */
+  authorSeed: number | null;
+  /** Why it was exported: `stop:<reason>`, `refused`, `schema_invalid`, `late_success`. */
+  reasons: string[];
+  /** What the original run did, to compare a replay against. */
+  expect: {
+    stopReason: string;
+    outcomes: string[];
+    firstSuccessTurn: number | null;
+    errors: string[];
+  };
+  /** Who produced it, so accuracy is tracked per engine release and per model. */
+  source: {
+    engineVersion: string;
+    provider: string | null;
+    model: string | null;
+    transport: string | null;
+    policyId: string | null;
+    rounds: number;
+    tokens: number;
+  };
+}
+
+export type HarnessScenarioArtifact = HarnessScenarioArtifactV1;
 
 // -------------------------
 // Character state (#868)

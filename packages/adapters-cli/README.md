@@ -644,6 +644,8 @@ agon harness validate --session design --change-id <changeId>
 agon harness commit   --session design --change-id <changeId> --verdict-id <verdict meta.id>
 agon harness run      --session design --request "a small vault guarded by two wardens" --provider ollama --model qwen3.5:9b [--base-url http://127.0.0.1:11434]
 agon harness run      --session design --request "..." --fixture tests/fixtures/harness/recorded-replies-v1-one-room.json
+agon harness run      --session design --request "..." --provider ollama --model qwen3.5:9b --export scenarios/vault.json   # a failed or denied run is saved as a regression scenario
+agon harness replay   --scenario scenarios/vault.json   # no model: reproduced (still fails), fixed (engine now does better), diverged (look)
 agon harness end      --session design
 ```
 
@@ -652,6 +654,7 @@ agon harness end      --session design
 - `commit` builds only a change its verdict approved on the current state (`stale` otherwise) and writes the level as `agon create` would, under `artifacts/runs/<levelRunId>/create`; play it with `agon play --from-run <levelRunId>`.
 - `run` is the agent loop: a model of your choice (`--provider ollama|claude --model ...`, live only with `AGON_LLM_LIVE=1`; Claude uses the Anthropic SDK's credentials) or recorded replies (`--fixture`). Caps: 3 build attempts (`--max-turns`), 10 model rounds, 100k tokens, 20 minutes; `--no-final-check` skips the look at what was built. The output logs the provider, model, policy and per-round timing.
 - The model cannot set output paths, ids, file reads or live sub-models: those arguments are dropped.
+- `--export <file>` (#935) saves a run that failed, was denied, or only passed after a refusal as an `agon/HarnessScenario`: the request, tools, policy, the model's replies in order, what the run did, and the engine version, provider and model that produced it. A run that passed first time, or ended on a model error, writes nothing. `replay` sends the recorded replies through the current engine with no model and builds nothing on disk; `status` is `reproduced` (the same failure), `fixed` (the engine now does better) or `diverged`. Compare accuracy only between runs of the same model and policy (`source.policyId`), and read pass@1 and pass@3 apart (`expect.firstSuccessTurn`).
 
 ### `recipes` / `recipe`
 

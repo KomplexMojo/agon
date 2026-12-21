@@ -7,6 +7,8 @@
  *   agon harness commit   --session <name> --change-id <id> --verdict-id <id>
  *   agon harness run      --session <name> --request '<what to build>' --provider ollama|claude --model <m>
  *                         [--base-url <url>] [--fixture <recorded replies .json>] [--max-turns n] [--no-final-check]
+ *                         [--export <scenario.json>]   a failed or denied run is saved as a regression scenario (#935)
+ *   agon harness replay   --scenario <scenario.json> [--session <name>]   replay it with no model; says whether the failure still happens
  *   agon harness end      --session <name>
  *
  * One file per session (artifacts/harness-sessions/<name>.json, or AGON_HARNESS_SESSIONS_DIR):
@@ -20,15 +22,16 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { parseArgs } from "../../../../runtime/src/commands/authoring-specs.js";
 import { runHarnessAgent } from "../../../../runtime/src/commands/harness-host.js";
+import { exportHarnessScenario, replayHarnessScenario } from "../../../../runtime/src/commands/harness-scenario.js";
 import { createHarnessSession } from "../../../../runtime/src/runner/harness-session.js";
 import { createHarnessProvider, createInProcessAuthorHost, createRecordedHarnessProvider, defaultHarnessTools, HARNESS_PROVIDERS } from "../../adapters/harness/index.js";
 import { writeBuildOutputs } from "./authoring-shared.mjs";
 import { defaultRunCommandOutDir, emitJsonStdout, isLlmLiveEnabled, readJson, resolvePath, usage } from "./shared.mjs";
 
 export const HARNESS_SESSIONS_DIR = "artifacts/harness-sessions";
-const ACTIONS = new Set(["observe", "propose", "validate", "commit", "run", "end"]);
+const ACTIONS = new Set(["observe", "propose", "validate", "commit", "run", "replay", "end"]);
 const ALLOWED = new Set(["_", "session", "args", "change-id", "verdict-id", "request", "provider", "model", "base-url", "fixture",
-  "max-turns", "no-final-check", "created-at", "help"]);
+  "max-turns", "no-final-check", "export", "scenario", "created-at", "help"]);
 
 function sessionPathFor(name) {
   if (!/^[\w.-]+$/.test(name) || name.startsWith(".")) {
@@ -50,9 +53,10 @@ function writeLevel(buildResult, { runId }) {
 function openSession(name, { createdAt }) {
   const path = sessionPathFor(name);
   const saved = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
-  const author = createInProcessAuthorHost({ seed: saved?.seed ?? randomInt(0, 2 ** 31 - 1), onBuilt: writeLevel });
   const record = saved || { seed: null, changes: {}, verdicts: {}, session: null };
+  // One seed, kept in the record: the author host and an exported scenario (#935) must agree on it.
   if (record.seed === null) record.seed = randomInt(0, 2 ** 31 - 1);
+  const author = createInProcessAuthorHost({ seed: record.seed, onBuilt: writeLevel });
   const session = record.session
     ? createHarnessSession({ author, from: record.session })
     : createHarnessSession({ author, runId: `harness-${name}-${Date.now().toString(36)}`, createdAt: createdAt || new Date().toISOString() });
@@ -106,6 +110,19 @@ export async function harnessCommand(argv) {
     return;
   }
 
+  if (action === "replay") {
+    if (args.scenario === undefined) throw new Error("harness replay needs --scenario <file>.");
+    const scenario = await readJson(resolvePath(String(args.scenario)));
+    const createdAt = args["created-at"] || scenario.meta?.createdAt || new Date().toISOString();
+    // Nothing is written: a replay builds in memory and never touches a saved session or artifacts/runs.
+    const author = createInProcessAuthorHost({ seed: scenario.authorSeed ?? 0 });
+    const session = createHarnessSession({ author, runId: `replay-${String(scenario.scenarioId).slice(-12)}`, createdAt });
+    const report = await replayHarnessScenario({ scenario, session, now: () => Date.now() });
+    const { result, ...summary } = report;
+    emitJsonStdout({ ok: true, command: "harness", action, ...summary, rounds: result.rounds });
+    return;
+  }
+
   const { record, session, save } = openSession(name, { createdAt: args["created-at"] });
   let payload;
   switch (action) {
@@ -140,14 +157,28 @@ export async function harnessCommand(argv) {
       const policy = {};
       if (args["max-turns"] !== undefined) policy.maxTurns = Number(args["max-turns"]);
       if (args["no-final-check"]) policy.finalCheck = false;
+      const tools = defaultHarnessTools();
       const result = await runHarnessAgent({
         provider: await providerFor(args),
         session,
-        tools: defaultHarnessTools(),
+        tools,
         request: String(args.request),
         policy,
         now: () => Date.now(),
       });
+      let scenarioExport;
+      if (args.export !== undefined) {
+        const createdAt = args["created-at"] || new Date().toISOString();
+        const exported = exportHarnessScenario({ result, request: String(args.request), tools, authorSeed: record.seed, runId: session.save().runId, createdAt });
+        if (exported.scenario) {
+          const file = resolvePath(String(args.export));
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(file, `${JSON.stringify(exported.scenario, null, 2)}\n`);
+          scenarioExport = { path: file, scenarioId: exported.scenario.scenarioId, reasons: exported.scenario.reasons };
+        } else {
+          scenarioExport = { skipped: exported.skipped };
+        }
+      }
       const best = result.best === null ? null : result.turns[result.best];
       payload = {
         stopReason: result.stopReason,
@@ -161,6 +192,7 @@ export async function harnessCommand(argv) {
         levelRunId: best?.detail?.runId ?? null,
         roundLog: result.roundLog,
         log: result.log,
+        ...(scenarioExport ? { scenario: scenarioExport } : {}),
       };
       break;
     }
