@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-21T05-31-59-545Z-ceffc7e57c67-b1210e57a3f0",
-    "key": "b1210e57a3f029771d65fa9e371678b032fcf2d7547045a158996fb246274721",
+    "id": "2026-12-21T08-30-21-695Z-3edc0409671a-23d7e0e353bc",
+    "key": "23d7e0e353bc4e04628ed932cf2636c47db0940f8080a6e82dcc12343a1de23d",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-21T05:31:59.545Z",
-    "completedAt": "2026-12-21T07:49:54.500Z",
-    "durationMs": 8274955,
+    "startedAt": "2026-12-21T08:30:21.695Z",
+    "completedAt": "2026-12-21T10:47:01.104Z",
+    "durationMs": 8199409,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "ceffc7e57c67bc7e37a6506e4099827c651e5dd9",
-    "tree": "4825678e5822252d38eba580c10478157e972c4b"
+    "commit": "3edc0409671a2fff17268d97943fc11afc3ebb2a",
+    "tree": "f07ae10034a5397dec0f4c6f2005b9071937e252"
   },
   "harness": {
     "repository": "agon-ops",
@@ -74,6 +74,7 @@
       "packages/runtime/src/personas/configurator/README.md",
       "packages/runtime/src/personas/configurator/controller.js",
       "packages/runtime/src/personas/configurator/harness-injection.js",
+      "packages/runtime/src/personas/configurator/harness-live.js",
       "packages/runtime/src/personas/configurator/harness-verdict.js",
       "packages/runtime/src/personas/configurator/logical-validation.js",
       "packages/runtime/src/personas/configurator/torch.js",
