@@ -377,6 +377,9 @@ const AUTHORED_ACTOR_FLOORS = Object.freeze([
  */
 export function applyAuthoredActorVitalFloors(actor) {
   const findings = [];
+  // #939: "set" means what the author wrote, before ANY floor ran. A value an earlier floor raised
+  // from the default is not authored, so a later floor must not report it as set.
+  const authored = JSON.parse(JSON.stringify(actor?.vitals || {}));
   for (const [floor, apply] of AUTHORED_ACTOR_FLOORS) {
     const before = JSON.parse(JSON.stringify(actor?.vitals || {}));
     apply(actor);
@@ -385,6 +388,7 @@ export function applyAuthoredActorVitalFloors(actor) {
         const set = before[vital]?.[field];
         const built = actor?.vitals?.[vital]?.[field];
         if (!Number.isInteger(set) || set === built || set === DEFAULT_VITALS[vital][field]) continue;
+        if (authored[vital]?.[field] === undefined || authored[vital][field] === DEFAULT_VITALS[vital][field]) continue;
         findings.push({ actorId: actor.id, vital, field, set, built, floor });
       }
     }
