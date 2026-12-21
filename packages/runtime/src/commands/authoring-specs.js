@@ -27,6 +27,25 @@ import { createDirectorPersona } from "../personas/director/persona.js";
 import { actorStrategyRecipe, actorStrategyRecipeNames } from "../personas/actor/persona.js";
 import { createRecipeCatalogue } from "./recipe-catalogue.js";
 
+/**
+ * The fields each authoring spec accepts. The parsers below refuse anything else, and the
+ * tool docs (MCP, harness) are written from these lists, so they cannot drift (#950).
+ */
+export const AUTHORING_SPEC_FIELDS = Object.freeze({
+  room: Object.freeze(["size", "count"]),
+  floorTile: Object.freeze(["id", "count", "tiles", "walkable-target"]),
+  hazard: Object.freeze(["id", "affinity", "expression", "proximityRadius", "stacks", "intensity", "blocking", "mana", "durability"]),
+  placedHazard: Object.freeze(["id", "x", "y", "affinity", "expression", "stacks", "intensity", "blocking", "vitals"]),
+  resource: Object.freeze(["id", "permanenceMode", "vital", "delta", "regen", "affinity", "expression", "stacks", "mana", "manaRegen"]),
+  delver: Object.freeze(["id", "count", "affinity", "affinities", "motivation", "vitals", "setup-mode", "setupmode", "goals", "slots", "equip", "strategy", "strategy-recipe", "escort", "leader", "temperament", "minions", "recipe", "kind"]),
+  warden: Object.freeze(["id", "count", "affinity", "affinities", "motivation", "vitals", "slots", "equip", "strategy", "strategy-recipe", "escort", "leader", "temperament", "recipe", "kind"]),
+});
+
+/** The vitals a resource can grant. Durability is a level fixture's and actor's vital, not loot. */
+export const RESOURCE_GRANTABLE_VITALS = Object.freeze(["health", "mana", "stamina"]);
+
+const supported = (name) => ` Supported fields: ${AUTHORING_SPEC_FIELDS[name].join(", ")}.`;
+
 /** The `agon` argument grammar: `--key value`, `--key=value`, bare `--flag`; repeatable keys collect. */
 export function parseArgs(argv) {
   const args = { _: [] };
@@ -680,7 +699,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       throw new Error(`room[${roomIndex}] requires a non-empty spec.`);
     }
 
-    const allowedFields = new Set(["size", "count"]);
+    const allowedFields = new Set(AUTHORING_SPEC_FIELDS.room);
     const fields = new Map();
     const segments = raw.split(";").map((segment) => segment.trim()).filter(Boolean);
     if (segments.length === 0) {
@@ -704,7 +723,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
         throw new Error(`room[${roomIndex}] field "${key}" is not supported — rooms are generic containers; use --hazard to place affinity in a room.`);
       }
       if (!allowedFields.has(key)) {
-        throw new Error(`room[${roomIndex}] field "${key}" is not supported.`);
+        throw new Error(`room[${roomIndex}] field "${key}" is not supported.${supported("room")}`);
       }
       if (!fieldValue) {
         throw new Error(`room[${roomIndex}] field "${key}" requires a value.`);
@@ -742,7 +761,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       throw new Error(`floor-tile[${floorTileIndex}] requires a non-empty spec.`);
     }
 
-    const allowedFields = new Set(["id", "count", "tiles", "walkable-target"]);
+    const allowedFields = new Set(AUTHORING_SPEC_FIELDS.floorTile);
     const fields = new Map();
     const segments = raw.split(";").map((segment) => segment.trim()).filter(Boolean);
     if (segments.length === 0) {
@@ -757,7 +776,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       const key = segment.slice(0, separator).trim().toLowerCase();
       const fieldValue = segment.slice(separator + 1).trim();
       if (!allowedFields.has(key)) {
-        throw new Error(`floor-tile[${floorTileIndex}] field "${key}" is not supported.`);
+        throw new Error(`floor-tile[${floorTileIndex}] field "${key}" is not supported.${supported("floorTile")}`);
       }
       if (!fieldValue) {
         throw new Error(`floor-tile[${floorTileIndex}] field "${key}" requires a value.`);
@@ -845,7 +864,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       throw new Error(`hazard[${hazardIndex}] requires a non-empty spec.`);
     }
 
-    const allowedFields = new Set(["id", "x", "y", "affinity", "expression", "stacks", "intensity", "blocking", "vitals"]);
+    const allowedFields = new Set(AUTHORING_SPEC_FIELDS.placedHazard);
     const fields = new Map();
     const segments = raw.split(";").map((segment) => segment.trim()).filter(Boolean);
     if (segments.length === 0) {
@@ -860,7 +879,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       const key = segment.slice(0, separator).trim().toLowerCase();
       const fieldValue = segment.slice(separator + 1).trim();
       if (!allowedFields.has(key)) {
-        throw new Error(`hazard[${hazardIndex}] field "${key}" is not supported.`);
+        throw new Error(`hazard[${hazardIndex}] field "${key}" is not supported.${supported("placedHazard")}`);
       }
       if (!fieldValue) {
         throw new Error(`hazard[${hazardIndex}] field "${key}" requires a value.`);
@@ -1013,7 +1032,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
     if (!raw) {
       throw new Error(`hazard[${hazardIndex}] requires a non-empty spec.`);
     }
-    const allowedFields = new Set(["id", "affinity", "expression", "stacks", "intensity", "proximityRadius", "blocking", "mana", "durability"]);
+    const allowedFields = new Set(AUTHORING_SPEC_FIELDS.hazard);
     const fields = new Map();
     const segments = raw.split(";").map((s) => s.trim()).filter(Boolean);
     if (segments.length === 0) {
@@ -1027,7 +1046,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       const key = segment.slice(0, eqIdx).trim();
       const val = segment.slice(eqIdx + 1).trim();
       if (!allowedFields.has(key)) {
-        throw new Error(`hazard[${hazardIndex}] field "${key}" is not supported.`);
+        throw new Error(`hazard[${hazardIndex}] field "${key}" is not supported.${supported("hazard")}`);
       }
       if (!val) {
         throw new Error(`hazard[${hazardIndex}] field "${key}" requires a value.`);
@@ -1089,7 +1108,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
   }
 
   const RESOURCE_ALLOWED_PERMANENCE_MODES = new Set(["consumable", "level", "permanent"]);
-  const RESOURCE_ALLOWED_VITAL_KEYS = new Set(["health", "mana", "stamina"]);
+  const RESOURCE_ALLOWED_VITAL_KEYS = new Set(RESOURCE_GRANTABLE_VITALS);
   const RESOURCE_ALLOWED_AFFINITY_KINDS = new Set([
     "fire", "water", "earth", "wind", "growth", "decay", "corrode", "fortify", "light", "dark",
   ]);
@@ -1160,10 +1179,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
     if (isV3) {
       // V3: a vital payload (permanenceMode + vital + delta), an affinity payload
       // (affinity + expression + stacks + mana [+ manaRegen]), or both.
-      const allowedFields = new Set([
-        "id", "permanenceMode", "vital", "delta", "regen",
-        "affinity", "expression", "stacks", "mana", "manaRegen",
-      ]);
+      const allowedFields = new Set(AUTHORING_SPEC_FIELDS.resource);
       segments.forEach((segment) => {
         if (!segment.includes("=")) {
           throw new Error(`resource[${resourceIndex}] segment "${segment}" is invalid; expected key=value.`);
@@ -1175,7 +1191,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
           throw new Error(`resource[${resourceIndex}] slots= is retired: slot-unlock loot no longer exists (an actor equips at most three affinities and carries the rest).`);
         }
         if (!allowedFields.has(key)) {
-          throw new Error(`resource[${resourceIndex}] field "${key}" is not supported in V3 spec.`);
+          throw new Error(`resource[${resourceIndex}] field "${key}" is not supported in V3 spec.${supported("resource")}`);
         }
         if (!val) {
           throw new Error(`resource[${resourceIndex}] field "${key}" requires a value.`);
@@ -1279,7 +1295,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       throw new Error(`delver[${delverIndex}] requires a non-empty spec.`);
     }
 
-    const allowedFields = new Set(["id", "count", "affinity", "affinities", "motivation", "vitals", "setup-mode", "setupmode", "goals", "slots", "equip", "strategy", "strategy-recipe", "escort", "leader", "temperament", "minions", "recipe", "kind"]);
+    const allowedFields = new Set(AUTHORING_SPEC_FIELDS.delver);
     const fields = new Map();
     const segments = raw.split(";").map((segment) => segment.trim()).filter(Boolean);
     if (segments.length === 0) {
@@ -1307,7 +1323,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       const key = segment.slice(0, separator).trim().toLowerCase();
       const fieldValue = segment.slice(separator + 1).trim();
       if (!allowedFields.has(key)) {
-        throw new Error(`delver[${delverIndex}] field "${key}" is not supported.`);
+        throw new Error(`delver[${delverIndex}] field "${key}" is not supported.${supported("delver")}`);
       }
       if (!fieldValue) {
         throw new Error(`delver[${delverIndex}] field "${key}" requires a value.`);
@@ -1384,7 +1400,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       throw new Error(`warden[${wardenIndex}] requires a non-empty spec.`);
     }
 
-    const allowedFields = new Set(["id", "count", "affinity", "affinities", "motivation", "vitals", "slots", "equip", "strategy", "strategy-recipe", "escort", "leader", "temperament", "recipe", "kind"]);
+    const allowedFields = new Set(AUTHORING_SPEC_FIELDS.warden);
     const fields = new Map();
     const segments = raw.split(";").map((segment) => segment.trim()).filter(Boolean);
     if (segments.length === 0) {
@@ -1412,7 +1428,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       const key = segment.slice(0, separator).trim().toLowerCase();
       const fieldValue = segment.slice(separator + 1).trim();
       if (!allowedFields.has(key)) {
-        throw new Error(`warden[${wardenIndex}] field "${key}" is not supported.`);
+        throw new Error(`warden[${wardenIndex}] field "${key}" is not supported.${supported("warden")}`);
       }
       if (!fieldValue) {
         throw new Error(`warden[${wardenIndex}] field "${key}" requires a value.`);
