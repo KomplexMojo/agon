@@ -100,7 +100,7 @@ export function usage() {
   node ${rel} llm [--model model] --prompt text [--base-url url] [--fixture path] [--out path] [--out-dir dir]
   node ${rel} llm-plan [--scenario path | (--text text | --prompt text) --catalog path] [--model model] [--goal text] [--budget-tokens N] [--base-url url] [--fixture path] [--budget-loop] [--budget-pool id=weight --budget-reserve N] [--out-dir dir] [--run-id id] [--created-at iso] [--emit-intermediates]
   node ${rel} scenario (--text text --catalog path [--model model] [--goal text] [--budget-tokens N] [--base-url url] [--fixture path] [--budget-loop] [--budget-pool id=weight --budget-reserve N] [--created-at iso] [--emit-intermediates] | --from-run runId | --sim-config path --initial-state path) [--ticks N] [--seed N] [--out-dir dir] [--run-id id] [--dry-run]
-  node ${rel} recipes [--kind config|strategy] [--role attack|defence|support] [--json]
+  node ${rel} recipes [--kind config|strategy|tactic] [--role attack|defence|support] [--json]
   node ${rel} recipe <name> [--role delver|warden] [--kind <kind>] [--json]
   node ${rel} show --run-id id
   node ${rel} diff --run-a id --run-b id
@@ -177,6 +177,8 @@ Options:
                   minions (default 3) within 2 of it, by role from the affinity table: shield (emits the leader's kind),
                   support (the restoring kind for its defeat vital, push), striker (the leader's kind in a harmful expression
                   it lacks); the Allocator prices them as wardens, and a retinue the warden share can't afford shrinks.
+                  Any room= is an id or entry, exit or between (the middle room on the way); kind=<affinity> themes a tactic
+                  to one kind: the hazards or minions it adds, or the wardens an ambush picks (agon recipes --kind tactic prices it).
                   minefield[;room=<id>][;hazards=<n>][;range=<n>][;kinds=<kind>+<kind>...] fills a room on the spawn-to-exit
                   route (room=, else picked from the seed) with that many emit hazards (default 4, range default 1) seated
                   clear of a safe line from doorway to doorway along the room's edge, plus one free resource as the reward;

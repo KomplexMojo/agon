@@ -16,6 +16,7 @@
  *
  * #398: `outOfSight=room:<id>` keeps the subject where no doorway of that room can see it, by
  * core's line-of-sight rule (doorway-sight.js). It is geometric, never light- or dark-dependent.
+ * A room's `ref` is its id or a role, `entry`, `exit` or `between` (#949, tactic-params.js).
  * Ref: { kind: "spawn"|"exit" } | { kind: "room", ref } |
  *      { kind: "hazard"|"resource"|"delver"|"warden", ref }  (ref: id, 1-based ordinal, or "*")
  *
@@ -178,7 +179,7 @@ export function distanceToRoom(point, room) {
  * Returns per constraint the subject entity keys and the target (marker point, room, or
  * entity key); an unknown reference throws, naming the constraint.
  */
-export function resolvePlacementConstraints(constraints, { entities = [], rooms = new Map(), markers = {} } = {}) {
+export function resolvePlacementConstraints(constraints, { entities = [], rooms = new Map(), roomFor = (ref) => rooms.get(ref), markers = {} } = {}) {
   const byKind = new Map(PLACEMENT_SUBJECT_KINDS.map((kind) => [kind, entities.filter((entity) => entity.kind === kind)]));
   const lookup = (ref, constraint, { allowAll }) => {
     const list = byKind.get(ref.kind) || [];
@@ -196,7 +197,8 @@ export function resolvePlacementConstraints(constraints, { entities = [], rooms 
     }
     if (ref.kind === "cells") return { kind: "cells", cells: ref.cells };
     if (ref.kind === "room") {
-      const room = rooms.get(ref.ref);
+      let room;
+      try { room = roomFor(ref.ref); } catch (error) { throw new Error(`placement constraint "${constraint.label}": ${error.message}`); }
       if (!room) throw new Error(`placement constraint "${constraint.label}": no room "${ref.ref}" in this level.`);
       return { kind: "room", room };
     }

@@ -10,7 +10,7 @@
  *
  * Kinds are drawn from the affinity table's damaging rows from the seed, never picked per kind,
  * and no two drawn kinds are opposites (opposite fields would cancel each other out); `kinds=`
- * names them instead. A reward (one of the level's free resources) sits in the minefield.
+ * names them instead, and `kind=` names one for the whole field. A reward (one of the level's free resources) sits in the minefield.
  *
  * Hazards are ordinary hazards with the actor viability floor and enough mana regen to keep
  * their field lit (the Configurator's own upkeep rule). The Allocator prices them from the
@@ -22,9 +22,10 @@ import { computeAffinityFalloff } from "../../../../core-ts/src/state/affinity-s
 import { ACTOR_VIABILITY_FLOOR } from "../../contracts/domain-constants.js";
 import { computeInternalManaUpkeep } from "./cost-model.js";
 import { roomDoorways } from "./doorway-sight.js";
-import { terrainPositions } from "./terrain-layout.js";
+import { readTacticKinds } from "./tactic-params.js";
+import { routeCells, shortestPath } from "./terrain-layout.js";
 
-const MINEFIELD_PARAMS = Object.freeze(["hazards", "room", "range", "kinds"]);
+const MINEFIELD_PARAMS = Object.freeze(["hazards", "room", "range", "kinds", "kind"]);
 const DEFAULTS = Object.freeze({ hazards: 4, range: 1 });
 const EXPRESSION = "emit";
 // Core's expression code for emit (affinity-readers.ts: push 1, pull 2, emit 3, draw 4).
@@ -33,7 +34,6 @@ const INTENSITY = 1;
 
 const key = ({ x, y }) => `${x},${y}`;
 const chebyshev = (left, right) => Math.max(Math.abs(left.x - right.x), Math.abs(left.y - right.y));
-const STEPS = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 
 function readCount(params, name, minimum) {
   if (params[name] === undefined) return DEFAULTS[name];
@@ -45,20 +45,11 @@ function readCount(params, name, minimum) {
 export function readMinefieldParams(params = {}) {
   const unknown = Object.keys(params).filter((name) => !MINEFIELD_PARAMS.includes(name));
   if (unknown.length > 0) throw new Error(`tactic minefield: unknown param ${unknown.join(", ")} (${MINEFIELD_PARAMS.join(", ")}).`);
-  let kinds = null;
-  if (params.kinds !== undefined) {
-    kinds = String(params.kinds).split("+").map((kind) => kind.trim()).filter(Boolean);
-    const known = AFFINITY_TABLE.map((row) => row.kind);
-    const bad = kinds.filter((kind) => !known.includes(kind));
-    if (kinds.length === 0 || bad.length > 0) {
-      throw new Error(`tactic minefield: kinds must be <kind>[+<kind>...] from ${known.join(", ")}${bad.length > 0 ? ` (not ${bad.join(", ")})` : ""}.`);
-    }
-  }
   return {
     hazards: readCount(params, "hazards", 0),
     range: readCount(params, "range", 1),
     room: params.room === undefined ? null : String(params.room),
-    kinds,
+    kinds: readTacticKinds("minefield", params),
   };
 }
 
@@ -77,39 +68,6 @@ function inRoom(room, { x, y }) {
 
 function onEdge(room, { x, y }) {
   return x === room.x || y === room.y || x === room.x + room.width - 1 || y === room.y + room.height - 1;
-}
-
-// Shortest 4-neighbour path over `allowed` from `from` to any cell `isGoal` accepts.
-function shortestPath(allowed, from, isGoal) {
-  if (!from || !allowed.has(key(from))) return null;
-  const previous = new Map([[key(from), null]]);
-  const queue = [from];
-  for (let index = 0; index < queue.length; index += 1) {
-    const cell = queue[index];
-    if (isGoal(cell)) {
-      const path = [];
-      for (let at = cell; at; at = previous.get(key(at))) path.unshift(at);
-      return path;
-    }
-    for (const [dx, dy] of STEPS) {
-      const next = { x: cell.x + dx, y: cell.y + dy };
-      if (allowed.has(key(next)) && !previous.has(key(next))) {
-        previous.set(key(next), cell);
-        queue.push(next);
-      }
-    }
-  }
-  return null;
-}
-
-function routeCells(layout) {
-  const data = layout?.data || layout || {};
-  const floor = terrainPositions(layout);
-  const allowed = new Set(floor.map(key));
-  const spawn = data.spawnApproach || null;
-  const exit = data.exitApproach || null;
-  if (!spawn || !exit) return { floor, allowed, route: null };
-  return { floor, allowed, route: shortestPath(allowed, spawn, (cell) => cell.x === exit.x && cell.y === exit.y) };
 }
 
 /** Rooms the spawn-to-exit route passes through, in route order, entry and exit rooms last. */

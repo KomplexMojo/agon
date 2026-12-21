@@ -539,6 +539,10 @@ Inputs/outputs:
   `kinds=` must name restoring kinds. A shrine that restores health is reported as a healing well. Like a minefield it
   needs no `--hazard`: the Allocator prices it from the hazard share, and one the share can't afford is dropped. The row
   has `room`, `hazards: [{ id, kind }]`, `shrines: [{ id, kind, restores, name }]`, `note`.
+  Any `room=` takes a room id or a role: `entry`, `exit` or `between`, the middle room of those the route crosses (#949;
+  the layout draws ids per seed). `--place` takes the same roles (`near=room:between:0`). `kind=<affinity>` (#956) themes a
+  tactic to one kind: what a minefield, shrine or retinue adds, and which of the level's wardens an ambush picks. A
+  retinue's leader keeps its own affinities, and an unnamed leader is a warden of that kind when there is one.
   `torch` (#906) seats cheap light fixtures in a room: `wall=<n>` (2) against its walls, `standing=<n>` (1) inside it,
   `range=<n>` (1), `room=<id>`, `burn=<turns>` (2: turns lit per full pool), `sustain=1` (regen pays the upkeep, so a woken torch stays lit; costs more, #917). Each is a small light emit hazard that dims when its mana runs out and refills; priced from the hazard share. Not in `auto`.
   `--tactic auto` (alone; #401) lets the Director pick the mix from the build seed: a minefield and a shrine (#531) always
@@ -675,6 +679,10 @@ intensity, equip order, what a warden's two slots leave out (`dropped`), and the
 MCP twins: `agon_recipe_list` (`kind`, `role`) and `agon_recipe_show` (`name`, `role`, `kind`). Use a name as
 `recipe=` in a `--delver`/`--warden` spec (see `create` above). An MCP object spec's `affinities` entries
 now carry `intensity` too.
+
+Placement tactics (#956): `agon recipes --kind tactic` lists what each tactic adds at its default size and its price for
+every kind it can be of, quoted from the same composition the build uses; `agon recipe retinue --kind water` lists each
+addition. Use the row's `spec` as a `--tactic`.
 
 Strategy recipes (#719) are the Actor's: `agon recipes --kind strategy` lists each with its postures, mobility
 and whether it is a `z3-candidate`; `agon recipe kite --json` shows its goals and tactics, the kit it expects

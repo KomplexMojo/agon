@@ -11,6 +11,10 @@
  *   expressions steal for every kind; outward ones harm only for a damaging kind).
  * A leader with no affinity has no kind to shield or strike with, so it gets supports only.
  *
+ * `kind=` (#956) themes the minions: every one is of that kind, whatever its leader holds. The
+ * leader is the author's and is never changed; an unnamed one is a free warden of that kind when
+ * the level has one. A kind that does not restore the leader's defeat vital has no support.
+ *
  * Minions are ordinary wardens: the leader's motivations, the actor viability floor for
  * vitals, and one affinity slot. The Allocator prices them like any warden; a retinue the
  * warden share cannot afford is shrunk by `fitRetinues` against the Allocator's receipt.
@@ -25,10 +29,11 @@
  * in order (`shield+support`) instead of filling them by count.
  */
 import { AFFINITY_TABLE } from "../../../../core-ts/src/state/affinity-table.ts";
+import { readTacticKind } from "./tactic-params.js";
 import { ACTOR_VIABILITY_FLOOR } from "../../contracts/domain-constants.js";
 
 export const RETINUE_ROLES = Object.freeze(["shield", "support", "striker"]);
-const RETINUE_PARAMS = Object.freeze(["leader", "size", "roles"]);
+const RETINUE_PARAMS = Object.freeze(["leader", "size", "roles", "kind"]);
 // Keep near the leader; friendly so the seat may order them; goal_oriented so orders are followed.
 const DELVER_MINION_MOTIVATIONS = Object.freeze(["escorting", "friendly", "goal_oriented"]);
 const DEFAULT_SIZE = RETINUE_ROLES.length;
@@ -51,20 +56,21 @@ export function readRetinueParams(params = {}) {
   const size = params.size === undefined ? (roles ? roles.length : DEFAULT_SIZE) : Number(params.size);
   if (!Number.isSafeInteger(size) || size < 0) throw new Error("tactic retinue: size must be a whole number >= 0.");
   if (roles && size !== roles.length) throw new Error(`tactic retinue: size ${size} does not match the ${roles.length} roles named.`);
-  return { leader: params.leader === undefined ? null : String(params.leader), size, roles };
+  return { leader: params.leader === undefined ? null : String(params.leader), size, roles, kind: readTacticKind("retinue", params) };
 }
 
-function leaderKind(leader) {
+/** The kind an actor is of: its active affinity, else its first; null when it holds none. */
+export function leaderKind(leader) {
   const active = typeof leader?.activeAffinityKey === "string" ? leader.activeAffinityKey.split(":")[0] : null;
   const first = Array.isArray(leader?.affinities) ? leader.affinities.find((entry) => entry?.kind)?.kind : null;
   return active || first || null;
 }
 
-function roleLoadout(role, leader) {
-  const kind = leaderKind(leader);
+function roleLoadout(role, leader, theme) {
+  const kind = theme ?? leaderKind(leader);
   if (role === "support") {
     const defeatVital = leader?.defeatVital || "health";
-    const restorer = AFFINITY_TABLE.find((row) => row.outward === "restore" && row.primaryVital === defeatVital);
+    const restorer = AFFINITY_TABLE.find((row) => row.outward === "restore" && row.primaryVital === defeatVital && (!theme || row.kind === theme));
     return restorer ? { kind: restorer.kind, expression: "push" } : null;
   }
   if (!kind) return null;
@@ -92,13 +98,16 @@ function floorVitals() {
  * warden actors, `{ id, role }` per minion (the role stays in the report, never on the actor),
  * a near-the-leader constraint per minion, and any notes for the report row.
  */
-export function composeRetinue({ leader, size, roles: named = null, category = "warden", takenIds = new Set() }) {
-  const usable = RETINUE_ROLES.filter((role) => roleLoadout(role, leader));
+export function composeRetinue({ leader, size, roles: named = null, kind: theme = null, category = "warden", takenIds = new Set() }) {
+  const usable = RETINUE_ROLES.filter((role) => roleLoadout(role, leader, theme));
   const notes = usable.length < RETINUE_ROLES.length
-    ? [`${leader.id} has no affinity kind, so its retinue is ${usable.join(" and ")} only`] : [];
+    ? [theme ? `${theme} does not restore ${leader.id}'s ${leader.defeatVital || "health"}, so its retinue is ${usable.join(" and ")} only`
+      : `${leader.id} has no affinity kind, so its retinue is ${usable.join(" and ")} only`] : [];
+  const own = leaderKind(leader);
+  if (theme && own && own !== theme) notes.push(`${leader.id} is ${own}; only its minions are ${theme}`);
   // Named roles keep their order; one the leader cannot fill (no kind to shield or strike with) is left out.
   const order = named ? named.filter((role) => usable.includes(role)) : null;
-  if (named && order.length < named.length) notes.push(`${named.length - order.length} of ${named.length} named roles need an affinity kind ${leader.id} lacks`);
+  if (named && order.length < named.length) notes.push(`${named.length - order.length} of ${named.length} named roles need ${theme ? `a kind other than ${theme}` : `an affinity kind ${leader.id} lacks`}`);
   const count = order ? order.length : size;
   const minions = [];
   const roles = [];
@@ -109,7 +118,7 @@ export function composeRetinue({ leader, size, roles: named = null, category = "
     let id;
     do { ordinal += 1; id = `${leader.id}_minion_${ordinal}`; } while (takenIds.has(id));
     takenIds.add(id);
-    const { kind, expression } = roleLoadout(role, leader);
+    const { kind, expression } = roleLoadout(role, leader, theme);
     const delver = category === "delver";
     minions.push({
       id,

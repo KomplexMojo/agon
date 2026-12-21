@@ -5,7 +5,7 @@
  * one, else a route room, picked from the seed (`room=` names it).
  *
  * Kinds are drawn from the affinity table's restoring rows by the seed, never picked per kind;
- * `kinds=` names them and must name restoring kinds. A shrine whose kind restores health is
+ * `kinds=` (or `kind=` for one) names them and must name restoring kinds. A shrine whose kind restores health is
  * reported as a healing well; the name follows the table's `primaryVital`, not the kind.
  *
  * Shrines are ordinary field hazards (`composeFieldHazard`), seated on chosen cells near the
@@ -14,9 +14,10 @@
  */
 import { AFFINITY_TABLE } from "../../../../core-ts/src/state/affinity-table.ts";
 import { composeFieldHazard, roomsOnRoute } from "./minefield.js";
+import { readTacticKinds } from "./tactic-params.js";
 import { terrainPositions } from "./terrain-layout.js";
 
-const SHRINE_PARAMS = Object.freeze(["count", "room", "range", "kinds"]);
+const SHRINE_PARAMS = Object.freeze(["count", "room", "range", "kinds", "kind"]);
 const DEFAULTS = Object.freeze({ count: 1, range: 1 });
 const HEALING_VITAL = "health";
 
@@ -37,14 +38,8 @@ function readCount(params, name) {
 export function readShrineParams(params = {}) {
   const unknown = Object.keys(params).filter((name) => !SHRINE_PARAMS.includes(name));
   if (unknown.length > 0) throw new Error(`tactic shrine: unknown param ${unknown.join(", ")} (${SHRINE_PARAMS.join(", ")}).`);
-  let kinds = null;
-  if (params.kinds !== undefined) {
-    kinds = String(params.kinds).split("+").map((kind) => kind.trim()).filter(Boolean);
-    const known = AFFINITY_TABLE.map((row) => row.kind);
-    const unknownKinds = kinds.filter((kind) => !known.includes(kind));
-    if (kinds.length === 0 || unknownKinds.length > 0) {
-      throw new Error(`tactic shrine: kinds must be <kind>[+<kind>...] from ${known.join(", ")}${unknownKinds.length > 0 ? ` (not ${unknownKinds.join(", ")})` : ""}.`);
-    }
+  const kinds = readTacticKinds("shrine", params);
+  if (kinds) {
     const restoring = restoringRows().map((row) => row.kind);
     const harmful = kinds.filter((kind) => !restoring.includes(kind));
     if (harmful.length > 0) {
