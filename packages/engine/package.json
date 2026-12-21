@@ -30,6 +30,7 @@
     "./authoring": "./dist/authoring.js",
     "./authoring/browser": "./dist/authoring/browser.js",
     "./client": "./dist/client.js",
+    "./harness": "./dist/harness.js",
     "./skin": "./dist/skin.js",
     "./terminal": "./dist/terminal.js",
     "./vocabulary": "./dist/vocabulary.js",

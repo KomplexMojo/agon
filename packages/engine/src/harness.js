@@ -1,0 +1,35 @@
+/**
+ * `@agon-engine/engine/harness` (#931): an agent on any model designs levels with the player
+ * through four verbs (observe, propose, validate, commit), and the engine decides. The session, the
+ * agent loop's host, the artifact contract, and the providers a person can choose from.
+ * Re-exports only.
+ */
+export { createHarnessSession } from "../../runtime/src/runner/harness-session.js";
+export { runHarnessAgent } from "../../runtime/src/commands/harness-host.js";
+export { DEFAULT_HARNESS_POLICY, buildHarnessDesignPrompt } from "../../runtime/src/personas/orchestrator/controller.js";
+export {
+  HARNESS_CHANGE_SCHEMA,
+  HARNESS_VERDICT_SCHEMA,
+  HARNESS_RECEIPT_SCHEMA,
+  HARNESS_CHANGE_KINDS,
+  HARNESS_KNOWLEDGE_LEVELS,
+  HARNESS_TOOL_VERBS,
+  HARNESS_EMPTY_STATE_ID,
+  harnessChangeId,
+  resolveCapabilityProfile,
+  validateHarnessChange,
+  validateHarnessVerdict,
+  validateHarnessReceipt,
+} from "../../runtime/src/contracts/harness.js";
+export { contentIdOf, canonicalizeArtifact } from "../../runtime/src/contracts/content-id.js";
+export {
+  HARNESS_PROVIDERS,
+  HARNESS_AUTHOR_PARAMETERS,
+  createHarnessProvider,
+  createOllamaHarnessProvider,
+  createClaudeHarnessProvider,
+  createRecordedHarnessProvider,
+  createInProcessAuthorHost,
+  defaultHarnessTools,
+  describeBuild,
+} from "../../adapters-cli/src/adapters/harness/index.js";

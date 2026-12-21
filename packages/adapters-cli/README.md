@@ -633,6 +633,26 @@ Inputs/outputs:
 - `--emit-intermediates` additionally persists `request.json`, `intent.json`, `plan.json`,
   and sidecars such as `spend-proposal.json`.
 
+### `harness` (#931)
+
+A design-time harness session: an agent (or you, verb by verb) designs a level and the engine decides.
+
+```bash
+agon harness observe  --session design
+agon harness propose  --session design --args '{"room":[{"size":"small","count":1}],"budgetTokens":600}'
+agon harness validate --session design --change-id <changeId>
+agon harness commit   --session design --change-id <changeId> --verdict-id <verdict meta.id>
+agon harness run      --session design --request "a small vault guarded by two wardens" --provider ollama --model qwen3.5:9b [--base-url http://127.0.0.1:11434]
+agon harness run      --session design --request "..." --fixture tests/fixtures/harness/recorded-replies-v1-one-room.json
+agon harness end      --session design
+```
+
+- The session lives in `artifacts/harness-sessions/<name>.json` (or `AGON_HARNESS_SESSIONS_DIR`), so the verbs work across calls.
+- `validate` is the `agon create --dry-run` build: the verdict carries `valid`, the engine's `errors`, the Allocator's `price` and `budget`, and `ask` (a question for the person when the request names nothing to build or is over budget).
+- `commit` builds only a change its verdict approved on the current state (`stale` otherwise) and writes the level as `agon create` would, under `artifacts/runs/<levelRunId>/create`; play it with `agon play --from-run <levelRunId>`.
+- `run` is the agent loop: a model of your choice (`--provider ollama|claude --model ...`, live only with `AGON_LLM_LIVE=1`; Claude uses the Anthropic SDK's credentials) or recorded replies (`--fixture`). Caps: 3 build attempts (`--max-turns`), 10 model rounds, 100k tokens, 20 minutes; `--no-final-check` skips the look at what was built. The output logs the provider, model, policy and per-round timing.
+- The model cannot set output paths, ids, file reads or live sub-models: those arguments are dropped.
+
 ### `recipes` / `recipe`
 
 The recipe catalogue (#716, tracker #726). Configuration recipes are the Configurator's named actor

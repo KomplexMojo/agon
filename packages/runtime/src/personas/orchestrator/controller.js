@@ -67,6 +67,7 @@ export { buildActorPlanPrompt, readActorPlanResponse } from "./actor-prompt.js";
  * here so the session and its host reach them through the controller.
  */
 export { buildHarnessChange } from "./harness-change.js";
+export { buildHarnessDesignPrompt } from "./harness-prompt.js";
 export { createHarnessLoop, DEFAULT_HARNESS_POLICY, resolveHarnessPolicy, HarnessLoopStates } from "./harness-loop.js";
 
 /**

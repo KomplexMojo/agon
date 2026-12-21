@@ -229,7 +229,8 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
   }
 
   function toolChoice() {
-    if (ctx.finalChecking) return "auto";
+    // A provider that refuses forced tool use gets "auto"; the prompt still asks for a tool call.
+    if (ctx.finalChecking || !capability.forcedToolChoice) return "auto";
     if (policy.maxValidateOnlyRounds !== null && ctx.validateOnlyStreak >= policy.maxValidateOnlyRounds) return { name: commitTool.name };
     return "required";
   }
@@ -322,7 +323,14 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
       return stop(ctx.finalChecking || ctx.best !== null ? "success" : "no_tool_call");
     }
     const rawArguments = typeof call.rawArguments === "string" ? call.rawArguments : JSON.stringify(call.rawArguments ?? {});
-    ctx.messages.push({ role: "assistant", content: message.content || "", toolCalls: [{ id: call.id, name: call.name, arguments: rawArguments }] });
+    // `raw` is the provider's own form of the turn (a provider that must replay it verbatim, for
+    // example with its reasoning blocks, sets it); other providers ignore it.
+    ctx.messages.push({
+      role: "assistant",
+      content: message.content || "",
+      toolCalls: [{ id: call.id, name: call.name, arguments: rawArguments }],
+      ...(message.raw === undefined ? {} : { raw: message.raw }),
+    });
     const tool = toolByName.get(call.name);
     ctx.pending = { id: call.id, name: call.name, verb: tool?.verb ?? null, args: null, change: null, schemaErrors: null };
 

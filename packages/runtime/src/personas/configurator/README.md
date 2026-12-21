@@ -717,3 +717,7 @@ quantities and drop the authoring `kind` field; one-time `{amount}` becomes
 computed expression defaults remain. CLI string `affinity` plus `expression` or
 `affinityStacks[0]` is accepted; extra authoring fields are not spread into the
 mechanical record.
+
+## Harness session (#931)
+
+`buildHarnessVerdict` (#931): the judgement of a harness change, read from the authoring outcome (`valid`, the engine's errors, the Allocator's numbers) with `ask` questions for an ambiguous or over-budget request; stamped `configurator`. Pure. Published on the controller; called by `runner/harness-session.js`.

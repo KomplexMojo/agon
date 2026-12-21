@@ -545,6 +545,27 @@ Heavy level synthesis runs behind a builder adapter. UI code hands off summaries
 - Multi-actor ticks: `packages/runtime/src/runner/runtime-fsm.mjs` runs the DECIDE phase for every actor each tick and reserves proposed target tiles within the tick so two actors cannot move onto the same tile in the same tick.
 - Complex motivation is opt-in. Actors with runtime decisioning enabled, for example `runtimeDecisioning: { enabled: true, mode: "solver", preferred: "solver", targetAdapter: "z3" }`, emit a `solver_request` effect instead of directly returning a concrete action.
 
+## Harness Session (adopted 2026-12-20, #930/#931)
+
+A **harness** is an agent on any model that works on a game with the player. It holds no rules,
+prices or state of its own: it proposes, and the personas decide. One seam, four verbs
+(`packages/runtime/src/runner/harness-session.js`, glue):
+
+- `observe` what the harness may see at its knowledge level (H1: `designer`, the design-time view);
+- `propose` a change: the **Orchestrator** takes it in as `agon/HarnessChange` (request intake);
+- `validate` it: the authoring build as a dry run, through Director, Configurator and Allocator
+  (no persona skipped); the **Configurator** issues `agon/HarnessVerdict` from that outcome, with
+  the Allocator's numbers. Free, never mutates;
+- `commit` it: only a change its verdict approved on the current state (a changed state is
+  refused as stale); the **Allocator** issues `agon/HarnessReceipt` with its budget receipt.
+
+State and change ids are `contentIdOf` (#921). The agent loop is an Orchestrator FSM
+(`harness-loop.js`) that returns requests and performs none: the model call is a
+`harness_completion` effect routed through `ports/effects.js` to a provider adapter
+(`adapters-cli/src/adapters/harness/`), and verbs are performed by `commands/harness-host.js`.
+Runtime names no model vendor; the person chooses the provider and model, recorded in the run's log.
+H2-H5 (observation levels, live injection, prototypes, regression loop) extend the same verbs.
+
 ## Solver Adapter Boundary
 
 - Complex motivation must route through the runtime solver port (`packages/runtime/src/ports/solver.js`) and adapter implementations. Runtime code constructs the request envelope and consumes the normalized result; it does not embed solver-specific logic.

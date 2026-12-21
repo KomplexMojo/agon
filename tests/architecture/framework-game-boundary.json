@@ -19,6 +19,9 @@
     "packages/engine/src/client.js": {
       "provides": "named entry `@agon-engine/engine/client`: play session, game controller, intents, messages, board frame, HUD and overlay models, window size (#828)"
     },
+    "packages/engine/src/harness.js": {
+      "provides": "named entry `@agon-engine/engine/harness`: harness session (observe, propose, validate, commit), agent loop host, harness artifacts, model providers (#931)"
+    },
     "packages/engine/src/authoring.js": {
       "provides": "named entry `@agon-engine/engine/authoring`: authorLevel, character sheet, recorded solver adapter, playtest catalogue (#828)"
     },

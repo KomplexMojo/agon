@@ -19,6 +19,7 @@ flowchart LR
     CoreFacade["core-facade + core-setup\npreview/playback helpers"]
     PlaySession["play-session\nact / view / status; one command = one tick"]
     RunViewer["run-viewer\na recorded run's tick, in play-session's view shape"]
+    HarnessSession["harness-session\nobserve / propose / validate / commit\n(agent loop: harness_completion effect)"]
     TickOrch["tick orchestrator"]
     Personas["personas (7 FSMs — enforced boundary:\ncontroller-only imports; JSON view restoration)"]
     OrchestratorPersona["orchestrator persona\nLLM sessions + budget loops"]
@@ -67,6 +68,11 @@ flowchart LR
   UIAscii --> RunViewer
   PlaySession --> CoreFacade
   RunViewer --> PlaySession
+  ACli -->|"agon harness / agon_harness_*"| HarnessSession
+  HarnessSession --> OrchestratorPersona
+  HarnessSession --> ConfiguratorPersona
+  HarnessSession --> AllocatorPersona
+  HarnessSession -.->|"harness_completion\n(provider port)"| ACli
   CLI --> ACli
   MCP --> ACli
   AWeb --> CommandKernel

@@ -280,3 +280,16 @@ test("a loop needs a commit tool, and every tool a known verb", () => {
   assert.throws(() => createHarnessLoop({ prompt: PROMPT, tools: [...TOOLS, { name: "x", verb: "delete" }], now: () => 0 }), /verb/);
   assert.throws(() => createHarnessLoop({ prompt: PROMPT, tools: TOOLS }), /now/);
 });
+
+test("a provider without forced tool choice is asked with auto, and its raw turn is kept", () => {
+  const raw = [{ type: "thinking", thinking: "", signature: "sig" }, { type: "tool_use", id: "t1", name: "agon_create", input: { room: ["x"] } }];
+  const { requests } = drive({
+    capability: { forcedToolChoice: false },
+    policy: { finalCheck: false, maxTurns: 2 },
+    engine: (() => { let n = 0; return () => { n += 1; return n > 1; }; })(),
+    replies: [{ ...call("agon_create", { room: ["x"] }), message: { ...call("agon_create", { room: ["x"] }).message, raw } }, call("agon_create", { room: ["x"] })],
+  });
+  const completes = requests.filter((r) => r.type === "complete").map((r) => r.effect.request);
+  assert.deepEqual(completes.map((r) => r.toolChoice), ["auto", "auto"]);
+  assert.deepEqual(completes[1].messages[2].raw, raw);
+});

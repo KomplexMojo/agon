@@ -1,5 +1,6 @@
 import { EffectKind } from "../../../core-ts/src/ports/effects.ts";
 import { LLM_REQUEST_EFFECT_KIND, LLM_MISSING_ADAPTER_REASON } from "../contracts/llm-protocol.js";
+import { HARNESS_COMPLETION_EFFECT_KIND, HARNESS_MISSING_PROVIDER_REASON } from "../contracts/harness.js";
 import {
   EFFECT_SCHEMA,
   INTENT_ENVELOPE_SCHEMA,
@@ -227,6 +228,13 @@ export function dispatchEffect(adapters, effect) {
       // The adapter is the only thing that performs IO; the result may be a promise and
       // the host awaits it, exactly as `solver_request` already works.
       return { status: "fulfilled", result: adapters.llm.generate(effect.request) };
+    // #931. Explicit for the same reason as the LLM case above: the harness loop's model call
+    // must never fall through to `default:` and be reported fulfilled without a provider.
+    case HARNESS_COMPLETION_EFFECT_KIND:
+      if (!adapters?.harness?.complete) {
+        return { status: "deferred", reason: HARNESS_MISSING_PROVIDER_REASON };
+      }
+      return { status: "fulfilled", result: adapters.harness.complete(effect.request) };
     // P5.5. This case MUST exist explicitly, for exactly the reason the LLM case above
     // does: without it a post-run external-fact request falls through to `default:`,
     // which warns and then reports `fulfilled` — a fact that was never fetched, wearing a

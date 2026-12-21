@@ -4,6 +4,12 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Added
+
+- `@agon-engine/engine/harness` (#931): a harness session with four verbs (`observe`, `propose`, `validate`, `commit`) over the authoring path, the artifacts `agon/HarnessChange`, `agon/HarnessVerdict` and `agon/HarnessReceipt`, and the agent loop (`runHarnessAgent`) with a provider of the person's choice (`createOllamaHarnessProvider`, `createClaudeHarnessProvider`, `createRecordedHarnessProvider`). The loop moved here from agon-ops' agent mode; its defaults are agent mode's.
+- `agon harness observe|propose|validate|commit|run|end` and the MCP tools `agon_harness_observe`, `agon_harness_propose`, `agon_harness_validate`, `agon_harness_commit`, `agon_harness_run` (#931).
+- `contentIdOf` and `canonicalizeArtifact` (#921): a stable `sha256:` id for any JSON artifact, from `@agon-engine/engine/harness`.
+
 - Releasing is automatic (no API change): merging a PR that bumps the engine `version` publishes `@agon-engine/engine` and tags `v<version>` (`publish-engine.yml`). The manual tag step is gone.
 
 ## 0.11.1

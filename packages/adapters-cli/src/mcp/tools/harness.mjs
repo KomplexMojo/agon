@@ -1,0 +1,65 @@
+// #931: the harness session's four verbs (and the agent loop) as MCP tools, over `agon harness`.
+import { buildArgv, createTool, integerSchema, pathSchema, stringSchema } from "./shared.mjs";
+import { HARNESS_AUTHOR_PARAMETERS } from "../../adapters/harness/index.js";
+
+const sessionSpec = [{ key: "session" }];
+const sessionProperty = stringSchema("The design session's name (default \"design\"). It is kept in artifacts/harness-sessions/<name>.json between calls.");
+const RESULT = "Returns JSON. The engine decides validity and price: the harness only proposes.";
+
+export const harnessTools = [
+  createTool({
+    name: "agon_harness_observe",
+    description: "Show a design session as the harness may see it (designer level): its state id, the committed level with its budget, and what changed since the last look. " + RESULT,
+    command: "harness",
+    inputSchema: { properties: { session: sessionProperty } },
+    buildArgs: (args) => ["observe", ...buildArgv(args, sessionSpec)],
+  }),
+  createTool({
+    name: "agon_harness_propose",
+    description: "Propose a level (agon_create arguments). Applies nothing; returns the change, with its changeId. " + RESULT,
+    command: "harness",
+    inputSchema: { required: ["args"], properties: { session: sessionProperty, args: { ...HARNESS_AUTHOR_PARAMETERS, description: "agon_create arguments (rooms, hazards, resources, delvers, wardens, budget)." } } },
+    buildArgs: (args) => ["propose", ...buildArgv(args, [...sessionSpec, { key: "args", format: (value) => JSON.stringify(value) }])],
+  }),
+  createTool({
+    name: "agon_harness_validate",
+    description: "Check a proposed change without building it: the verdict says valid or not with the engine's errors, the price, the budget left, and any question to ask the person first (ask). Free. " + RESULT,
+    command: "harness",
+    inputSchema: { required: ["changeId"], properties: { session: sessionProperty, changeId: stringSchema("The changeId agon_harness_propose returned.") } },
+    buildArgs: (args) => ["validate", ...buildArgv(args, [...sessionSpec, { key: "changeId", flag: "change-id" }])],
+  }),
+  createTool({
+    name: "agon_harness_commit",
+    description: "Build a change its verdict approved. Refused if the verdict was invalid, for another change, or for a level that has changed since (stale). Returns the Allocator's receipt and the level's run id, playable with agon_play_start. " + RESULT,
+    command: "harness",
+    inputSchema: {
+      required: ["changeId", "verdictId"],
+      properties: {
+        session: sessionProperty,
+        changeId: stringSchema("The change to build."),
+        verdictId: stringSchema("The verdict's meta.id from agon_harness_validate."),
+      },
+    },
+    buildArgs: (args) => ["commit", ...buildArgv(args, [...sessionSpec, { key: "changeId", flag: "change-id" }, { key: "verdictId", flag: "verdict-id" }])],
+  }),
+  createTool({
+    name: "agon_harness_run",
+    description: "Run the harness agent: a model of the person's choice designs the requested level through the four verbs, with turn, round, token and time caps. "
+      + "A live model needs AGON_LLM_LIVE=1 on the server; fixture replays recorded replies instead. " + RESULT,
+    command: "harness",
+    inputSchema: {
+      required: ["request"],
+      properties: {
+        session: sessionProperty,
+        request: stringSchema("What to build, in words.", { minLength: 1 }),
+        provider: stringSchema("The model provider.", { enum: ["ollama", "claude"] }),
+        model: stringSchema("The model to use, e.g. qwen3.5:9b or claude-haiku-5-5."),
+        baseUrl: stringSchema("Ollama only: the server's URL."),
+        fixture: pathSchema("Recorded model replies (.json) to use instead of a live model."),
+        maxTurns: integerSchema("Build attempts allowed (default 3).", { minimum: 1 }),
+      },
+    },
+    buildArgs: (args) => ["run", ...buildArgv(args, [...sessionSpec, { key: "request" }, { key: "provider" }, { key: "model" },
+      { key: "baseUrl", flag: "base-url" }, { key: "fixture" }, { key: "maxTurns", flag: "max-turns" }])],
+  }),
+];

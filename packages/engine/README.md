@@ -13,6 +13,7 @@ npm install @agon-engine/engine
 | `@agon-engine/engine/client` | Playing a level: play session, game controller, intents, board frame, HUD and overlay models, window size. |
 | `@agon-engine/engine/authoring` | Node build and playtest scripts: `authorLevel`, the character sheet, the recorded solver adapter and the playtest catalogue (reads files). |
 | `@agon-engine/engine/authoring/browser` | A **browser** bundle: the same level, character sheet and solver adapter, with no Node builtin in the import graph. |
+| `@agon-engine/engine/harness` | An agent on a model of the player's choice (Ollama, Claude, or recorded replies) designing levels through four verbs: observe, propose, validate, commit. The engine checks and prices every change. |
 | `@agon-engine/engine/skin` | Palette, element visuals, board sprite pixels, the resource bundle with dressing and element art. |
 | `@agon-engine/engine/vocabulary` | Affinity kinds and expressions, vitals, motivations, sound cue names. |
 | `@agon-engine/engine/terminal` | The reference terminal client. |
