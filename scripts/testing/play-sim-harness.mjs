@@ -28,6 +28,7 @@ import { createPlaySession, AI_MOTIVATION } from "../../packages/runtime/src/run
 import { createHarnessSession } from "../../packages/runtime/src/runner/harness-session.js";
 import { runHarnessAgent } from "../../packages/runtime/src/commands/harness-host.js";
 import { buildHarnessLivePrompt } from "../../packages/runtime/src/personas/orchestrator/controller.js";
+import { createSolverAdapter } from "../../packages/adapters-cli/src/cli/commands/shared.mjs";
 import { createHarnessProvider, createInProcessAuthorHost, liveHarnessTools, LIVE_HARNESS_MODES } from "../../packages/adapters-cli/src/adapters/harness/index.js";
 import { createHoldingPricer, scoreRun } from "./logic-tactic-benefit.mjs";
 import { resolveModelEnv } from "./play-sim-model-env.mjs";
@@ -143,7 +144,7 @@ export async function runHarnessSim({ level, mode, brain, author, cadence = HARN
   const playerRun = initialState.actors.find((actor) => actor.id === delverId)?.motivations?.includes("user_controlled");
   if (mode === "strategist" && aiIds.length === 0) throw new Error("harness sim: the level has no ai_controlled actors to order");
   const game = await createPlaySession({ simConfig, initialState, ...(mode === "strategist" ? { playerActorId: aiIds[0] } : {}), fog: true, seed });
-  const authorHost = author ?? createInProcessAuthorHost({ seed });
+  const authorHost = author ?? createInProcessAuthorHost({ adapter: await createSolverAdapter({}), seed });
   const open = (knowledgeLevel) => createHarnessSession({ author: authorHost, runId: `h4-${mode}`, createdAt: CREATED_AT, play: game, knowledgeLevel,
     ...(mode === "director" ? { injection: { grade, ...injection } } : {}), ...(mode === "narrative" ? { lore } : {}) });
   // Director and narrative read the player's view; the strategist has one seat per ai actor.

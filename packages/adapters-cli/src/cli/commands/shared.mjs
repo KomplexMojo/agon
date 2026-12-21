@@ -700,6 +700,22 @@ export function resolveDefaultLlmFixturePath({ resolvePath: resolveCliPath, exis
   return null;
 }
 
+/** The solver adapter `agon create` hosts: real Z3 unless AGON_SOLVER_ENGINE=stub or a fixture is given. */
+export async function createSolverAdapter(options) {
+  let adapter;
+  if (!options?.fixturePath && resolveSolverEngine() === "z3-real") {
+    const { createHybridConstraintSolverAdapter } = await import("../../adapters/z3/index.js");
+    adapter = createHybridConstraintSolverAdapter(options);
+  } else {
+    const { createSolverAdapter } = await import("../../adapters/solver-z3/index.js");
+    adapter = createSolverAdapter(options);
+  }
+  // #557: AGON_SOLVER_RECORD=<file> appends each answer, for a host with no solver to replay.
+  if (!process.env.AGON_SOLVER_RECORD) return adapter;
+  const { withSolverRecording } = await import("../../adapters/solver-recording/index.js");
+  return withSolverRecording(adapter, process.env.AGON_SOLVER_RECORD);
+}
+
 export const commandKernel = createCommandKernel({
   readJson,
   readText,
@@ -722,20 +738,7 @@ export const commandKernel = createCommandKernel({
   createIpfsAdapter,
   createBlockchainAdapter,
   createLlmAdapter,
-  createSolverAdapter: async (options) => {
-    let adapter;
-    if (!options?.fixturePath && resolveSolverEngine() === "z3-real") {
-      const { createHybridConstraintSolverAdapter } = await import("../../adapters/z3/index.js");
-      adapter = createHybridConstraintSolverAdapter(options);
-    } else {
-      const { createSolverAdapter } = await import("../../adapters/solver-z3/index.js");
-      adapter = createSolverAdapter(options);
-    }
-    // #557: AGON_SOLVER_RECORD=<file> appends each answer, for a host with no solver to replay.
-    if (!process.env.AGON_SOLVER_RECORD) return adapter;
-    const { withSolverRecording } = await import("../../adapters/solver-recording/index.js");
-    return withSolverRecording(adapter, process.env.AGON_SOLVER_RECORD);
-  },
+  createSolverAdapter,
   nowIso: () => new Date().toISOString(),
   env: process.env,
   cwd: () => process.cwd(),
