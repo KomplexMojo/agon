@@ -287,7 +287,7 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 | agon_harness_observe | Harness | The design session as the harness may see it: state id, committed level and budget, changes since the last look. | session |
 | agon_harness_propose | Harness | Propose a change (agon_create arguments), added to the committed level unless replace; applies nothing. | session, args, replace |
 | agon_harness_validate | Harness | Dry-run a proposed change: valid, errors, price, budget left, ask. | session, changeId |
-| agon_harness_commit | Harness | Build a change its verdict approved; stale verdicts are refused. | session, changeId, verdictId |
+| agon_harness_commit | Harness | Build a change its verdict approved; stale verdicts are refused. Receipt totals by category unless fullReceipt. | session, changeId, verdictId, fullReceipt |
 | agon_harness_run | Harness | Run the harness agent with a chosen provider and model, or recorded replies. | session, request, provider, model, baseUrl, fixture, maxTurns, exportScenario |
 | agon_harness_replay | Harness | Replay a saved failed or denied run with no model; says whether the failure still happens (#935). | scenario |
 | agon_play_view | Sandbox / Interactive | Show a live game's board without playing; optionally save a copy. | session, save |

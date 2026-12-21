@@ -55,12 +55,23 @@ export function defaultHarnessTools() {
   ];
 }
 
-/** Counts per element kind from the built spec, in the words a person would compare with a request. */
+/**
+ * Counts per element kind of the level that was built, in the words a person would compare with a
+ * request. Read from the level, not the card set, which carries no hazards or resources (#955).
+ */
 export function describeBuild(buildResult) {
-  const cards = buildResult?.spec?.plan?.hints?.cardSet || [];
   const counts = {};
-  for (const card of cards) counts[card.type || "unknown"] = (counts[card.type || "unknown"] || 0) + (card.count || 1);
-  const parts = Object.entries(counts).map(([type, count]) => `${count} ${type}`);
+  const add = (type, count) => { if (count > 0) counts[type] = (counts[type] || 0) + count; };
+  add("room", buildResult?.simConfig?.layout?.data?.rooms?.length || 0);
+  const presentation = buildResult?.initialState?.presentation || {};
+  for (const actor of buildResult?.initialState?.actors || []) {
+    const category = presentation[actor.id]?.category;
+    // Barriers come with the rooms; nobody asked for them by name.
+    if (category && category !== "barrier") add(category, 1);
+  }
+  const order = ["room", "delver", "warden", "hazard", "resource"];
+  const rank = (type) => (order.includes(type) ? order.indexOf(type) : order.length);
+  const parts = Object.entries(counts).sort(([a], [b]) => rank(a) - rank(b)).map(([type, count]) => `${count} ${type}`);
   const spend = buildResult?.budgetReceipt?.totalCost;
   if (Number.isFinite(spend)) parts.push(`total cost ${spend} tokens`);
   return parts.length > 0 ? parts.join(", ") : "nothing recorded";
