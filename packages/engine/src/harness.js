@@ -6,20 +6,24 @@
  */
 export { createHarnessSession } from "../../runtime/src/runner/harness-session.js";
 export { runHarnessAgent } from "../../runtime/src/commands/harness-host.js";
+export { exportHarnessScenario, replayHarnessScenario, compareReplay } from "../../runtime/src/commands/harness-scenario.js";
 export { DEFAULT_HARNESS_POLICY, buildHarnessDesignPrompt } from "../../runtime/src/personas/orchestrator/controller.js";
 export {
   HARNESS_CHANGE_SCHEMA,
   HARNESS_VERDICT_SCHEMA,
   HARNESS_RECEIPT_SCHEMA,
+  HARNESS_SCENARIO_SCHEMA,
   HARNESS_CHANGE_KINDS,
   HARNESS_KNOWLEDGE_LEVELS,
   HARNESS_TOOL_VERBS,
   HARNESS_EMPTY_STATE_ID,
   harnessChangeId,
+  harnessScenarioId,
   resolveCapabilityProfile,
   validateHarnessChange,
   validateHarnessVerdict,
   validateHarnessReceipt,
+  validateHarnessScenario,
 } from "../../runtime/src/contracts/harness.js";
 export { contentIdOf, canonicalizeArtifact } from "../../runtime/src/contracts/content-id.js";
 export {

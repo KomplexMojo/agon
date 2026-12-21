@@ -564,7 +564,11 @@ State and change ids are `contentIdOf` (#921). The agent loop is an Orchestrator
 `harness_completion` effect routed through `ports/effects.js` to a provider adapter
 (`adapters-cli/src/adapters/harness/`), and verbs are performed by `commands/harness-host.js`.
 Runtime names no model vendor; the person chooses the provider and model, recorded in the run's log.
-H2-H5 (observation levels, live injection, prototypes, regression loop) extend the same verbs.
+A failed or denied run is exported as `agon/HarnessScenario` (#935, built by the Orchestrator from the
+loop's record): the model's replies in order, with what the run did. A replay (`commands/harness-scenario.js`)
+puts those replies through the current engine with no model, so a failure becomes a deterministic
+regression test; the harness and its benchmark host keep the scenario catalog and the per-release scoring.
+H2-H4 (observation levels, live injection, prototypes) extend the same verbs.
 
 ## Solver Adapter Boundary
 

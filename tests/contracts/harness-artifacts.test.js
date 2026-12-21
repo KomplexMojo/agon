@@ -7,11 +7,13 @@ import { test } from "vitest";
 import {
   HARNESS_CHANGE_SCHEMA,
   HARNESS_RECEIPT_SCHEMA,
+  HARNESS_SCENARIO_SCHEMA,
   HARNESS_VERDICT_SCHEMA,
   harnessChangeId,
   resolveCapabilityProfile,
   validateHarnessChange,
   validateHarnessReceipt,
+  validateHarnessScenario,
   validateHarnessVerdict,
 } from "../../packages/runtime/src/contracts/harness.js";
 import { REQUIRED_PERSONA_STAMPS } from "../../packages/runtime/src/contracts/persona-stamps.js";
@@ -25,15 +27,17 @@ const VALIDATORS = {
   [HARNESS_CHANGE_SCHEMA]: validateHarnessChange,
   [HARNESS_VERDICT_SCHEMA]: validateHarnessVerdict,
   [HARNESS_RECEIPT_SCHEMA]: validateHarnessReceipt,
+  [HARNESS_SCENARIO_SCHEMA]: validateHarnessScenario,
 };
 
 test("each harness artifact is stamped by its persona", () => {
   assert.equal(REQUIRED_PERSONA_STAMPS[HARNESS_CHANGE_SCHEMA], "orchestrator");
   assert.equal(REQUIRED_PERSONA_STAMPS[HARNESS_VERDICT_SCHEMA], "configurator");
   assert.equal(REQUIRED_PERSONA_STAMPS[HARNESS_RECEIPT_SCHEMA], "allocator");
+  assert.equal(REQUIRED_PERSONA_STAMPS[HARNESS_SCENARIO_SCHEMA], "orchestrator");
 });
 
-for (const name of ["harness-change-v1-basic.json", "harness-verdict-v1-basic.json", "harness-receipt-v1-basic.json"]) {
+for (const name of ["harness-change-v1-basic.json", "harness-verdict-v1-basic.json", "harness-receipt-v1-basic.json", "harness-scenario-v1-denied-then-built.json"]) {
   test(`fixture ${name} is valid`, () => {
     const artifact = readJson(resolve(FIXTURES, name));
     const result = VALIDATORS[artifact.schema](artifact);
@@ -44,7 +48,7 @@ for (const name of ["harness-change-v1-basic.json", "harness-verdict-v1-basic.js
 
 const invalid = readdirSync(resolve(FIXTURES, "invalid")).filter((file) => file.startsWith("harness-"));
 test("there are negative fixtures for all three artifacts", () => {
-  for (const prefix of ["harness-change-", "harness-verdict-", "harness-receipt-"]) {
+  for (const prefix of ["harness-change-", "harness-verdict-", "harness-receipt-", "harness-scenario-"]) {
     assert.ok(invalid.some((file) => file.startsWith(prefix)), `no invalid fixture for ${prefix}`);
   }
 });
@@ -53,7 +57,7 @@ for (const name of invalid) {
   test(`invalid fixture ${name} is refused`, () => {
     const artifact = readJson(resolve(FIXTURES, "invalid", name));
     const validator = VALIDATORS[artifact.schema]
-      || VALIDATORS[name.startsWith("harness-change") ? HARNESS_CHANGE_SCHEMA : name.startsWith("harness-verdict") ? HARNESS_VERDICT_SCHEMA : HARNESS_RECEIPT_SCHEMA];
+      || VALIDATORS[name.startsWith("harness-change") ? HARNESS_CHANGE_SCHEMA : name.startsWith("harness-verdict") ? HARNESS_VERDICT_SCHEMA : name.startsWith("harness-scenario") ? HARNESS_SCENARIO_SCHEMA : HARNESS_RECEIPT_SCHEMA];
     const result = validator(artifact);
     assert.equal(result.ok, false);
     assert.ok(result.errors.length > 0);

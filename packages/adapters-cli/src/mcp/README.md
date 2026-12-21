@@ -45,7 +45,7 @@ Use the CLI directly when you want:
 | Inspect outputs | `agon_show`, `agon_diff`, `agon_runs_list`, `agon_inspect`, `agon_narrate`, `agon_schemas` | Summaries, schema catalog, narrative output |
 | LLM planning | `agon_llm`, `agon_ollama`, `agon_llm_plan` | Captured LLM responses and generated artifacts |
 | External adapters | `agon_ipfs`, `agon_ipfs_publish`, `agon_ipfs_load`, `agon_blockchain`, `agon_blockchain_mint`, `agon_blockchain_load` | Adapter response artifacts |
-| Harness (#931) | `agon_harness_observe`, `agon_harness_propose`, `agon_harness_validate`, `agon_harness_commit`, `agon_harness_run` | A design-time harness session over `agon harness`: the four verbs and the agent loop with a model of the person's choice |
+| Harness (#931) | `agon_harness_observe`, `agon_harness_propose`, `agon_harness_validate`, `agon_harness_commit`, `agon_harness_run`, `agon_harness_replay` | A design-time harness session over `agon harness`: the four verbs and the agent loop with a model of the person's choice |
 | Sandbox / interactive | `agon_sandbox_create`, `agon_sandbox_place`, `agon_sandbox_move`, `agon_show_state`, `agon_tick_forward`, `agon_tick_backward`, `agon_play_ascii`, `agon_play_start`, `agon_play_act`, `agon_play_view`, `agon_play_switch`, `agon_play_order`, `agon_play_advance`, `agon_play_tick`, `agon_play_end` | Sandbox session, action sequence, tick/ASCII/image state, the terminal UI board |
 | Test authoring | `agon_test_list_suites`, `agon_test_discover_patterns`, `agon_test_plan_from_change`, `agon_test_run`, `agon_test_scaffold_case`, `agon_test_insert_case`, `agon_test_explain_failure`, `agon_test_lint_structure` | Inventory summaries, scaffolded test files, run results |
 
@@ -288,7 +288,8 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 | agon_harness_propose | Harness | Propose a level (agon_create arguments); applies nothing. | session, args |
 | agon_harness_validate | Harness | Dry-run a proposed change: valid, errors, price, budget left, ask. | session, changeId |
 | agon_harness_commit | Harness | Build a change its verdict approved; stale verdicts are refused. | session, changeId, verdictId |
-| agon_harness_run | Harness | Run the harness agent with a chosen provider and model, or recorded replies. | session, request, provider, model, baseUrl, fixture, maxTurns |
+| agon_harness_run | Harness | Run the harness agent with a chosen provider and model, or recorded replies. | session, request, provider, model, baseUrl, fixture, maxTurns, exportScenario |
+| agon_harness_replay | Harness | Replay a saved failed or denied run with no model; says whether the failure still happens (#935). | scenario |
 | agon_play_view | Sandbox / Interactive | Show a live game's board without playing; optionally save a copy. | session, save |
 | agon_play_switch | Sandbox / Interactive | Seat another party member (a user_controlled actor) for free. | session, actor |
 | agon_play_order | Sandbox / Interactive | Give a party member or friendly companion a new strategy (goals, tactics); one turn. | session, actor, strategy |
