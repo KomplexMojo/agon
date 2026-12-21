@@ -66,7 +66,7 @@ export { buildActorPlanPrompt, readActorPlanResponse } from "./actor-prompt.js";
  * `harness_completion` effects for the host to dispatch, never calling a model itself). Published
  * here so the session and its host reach them through the controller.
  */
-export { buildHarnessChange } from "./harness-change.js";
+export { buildHarnessChange, layerHarnessChange } from "./harness-change.js";
 export { buildHarnessScenario, repliesFromRun, scenarioReasons } from "./harness-scenario.js";
 export { buildHarnessDesignPrompt, buildHarnessLivePrompt } from "./harness-prompt.js";
 export { createHarnessLoop, DEFAULT_HARNESS_POLICY, resolveHarnessPolicy, HarnessLoopStates } from "./harness-loop.js";

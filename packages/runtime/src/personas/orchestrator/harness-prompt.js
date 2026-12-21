@@ -6,7 +6,7 @@
  * Only what the harness may know at its knowledge level goes in (seat prompt rule): at design
  * time that is the whole authoring vocabulary, which the tool schemas carry.
  */
-export function buildHarnessDesignPrompt({ tools, maxTurns = 3 } = {}) {
+export function buildHarnessDesignPrompt({ tools, maxTurns = 3, addsToLevel = false } = {}) {
   const named = (verb) => (tools || []).find((tool) => tool.verb === verb)?.name;
   const commit = named("commit");
   const validate = named("validate");
@@ -17,6 +17,8 @@ export function buildHarnessDesignPrompt({ tools, maxTurns = 3 } = {}) {
     ` Build the level the user asks for with ${commit}. You have ${maxTurns} ${commit} attempts;`,
     " if one is refused, read the engine's errors, correct the arguments and try again.",
   ];
+  // #953: said only when it applies, so a fresh design keeps its prompt.
+  if (addsToLevel) lines.push(` A level is already built. What you ask for is added to it, so name only what is new; the budget covers the whole level.`);
   if (validate) lines.push(` ${validate} takes the same arguments and says whether the engine would accept them, at no cost to your attempts.`);
   if (observe) lines.push(` ${observe} shows the level as it stands and what is left of the budget.`);
   return lines.join("");

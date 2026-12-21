@@ -1,5 +1,5 @@
 // #931: the harness session's four verbs (and the agent loop) as MCP tools, over `agon harness`.
-import { buildArgv, createTool, integerSchema, pathSchema, stringSchema } from "./shared.mjs";
+import { booleanSchema, buildArgv, createTool, integerSchema, pathSchema, stringSchema } from "./shared.mjs";
 import { HARNESS_AUTHOR_PARAMETERS } from "../../adapters/harness/index.js";
 
 const sessionSpec = [{ key: "session" }];
@@ -16,21 +16,21 @@ export const harnessTools = [
   }),
   createTool({
     name: "agon_harness_propose",
-    description: "Propose a level (agon_create arguments). Applies nothing; returns the change, with its changeId. " + RESULT,
+    description: "Propose a change to the level (agon_create arguments). It adds to the committed level: name only what is new. The whole level is built and priced again, so its budget is the total and rooms may move. replace: true starts the level over instead. Applies nothing; returns the change, with its changeId. " + RESULT,
     command: "harness",
-    inputSchema: { required: ["args"], properties: { session: sessionProperty, args: { ...HARNESS_AUTHOR_PARAMETERS, description: "agon_create arguments (rooms, hazards, resources, delvers, wardens, budget)." } } },
-    buildArgs: (args) => ["propose", ...buildArgv(args, [...sessionSpec, { key: "args", format: (value) => JSON.stringify(value) }])],
+    inputSchema: { required: ["args"], properties: { session: sessionProperty, args: { ...HARNESS_AUTHOR_PARAMETERS, description: "agon_create arguments (rooms, hazards, resources, delvers, wardens, budget). Lists add to the committed level's; budgetTokens, grade, seed and other single values take its place when given." }, replace: booleanSchema("Take the whole committed level's place instead of adding to it (default false).") } },
+    buildArgs: (args) => ["propose", ...buildArgv(args, [...sessionSpec, { key: "args", format: (value) => JSON.stringify(value) }, { key: "replace", boolean: true }])],
   }),
   createTool({
     name: "agon_harness_validate",
-    description: "Check a proposed change without building it: the verdict says valid or not with the engine's errors, the price, the budget left, and any question to ask the person first (ask). Free. " + RESULT,
+    description: "Check a proposed change without building it: the verdict says valid or not with the engine's errors, the price of the whole level with this change, the budget left, and any question to ask the person first (ask). Free. " + RESULT,
     command: "harness",
     inputSchema: { required: ["changeId"], properties: { session: sessionProperty, changeId: stringSchema("The changeId agon_harness_propose returned.") } },
     buildArgs: (args) => ["validate", ...buildArgv(args, [...sessionSpec, { key: "changeId", flag: "change-id" }])],
   }),
   createTool({
     name: "agon_harness_commit",
-    description: "Build a change its verdict approved. Refused if the verdict was invalid, for another change, or for a level that has changed since (stale). Returns the Allocator's receipt and the level's run id, playable with agon_play_start. " + RESULT,
+    description: "Build a change its verdict approved. Refused if the verdict was invalid, for another change, or for a level that has changed since (stale). Returns the Allocator's receipt for the whole level and the level's run id, playable with agon_play_start. " + RESULT,
     command: "harness",
     inputSchema: {
       required: ["changeId", "verdictId"],

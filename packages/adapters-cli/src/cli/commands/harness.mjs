@@ -2,7 +2,8 @@
  * `agon harness` (#931): a design-time harness session from the command line and the MCP tools.
  *
  *   agon harness observe  --session <name>
- *   agon harness propose  --session <name> --args '<agon_create arguments as JSON>'
+ *   agon harness propose  --session <name> --args '<agon_create arguments as JSON>' [--replace]
+ *                         adds to the committed level; --replace starts the level over (#953)
  *   agon harness validate --session <name> --change-id <id>
  *   agon harness commit   --session <name> --change-id <id> --verdict-id <id>
  *   agon harness run      --session <name> --request '<what to build>' --provider ollama|claude --model <m>
@@ -23,6 +24,7 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "../../../../runtime/src/commands/authoring-specs.js";
 import { runHarnessAgent } from "../../../../runtime/src/commands/harness-host.js";
 import { exportHarnessScenario, replayHarnessScenario } from "../../../../runtime/src/commands/harness-scenario.js";
+import { HARNESS_REPLACES_LEVEL } from "../../../../runtime/src/contracts/harness.js";
 import { createHarnessSession } from "../../../../runtime/src/runner/harness-session.js";
 import { createHarnessProvider, createInProcessAuthorHost, createRecordedHarnessProvider, defaultHarnessTools, HARNESS_PROVIDERS } from "../../adapters/harness/index.js";
 import { writeBuildOutputs } from "./authoring-shared.mjs";
@@ -30,7 +32,7 @@ import { createSolverAdapter, defaultRunCommandOutDir, emitJsonStdout, isLlmLive
 
 export const HARNESS_SESSIONS_DIR = "artifacts/harness-sessions";
 const ACTIONS = new Set(["observe", "propose", "validate", "commit", "run", "replay", "end"]);
-const ALLOWED = new Set(["_", "session", "args", "change-id", "verdict-id", "request", "provider", "model", "base-url", "fixture",
+const ALLOWED = new Set(["_", "session", "args", "replace", "change-id", "verdict-id", "request", "provider", "model", "base-url", "fixture",
   "max-turns", "no-final-check", "export", "scenario", "created-at", "help"]);
 
 function sessionPathFor(name) {
@@ -131,7 +133,7 @@ export async function harnessCommand(argv) {
       break;
     case "propose": {
       if (args.args === undefined) throw new Error("harness propose needs --args '<agon_create arguments as JSON>'.");
-      const { change } = session.propose(parseJsonObject(args.args, "--args"));
+      const { change } = session.propose(parseJsonObject(args.args, "--args"), args.replace ? { replaces: HARNESS_REPLACES_LEVEL } : {});
       record.changes[change.changeId] = change;
       payload = { change };
       break;

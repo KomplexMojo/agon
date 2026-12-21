@@ -364,7 +364,12 @@ export interface HarnessChangeArtifactV1 {
    * `lore` (#934): `{ passage, why? }`, the id of a passage the session holds.
    */
   args: Record<string, unknown>;
-  /** `contentIdOf({ kind, args })`: the same request always has the same id. */
+  /**
+   * `author` only (#953). Absent: the change adds to the committed level. `"level"`: it takes the
+   * whole level's place. A changeId: it takes the place of that one committed change.
+   */
+  replaces?: string;
+  /** `contentIdOf({ kind, args, replaces? })`: the same request always has the same id. */
   changeId: string;
   /** The session state the change was proposed against. */
   basisStateId: string;

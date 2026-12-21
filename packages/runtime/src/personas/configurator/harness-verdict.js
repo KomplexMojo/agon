@@ -35,8 +35,7 @@ function numbersFrom({ budgetReceipt, estimate } = {}) {
   return { price: null, granted: null, remainingAfter: null };
 }
 
-function asks(change, outcome, errors) {
-  const args = change?.args || {};
+function asks(args, outcome, errors) {
   const authorsSomething = AUTHORED_KEYS.some((key) => {
     const value = args[key];
     return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "";
@@ -54,7 +53,8 @@ function asks(change, outcome, errors) {
   return [];
 }
 
-export function buildHarnessVerdict({ change, stateId, outcome = {}, meta } = {}) {
+/** `request` is the whole request the change makes of the level (#953: with what it is added to). */
+export function buildHarnessVerdict({ change, request = change?.args, stateId, outcome = {}, meta } = {}) {
   const errors = outcome.ok
     ? []
     : (Array.isArray(outcome.errors) && outcome.errors.length > 0
@@ -70,7 +70,7 @@ export function buildHarnessVerdict({ change, stateId, outcome = {}, meta } = {}
     valid: Boolean(outcome.ok),
     errors,
     warnings: Array.isArray(outcome.warnings) ? outcome.warnings.map(String) : [],
-    ask: asks(change, outcome, errors),
+    ask: asks(request || {}, outcome, errors),
     price,
     budget: { granted, remainingAfter },
     fairness: [],
