@@ -26,7 +26,7 @@ import { exportHarnessScenario, replayHarnessScenario } from "../../../../runtim
 import { createHarnessSession } from "../../../../runtime/src/runner/harness-session.js";
 import { createHarnessProvider, createInProcessAuthorHost, createRecordedHarnessProvider, defaultHarnessTools, HARNESS_PROVIDERS } from "../../adapters/harness/index.js";
 import { writeBuildOutputs } from "./authoring-shared.mjs";
-import { defaultRunCommandOutDir, emitJsonStdout, isLlmLiveEnabled, readJson, resolvePath, usage } from "./shared.mjs";
+import { createSolverAdapter, defaultRunCommandOutDir, emitJsonStdout, isLlmLiveEnabled, readJson, resolvePath, usage } from "./shared.mjs";
 
 export const HARNESS_SESSIONS_DIR = "artifacts/harness-sessions";
 const ACTIONS = new Set(["observe", "propose", "validate", "commit", "run", "replay", "end"]);
@@ -50,13 +50,13 @@ function writeLevel(buildResult, { runId }) {
   });
 }
 
-function openSession(name, { createdAt }) {
+async function openSession(name, { createdAt }) {
   const path = sessionPathFor(name);
   const saved = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
   const record = saved || { seed: null, changes: {}, verdicts: {}, session: null };
   // One seed, kept in the record: the author host and an exported scenario (#935) must agree on it.
   if (record.seed === null) record.seed = randomInt(0, 2 ** 31 - 1);
-  const author = createInProcessAuthorHost({ seed: record.seed, onBuilt: writeLevel });
+  const author = createInProcessAuthorHost({ adapter: await createSolverAdapter({}), seed: record.seed, onBuilt: writeLevel });
   const session = record.session
     ? createHarnessSession({ author, from: record.session })
     : createHarnessSession({ author, runId: `harness-${name}-${Date.now().toString(36)}`, createdAt: createdAt || new Date().toISOString() });
@@ -115,7 +115,7 @@ export async function harnessCommand(argv) {
     const scenario = await readJson(resolvePath(String(args.scenario)));
     const createdAt = args["created-at"] || scenario.meta?.createdAt || new Date().toISOString();
     // Nothing is written: a replay builds in memory and never touches a saved session or artifacts/runs.
-    const author = createInProcessAuthorHost({ seed: scenario.authorSeed ?? 0 });
+    const author = createInProcessAuthorHost({ adapter: await createSolverAdapter({}), seed: scenario.authorSeed ?? 0 });
     const session = createHarnessSession({ author, runId: `replay-${String(scenario.scenarioId).slice(-12)}`, createdAt });
     const report = await replayHarnessScenario({ scenario, session, now: () => Date.now() });
     const { result, ...summary } = report;
@@ -123,7 +123,7 @@ export async function harnessCommand(argv) {
     return;
   }
 
-  const { record, session, save } = openSession(name, { createdAt: args["created-at"] });
+  const { record, session, save } = await openSession(name, { createdAt: args["created-at"] });
   let payload;
   switch (action) {
     case "observe":
