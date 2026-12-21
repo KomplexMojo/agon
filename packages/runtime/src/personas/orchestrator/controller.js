@@ -62,6 +62,14 @@ export { buildTacticPlanPrompt, readTacticPlanResponse } from "./tactic-prompt.j
 export { buildActorPlanPrompt, readActorPlanResponse } from "./actor-prompt.js";
 
 /**
+ * #931 — the harness: request intake (a HarnessChange) and the agent loop (a pure FSM that returns
+ * `harness_completion` effects for the host to dispatch, never calling a model itself). Published
+ * here so the session and its host reach them through the controller.
+ */
+export { buildHarnessChange } from "./harness-change.js";
+export { createHarnessLoop, DEFAULT_HARNESS_POLICY, resolveHarnessPolicy, HarnessLoopStates } from "./harness-loop.js";
+
+/**
  * P5.5 — post-run coordination of deferred side effects.
  *
  * Published rather than kept internal because the RUNNER is the only thing that holds a

@@ -335,6 +335,79 @@ export interface PlaySaveArtifactV1 {
 export type PlaySaveArtifact = PlaySaveArtifactV1;
 
 // -------------------------
+// Harness session (#931)
+// -------------------------
+// A harness (an agent on any model) works on a level through four verbs: observe, propose,
+// validate, commit. It only proposes; the personas decide. Each step leaves one of these, stamped by
+// the persona that produced it: the change by the Orchestrator (request intake), the verdict by the
+// Configurator (validation), the receipt by the Allocator (receipts). Ids are `contentIdOf` (#921).
+
+export const HARNESS_CHANGE_SCHEMA = "agon/HarnessChange";
+export const HARNESS_VERDICT_SCHEMA = "agon/HarnessVerdict";
+export const HARNESS_RECEIPT_SCHEMA = "agon/HarnessReceipt";
+
+/** H1 authors whole levels; `edit`, `inject` and `order` arrive with later stages (#932-#934). */
+export type HarnessChangeKind = "author";
+
+/** A proposed change. Nothing is applied by proposing it. */
+export interface HarnessChangeArtifactV1 {
+  schema: typeof HARNESS_CHANGE_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  kind: HarnessChangeKind;
+  /** For `author`: `agon create` arguments in the `agon_create` tool's shape. */
+  args: Record<string, unknown>;
+  /** `contentIdOf({ kind, args })`: the same request always has the same id. */
+  changeId: string;
+  /** The session state the change was proposed against. */
+  basisStateId: string;
+}
+
+export type HarnessChangeArtifact = HarnessChangeArtifactV1;
+
+/** Whether the engine would accept a change, and what it would cost. Validating never mutates. */
+export interface HarnessVerdictArtifactV1 {
+  schema: typeof HARNESS_VERDICT_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  changeId: string;
+  /** The session state the change was judged against; a commit on any other state is stale. */
+  stateId: string;
+  valid: boolean;
+  /** The engine's own refusal text, so a model can fix the request. */
+  errors: string[];
+  warnings: string[];
+  /** Questions for the person when the request is ambiguous or over budget. */
+  ask: string[];
+  /** Tokens the Allocator priced the change at; null when it was refused before pricing. */
+  price: number | null;
+  budget: { granted: number | null; remainingAfter: number | null };
+  /** Fairness checks (#304, H3); empty at design time in H1. */
+  fairness: string[];
+}
+
+export type HarnessVerdictArtifact = HarnessVerdictArtifactV1;
+
+/** What a commit applied, with the Allocator's receipt for it. */
+export interface HarnessReceiptArtifactV1 {
+  schema: typeof HARNESS_RECEIPT_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  changeId: string;
+  /** `meta.id` of the verdict that approved the change. */
+  verdictId: string;
+  /** Tick the change took effect; null at design time. */
+  appliedAtTick: number | null;
+  /** The session state after the commit (the built level's content id). */
+  stateId: string;
+  budgetReceipt: BudgetReceiptArtifactV1;
+  /** Counts of what was built, in words, for a model to compare with the request. */
+  summary: string;
+}
+
+export type HarnessReceiptArtifact = HarnessReceiptArtifactV1;
+
+// -------------------------
 // Character state (#868)
 // -------------------------
 

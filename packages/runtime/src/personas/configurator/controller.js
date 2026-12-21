@@ -3,6 +3,9 @@ import { TickPhases } from "../_shared/tick-state-machine.mts";
 import { buildSolverRequestEffect } from "../_shared/persona-helpers.mts";
 import { attachConfiguratorServices } from "./configurator-services.js";
 
+/** #931 — the Configurator's judgement of a harness change (pure; reads the authoring outcome). */
+export { buildHarnessVerdict } from "./harness-verdict.js";
+
 export const configuratorSubscribePhases = Object.freeze([TickPhases.INIT, TickPhases.OBSERVE]);
 
 export function createConfiguratorPersona({ initialState = ConfiguratorStates.UNINITIALIZED, clock, from } = {}) {

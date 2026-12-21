@@ -1,0 +1,22 @@
+{
+  "schema": "agon/HarnessChange",
+  "schemaVersion": 1,
+  "meta": {
+    "id": "harness-1-change-1",
+    "runId": "harness-1",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "producedBy": "orchestrator"
+  },
+  "kind": "author",
+  "args": {
+    "room": [
+      "size=small;count=1"
+    ],
+    "delver": [
+      "count=1;id=hero;motivation=user_controlled"
+    ],
+    "budgetTokens": 600
+  },
+  "changeId": "sha256:71345dc2811b2437eba4bd1f4dac0bd0b7ea03f5f7dc21f3d941c5b3927c65d3",
+  "basisStateId": "sha256:3a7421fef30ee1f1fee000fbe6795eee226653d9c2efc1a241cf76527ed525fe"
+}

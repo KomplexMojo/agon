@@ -1,0 +1,137 @@
+/**
+ * The harness contract (#931): one runtime origin for its VALUES. Shapes are declared in
+ * `artifacts.ts` (`HarnessChangeArtifactV1`, `HarnessVerdictArtifactV1`, `HarnessReceiptArtifactV1`).
+ *
+ * A harness is an agent on any model that works on a level through four verbs (observe, propose,
+ * validate, commit). It never holds rules, prices or state of its own: the Orchestrator takes its
+ * request in, the Configurator judges it, the Allocator prices it. Nothing here names a model
+ * vendor; providers are adapters (`adapters-*`), reached through the `harness_completion` effect.
+ */
+import { BUDGET_RECEIPT_ARTIFACT_SCHEMA, HARNESS_CHANGE_SCHEMA, HARNESS_RECEIPT_SCHEMA, HARNESS_VERDICT_SCHEMA } from "./artifacts.ts";
+import { contentIdOf } from "./content-id.js";
+
+export { HARNESS_CHANGE_SCHEMA, HARNESS_RECEIPT_SCHEMA, HARNESS_VERDICT_SCHEMA };
+
+/**
+ * The structured effect the harness loop returns instead of calling a model. `ports/effects.js`
+ * carries an explicit case for it: without one, `dispatchEffect`'s default branch would report a
+ * model that was never called as `fulfilled`.
+ */
+export const HARNESS_COMPLETION_EFFECT_KIND = "harness_completion";
+
+/** Returned by `dispatchEffect` when no provider is wired. Never "fulfilled". */
+export const HARNESS_MISSING_PROVIDER_REASON = "missing_harness_provider";
+
+/** H1 authors whole levels. `edit`, `inject` and `order` arrive with H2-H4. */
+export const HARNESS_CHANGE_KINDS = Object.freeze(["author"]);
+
+/** What a harness may see. H1 has the design-time view only; H2 adds `director` and `seat:<actor>`. */
+export const HARNESS_KNOWLEDGE_LEVELS = Object.freeze(["designer"]);
+
+/** The loop's tool verbs: what each tool the model is offered asks the session (or host) to do. */
+export const HARNESS_TOOL_VERBS = Object.freeze(["commit", "validate", "observe", "info"]);
+
+/** The id of a change: the content id of what it asks for, whatever its key order. */
+export function harnessChangeId({ kind, args } = {}) {
+  return contentIdOf({ kind, args });
+}
+
+/** The session state with no level committed. */
+export const HARNESS_EMPTY_STATE_ID = contentIdOf({ level: null });
+
+/**
+ * A model's capabilities, as its provider adapter reports them. Runtime knows the SHAPE only;
+ * which model has which profile is adapter knowledge.
+ *   nativeTools       the provider takes tool definitions and returns structured tool calls;
+ *                     false: tools are described in the prompt and the reply is JSON (fallback)
+ *   forcedToolChoice  the provider honours "you must call a tool" / "call this tool"
+ *   contextTokens     the context window to ask for, when the provider takes one
+ *   maxTurns          a lower commit-turn cap for this model, when it needs one
+ */
+const DEFAULT_CAPABILITY_PROFILE = Object.freeze({ nativeTools: true, forcedToolChoice: true, contextTokens: null, maxTurns: null });
+
+export function resolveCapabilityProfile(profile = {}) {
+  const resolved = { ...DEFAULT_CAPABILITY_PROFILE };
+  for (const key of Object.keys(DEFAULT_CAPABILITY_PROFILE)) {
+    if (profile?.[key] !== undefined && profile[key] !== null) resolved[key] = profile[key];
+  }
+  for (const key of ["nativeTools", "forcedToolChoice"]) {
+    if (typeof resolved[key] !== "boolean") throw new Error(`capability ${key} must be a boolean`);
+  }
+  for (const key of ["contextTokens", "maxTurns"]) {
+    if (resolved[key] !== null && (!Number.isInteger(resolved[key]) || resolved[key] < 1)) {
+      throw new Error(`capability ${key} must be a positive integer or null`);
+    }
+  }
+  return resolved;
+}
+
+// ── validators ────────────────────────────────────────────────────────────────
+
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isString = (value) => typeof value === "string" && value.length > 0;
+const isStringList = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
+const isCount = (value) => value === null || (Number.isFinite(value) && value >= 0);
+
+function envelopeErrors(artifact, schema, producedBy) {
+  const errors = [];
+  if (!isObject(artifact)) return ["artifact must be an object"];
+  if (artifact.schema !== schema) errors.push(`schema must be ${schema}`);
+  if (artifact.schemaVersion !== 1) errors.push("schemaVersion must be 1");
+  const meta = artifact.meta;
+  if (!isObject(meta)) {
+    errors.push("meta is required");
+  } else {
+    for (const key of ["id", "runId", "createdAt"]) if (!isString(meta[key])) errors.push(`meta.${key} is required`);
+    if (meta.producedBy !== producedBy) errors.push(`meta.producedBy must be ${producedBy}`);
+  }
+  return errors;
+}
+
+const result = (errors) => ({ ok: errors.length === 0, errors });
+
+export function validateHarnessChange(artifact) {
+  const errors = envelopeErrors(artifact, HARNESS_CHANGE_SCHEMA, "orchestrator");
+  if (!isObject(artifact)) return result(errors);
+  if (!HARNESS_CHANGE_KINDS.includes(artifact.kind)) errors.push(`kind must be one of: ${HARNESS_CHANGE_KINDS.join(", ")}`);
+  if (!isObject(artifact.args)) errors.push("args must be an object");
+  if (!isString(artifact.basisStateId)) errors.push("basisStateId is required");
+  if (!isString(artifact.changeId)) {
+    errors.push("changeId is required");
+  } else if (isObject(artifact.args)) {
+    let expected = null;
+    try { expected = harnessChangeId({ kind: artifact.kind, args: artifact.args }); } catch (error) { errors.push(`args: ${error.message}`); }
+    if (expected && artifact.changeId !== expected) errors.push("changeId must be the content id of { kind, args }");
+  }
+  return result(errors);
+}
+
+export function validateHarnessVerdict(artifact) {
+  const errors = envelopeErrors(artifact, HARNESS_VERDICT_SCHEMA, "configurator");
+  if (!isObject(artifact)) return result(errors);
+  if (!isString(artifact.changeId)) errors.push("changeId is required");
+  if (!isString(artifact.stateId)) errors.push("stateId is required");
+  if (typeof artifact.valid !== "boolean") errors.push("valid must be a boolean");
+  for (const key of ["errors", "warnings", "ask", "fairness"]) if (!isStringList(artifact[key])) errors.push(`${key} must be a list of strings`);
+  if (artifact.valid === true && isStringList(artifact.errors) && artifact.errors.length > 0) errors.push("a valid verdict has no errors");
+  if (artifact.valid === false && isStringList(artifact.errors) && artifact.errors.length === 0) errors.push("an invalid verdict names its errors");
+  if (!isCount(artifact.price)) errors.push("price must be a non-negative number or null");
+  if (!isObject(artifact.budget) || !isCount(artifact.budget.granted) || !(artifact.budget.remainingAfter === null || Number.isFinite(artifact.budget.remainingAfter))) {
+    errors.push("budget must be { granted, remainingAfter }, numbers or null");
+  }
+  return result(errors);
+}
+
+export function validateHarnessReceipt(artifact) {
+  const errors = envelopeErrors(artifact, HARNESS_RECEIPT_SCHEMA, "allocator");
+  if (!isObject(artifact)) return result(errors);
+  for (const key of ["changeId", "verdictId", "stateId", "summary"]) if (!isString(artifact[key])) errors.push(`${key} is required`);
+  if (!(artifact.appliedAtTick === null || (Number.isInteger(artifact.appliedAtTick) && artifact.appliedAtTick >= 0))) {
+    errors.push("appliedAtTick must be a tick or null");
+  }
+  const receipt = artifact.budgetReceipt;
+  if (!isObject(receipt) || receipt.schema !== BUDGET_RECEIPT_ARTIFACT_SCHEMA || receipt.meta?.producedBy !== "allocator") {
+    errors.push("budgetReceipt must be the Allocator's BudgetReceiptArtifact");
+  }
+  return result(errors);
+}
