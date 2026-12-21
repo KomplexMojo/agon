@@ -32,7 +32,7 @@
  * answer of the wrong kind for the request outstanding throws. Context is plain data; the injected
  * `now` (milliseconds) is the only clock.
  */
-import { HARNESS_COMPLETION_EFFECT_KIND, HARNESS_TOOL_VERBS, resolveCapabilityProfile } from "../../contracts/harness.js";
+import { HARNESS_CHANGE_KINDS, HARNESS_COMPLETION_EFFECT_KIND, HARNESS_TOOL_VERBS, resolveCapabilityProfile } from "../../contracts/harness.js";
 import { formatToolArgumentErrors, validateToolArguments } from "../../contracts/tool-arguments.js";
 
 export const HarnessLoopStates = Object.freeze({
@@ -71,6 +71,9 @@ export const DEFAULT_HARNESS_POLICY = Object.freeze({
   maxValidateOnlyRounds: null,
   // Retries of a model call that failed with a transport status.
   transportRetries: 1,
+  // false (#934): a live round may pass: the model is asked for a tool by choice, not by force, and
+  // an answer in words is a round that did nothing ("passed"), not an error.
+  requireTool: true,
   temperature: 0.1,
   maxOutputTokens: 8192,
 });
@@ -90,7 +93,7 @@ export function resolveHarnessPolicy(overrides = {}) {
     throw new Error("harness policy maxValidateOnlyRounds must be a positive integer or null");
   }
   if (!Number.isInteger(policy.transportRetries) || policy.transportRetries < 0) throw new Error("harness policy transportRetries must be 0 or more");
-  for (const key of ["finalCheck", "invalidCommitUsesTurn"]) {
+  for (const key of ["finalCheck", "invalidCommitUsesTurn", "requireTool"]) {
     if (typeof policy[key] !== "boolean") throw new Error(`harness policy ${key} must be a boolean`);
   }
   return policy;
@@ -104,10 +107,13 @@ function checkTools(tools) {
     if (!HARNESS_TOOL_VERBS.includes(tool.verb)) throw new Error(`Harness tool ${tool.name} has no known verb (${HARNESS_TOOL_VERBS.join(", ")}).`);
     if (names.has(tool.name)) throw new Error(`Harness tool ${tool.name} is listed twice.`);
     names.add(tool.name);
+    if (tool.changeKind !== undefined && !HARNESS_CHANGE_KINDS.includes(tool.changeKind)) {
+      throw new Error(`Harness tool ${tool.name} has no known changeKind (${HARNESS_CHANGE_KINDS.join(", ")}).`);
+    }
   }
   const commits = tools.filter((tool) => tool.verb === "commit");
   if (commits.length !== 1) throw new Error("A harness loop needs exactly one commit tool.");
-  return tools.map((tool) => ({ name: tool.name, description: tool.description || "", parameters: tool.parameters || { type: "object" }, verb: tool.verb }));
+  return tools.map((tool) => ({ name: tool.name, description: tool.description || "", parameters: tool.parameters || { type: "object" }, verb: tool.verb, changeKind: tool.changeKind || "author" }));
 }
 
 // Without native tool calls the tools are described in the prompt and the reply is one JSON object.
@@ -230,7 +236,7 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
 
   function toolChoice() {
     // A provider that refuses forced tool use gets "auto"; the prompt still asks for a tool call.
-    if (ctx.finalChecking || !capability.forcedToolChoice) return "auto";
+    if (ctx.finalChecking || !capability.forcedToolChoice || !policy.requireTool) return "auto";
     if (policy.maxValidateOnlyRounds !== null && ctx.validateOnlyStreak >= policy.maxValidateOnlyRounds) return { name: commitTool.name };
     return "required";
   }
@@ -320,7 +326,7 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
 
     if (!call) {
       // Words instead of a tool call. Only the final check may do that (DONE).
-      return stop(ctx.finalChecking || ctx.best !== null ? "success" : "no_tool_call");
+      return stop(ctx.finalChecking || ctx.best !== null ? "success" : policy.requireTool ? "no_tool_call" : "passed");
     }
     const rawArguments = typeof call.rawArguments === "string" ? call.rawArguments : JSON.stringify(call.rawArguments ?? {});
     // `raw` is the provider's own form of the turn (a provider that must replay it verbatim, for
@@ -332,7 +338,7 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
       ...(message.raw === undefined ? {} : { raw: message.raw }),
     });
     const tool = toolByName.get(call.name);
-    ctx.pending = { id: call.id, name: call.name, verb: tool?.verb ?? null, args: null, change: null, schemaErrors: null };
+    ctx.pending = { id: call.id, name: call.name, verb: tool?.verb ?? null, kind: tool?.changeKind ?? "author", args: null, change: null, schemaErrors: null };
 
     if (!tool) {
       reply(`Unknown tool ${call.name}. Available: ${toolList.map((entry) => entry.name).join(", ")}.`);
@@ -356,7 +362,7 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
       if (parsed.error) { reply(`Invalid: ${parsed.error}`); return requestModel(); }
       ctx.pending.args = parsed.args;
       ctx.state = S.AWAITING_PROPOSE;
-      return { request: { type: "propose", tool: tool.name, args: parsed.args }, done: false };
+      return { request: { type: "propose", tool: tool.name, kind: tool.changeKind, args: parsed.args }, done: false };
     }
 
     // The commit tool.
@@ -370,7 +376,7 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
     }
     ctx.pending.args = parsed.args;
     ctx.state = S.AWAITING_PROPOSE;
-    return { request: { type: "propose", tool: tool.name, args: parsed.args }, done: false };
+    return { request: { type: "propose", tool: tool.name, kind: tool.changeKind, args: parsed.args }, done: false };
   }
 
   function onProposed(answer) {

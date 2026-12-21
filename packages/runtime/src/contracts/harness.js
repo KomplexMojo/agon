@@ -22,8 +22,12 @@ export const HARNESS_COMPLETION_EFFECT_KIND = "harness_completion";
 /** Returned by `dispatchEffect` when no provider is wired. Never "fulfilled". */
 export const HARNESS_MISSING_PROVIDER_REASON = "missing_harness_provider";
 
-/** `author` a whole level (H1); `inject` an element into a live game, or take one out (H3, #933). */
-export const HARNESS_CHANGE_KINDS = Object.freeze(["author", "inject"]);
+/**
+ * `author` a whole level (H1); `inject` an element into a live game, or take one out (H3, #933);
+ * `order` gives a seat's own actor a standing order and `lore` tells the player a beat of the story
+ * they have earned by seeing what it is about (H4, #934). Orders and lore are free.
+ */
+export const HARNESS_CHANGE_KINDS = Object.freeze(["author", "inject", "order", "lore"]);
 
 /**
  * #933: what an `inject` may add: one actor of these roles, in the authoring spec vocabulary
@@ -45,6 +49,27 @@ export function injectArgsErrors(args) {
   if (!(isString(args.spec) || isObject(args.spec))) errors.push("spec must be an authoring spec (a string or an object)");
   if (!isObject(args.at) || !Number.isInteger(args.at.x) || !Number.isInteger(args.at.y)) errors.push("at must be a cell { x, y }");
   if (args.revealOk !== undefined && typeof args.revealOk !== "boolean") errors.push("revealOk must be a boolean");
+  return errors;
+}
+
+/** The shape of an `order` change's args (the engine judges the rest); a list of errors. */
+export function orderArgsErrors(args) {
+  if (!isObject(args)) return ["args must be an object"];
+  const errors = [];
+  if (args.why !== undefined && typeof args.why !== "string") errors.push("why must be a string");
+  if (!isString(args.actor)) errors.push("actor must name the seat's own actor");
+  if (!Array.isArray(args.goals) || args.goals.length === 0 || !args.goals.every(isObject)) {
+    errors.push("goals must be a non-empty list of goals, each an object with a kind");
+  }
+  return errors;
+}
+
+/** The shape of a `lore` change's args: the id of a passage the session holds; a list of errors. */
+export function loreArgsErrors(args) {
+  if (!isObject(args)) return ["args must be an object"];
+  const errors = [];
+  if (args.why !== undefined && typeof args.why !== "string") errors.push("why must be a string");
+  if (!isString(args.passage)) errors.push("passage must name a passage of the lore the session holds");
   return errors;
 }
 
@@ -133,6 +158,8 @@ export function validateHarnessChange(artifact) {
   if (!HARNESS_CHANGE_KINDS.includes(artifact.kind)) errors.push(`kind must be one of: ${HARNESS_CHANGE_KINDS.join(", ")}`);
   if (!isObject(artifact.args)) errors.push("args must be an object");
   else if (artifact.kind === "inject") errors.push(...injectArgsErrors(artifact.args));
+  else if (artifact.kind === "order") errors.push(...orderArgsErrors(artifact.args));
+  else if (artifact.kind === "lore") errors.push(...loreArgsErrors(artifact.args));
   if (!isString(artifact.basisStateId)) errors.push("basisStateId is required");
   if (!isString(artifact.changeId)) {
     errors.push("changeId is required");

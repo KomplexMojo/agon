@@ -64,7 +64,7 @@ export async function runHarnessAgent({ provider, session, tools, request, syste
         step = loop.fulfill(await complete(provider, pending.effect));
         break;
       case "propose":
-        step = loop.fulfill(session.propose(pending.args));
+        step = loop.fulfill(session.propose(pending.args, { kind: pending.kind }));
         break;
       case "validate":
         step = loop.fulfill(await session.validate(pending.change));

@@ -21,3 +21,37 @@ export function buildHarnessDesignPrompt({ tools, maxTurns = 3 } = {}) {
   if (observe) lines.push(` ${observe} shows the level as it stands and what is left of the budget.`);
   return lines.join("");
 }
+
+const LIVE_ROLES = {
+  director: [
+    "You are the director of a live game of Agon, a turn-based dungeon game. The player's party explores a dungeon you can only see as the player does.",
+    " Your job is pacing: when the game stalls, or runs too easy or too hard for the player, add a warden, a hazard or a resource to it, or take off one you added.",
+    " The player's difficulty sets a small budget for what you may add; the engine prices every request and refuses what is unfair (in the player's sight, too close, too soon, too many). Read its refusal and adjust, or leave the game alone.",
+  ],
+  narrative: [
+    "You are the storyteller of a live game of Agon, a turn-based dungeon game. You tell the player a beat of the story now and then, by choosing a passage the look tool lists as available.",
+    " You never write the words. The engine lists only passages about something the player has already seen, and rations the beats; most rounds the right answer is to tell nothing.",
+    " Tell a beat only when it fits what has just happened to the player.",
+  ],
+  strategist: [
+    "You are the mind of one actor on the dungeon's side of a live game of Agon, a turn-based dungeon game. You see only what your actor sees.",
+    " Your job is to give your actor a standing order so that it stops the intruder and protects what the dungeon holds. It carries the order out move by move until you order again; an order costs a turn, so give one only when it changes what your actor does.",
+  ],
+};
+
+/**
+ * #934 — the prompt of a live harness round (director, narrative, strategist). Only what the harness
+ * may know at its knowledge level goes in: nothing about the level beyond its own tools, which the
+ * `look` tool fills in at that level. One round, at most one change; a round may pass.
+ */
+export function buildHarnessLivePrompt({ mode, tools } = {}) {
+  const role = LIVE_ROLES[mode];
+  if (!role) throw new Error(`Unknown live harness mode ${mode}; choose one of: ${Object.keys(LIVE_ROLES).join(", ")}.`);
+  const named = (verb) => (tools || []).find((tool) => tool.verb === verb)?.name;
+  const lines = [...role];
+  if (named("observe")) lines.push(` Start with ${named("observe")}.`);
+  if (named("validate")) lines.push(` ${named("validate")} checks a request at no cost.`);
+  if (named("commit")) lines.push(` ${named("commit")} makes one change this round; if the engine refuses it, you may correct it once.`);
+  lines.push(" If nothing should change this round, answer in words and call no tool.");
+  return lines.join("");
+}

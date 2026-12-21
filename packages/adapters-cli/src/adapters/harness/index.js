@@ -11,6 +11,7 @@ import { createOllamaHarnessProvider } from "./ollama-provider.js";
 export { createClaudeHarnessProvider, claudeCapabilityProfile, DEFAULT_CLAUDE_HARNESS_MODEL } from "./claude-provider.js";
 export { createOllamaHarnessProvider, ollamaCapabilityProfile } from "./ollama-provider.js";
 export { createRecordedHarnessProvider } from "./recorded-provider.js";
+export { LIVE_HARNESS_MODES, liveHarnessTools } from "./live-tools.js";
 
 export const HARNESS_PROVIDERS = Object.freeze(["ollama", "claude"]);
 

@@ -1,55 +1,30 @@
-# Dungeon-master seat: prototype (#681, 2026-11-08)
+# Dungeon-master seat: now a harness seat (#681 → #934, 2026-12-21)
 
-A model plays the dungeon's side. Every few ticks it sets standing orders for the level's `ai_controlled` wardens and hazards. The Actor plays every move in between, and the delver is the autonomous Actor. The prototype exists to see whether a master changes outcomes at all before anyone builds on it. It runs locally only and is never a merge gate.
+The #681 prototype, a model that gives standing orders to the level's `ai_controlled` actors, no longer has a driver of its own. It is the **strategist** mode of the harness prototypes (`scripts/testing/play-sim-harness.mjs`, #934): a `seat:<actor>` harness session, whose `order` change goes through the same Configurator and Actor path as `agon_play_order`. There is one seat driver, not two. The harness prototypes run locally only and are never a merge gate.
 
-The driver is `scripts/testing/play-sim-dungeon-master.mjs`, and its tests are in `tests/scripts/play-sim-dungeon-master.test.mjs`. The tests use a fake master; no test calls a model.
+## What stayed from #681
 
-## Assumptions
+- **What the master may do.** It orders only its own seat's actor, which must be `ai_controlled`. It never spawns, moves or re-equips. An order costs a turn, as it does for a player.
+- **What it sees.** Only that actor's fogged view (`seat:<actor>`): no exit position, nothing it has not seen. The prompt holds nothing the seat cannot observe.
+- **Score.** The delver's `scoreRun` (#674), reported per run and never collapsed: token value acquired, non-renewable use, time under 50% and 25% per vital and whether it reacted, kills, turns.
+- **First finding.** On the 2026-11-08 boards, a master that only reacts to sightings changed nothing: each delver reached the exit before an ordered warden could close the distance. To matter, a master has to place before contact. That is what `inject` (#933) is for, and the director mode tries it.
 
-Change any of these on request.
+## What changed
 
-- **What the master may do.** It only orders actors that already exist and are `ai_controlled`. It never spawns anything, moves a hazard, or re-equips an actor. An order is a strategy, with the same goals `agon_play_order` takes, and the Actor carries it out. Orders to anyone else are refused and counted.
-- **Cadence and budget.** One master call every 5 ticks (`--cadence`), and at most 12 calls a run (`--budget`). An order costs a tick, as it does for a player: the seat gives the order and the ordered actor takes it. Leaving an actor out keeps its current order and costs nothing.
-- **What the master sees.** For each of its living actors, it gets that actor's seat: the fogged screen, the HUD line, who is in its sight (label, role and position only), and its current order. It gets no exit position, no one else's vitals, and nothing its actors have not seen. The harness reads the true state only to score the run.
+- One harness session per `ai_controlled` actor, each at `seat:<actor>`. The cadence is per round (default every 5 ticks, 12 rounds a run), and a round may pass.
+- The orders are `order` changes: validated (the Actor's own strategy check), free, and committed at the seat.
+- A model is any harness provider (`ollama`, `claude`); `--provider fake` uses a stand-in.
 
-## Score
-
-The score is the delver's, using the same `scoreRun` as the tactic benefit gate (#674). It is reported per run and never collapsed into one number:
-
-- token value acquired, priced by the Allocator;
-- non-renewable use (vitals with regen 0, and defeat);
-- for each vital, the turns spent under 50% and under 25%, and whether the delver reacted at 25%;
-- warden and hazard kills;
-- turns, recorded only.
-
-## Fake-provider runs
-
-These levels came from `agon create`:
-- three medium rooms;
-- one exploring, goal-oriented delver with a fire push of range 2 and health regen 0;
-- two `ai_controlled` exploring wardens with a decay push of range 2;
-- one permanent mana resource.
-
-The levels were built with seeds 1 to 3. "No orders" is a master that never orders anything. The "fake master" orders any warden that sees the delver to defeat it.
-
-| Seed | Master | Ended | Token value | Non-renewable | Under 50% / 25% | Kills (W/H) | Turns | Calls |
-|---|---|---|---|---|---|---|---|---|
-| 1 | no orders | delver exited | 0 | 0 | none | 0/0 | 26 | 6 (0 orders) |
-| 1 | fake master | delver exited | 0 | 0 | none | 0/0 | 26 | 6 (1 order) |
-| 2 | no orders | delver exited | 0 | 0 | none | 0/0 | 28 | 6 (0 orders) |
-| 2 | fake master | delver exited | 0 | 0 | none | 0/0 | 28 | 6 (2 orders) |
-| 3 | no orders | delver exited | 0 | 0 | none | 0/0 | 34 | 7 (0 orders) |
-| 3 | fake master | delver exited | 0 | 0 | none | 0/0 | 34 | 7 (2 orders) |
-
-On these boards a master that only reacts to sightings changes nothing. Each delver walked to the exit before any warden ordered after it could close the distance. To be worth anything, a master has to place its actors before contact, for example guarding the routes to the exit. That is the question a model run should answer.
-
-## Running it with a model
+## Running
 
 ```bash
 node packages/adapters-cli/src/cli/agon.mjs create --seed 1 --room "size=medium;count=3" \
   --delver "count=1;id=hero;affinity=fire;motivation=exploring+goal_oriented;affinities=fire:push:2:1;vitals=health:20:0,mana:20:2,stamina:12:2,durability:5:0" \
   --warden "count=2;id=keeper;affinity=decay;motivation=ai_controlled+exploring+goal_oriented;affinities=decay:push:2:1" \
   --resource "permanenceMode=permanent;vital=mana;delta=3" --budget-tokens 8000 --out-dir /tmp/dm-seed1
-# Ollama (OLLAMA_HOST / OLLAMA_MODEL, as under remote-ollama-mac run-local), or --provider anthropic with ANTHROPIC_API_KEY
-node scripts/testing/play-sim-dungeon-master.mjs --level /tmp/dm-seed1 --model <id> --out /tmp/dm-seed1.json
+node scripts/testing/play-sim-harness.mjs --level /tmp/dm-seed1 --mode strategist --provider fake          # a stand-in
+node scripts/testing/play-sim-harness.mjs --level /tmp/dm-seed1 --mode strategist --provider ollama --model <id>
+node scripts/testing/play-sim-harness.mjs --level /tmp/dm-seed1 --mode strategist --baseline               # no harness, to compare
 ```
+
+The other two modes read the player's side: `--mode director` (a level with a `user_controlled` delver; `--grade A..F` sets the injection budget) and `--mode narrative` (`--lore passages.json`, a list of `{ id, text, about: { kind: "role" | "affinity", ref } }`).
