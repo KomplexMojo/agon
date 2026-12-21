@@ -240,6 +240,8 @@ export interface VisibilityScopeOptions {
   darkStacksByCell?: Readonly<Record<string, number>>;
   /** Emitted light reaching each cell, keyed as `x,y`, from core's `readLightLevels`. */
   lightByCell?: Readonly<Record<string, number>>;
+  /** Opaque cells whose lit face the observer sees, from `shadeOpaqueCells` (#937). */
+  litFaceCells?: ReadonlySet<string>;
 }
 
 function chebyshev(a: { x: number; y: number }, b: { x: number; y: number }): number {
@@ -339,6 +341,63 @@ export function lineOfSightSteps(origin: GridCell, target: GridCell): LineOfSigh
 }
 
 /**
+ * Light and dark on walls and other sight blockers (#937). An affinity field stops at an opaque
+ * cell, so a wall never holds a field of its own; for sight it is as lit or as dark as the open
+ * cells it faces. It is lit when any face is lit, and dark when every face is dark. With an
+ * `origin` only the faces that observer has line of sight to count, so light in the next room
+ * never shows through a wall; without one (a map reading) every face does. An opaque cell that
+ * already holds light or dark (a wall torch) keeps its own. Pure: returns new maps.
+ *
+ * `litFaceCells` are the opaque cells with a lit face the observer sees. Seeing the lit floor
+ * beside a wall is seeing the wall: a ray along a corridor grazes its side walls, so the ray to
+ * the wall itself would leave a lit corridor without sides.
+ */
+export function shadeOpaqueCells(
+  tileKinds: number[][],
+  net: NetLightDark,
+  darkThreshold: number,
+  origin?: { x: number; y: number },
+): NetLightDark & { litFaceCells: ReadonlySet<string> } {
+  const litFaceCells = new Set<string>();
+  const lightByCell = { ...net.lightByCell };
+  const darkStacksByCell = { ...net.darkStacksByCell };
+  const inSight = new Map<string, boolean>();
+  const facesObserver = (cell: { x: number; y: number }): boolean => {
+    if (!origin) return true;
+    const key = `${cell.x},${cell.y}`;
+    if (!inSight.has(key)) inSight.set(key, hasLineOfSight(tileKinds, origin, cell));
+    return inSight.get(key)!;
+  };
+  const shaded = new Set<string>();
+  for (const key of [...Object.keys(net.lightByCell), ...Object.keys(net.darkStacksByCell)]) {
+    const [cx, cy] = key.split(",").map(Number);
+    for (const { x, y } of neighbours(cx, cy)) {
+      const wall = `${x},${y}`;
+      if (shaded.has(wall) || !isOpaqueTile(tileKinds[y]?.[x])) continue;
+      shaded.add(wall);
+      if (net.darkStacksByCell[wall] !== undefined) continue;
+      const faces = neighbours(x, y).filter((face) => tileKinds[face.y]?.[face.x] !== undefined
+        && !isOpaqueTile(tileKinds[face.y][face.x]) && facesObserver(face)).map((face) => `${face.x},${face.y}`);
+      if (faces.length === 0) continue;
+      const dark = faces.map((face) => asStackCount(net.darkStacksByCell[face]));
+      const light = Math.max(...faces.map((face, i) => (dark[i] < darkThreshold ? asStackCount(net.lightByCell[face]) : 0)));
+      if (light > 0) {
+        lightByCell[wall] = net.lightByCell[wall] ?? light;
+        litFaceCells.add(wall);
+      } else if (net.lightByCell[wall] !== undefined) continue;
+      else if (Math.min(...dark) >= darkThreshold) darkStacksByCell[wall] = Math.min(...dark);
+    }
+  }
+  return { lightByCell, darkStacksByCell, litFaceCells };
+}
+
+/** The eight cells around one, in reading order. */
+function neighbours(x: number, y: number): { x: number; y: number }[] {
+  return [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: x + dx, y: y + dy })))
+    .filter((cell) => cell.x !== x || cell.y !== y);
+}
+
+/**
  * Whether a cell is lit: emitted light reaches it at or above the minimum
  * stack, and dark has not won there. Light makes a cell visible from any
  * distance the observer has line of sight to (a lit room down a corridor is
@@ -356,8 +415,10 @@ function isPerceived(
   darkStacksByCell: Readonly<Record<string, number>>,
   lightByCell: Readonly<Record<string, number>> = {},
   darkThreshold: number = DARKNESS_OBSCURE_STACK_THRESHOLD,
+  litFaceCells?: ReadonlySet<string>,
 ): boolean {
   const key = `${position.x},${position.y}`;
+  if (litFaceCells?.has(key)) return true;
   const distance = chebyshev(origin, position);
   const targetDark = asStackCount(darkStacksByCell[key]);
   const lit = isLitCell(asStackCount(lightByCell[key]), targetDark, darkThreshold);
@@ -419,7 +480,7 @@ export function scopeObservation<T extends VisibilityObservation>(
     // An actor with no position cannot be placed, so it cannot be ruled out of
     // sight either. Keep it: dropping it would hide it on a technicality.
     if (!isGridPosition(position)) return true;
-    return isPerceived(origin, position, effectiveRadius, tileKinds, darkStacksByCell, lightByCell, darkThreshold);
+    return isPerceived(origin, position, effectiveRadius, tileKinds, darkStacksByCell, lightByCell, darkThreshold, options.litFaceCells);
   });
 
   // Field cells are environmental facts, not target entities. They share the
@@ -450,6 +511,8 @@ export interface VisibleCellsOptions {
   darkStacksByCell?: Readonly<Record<string, number>>;
   /** Emitted light reaching each cell, keyed as `x,y`, from core's `readLightLevels`. */
   lightByCell?: Readonly<Record<string, number>>;
+  /** Opaque cells whose lit face the observer sees, from `shadeOpaqueCells` (#937). */
+  litFaceCells?: ReadonlySet<string>;
 }
 
 /**
@@ -492,7 +555,7 @@ export function computeVisibleCells(
   // The whole grid, not just the radius box: a lit cell is visible from afar.
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (isPerceived(origin, { x, y }, effectiveRadius, kinds, darkStacksByCell, lightByCell, darkThreshold)) grid[y][x] = 1;
+      if (isPerceived(origin, { x, y }, effectiveRadius, kinds, darkStacksByCell, lightByCell, darkThreshold, options.litFaceCells)) grid[y][x] = 1;
     }
   }
   grid[origin.y][origin.x] = 1;

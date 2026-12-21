@@ -58,7 +58,9 @@ test("a field tints the fill toward its affinity colour, opposed or mixed alike"
   const floor = { fg: "#8a8588", bg: "#241f22" };
   assert.deepEqual(asciiFieldCellStyle(floor, []), floor);
   assert.equal(asciiFieldCellStyle(null, [{ kind: "fire", falloff: 1 }]), null);
-  for (const kind of AFFINITY_KINDS) {
+  // #937: light's cue is that its cells are in sight, never a wash over what stands on them.
+  assert.equal(asciiFieldCellStyle(floor, [{ kind: "light", stacks: 1, falloff: 1 }]).bg, floor.bg);
+  for (const kind of AFFINITY_KINDS.filter((entry) => entry !== "light")) {
     const tinted = asciiFieldCellStyle(floor, [{ kind, stacks: 1, falloff: 1 }]);
     assert.notEqual(tinted.bg, floor.bg, kind);
     // Closer to the affinity colour than the bare floor is.

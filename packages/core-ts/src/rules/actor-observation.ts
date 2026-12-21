@@ -1,7 +1,7 @@
 import type { createActorRegistry } from '../state/actor-registry.ts';
 import { projectActorFieldsFromSnapshot, resolveActorFieldOverlap } from './actor-fields.ts';
 import { computeVisibleCells, NET_DARK_OBSCURE_INTENSITY_THRESHOLD, resolveNetLightDark,
-  resolveVisibilityRadius, scopeObservation, SIGHT_LIGHT_EXPRESSION } from '../state/visibility.ts';
+  resolveVisibilityRadius, scopeObservation, shadeOpaqueCells, SIGHT_LIGHT_EXPRESSION } from '../state/visibility.ts';
 import type { ActorRecord, ActorRegistrySnapshot } from '../state/actor-types.ts';
 import { litActorAffinities } from './actor-upkeep.ts';
 import { RAISED_BARRIER_TILE_KIND } from './actor-cast.ts';
@@ -92,7 +92,8 @@ function resolveRegistryLightDark(observation: RegistryObservation) {
  * One observer's sight inputs. Its own light extends its radius by its range while
  * light survives the field's cancellation at its tile; cells where light survives
  * are lit; cells where dark survives are obscured, along with anyone standing in
- * them. The observer's own dark is left out of the field it sees by: dark obscures
+ * them. Walls, which no field enters, are as lit or dark as the floor they face
+ * (`shadeOpaqueCells`, #937). The observer's own dark is left out of the field it sees by: dark obscures
  * everyone else, never the actor emitting it (#409, "own emit never affects self",
  * #336). Dark from other sources that still survives at its tile by the blinding
  * threshold leaves it its own tile only (#284).
@@ -104,8 +105,10 @@ function resolveRegistryLightDark(observation: RegistryObservation) {
  */
 function resolveRegistrySight(observation: RegistryObservation, self: ActorRecord) {
   const ownDark = isOwnDark(self.id);
-  const { lightByCell, darkStacksByCell } = resolveLightDarkWithoutOwnDark(observation, self.id);
-  cloakEmittersInOwnDark(observation, self.id, darkStacksByCell);
+  const net = resolveLightDarkWithoutOwnDark(observation, self.id);
+  cloakEmittersInOwnDark(observation, self.id, net.darkStacksByCell);
+  const { lightByCell, darkStacksByCell, litFaceCells } = shadeOpaqueCells(observation.sightKinds, net,
+    NET_DARK_OBSCURE_INTENSITY_THRESHOLD, self.position);
   const tile = `${self.position.x},${self.position.y}`;
   const ownLight = (lightByCell[tile] ?? 0) > 0 ? litLightRange(self) : 0;
   // Blinding dark (#284): the field at the tile re-resolved without the observer's own dark.
@@ -114,7 +117,7 @@ function resolveRegistrySight(observation: RegistryObservation, self: ActorRecor
   const othersDark = fieldIntensityByCell(resolveActorFieldOverlap(atTile), 'conceals')[tile] ?? 0;
   return {
     radius: resolveVisibilityRadius({ lightStacks: ownLight, blindingDarkIntensity: othersDark }),
-    options: { darkStacksByCell, lightByCell, darkObscureThreshold: NET_DARK_OBSCURE_INTENSITY_THRESHOLD },
+    options: { darkStacksByCell, lightByCell, litFaceCells, darkObscureThreshold: NET_DARK_OBSCURE_INTENSITY_THRESHOLD },
   };
 }
 
@@ -351,12 +354,14 @@ export function revealedValue(value: number, level: number): number | `${number}
 /**
  * Where dark outweighs light right now: a grid the map's shape, 1 dark / 0 not.
  * A remembered map is invalidated wherever this is 1 (#203); the caller keeps
- * the memory, core only says where the dark is.
+ * the memory, core only says where the dark is. A wall every open neighbour of which
+ * is dark is dark too (#937), so dark fogs a remembered wall as it does the floor.
  */
 export function readActorRegistryDarkCells(observation: RegistryObservation, actorId?: string): number[][] {
   // For one actor (its memory): its own dark never erases what it remembers (Darren, 2026-10-30).
   const { width, height } = resolveRegistryLightDark(observation);
-  const { darkStacksByCell } = actorId === undefined ? resolveRegistryLightDark(observation) : resolveLightDarkWithoutOwnDark(observation, actorId);
+  const net = actorId === undefined ? resolveRegistryLightDark(observation) : resolveLightDarkWithoutOwnDark(observation, actorId);
+  const { darkStacksByCell } = shadeOpaqueCells(observation.sightKinds, net, NET_DARK_OBSCURE_INTENSITY_THRESHOLD);
   return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) =>
     (darkStacksByCell[`${x},${y}`] ?? 0) >= NET_DARK_OBSCURE_INTENSITY_THRESHOLD ? 1 : 0));
 }
