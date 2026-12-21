@@ -551,7 +551,12 @@ A **harness** is an agent on any model that works on a game with the player. It 
 prices or state of its own: it proposes, and the personas decide. One seam, four verbs
 (`packages/runtime/src/runner/harness-session.js`, glue):
 
-- `observe` what the harness may see at its knowledge level (H1: `designer`, the design-time view);
+- `observe` what the harness may see at its knowledge level, chosen when the session opens and
+  written into its save (#932): `designer` (the whole level, #500), `director` (what the player has
+  seen, plus play signals) or `seat:<actor>` (one actor's fogged view, the #681 seat). Below the
+  designer's, a level reads a live game played with fog, from that level's seat, through the
+  game's own play view; the **Annotator** shapes each level as an allowlist of that view, so the
+  engine, not the prompt, holds the harness to its level (#497);
 - `propose` a change: the **Orchestrator** takes it in as `agon/HarnessChange` (request intake);
 - `validate` it: the authoring build as a dry run, through Director, Configurator and Allocator
   (no persona skipped); the **Configurator** issues `agon/HarnessVerdict` from that outcome, with

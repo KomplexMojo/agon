@@ -91,6 +91,8 @@ export async function runHarnessAgent({ provider, session, tools, request, syste
       provider: provider.id ?? null,
       model: provider.model ?? null,
       transport: provider.transport ?? null,
+      // #932: what the harness could see, chosen when its session opened.
+      knowledgeLevel: session.knowledgeLevel ?? null,
       capability: resolvedCapability,
       policy: resolvedPolicy,
       policyId: contentIdOf({ policy: resolvedPolicy, tools, system: system ?? null }),

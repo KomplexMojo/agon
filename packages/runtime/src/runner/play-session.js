@@ -1131,6 +1131,8 @@ export async function createPlaySession({
     // #864: the seat's turn events after `seq` (0 for every one kept), as `result.events` hands them out.
     eventsSince: (seq = 0) => eventsSince(seq),
     playerActorId: playerId,
+    // #932: whether view() is fogged. A harness reading at a level below the designer's needs it.
+    fogged: Boolean(fog),
     viabilityReport,
     pricingReport,
   };
