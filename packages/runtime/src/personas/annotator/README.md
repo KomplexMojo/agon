@@ -123,6 +123,17 @@ End-of-run `WorldStateArtifact` snapshots copy the live actor registry
 (equipment, defeat, claims, hazard/resource actors). They do not emit a
 separate hazards or resources collection.
 
+### Harness observation (#932)
+`harness-observation.js` shapes what a harness may read at its knowledge level, from views the
+engine already built for that seat (it builds none of its own): `projectDesignerView` (the
+analysis console's whole level, #500), `projectDirectorView` (the player's play view without the
+dungeon side it seats and orders) and `projectSeatView` (one actor's own sight). Each is an
+allowlist of play-view fields, so a new play-view field reaches no harness until a level is given
+it (#497). `foldDirectorSignals` / `directorSignals` summarise the player's turn events into the
+director's signals: turns, the player's vitals as condition bands (words, never numbers), kills,
+losses and ticks since the player last stepped. The harness session (`runner/harness-session.js`)
+reads the game from the level's seat and calls these through `controller.js`.
+
 ---
 
 ### Emission

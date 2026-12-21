@@ -33,6 +33,7 @@ test("a model that validates, builds and confirms leaves one committed level", a
   // The model's choice is recorded with the run.
   assert.equal(result.log.provider, "recorded");
   assert.equal(result.log.model, "recorded-1");
+  assert.equal(result.log.knowledgeLevel, "designer");
   assert.match(result.log.policyId, /^sha256:/);
   // The default prompt names the build tool and its attempts.
   assert.match(provider.requests[0].messages[0].content, /agon_create attempts/);

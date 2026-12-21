@@ -8,6 +8,17 @@ import { createAnnotatorStateMachine, AnnotatorStates } from "./state-machine.js
  * that answer. Pure predicate, so ungated.
  */
 export { isLlmCaptureArtifact } from "./llm-trace.js";
+/**
+ * #932 — what a harness may read at its knowledge level (designer, director, seat), shaped from
+ * views the engine built, and the director's play signals. Pure, so ungated.
+ */
+export {
+  directorSignals,
+  foldDirectorSignals,
+  projectDesignerView,
+  projectDirectorView,
+  projectSeatView,
+} from "./harness-observation.js";
 import { TickPhases } from "../_shared/tick-state-machine.mts";
 import { buildTelemetry } from "../_shared/persona-helpers.mts";
 import { attachAnnotatorServices } from "./annotator-services.js";
