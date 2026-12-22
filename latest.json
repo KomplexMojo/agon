@@ -1,25 +1,25 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-22T02-55-10-774Z-99e227f666ce-77e128850dc8",
-    "key": "77e128850dc8145f08700b2bd7ca4def6ef583e3033a2688d0d5dd4356c8dd00",
+    "id": "2026-12-22T05-46-34-189Z-3f558fbefbbf-543277ea1ff2",
+    "key": "543277ea1ff2a73ef823e32968ad8b5f9b7519ddf51483b863cd8ae8c4bb2baf",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-22T02:55:10.774Z",
-    "completedAt": "2026-12-22T05:10:16.504Z",
-    "durationMs": 8105730,
+    "startedAt": "2026-12-22T05:46:34.189Z",
+    "completedAt": "2026-12-22T08:09:46.313Z",
+    "durationMs": 8592124,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "99e227f666ce2e3a1a46f3a1cfe0968c3ec95023",
-    "tree": "81580e4415123f691d26973b8710bd83be1256b2"
+    "commit": "3f558fbefbbf0576c9317726869f6f0dec155d76",
+    "tree": "42e3c1cba527fa88667da6e8412f301c56518998"
   },
   "harness": {
     "repository": "agon-ops",
     "ref": "main",
-    "commit": "5d60e9e49b8a04d7624fc67b42d1b1cbaea83d64",
-    "tree": "ae045107a02e08cf8e767fb8612c30697854fec5"
+    "commit": "d1411a041ab8b0986e7c0ce6677a1aef9cc4d4d0",
+    "tree": "c776f6297f427a3b42b150a1f05bea91904ca577"
   },
   "runner": {
     "id": "871bf244fdb6d05d",
@@ -30,6 +30,7 @@
   "trigger": {
     "previousEvaluatedCommit": "53f085160e4eb0ee94f5560191c24907653614c6",
     "reasons": [
+      "matrix_hash",
       "relevant_source",
       "relevant_harness"
     ],
@@ -117,6 +118,7 @@
       "tools/remote-ollama-control/config/models.json",
       "tools/remote-ollama-control/scripts/lib/agon-agent-loop.js",
       "tools/remote-ollama-control/scripts/lib/agon-compare.js",
+      "tools/remote-ollama-control/scripts/lib/agon-matrix.js",
       "tools/remote-ollama-control/scripts/lib/agon-runner.js",
       "tools/remote-ollama-control/scripts/remote-ollama-mac.js"
     ],
@@ -130,7 +132,7 @@
       "generatedExecution": true
     },
     "scenarioHashChanged": false,
-    "matrixHashChanged": false,
+    "matrixHashChanged": true,
     "executionSuiteHashChanged": false
   },
   "scenarioSet": {
@@ -140,7 +142,7 @@
     "tierCounts": {}
   },
   "matrix": {
-    "sha256": "3def36d7d6cd0fca73a357bf1080887c3e191505814167fc60fbe211b05efc4e",
+    "sha256": "594c992c18be3c8be89f29b65f551d3680ad9ec3055a140032324bb6ddf2a95a",
     "configurationIds": [],
     "repeatPolicy": {}
   },
@@ -164,7 +166,7 @@
     "infrastructure": {
       "count": 1,
       "reasons": [
-        "authoring evidence identity mismatch"
+        "content generation failed: [route] auto-detected: internal\nERROR: Content-gen infrastructure failure (cg-v1--qwen4_35b-a3b-q4_K_M--dual--ctx131072--out32768, scenario 98, repeat 1): Timed out after 600000ms: http://127.0.0.1:21436/v1/chat/completions\n"
       ]
     }
   },
