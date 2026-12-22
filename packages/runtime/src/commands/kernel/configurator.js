@@ -199,6 +199,8 @@ export function createConfiguratorCommands(ctx) {
       actors,
       dimensions: { width: layout.width, height: layout.height },
       terrain: layout.terrain,
+      // #976: what the Allocator charged for each element, so a client can draw power.
+      tokenCosts: createAllocatorPersona({ clock: UNUSED_CLOCK }).elementTokenCosts(budgetReceipt),
     });
 
     await writeJson(join(outDir, "sim-config.json"), simConfig);

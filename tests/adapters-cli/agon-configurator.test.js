@@ -167,3 +167,17 @@ test("cli configurator rejects invalid level-gen input", () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /level-gen/i);
 });
+
+// #976: the standalone configurator stamps what its own receipt charged for each element.
+test("cli configurator stamps each element's token cost from the receipt it wrote", () => {
+  const outDir = join(mkdtempSync(join(os.tmpdir(), "agon-cli-configurator-cost-")), "out");
+  runCli(["configurator", "--level-gen", LEVEL_GEN, "--actors", ACTORS, "--out-dir", outDir]);
+  const { lineItems } = readJson(join(outDir, "budget-receipt.json"));
+  const { presentation } = readJson(join(outDir, "initial-state.json"));
+  const priced = Object.entries(presentation).filter(([, entry]) => entry.tokenCost !== undefined);
+  assert.ok(priced.length > 0);
+  for (const [id, entry] of priced) {
+    assert.equal(entry.tokenCost, lineItems.filter((line) => line.subjectRef?.id === id)
+      .reduce((sum, line) => sum + line.totalCost, 0), id);
+  }
+});

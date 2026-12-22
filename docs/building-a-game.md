@@ -85,6 +85,8 @@ Fog memory: `fogMemory` on `createGameController` / `createPlaySession` is `true
 
 Light fixtures (#906): a level built with the `torch` tactic holds cheap torches that light for a few turns, go dark and refill. `torchActivation` on `createGameController` / `createPlaySession` is `"proximity"` (a torch lights when a delver comes within 3 tiles) or `"room_enter"` (when a delver enters its room); omit it and torches are always on, as before.
 
+Token cost (#976): `tokenCost` on `view().player`, `view().actors`, `view().hazards` and each `buildBoardFrame()` entity is the total number of tokens spent on that element, so you can draw a stronger one differently. The engine sets no tiers: the thresholds are yours. It shows for anything in sight, before its properties are revealed, and never changes during play. A minion's cost is its own, not its leader's. When it is absent the cost is unknown (an older level, a raised barrier), so draw your default image; it does not mean 0.
+
 Pocket lantern (#907): `createCharacterSheet()` with a blank spec starts the delver with `light:emit` range 1, intensity 1 (`DEFAULT_DELVER_LANTERN`) equipped in slot 1, about 47 tokens of the delver pool. Unequip it on the sheet or pass `lantern: false` for a dark or stealth build. A spec that is written, wardens, hazards and every other actor never get it.
 
 Under fog only what your party saw or took part in is listed. `session.eventsSince(seq)` returns the events after a

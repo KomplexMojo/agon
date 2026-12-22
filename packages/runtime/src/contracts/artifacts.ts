@@ -2298,6 +2298,8 @@ export type RunSummary = RunSummaryV1;
 export const ACTOR_PRESENTATION_CATEGORIES = ["delver", "warden", "hazard", "resource", "barrier"] as const;
 export interface ActorPresentation {
   category: typeof ACTOR_PRESENTATION_CATEGORIES[number];
+  /** #976: tokens spent on this element (its receipt lines), fixed when the level was priced. Absent when unknown. */
+  tokenCost?: number;
 }
 
 /**

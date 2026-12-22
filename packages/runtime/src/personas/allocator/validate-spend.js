@@ -148,6 +148,20 @@ export function withObjectiveReceiptLines({ receipt, objectives } = {}) {
 }
 
 /**
+ * #976: the tokens spent on each element, `{ [elementId]: tokens }`: the sum of the receipt lines whose
+ * `subjectRef` names it. Lines that name nobody are left out. No receipt gives `{}`: unknown, not free.
+ */
+export function readElementTokenCosts(receipt) {
+  const totals = new Map();
+  for (const line of Array.isArray(receipt?.lineItems) ? receipt.lineItems : []) {
+    const id = line?.subjectRef?.id;
+    if (typeof id !== "string" || !id || !Number.isFinite(line.totalCost)) continue;
+    totals.set(id, (totals.get(id) ?? 0) + line.totalCost);
+  }
+  return Object.fromEntries(totals);
+}
+
+/**
  * The regen a receipt charged for above each vital's max: one entry per subject and vital,
  * `{ subjectId, category, vital, regen, usableRegen, wastedTokens }`. Empty when none.
  */

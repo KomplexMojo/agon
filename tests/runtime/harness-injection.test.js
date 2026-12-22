@@ -84,6 +84,7 @@ test("validate prices the element alone against the injection budget; commit que
   const arrived = game.debugView().actors.find((actor) => actor.role === "warden");
   assert.ok(arrived, "the warden arrived at the tick boundary");
   assert.deepEqual(arrived.position, { x: far.x, y: far.y });
+  assert.equal(game.injections()[0].tokenCost, verdict.price, "it brings what it cost (#976)");
   const observation = session.observe();
   assert.deepEqual(observation.budget.injection.spent, verdict.price);
   assert.ok(observation.events.some((event) => event.kind === "injection_applied" && event.actorId === arrived.id));

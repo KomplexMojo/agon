@@ -99,6 +99,7 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     planResourceEnclosureCells: services.planResourceEnclosureCells,
     buildSimConfigArtifact: services.buildSimConfigArtifact,
     buildInitialStateArtifact: services.buildInitialStateArtifact,
+    withTokenCosts: services.withTokenCosts,
     resolveAffinityEffects: services.resolveAffinityEffects,
     normalizeAffinityRulesArtifact: services.normalizeAffinityRulesArtifact,
     resolveAffinityRules: services.resolveAffinityRules,

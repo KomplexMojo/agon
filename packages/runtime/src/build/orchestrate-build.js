@@ -742,6 +742,8 @@ export async function orchestrateBuild({
       actors: actorsInput.actors,
       dimensions: { width: layout.width, height: layout.height },
       terrain: layout.terrain,
+      // #976: what the Allocator charged for each element, so a client can draw power.
+      tokenCosts: buildAllocator.elementTokenCosts(budgetReceipt),
     });
     // #867 — the level's objectives, checked by the Configurator against the roster it just built.
     simConfig = configuratorBuild.withLevelObjectives({ simConfig, initialState, objectives: configuratorInputs?.objectives });

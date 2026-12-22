@@ -149,6 +149,12 @@ budget (`levelReceipt.totalCost + levelReceipt.remaining`, or the reference budg
 receipt), and returns `{ receipt, priceList, report }`. `report` holds one `overrides_over_budget`
 finding when the receipt is not approved; the run is not refused.
 
+### It totals what each element cost (#976)
+
+`elementTokenCosts(receipt)` returns `{ [elementId]: tokens }`: the sum of the receipt lines whose
+`subjectRef` names the element. Without a receipt it is `{}` (unknown, not free). The build passes it to the
+Configurator, which stamps `presentation[id].tokenCost`; clients read that and never add up prices.
+
 ### It prices hazard and resource cards from the receipt's own items (#281)
 
 An affinity's range (`stacks`) and intensity are priced apart (#340): `affinity_range` (unit 2) and

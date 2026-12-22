@@ -1182,12 +1182,13 @@ export function createFsmRuntime({
         else if (!actorRegistry.withdrawActor(item.actorId)) reason = "not_alive";
       } else {
         const actor = item.actor;
+        const tokenCost = item.tokenCost !== undefined ? { tokenCost: item.tokenCost } : {};
         const moves = Boolean(actor?.capabilities?.canMove);
         if (moves && !Number.isInteger(item.movementStamina)) reason = "missing_movement_cost";
         else if (actorIdMap.has(actor?.id)) reason = "id_taken";
         else if (!actorRegistry.addActor(actor)) reason = "refused_by_core";
         if (!reason) {
-          actorPresentation = { ...(actorPresentation ?? {}), [actor.id]: { category: item.category } };
+          actorPresentation = { ...(actorPresentation ?? {}), [actor.id]: { category: item.category, ...tokenCost } };
           if (moves) actorCosts = { ...actorCosts, movementStamina: { ...actorCosts.movementStamina, [actor.id]: item.movementStamina } };
           actorIdMap.set(actor.id, actorIdMap.size + 1);
           injectedActorIds.push(actor.id);
@@ -1196,7 +1197,8 @@ export function createFsmRuntime({
       const actorId = item.op === "remove" ? item.actorId : item.actor?.id;
       const outcome = { injectionId: item.injectionId ?? null, op: item.op, actorId, appliedAtTick: atTick,
         status: reason ? "refused" : "applied", ...(reason ? { reason } : {}),
-        ...(item.op === "add" && !reason ? { category: item.category, position: { ...item.actor.position } } : {}) };
+        ...(item.op === "add" && !reason ? { category: item.category, position: { ...item.actor.position },
+          ...(item.tokenCost !== undefined ? { tokenCost: item.tokenCost } : {}) } : {}) };
       injectionLog.push(outcome);
       if (!reason) applied.push(outcome);
     }
