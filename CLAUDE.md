@@ -87,6 +87,7 @@ The full roster (models, effort levels, tools, scope limits) is in `AGENTS.md �
 | Expand `## TODO: Test Permutations` stubs | `/local-test-gen` (Ollama, local or remote GPU) |
 | Author or scaffold a test to an existing recipe | `/structured-test-authoring` + the `agon_test_*` MCP tools |
 | Summarize / classify / extract structured data | `local_*` MCP tools (Ollama) |
+| Which `agon_*` MCP tool or CLI command to use, and its known gotchas | `/agon-tools` |
 
 **Routing to a scoped skill is mandatory, not a suggestion.** Before planning or editing Agon domain/architecture code, load the owning skill and stay inside it — do not default to a full-app sweep. `/agentic-change-planning` holds the routing table; the plan it produces must name the exact owner id, copy that skill's allowed edit surfaces, and cite its narrow validation command. Each owner skill then supplies *Allowed edit surfaces · Forbidden · Workflow · Validation · Escalate*, and its Validation block — the persona's own tests plus its specific `tests/architecture/*-authority.test.js` guards — is the gate to run before commit, in place of the full suite. Ambiguous ownership, or a change spanning two owners without a thin artifact handoff, is an **escalation**, not a wider plan.
 
@@ -94,7 +95,7 @@ The skills live in `.claude/skills/`; their roster and mirroring rules are `AGEN
 
 **Before any milestone code:** state assumptions, surface ambiguity (stop and ask rather than guess), present the tradeoff if a simpler path exists. Implementation order is (1) failing tests + `## TODO: Test Permutations` stubs → (2) production code → (3) hand the stubs to Ollama.
 
-**The `agon-cli` MCP server** (`pnpm run mcp:serve`, tools `agon_*`) is the preferred surface for authoring, simulation, inspection, LLM planning, and adapter operations — use it instead of shelling out to `agon.mjs` when it is connected.
+**The `agon-cli` MCP server** (`pnpm run mcp:serve`, tools `agon_*`) is the preferred surface for authoring, simulation, inspection, LLM planning, and adapter operations — use it instead of shelling out to `agon.mjs` when it is connected. Which tool/group to reach for, and the known gotchas: `/agon-tools`.
 
 **Ollama is strategic, not legacy.** It is the no-cost path for decomposable subtasks; the remote dual-GPU box runs heavy batch work. Subagents cannot run on Ollama models, so that tier stays skill/MCP-mediated by design.
 
@@ -112,7 +113,7 @@ The skills live in `.claude/skills/`; their roster and mirroring rules are `AGEN
 | High-level orientation / how concepts cluster | The persona READMEs and `docs/architecture-charter.md` — there is no code-graph tool here |
 
 - **Serena answers live from the language server.** There is no index to rebuild, watch, or sanity-check.
-- ⚠️ **Re-run `python3 scripts/setup/patch-serena-ignored-dirs.py` after every `uv tool upgrade serena-agent`.** `build`/`dist` are hardcoded as ignored directories in Serena's TypeScript adapter, *before* config or `.gitignore` is consulted — no config key reaches them, and an upgrade silently restores the blind spot. This was the repo's fifth ignore-list trap: when adopting any tool, check not just *what* its ignore list holds but *whether config can reach it at all*.
+- ⚠️ **Re-run `python3 scripts/setup/patch-serena-ignored-dirs.py` after every `uv tool upgrade serena-agent`.** `build`/`dist` are hardcoded as ignored directories in Serena's TypeScript adapter, *before* config or `.gitignore` is consulted — no config key reaches them, and an upgrade silently restores the blind spot. This was the repo's fifth ignore-list trap: when adopting any tool, check not just *what* its ignore list holds but *whether config can reach it at all*. **Next check:** the `--check` step already runs in `session-start.sh`, but since nothing forces a Serena upgrade to happen in step, also eyeball this bullet itself every quarter or so — a workaround tied to one tool's internals is exactly the kind of thing that goes stale silently.
 - ⚠️ **`tsconfig.json` must keep `allowJs: true` and `include: packages/*/src/**/*`.** Without them the `.js`/`.mjs` majority of the repo is outside the TypeScript program and `find_referencing_symbols` returns `{}` for it while definitions still resolve — a silent, one-sided failure. `tsconfig.json` is consumed only by editors and language servers; the typecheck gate uses `tsconfig.typecheck.json`.
 - ⚠️ **An empty result is not proof of absence.** Pass `relative_path` to `find_symbol` — without it, it degrades silently and returns wrong rows instead of erroring. `find_referencing_symbols` errors loudly.
 - **Failure policy:** if Serena is unavailable, say so and read the files — never guess structure from filenames.
@@ -166,34 +167,11 @@ Tests live under `tests/` — `personas/` (persona behavior), `runtime/`, `core-
 
 ## Design Pattern: Ports & Adapters with Persona State Machines
 
-**core-ts** — only deterministic logic (state transitions, validation, render-frame generation, effects as data). No IO, no env access, no clock, no external imports. Any IO or import introduced here moves to the correct layer before the change lands.
+**core-ts** — pure logic only, no IO. Full rule and the typecheck-gate detail: `packages/core-ts/CLAUDE.md`.
 
-**Runtime personas** — each is a deterministic state machine. Clock injected (never read directly). Context serializable (no class instances, no functions). Effects returned as data and routed via `ports/effects.js`, never executed inline.
-
-```typescript
-// controller.js
-constructor(adapters, config)
-advance(event, payload): { nextState, effects }
-// state-machine.js
-view(): PersonaState
-advance(event, payload): { state, context, effects }
-```
-
-| Persona | Tick Phases | Responsibility |
-|---|---|---|
-| Orchestrator | observe, decide, emit | External interaction and workflow coordination |
-| Director | decide | Intent translation: BuildSpec → PlanArtifact → SimConfig |
-| Configurator | init, observe | Configuration assembly, validation, locking |
-| Actor | observe, decide | Action proposal generation |
-| Allocator | observe, decide | Budget and resource allocation policy |
-| Annotator | emit, summarize | Telemetry capture and normalization |
-| Moderator | all | Tick control, ordering strategy, effect fulfillment |
-
-New personas require `controller.js`, `state-machine.js`, `persona.js`, a `README.md`, and at least one state handler.
+**Runtime personas** — each is a deterministic state machine (clock injected, context serializable, effects as data). The FSM contract, the tick-phase table, new-persona requirements, and the artifact-schema rule: `packages/runtime/CLAUDE.md`.
 
 **Adapters** — all external IO (LLM, IPFS, blockchain, solver, logging) lives only in `adapters-web/-cli/-test`. Adapters receive effects from `runtime/src/ports/effects.js`; they do not pull state. Test adapters are fixture-based and fully deterministic.
-
-**Artifacts** — all boundary-crossing data uses a versioned schema from `packages/runtime/src/contracts/artifacts.ts`: `{ schema: "agon/ArtifactName", schemaVersion: 1, meta: ArtifactMeta }`. Evolve `schemaVersion` on breaking changes; never remove or rename fields in place.
 
 ---
 
@@ -203,11 +181,11 @@ Run on every diff. **Fix failures — don't just flag them.** The guards in `tes
 
 **Architecture** — dependency flows only adapters/ui → runtime → core-ts · `core-ts` has no IO and no outside imports · all external IO behind an adapter · no adapter code in `runtime`/`core-ts`.
 
-**Personas** — pure FSM (`view()` + `advance`) · clock injected · context serializable · effects returned as data · new persona folders complete (see above) · no imports of persona internals from outside the persona directory (controllers only) · no domain logic in glue (kernel, card-authoring, orchestrate-build, adapters) · persona states must gate real behavior — label-only states are defects · all pricing goes through the Allocator (base costs in `base-costs.json`, formulas in Allocator code, no silent fallbacks) · **no parallel paths**: every flow goes through every persona its charter step names; a missing input selects that persona's default, never skips the persona (charter → "No parallel paths"; `tests/architecture/persona-bypass.test.js`, #275) · each persona stamps `meta.producedBy` on what it emits, never glue (`contracts/persona-stamps.js`, `tests/architecture/persona-stamps.test.mjs`).
+**Personas** — pure FSM, clock injected, no parallel paths, `producedBy` stamped. Full checklist: `packages/runtime/CLAUDE.md` → Enforcement.
 
 **Artifacts** — boundary data uses an `artifacts.ts` schema · `schema`/`schemaVersion`/`meta` present · no field-name conflicts with existing contracts.
 
-**Types** — `pnpm run typecheck` stays at zero (gate: `tsconfig.typecheck.json`, enforced by `tests/architecture/typecheck-gate.test.js`). The gate covers **core-ts and its tests only** — the code genuinely clean under `strict`. Do not widen it casually: the five `_shared/*.mts` modules carry **180 errors** that leak into every scope importing them, so widening is a fix-first project, not a config change. ⚠️ `checkJs` is **off**, so an all-`.js` package reports 0 because there is nothing to check — read the file count the report prints alongside.
+**Types** — `pnpm run typecheck` stays at zero. Full rule, the `_shared/*.mts` fix-first caveat, and the `checkJs`-off gotcha: `packages/core-ts/CLAUDE.md`.
 
 **Tests** — failing tests written *before* production code · new behavior covered under `tests/` · anything a benchmark surfaced that a deterministic test could catch is landed as that test, not left to the next run · deterministic behavior uses fixtures · negative cases under `tests/fixtures/artifacts/invalid/` · no test hits live external services · base test file ends with `## TODO: Test Permutations` before Ollama handoff · persona behavior tests live in `tests/personas/<persona>/` named `<persona>-<behavior>.test.*` · label-only persona tests are legacy: replace with a behavior test, then remove — never before.
 
@@ -241,6 +219,8 @@ Run on every diff. **Fix failures — don't just flag them.** The guards in `tes
 | `packages/runtime/src/ports/effects.js` | Effect dispatch — the adapter boundary |
 | `packages/runtime/src/runner/runtime-fsm.mjs` | Six-phase tick orchestration |
 | `packages/core-ts/src/index.ts` | Core export surface |
+| `packages/core-ts/CLAUDE.md` | core-ts-specific rules (pure logic, typecheck gate) |
+| `packages/runtime/CLAUDE.md` | runtime-specific rules (persona FSM contract, tick phases) |
 | `tests/architecture/` | Executable form of the enforcement checklist |
 | `tests/README.md` | Test-authoring playbook (read before delegating test work) |
 | `docs/readme-index.md` | Index of all READMEs with one-line summaries |

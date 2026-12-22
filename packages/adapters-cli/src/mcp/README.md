@@ -7,7 +7,7 @@
 - Server name: `agon-cli`
 - Server version: `1.0.0`
 - Transport: stdio
-- Tool count: `57`
+- Tool count: `61`
 - Tool source: `packages/adapters-cli/src/mcp/tools/*.mjs`
 
 The server is a thin adapter over the CLI command surface in `packages/adapters-cli/src/cli/agon-impl.mjs`. Each MCP tool maps to one CLI command, translates JSON input into CLI flags, executes the command, and returns structured JSON back to the client.
@@ -253,6 +253,8 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 | agon_warden_plan | Authoring | Build a warden-only authoring plan. | warden[], goal, dungeonAffinity, budgetTokens, budget, priceList |
 | agon_hazard_plan | Authoring | Build a hazard-only authoring plan. | hazard[], goal, dungeonAffinity, budgetTokens, budget, priceList |
 | agon_resource_plan | Authoring | Build a resource-only authoring plan. | resource[], goal, dungeonAffinity, budgetTokens, budget, priceList |
+| agon_recipe_list | Authoring | List named configuration recipes (vitals/affinities/cost) and strategy recipes (standing orders), filterable by kind or role. | kind, role |
+| agon_recipe_show | Authoring | Show one recipe in full: a configuration recipe's expansion and price line items, or a strategy recipe's goals and tactics. | name, role, kind |
 | agon_build | Simulation | Build artifacts from a build spec. | spec |
 | agon_solve | Simulation | Pose a scenario to the constraint solver; `solved` says whether it answered. | scenario, plan, intent, options |
 | agon_run | Simulation | Run a simulation from artifacts or from an existing run. | simConfig, initialState, fromRun, executionPolicy, ticks, seed, actor[], vital[], vitalDefault[], tileWall[], tileBarrier[], tileFloor[], actions, affinityPresets, affinityLoadouts, affinitySummary, progress, dryRun |
@@ -284,6 +286,7 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 | agon_play_ascii | Sandbox / Interactive | Show (and optionally play) a level in the ASCII terminal UI, or watch a recorded run in it; returns the screen text and the command to open it interactively. | runId, dir, simConfig, initialState, level, keys, color, fog, record, replay, watch, tick |
 | agon_play_start | Sandbox / Interactive | Start a live game on a level, kept between calls, for turn-by-turn play. | session, runId, dir, simConfig, initialState, level, load, actor, commands, keys |
 | agon_play_act | Sandbox / Interactive | Play turns in a live game: a seat change, structured commands (labels allowed), keys. | session, actor, commands, keys, save |
+| agon_play_legal | Sandbox / Interactive | List the commands the seated actor can try right now, without playing anything. | session |
 | agon_harness_observe | Harness | The design session as the harness may see it: state id, committed level and budget, changes since the last look. | session |
 | agon_harness_propose | Harness | Propose a change (agon_create arguments), added to the committed level unless replace; applies nothing. | session, args, replace |
 | agon_harness_validate | Harness | Dry-run a proposed change: valid, errors, price, budget left, ask. | session, changeId |
@@ -1961,9 +1964,13 @@ Notes:
 - IPFS gateway does not have an env override in the MCP layer. Override it per call using the `gateway` input field.
 - Blockchain RPC does not have a repo-wide default. You must pass `rpcUrl`.
 
-## Integration with `~/.agents` Skills
+## Integration with Claude Code Skills
 
-Harness-specific snippets live in `~/.agents/skills/agent-kernel/`, especially `mcp.md` for MCP registration and tool-selection guidance.
+Routing guidance (MCP-vs-CLI, which group to reach for) lives in the `agon-tools` skill
+(`.claude/skills/agon-tools/SKILL.md`), which points here rather than duplicating this file's
+content. `tests/architecture/mcp-tool-docs.test.js` fails the suite if a registered tool is
+missing from the Tool Index above or from the stated tool count, so both stay current with
+`tools/*.mjs` by construction, not by someone remembering to update prose.
 
 ## Architecture Note
 
