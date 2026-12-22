@@ -5,7 +5,8 @@
  *   agon harness propose  --session <name> --args '<agon_create arguments as JSON>' [--replace]
  *                         adds to the committed level; --replace starts the level over (#953)
  *   agon harness validate --session <name> --change-id <id>
- *   agon harness commit   --session <name> --change-id <id> --verdict-id <id>
+ *   agon harness commit   --session <name> --change-id <id> --verdict-id <id> [--full-receipt]
+ *                         totals by category; --full-receipt returns every priced line (#955)
  *   agon harness run      --session <name> --request '<what to build>' --provider ollama|claude --model <m>
  *                         [--base-url <url>] [--fixture <recorded replies .json>] [--max-turns n] [--no-final-check]
  *                         [--export <scenario.json>]   a failed or denied run is saved as a regression scenario (#935)
@@ -24,6 +25,7 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "../../../../runtime/src/commands/authoring-specs.js";
 import { runHarnessAgent } from "../../../../runtime/src/commands/harness-host.js";
 import { exportHarnessScenario, replayHarnessScenario } from "../../../../runtime/src/commands/harness-scenario.js";
+import { condenseHarnessReceipt } from "../../../../runtime/src/personas/allocator/controller.js";
 import { HARNESS_REPLACES_LEVEL } from "../../../../runtime/src/contracts/harness.js";
 import { createHarnessSession } from "../../../../runtime/src/runner/harness-session.js";
 import { createHarnessProvider, createInProcessAuthorHost, createRecordedHarnessProvider, defaultHarnessTools, HARNESS_PROVIDERS } from "../../adapters/harness/index.js";
@@ -32,7 +34,7 @@ import { createSolverAdapter, defaultRunCommandOutDir, emitJsonStdout, isLlmLive
 
 export const HARNESS_SESSIONS_DIR = "artifacts/harness-sessions";
 const ACTIONS = new Set(["observe", "propose", "validate", "commit", "run", "replay", "end"]);
-const ALLOWED = new Set(["_", "session", "args", "replace", "change-id", "verdict-id", "request", "provider", "model", "base-url", "fixture",
+const ALLOWED = new Set(["_", "session", "args", "replace", "full-receipt", "change-id", "verdict-id", "request", "provider", "model", "base-url", "fixture",
   "max-turns", "no-final-check", "export", "scenario", "created-at", "help"]);
 
 function sessionPathFor(name) {
@@ -125,6 +127,9 @@ export async function harnessCommand(argv) {
     return;
   }
 
+  // #955: priced lines grow with the level, so the answer carries totals unless asked for them all.
+  const shown = (receipt) => (args["full-receipt"] ? receipt : condenseHarnessReceipt(receipt));
+
   const { record, session, save } = await openSession(name, { createdAt: args["created-at"] });
   let payload;
   switch (action) {
@@ -151,7 +156,7 @@ export async function harnessCommand(argv) {
       const outcome = await session.commit(change, verdict);
       payload = outcome.refused
         ? { refused: outcome.refused }
-        : { receipt: outcome.receipt, levelRunId: outcome.detail?.runId, outDir: defaultRunCommandOutDir("create", outcome.detail?.runId) };
+        : { receipt: shown(outcome.receipt), levelRunId: outcome.detail?.runId, outDir: defaultRunCommandOutDir("create", outcome.detail?.runId) };
       break;
     }
     case "run": {
@@ -190,7 +195,7 @@ export async function harnessCommand(argv) {
         rounds: result.rounds,
         tokens: result.tokens,
         turns: result.turns.map((turn) => ({ n: turn.n, outcome: turn.outcome, error: turn.error, ask: turn.verdict?.ask ?? [] })),
-        receipt: best?.receipt ?? null,
+        receipt: best?.receipt ? shown(best.receipt) : null,
         levelRunId: best?.detail?.runId ?? null,
         roundLog: result.roundLog,
         log: result.log,

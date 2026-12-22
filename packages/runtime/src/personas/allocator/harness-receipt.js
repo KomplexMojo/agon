@@ -42,3 +42,21 @@ export function buildHarnessReceipt({ change, verdict, budgetReceipt, price, sta
     summary,
   };
 }
+
+/**
+ * #955 — a receipt small enough to hand back over a tool call: the Allocator's totals by category in
+ * place of its priced lines, whose number grows with the level. A view, not the artifact: the whole
+ * receipt is what `commit` returns and what the level's budget-receipt.json holds.
+ */
+export function condenseHarnessReceipt(receipt) {
+  const { budgetReceipt, ...rest } = receipt;
+  if (!budgetReceipt) return { ...rest, budget: null };
+  const lines = budgetReceipt.lineItems || [];
+  const byCategory = {};
+  for (const line of lines) {
+    const category = line.category || "other";
+    byCategory[category] = (byCategory[category] || 0) + (line.totalCost || 0);
+  }
+  const { status, totalCost, remaining } = budgetReceipt;
+  return { ...rest, budget: { status, totalCost, remaining, lineItemCount: lines.length, byCategory } };
+}

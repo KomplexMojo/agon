@@ -649,6 +649,7 @@ agon harness replay   --scenario scenarios/vault.json   # no model: reproduced (
 agon harness end      --session design
 ```
 
+- `commit` and `run` answer with the receipt's totals by category; `--full-receipt` returns every priced line (#955).
 - A proposal **adds to** the committed level (#953): name only what is new. Lists run on, single values (`budgetTokens`, `seed`) take the latest given, and the whole level is built and priced again, so rooms may move and the budget is the total. `propose --replace` starts the level over. A second build within one `run` corrects that run's first.
 - The session lives in `artifacts/harness-sessions/<name>.json` (or `AGON_HARNESS_SESSIONS_DIR`), so the verbs work across calls.
 - `validate` is the `agon create --dry-run` build: the verdict carries `valid`, the engine's `errors`, the Allocator's `price` and `budget`, and `ask` (a question for the person when the request names nothing to build or is over budget).

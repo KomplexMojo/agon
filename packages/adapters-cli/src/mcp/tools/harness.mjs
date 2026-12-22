@@ -30,7 +30,7 @@ export const harnessTools = [
   }),
   createTool({
     name: "agon_harness_commit",
-    description: "Build a change its verdict approved. Refused if the verdict was invalid, for another change, or for a level that has changed since (stale). Returns the Allocator's receipt for the whole level and the level's run id, playable with agon_play_start. " + RESULT,
+    description: "Build a change its verdict approved. Refused if the verdict was invalid, for another change, or for a level that has changed since (stale). Returns the Allocator's receipt for the whole level (totals by category; fullReceipt for every priced line) and the level's run id, playable with agon_play_start. " + RESULT,
     command: "harness",
     inputSchema: {
       required: ["changeId", "verdictId"],
@@ -38,9 +38,10 @@ export const harnessTools = [
         session: sessionProperty,
         changeId: stringSchema("The change to build."),
         verdictId: stringSchema("The verdict's meta.id from agon_harness_validate."),
+        fullReceipt: booleanSchema("Return every priced line of the receipt. Large for a large level (default false)."),
       },
     },
-    buildArgs: (args) => ["commit", ...buildArgv(args, [...sessionSpec, { key: "changeId", flag: "change-id" }, { key: "verdictId", flag: "verdict-id" }])],
+    buildArgs: (args) => ["commit", ...buildArgv(args, [...sessionSpec, { key: "changeId", flag: "change-id" }, { key: "verdictId", flag: "verdict-id" }, { key: "fullReceipt", flag: "full-receipt", boolean: true }])],
   }),
   createTool({
     name: "agon_harness_run",
