@@ -230,6 +230,7 @@ the confident register of a finding is the failure this section exists to stop.
 - Architecture boundary changes update the charter + diagram in the SAME diff (Opus/high, maintainer sign-off).
 - Conform to the enforcement checklist in `CLAUDE.md` before handoff.
 - Guardrails, restated because they are absolute: dependency direction is adapters/ui → runtime → core-ts · `core-ts` performs no IO and imports nothing outside itself · external IO only through adapters at the ports boundary.
+- **Issues by default, batched builds (Darren, 2026-12-22; full rule at the top of `CLAUDE.md`).** Every identified change gets a `gh issue` without asking; build it only if it blocks the current task, otherwise in a batched session that scans for overlap first.
 - **Clean-up found but not required by the spec gets logged, not done.** Dead code, stale docs, a
   drive-by fix, a design direction worth exploring, a disposition left open on purpose — anything
   noticed while executing a milestone that CLAUDE.md's "every changed line traces to the current
