@@ -4,6 +4,12 @@ Guidance for Claude Code (claude.ai/code) in this repository. **Agon** is the pu
 (packages, `agon`, the MCP server, schema ids). **Primordial** is the game built on it, in a separate private
 repository (`../primordial`); the line between them is charter → "Framework vs Game".
 
+## Issues by default, batched builds (Darren, 2026-12-22) — READ FIRST
+
+Every identified change (bug, gap, follow-up, improvement) gets a GitHub issue in the right repo **by default, without asking Darren first**. Do not build it on the spot unless it blocks the current task. Issues are batched, scanned for overlap, sequenced, and implemented together in one large session. Output to Darren during that session stays minimal: only decisions that truly need him. The session ends with one completion brief (what merged, what was closed, what's left, any decisions). This supersedes older "fix it inline" or "issue for every fix" wording; the standalone-issue shape is in `AGENTS.md → Working agreement`.
+
+---
+
 **Ownership (Darren, 2026-11-06): Claude owns Agon's architecture and design, and never writes to Primordial. Cursor owns Primordial's UI/UX, and never writes to Agon.** When the game needs a framework change, Cursor opens an `api-request` issue here. When the framework needs the game to change, Claude opens a `ui-request` issue in KomplexMojo/Primordial. Full rule: `AGENTS.md → Repository ownership`.
 
 Claude is the **orchestration, implementation, and documentation engine**. Codex drives ideation, adversarial verification, and mechanical implementation from complete milestone specs.
@@ -207,7 +213,7 @@ Run on every diff. **Fix failures — don't just flag them.** The guards in `tes
 
 **Branching** — the change is on a feature branch, never on `main`; it lands through a PR; the branch is deleted locally and on origin when the PR merges. No exception for a one-line fix. `.githooks/` refuses direct commits and pushes mechanically. Full rule and the cleanup command: `AGENTS.md → Branching`.
 
-**Code quality** — every changed line traces to the current milestone spec (no drive-by cleanup) · not over-engineered · assumptions stated before implementation · **clean-up found but not required by the task gets logged as a `gh issue`** — not fixed inline, and not left as a code comment or a plan-doc aside.
+**Code quality** — every changed line traces to the current milestone spec (no drive-by cleanup) · not over-engineered · assumptions stated before implementation · **anything found but not required by the task gets logged as a `gh issue` (see "Issues by default" above)** — not fixed inline, and not left as a code comment or a plan-doc aside.
 
 **Documentation, same diff** — architecture boundaries changed → `docs/architecture-charter.md` + `docs/architecture/diagram.mmd` (Opus/high, maintainer sign-off) · CLI flags or behavior changed → `packages/adapters-cli/README.md` (Sonnet/medium) · a module's canonical file moved or a persona surface changed → that persona's or package's `README.md` (Sonnet/medium). A doc that now contradicts the code is a **blocking** defect: fix it in the diff that made it wrong. `tests/architecture/persona-readme-authority.test.js` enforces part of this.
 
