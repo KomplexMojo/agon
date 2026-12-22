@@ -1,0 +1,175 @@
+{
+  "schemaVersion": "agon-benchmark-result/v2",
+  "run": {
+    "id": "2026-12-22T02-55-10-774Z-99e227f666ce-77e128850dc8",
+    "key": "77e128850dc8145f08700b2bd7ca4def6ef583e3033a2688d0d5dd4356c8dd00",
+    "status": "infrastructure_error",
+    "startedAt": "2026-12-22T02:55:10.774Z",
+    "completedAt": "2026-12-22T05:10:16.504Z",
+    "durationMs": 8105730,
+    "runnerContractVersion": "benchmark-agent-v3"
+  },
+  "source": {
+    "repository": "agon",
+    "ref": "main",
+    "commit": "99e227f666ce2e3a1a46f3a1cfe0968c3ec95023",
+    "tree": "81580e4415123f691d26973b8710bd83be1256b2"
+  },
+  "harness": {
+    "repository": "agon-ops",
+    "ref": "main",
+    "commit": "5d60e9e49b8a04d7624fc67b42d1b1cbaea83d64",
+    "tree": "ae045107a02e08cf8e767fb8612c30697854fec5"
+  },
+  "runner": {
+    "id": "871bf244fdb6d05d",
+    "platform": "linux",
+    "arch": "x64",
+    "label": null
+  },
+  "trigger": {
+    "previousEvaluatedCommit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "reasons": [
+      "relevant_source",
+      "relevant_harness"
+    ],
+    "relevantPaths": [
+      "packages/adapters-cli/src/cli/agon-impl.mjs",
+      "packages/adapters-cli/src/cli/commands/authoring.mjs",
+      "packages/adapters-cli/src/cli/commands/harness.mjs",
+      "packages/adapters-cli/src/cli/commands/shared.mjs",
+      "packages/adapters-cli/src/mcp/README.md",
+      "packages/adapters-cli/src/mcp/server.mjs",
+      "packages/adapters-cli/src/mcp/tools/authoring.mjs",
+      "packages/adapters-cli/src/mcp/tools/harness.mjs",
+      "packages/core-ts/src/rules/actor-cast.ts",
+      "packages/core-ts/src/rules/actor-exposure.ts",
+      "packages/core-ts/src/rules/actor-fields.ts",
+      "packages/core-ts/src/rules/actor-observation.ts",
+      "packages/core-ts/src/rules/actor-receiver.ts",
+      "packages/core-ts/src/state/actor-registry.ts",
+      "packages/core-ts/src/state/affinity-table.ts",
+      "packages/core-ts/src/state/visibility.ts",
+      "packages/runtime/src/build/orchestrate-build.js",
+      "packages/runtime/src/commands/authoring-specs.js",
+      "packages/runtime/src/commands/harness-host.js",
+      "packages/runtime/src/commands/harness-scenario.js",
+      "packages/runtime/src/commands/recipe-catalogue.js",
+      "packages/runtime/src/contracts/artifacts.ts",
+      "packages/runtime/src/contracts/content-id.js",
+      "packages/runtime/src/contracts/engine-version.js",
+      "packages/runtime/src/contracts/harness.js",
+      "packages/runtime/src/contracts/persona-stamps.js",
+      "packages/runtime/src/contracts/play-view.js",
+      "packages/runtime/src/contracts/schema-catalog.js",
+      "packages/runtime/src/contracts/sha256.js",
+      "packages/runtime/src/contracts/tool-arguments.js",
+      "packages/runtime/src/contracts/turn-events.js",
+      "packages/runtime/src/personas/allocator/README.md",
+      "packages/runtime/src/personas/allocator/allocator-services.js",
+      "packages/runtime/src/personas/allocator/base-costs.json",
+      "packages/runtime/src/personas/allocator/controller.js",
+      "packages/runtime/src/personas/allocator/harness-injection.js",
+      "packages/runtime/src/personas/allocator/harness-receipt.js",
+      "packages/runtime/src/personas/allocator/validate-spend.js",
+      "packages/runtime/src/personas/annotator/README.md",
+      "packages/runtime/src/personas/annotator/battle-log.js",
+      "packages/runtime/src/personas/annotator/controller.js",
+      "packages/runtime/src/personas/annotator/harness-observation.js",
+      "packages/runtime/src/personas/configurator/README.md",
+      "packages/runtime/src/personas/configurator/candidate-authoring.js",
+      "packages/runtime/src/personas/configurator/configurator-services.js",
+      "packages/runtime/src/personas/configurator/controller.js",
+      "packages/runtime/src/personas/configurator/harness-injection.js",
+      "packages/runtime/src/personas/configurator/harness-live.js",
+      "packages/runtime/src/personas/configurator/harness-verdict.js",
+      "packages/runtime/src/personas/configurator/logical-validation.js",
+      "packages/runtime/src/personas/configurator/minefield.js",
+      "packages/runtime/src/personas/configurator/object-placement.js",
+      "packages/runtime/src/personas/configurator/placement-constraints.js",
+      "packages/runtime/src/personas/configurator/retinue.js",
+      "packages/runtime/src/personas/configurator/shrine.js",
+      "packages/runtime/src/personas/configurator/tactic-params.js",
+      "packages/runtime/src/personas/configurator/tactic-report.js",
+      "packages/runtime/src/personas/configurator/terrain-layout.js",
+      "packages/runtime/src/personas/configurator/torch.js",
+      "packages/runtime/src/personas/director/README.md",
+      "packages/runtime/src/personas/director/controller.js",
+      "packages/runtime/src/personas/director/harness-injection.js",
+      "packages/runtime/src/personas/moderator/README.md",
+      "packages/runtime/src/personas/moderator/controller.js",
+      "packages/runtime/src/personas/moderator/injection-arrivals.js",
+      "packages/runtime/src/personas/orchestrator/README.md",
+      "packages/runtime/src/personas/orchestrator/controller.js",
+      "packages/runtime/src/personas/orchestrator/harness-change.js",
+      "packages/runtime/src/personas/orchestrator/harness-loop.js",
+      "packages/runtime/src/personas/orchestrator/harness-prompt.js",
+      "packages/runtime/src/personas/orchestrator/harness-scenario.js",
+      "packages/runtime/src/personas/orchestrator/tactic-prompt.js",
+      "packages/runtime/src/ports/effects.js",
+      "packages/runtime/src/render/ascii-cell-style.js",
+      "packages/runtime/src/render/battle-log-lines.js",
+      "packages/runtime/src/runner/harness-session.js",
+      "packages/runtime/src/runner/play-session.js",
+      "packages/runtime/src/runner/runtime-fsm.mjs",
+      "tools/remote-ollama-control/benchmarks/content-gen/result.schema.json",
+      "tools/remote-ollama-control/config/llm-profiles.json",
+      "tools/remote-ollama-control/config/models.json",
+      "tools/remote-ollama-control/scripts/lib/agon-agent-loop.js",
+      "tools/remote-ollama-control/scripts/lib/agon-compare.js",
+      "tools/remote-ollama-control/scripts/lib/agon-runner.js",
+      "tools/remote-ollama-control/scripts/remote-ollama-mac.js"
+    ],
+    "pathClasses": [
+      "authoring",
+      "runtimeExecution"
+    ],
+    "modes": {
+      "authoring": true,
+      "runtimeExecution": true,
+      "generatedExecution": true
+    },
+    "scenarioHashChanged": false,
+    "matrixHashChanged": false,
+    "executionSuiteHashChanged": false
+  },
+  "scenarioSet": {
+    "catalogPath": "tools/remote-ollama-control/benchmarks/content-gen",
+    "count": 0,
+    "sha256": "c32fb5db97e3dd6c3a141dad01bde4fdef8a04efc7cad9481024091ef528d1d6",
+    "tierCounts": {}
+  },
+  "matrix": {
+    "sha256": "3def36d7d6cd0fca73a357bf1080887c3e191505814167fc60fbe211b05efc4e",
+    "configurationIds": [],
+    "repeatPolicy": {}
+  },
+  "thresholds": {},
+  "configurations": [],
+  "execution": {
+    "status": "not_run",
+    "identity": {
+      "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b"
+    }
+  },
+  "minimumSuccessfulConfiguration": null,
+  "paretoFrontier": [],
+  "comparison": {
+    "comparable": false,
+    "incomparabilityReasons": [
+      "no prior comparable result"
+    ]
+  },
+  "failures": {
+    "infrastructure": {
+      "count": 1,
+      "reasons": [
+        "authoring evidence identity mismatch"
+      ]
+    }
+  },
+  "artifacts": {
+    "retentionId": null
+  },
+  "qualifies": false
+}
