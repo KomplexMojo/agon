@@ -600,9 +600,21 @@ lists `shrines: [{ id, kind, restores, name }]`; `name` is `healing well` when t
 `primaryVital` is health, else `shrine`. The hazard share prices them, and `fitTacticHazards` drops
 shrines and minefield hazards alike from the end of the last such tactic.
 
+`boss_room` (#983, `boss-room.js`, geometry in `boss-room-shape.js`): the one tactic that shapes the level, so it is
+handled before the carve. The build generates the plain level, `planBossRoom` picks the room on it (so a role means what
+it means elsewhere; unnamed, a middle room with space to grow), and the same seed is generated again with
+`{ focal: { roomId, entryRoomId, exitRoomId, size, bypass } }`: `growRoom` makes that room larger than every other
+before corridors exist, and the entry and exit rooms stay put. `fitBossRoom` lowers `size` until the Allocator's
+`roomsShareApproved` holds. Under a floor budget, rooms share the floor by area instead of evenly. `bypass=true` carves the
+cheapest way from spawn to exit that stays out of the room and a tile off it; `bossRoomBypassCells` keeps dividers, cages
+and route-sealing hazards off that way. `compileTactics` handles the boss room before the other tactics: it claims the
+dearest free warden (`tokenCosts`, the Allocator's) and the others pick other rooms. Minions are `composeRetinue`'s and
+hazards `composeFieldHazard`'s, so `fitRetinues` and `fitTacticHazards` shrink them too. `finishBossRoom` sets the row's
+`avoidable` once every barrier stands. With no `boss_room` in the plan, `focal` is null and none of this runs.
+
 **Rooms by role, tactics by kind (`tactic-params.js`).** Every `room=` and every `--place` `room:<id>` takes an id or a
-role (#949): `entry`, `exit`, or `between`, the middle room of those the spawn-to-exit route crosses; a level with none
-is refused. `kind=<affinity>` (#956) holds a tactic to one kind: a minefield's or shrine's hazards (`kinds=` still names
+role (#949): `entry`, `exit`, `between`, the middle room of those the spawn-to-exit route crosses (a level with none
+is refused), or `centre` (#983), the room nearest the middle of the level. `kind=<affinity>` (#956) holds a tactic to one kind: a minefield's or shrine's hazards (`kinds=` still names
 several), every minion of a retinue (support only when that kind restores the leader's defeat vital; the leader is never
 changed), or the wardens an ambush picks. `themedTacticAdditions(kind)` composes what each tactic adds at its default
 size, for the recipe catalogue to have the Allocator price.

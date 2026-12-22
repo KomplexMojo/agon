@@ -38,7 +38,7 @@ export async function budgetCommand(argv) {
  * call or an invalid reply, the seeded plan (#401) decides. `tacticPlan` records which path decided
  * and what the model returned; the result's `tactics` replays the build with no model.
  */
-async function resolveLlmTacticPlan({ args, seededTactics, levelCounts, rooms }) {
+async function resolveLlmTacticPlan({ args, seededTactics, levelCounts, rooms, roster }) {
   const fallback = (reasons, extra = {}) => ({
     tactics: seededTactics,
     tacticPlan: { decidedBy: "seeded", reasons, ...extra },
@@ -52,7 +52,7 @@ async function resolveLlmTacticPlan({ args, seededTactics, levelCounts, rooms })
     return fallback(["no model: a non-local --base-url needs AGON_ALLOW_NETWORK=1"]);
   }
   const model = args.model || process.env.AGON_LLM_MODEL || DEFAULT_LLM_MODEL;
-  const prompt = buildTacticPlanPrompt({ ...levelCounts, rooms, goal: args.goal });
+  const prompt = buildTacticPlanPrompt({ ...levelCounts, rooms, roster, goal: args.goal });
   let payload;
   try {
     const adapter = fixturePath
@@ -221,7 +221,7 @@ export async function recipesCommand(argv) {
       console.log(`${row.name.padEnd(16)} ${String(row.cost.delver).padStart(4)} t  ${row.archetype.padEnd(11)} ${roles.padEnd(26)} ${row.affinities.join(" ")}`);
     } else if (row.kind === "tactic") {
       const costs = Object.entries(row.cost).map(([kind, cost]) => `${kind} ${cost}`).join(", ");
-      console.log(`${row.name.padEnd(22)} tactic    ${row.spec.padEnd(30)} ${row.adds ? `adds ${row.count} ${row.adds}(s): ${costs} t` : "adds nothing; seats the level's own wardens and resources"}`);
+      console.log(`${row.name.padEnd(22)} tactic    ${row.spec.padEnd(30)} ${row.adds ? `adds ${row.count} ${row.adds}(s): ${costs} t` : row.note ?? "adds nothing; seats the level's own wardens and resources"}`);
     } else {
       const tags = [row.postures.join("/"), row.mobility, row.fits === "list" ? null : row.fits].filter(Boolean).join(" · ");
       console.log(`${row.name.padEnd(22)} strategy  ${tags.padEnd(30)} ${row.title}`);

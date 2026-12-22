@@ -1,4 +1,6 @@
 import { normalizeLevelGenInput } from "./level-gen.js";
+import { bossRoomBypassCells } from "./boss-room.js";
+import { growRoom, insideRoom, pathAroundRoom } from "./boss-room-shape.js";
 import { LEVEL_GEN_DEFAULTS } from "./defaults.js";
 
 const DEFAULT_ROOM_COUNT = 4;
@@ -1781,6 +1783,7 @@ function distributeWalkableTilesAcrossRooms({
   blockedIndex = null,
   hazardIndex = null,
   preserve = [],
+  focal = null,
 } = {}) {
   const height = mask.length;
   const width = mask[0]?.length || 0;
@@ -1980,6 +1983,20 @@ function distributeWalkableTilesAcrossRooms({
     }
   });
 
+  // #983: the way past a boss room is paid for out of the same budget, so it joins the backbone.
+  if (focal?.bypass && focal.roomId !== focal.entryRoomId && focal.roomId !== focal.exitRoomId) {
+    const entryIndex = rooms.findIndex((room) => room.id === focal.entryRoomId);
+    const exitIndex = rooms.findIndex((room) => room.id === focal.exitRoomId);
+    const sources = [];
+    for (let idx = 0; idx < area; idx += 1) {
+      if (selected[idx] && roomIdx[idx] === entryIndex) sources.push({ x: idx % width, y: Math.floor(idx / width) });
+    }
+    (pathAroundRoom({
+      width, height, room: focal.room, sources, isGoal: (x, y) => roomIdx[toIndex(x, y)] === exitIndex,
+      isFloor: (x, y) => selected[toIndex(x, y)] === 1, canCarve: isEligible,
+    }) || []).forEach(({ x, y }) => addCell(x, y));
+  }
+
   // Link backbone pieces that landed in the same room (e.g. the doors of the
   // previous and next chain hop, or a hazard tether) with in-room paths so the
   // backbone stays one connected component. One BFS per room serves all of
@@ -2044,8 +2061,13 @@ function distributeWalkableTilesAcrossRooms({
   const base = Math.floor(distributable / rooms.length);
   let extra = distributable % rooms.length;
   let carry = 0;
+  // #983: a boss room's level shares its floor by room area instead, so the large room is large.
+  const areas = rooms.map((room) => room.width * room.height);
+  const totalArea = areas.reduce((sum, value) => sum + value, 0);
+  const byArea = focal ? areas.map((value) => Math.floor((distributable * value) / totalArea)) : null;
+  if (byArea) byArea[rooms.indexOf(focal.room)] += distributable - byArea.reduce((sum, value) => sum + value, 0);
   for (let i = 0; i < rooms.length; i += 1) {
-    let share = roomShortfalls[i] + base + (extra > 0 ? 1 : 0);
+    let share = roomShortfalls[i] + (byArea ? byArea[i] : base + (extra > 0 ? 1 : 0));
     if (extra > 0) extra -= 1;
     share += carry;
     carry = 0;
@@ -2251,10 +2273,14 @@ function pickRoomPairWithGreatestDeltas(rooms, roomWalkable) {
   };
 }
 
-function pickSpawnExitFromRooms(mask, levelGen, hazardIndex, rooms) {
+function pickSpawnExitFromRooms(mask, levelGen, hazardIndex, rooms, focal = null) {
   if (!Array.isArray(rooms) || rooms.length === 0) return null;
   const roomWalkable = rooms.map((room) => collectWalkableInRoom(mask, room, hazardIndex));
-  const pair = pickRoomPairWithGreatestDeltas(rooms, roomWalkable);
+  // #983: growing a room moves its centre; the entry and exit stay where the plain build put them.
+  const pinned = focal ? { entryIndex: rooms.findIndex((room) => room.id === focal.entryRoomId),
+    exitIndex: rooms.findIndex((room) => room.id === focal.exitRoomId) } : null;
+  const pair = pinned && pinned.entryIndex >= 0 && pinned.exitIndex >= 0
+    ? pinned : pickRoomPairWithGreatestDeltas(rooms, roomWalkable);
   if (!pair) return null;
 
   const entryRoom = rooms[pair.entryIndex];
@@ -2634,9 +2660,10 @@ function sculptRoomFootprint(mask, room, rng) {
 }
 
 /** Carve non-rectangular footprints into already-placed room bboxes. */
-export function sculptRoomFootprints(mask, rooms, rng) {
+export function sculptRoomFootprints(mask, rooms, rng, keepWhole = null) {
   if (!Array.isArray(rooms)) return;
   for (const room of rooms) {
+    if (room === keepWhole) continue;
     sculptRoomFootprint(mask, room, rng);
   }
 }
@@ -2798,13 +2825,25 @@ export function planInteriorBarrierCells(mask, rooms, levelGen, {
   return selected.map(({ x, y }) => ({ x, y }));
 }
 
-function generateMask(levelGen, rng) {
+// #983: the boss room, grown past the others before any corridor is carved. Its id and place in
+// the list stay, so the same seed names the same room with and without it.
+function growFocalRoom(mask, rooms, focal, padding) {
+  const index = focal ? rooms.findIndex((room) => room.id === focal.roomId) : -1;
+  if (index < 0) return null;
+  const bounds = resolveInteriorBounds(mask[0].length, mask.length);
+  rooms[index] = growRoom({ rooms, index, size: focal.size, bounds, padding }).room;
+  carveRoom(mask, rooms[index]);
+  return rooms[index];
+}
+
+function generateMask(levelGen, rng, focal = null) {
   const { width, height } = levelGen;
   const mask = createMask(width, height, false);
   const settings = readRoomSettings(levelGen);
   const rooms = placeRooms(mask, rng, settings);
   // Non-rectangular footprints: subtract from filled bboxes before corridors.
-  sculptRoomFootprints(mask, rooms, rng);
+  const focalRoom = growFocalRoom(mask, rooms, focal, Math.max(1, settings.roomPadding ?? 1));
+  sculptRoomFootprints(mask, rooms, rng, focalRoom);
   // Keep generation room-first: place distinct room islands, then connect.
   ensureRoomsConnected(mask, rooms, rng, settings.corridorWidth);
   applyPatternOverlay(mask, rooms, levelGen);
@@ -2812,10 +2851,29 @@ function generateMask(levelGen, rng) {
   return { mask, rooms };
 }
 
-export function generateGridLayout(levelGen) {
+// #983: carve the way past the boss room that `bypass=true` asks for. Portals sit in the wall and stay there.
+function carveBypass(mask, focalRoom, from, to, blockedIndex, portals) {
+  const width = mask[0].length;
+  const height = mask.length;
+  if (insideRoom(focalRoom, from.x, from.y) || insideRoom(focalRoom, to.x, to.y)) return;
+  const closed = new Set(portals.map(({ x, y }) => `${x},${y}`));
+  const path = pathAroundRoom({
+    width, height, room: focalRoom, sources: [from], isGoal: (x, y) => x === to.x && y === to.y,
+    isFloor: (x, y) => mask[y][x],
+    canCarve: (x, y) => isInteriorCell(x, y, width, height) && !blockedIndex?.has(`${x},${y}`) && !closed.has(`${x},${y}`),
+  });
+  (path || []).forEach(({ x, y }) => { mask[y][x] = true; });
+}
+
+/**
+ * `focal` (#983) shapes one room as a boss room: `{ roomId, entryRoomId, exitRoomId, size, bypass }`
+ * from `planBossRoom`. Without it nothing here changes.
+ */
+export function generateGridLayout(levelGen, { focal = null } = {}) {
   const seed = Number.isFinite(levelGen.seed) ? levelGen.seed : 0;
   const rng = createRng(seed);
-  const { mask, rooms } = generateMask(levelGen, rng);
+  const { mask, rooms } = generateMask(levelGen, rng, focal);
+  const focalRoom = focal ? rooms.find((room) => room.id === focal.roomId) ?? null : null;
   const rawHazards = Array.isArray(levelGen.hazards) ? levelGen.hazards : [];
   // Authored hazard x/y are room-relative; map them into the target room's
   // interior now, before any carving/validation reads hazard.x/hazard.y. Hazards
@@ -2891,6 +2949,7 @@ export function generateGridLayout(levelGen) {
         blockedIndex: blockingHazardIndex,
         hazardIndex,
         preserve: nonBlockingHazardPositions,
+        focal: focalRoom ? { ...focal, room: focalRoom } : null,
       });
       if (!distribution.ok) {
         floorBudgetErrors = [distribution.error];
@@ -2914,7 +2973,7 @@ export function generateGridLayout(levelGen) {
   }
 
   ensureWalkable(mask);
-  const roomPlacement = pickSpawnExitFromRooms(mask, levelGen, hazardIndex, rooms);
+  const roomPlacement = pickSpawnExitFromRooms(mask, levelGen, hazardIndex, rooms, focal);
   if (roomPlacement?.spawn) {
     spawn = roomPlacement.spawn;
   }
@@ -2941,6 +3000,9 @@ export function generateGridLayout(levelGen) {
   const exitApproach = exitPortalPair?.approach || { ...exit };
   if (spawnPortalPair) spawn = spawnPortalPair.portal;
   if (exitPortalPair) exit = exitPortalPair.portal;
+  if (focalRoom && focal.bypass && !walkableTilesTarget) {
+    carveBypass(mask, focalRoom, spawnApproach, exitApproach, blockingHazardIndex, [spawn, exit]);
+  }
 
   const layout = {
     width: levelGen.width,
@@ -2973,6 +3035,8 @@ export function generateGridLayout(levelGen) {
     spawnApproach,
     exitApproach,
     ...hazards.map((hazard) => ({ x: hazard.x, y: hazard.y })),
+    // #983: no divider stands on the way past a boss room.
+    ...bossRoomBypassCells(layout, focal),
   ];
   layout.interiorBarriers = planInteriorBarrierCells(mask, rooms, levelGen, {
     reserved: reservedForBarriers,
@@ -3009,12 +3073,12 @@ function countLayoutWalkableTiles(layout) {
     count + (terrain === "floor" && !blocked.has(index) ? 1 : 0), 0);
 }
 
-export function generateGridLayoutFromInput(input) {
+export function generateGridLayoutFromInput(input, { focal = null } = {}) {
   const normalized = normalizeLevelGenInput(input);
   if (!normalized.ok) {
     return normalized;
   }
-  const layout = generateGridLayout(normalized.value);
+  const layout = generateGridLayout(normalized.value, { focal });
 
   if (Array.isArray(layout._hazardMappingErrors) && layout._hazardMappingErrors.length > 0) {
     return { ok: false, errors: layout._hazardMappingErrors, warnings: normalized.warnings, value: null };

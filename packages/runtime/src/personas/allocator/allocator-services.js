@@ -184,6 +184,28 @@ export function attachAllocatorServices({
     return !pool || pool.status === "approved";
   }
 
+  /**
+   * #983: whether `layout`'s own floor fits the rooms share of `budget`, asked before anything is
+   * seated in it. No budget means the reference budget, as the build's own receipt uses. The
+   * Configurator shrinks a boss room until this holds.
+   */
+  function roomsShareApproved({ layout, budget, priceList: authoredPriceList, poolWeights } = {}) {
+    const priced = budget || { budget: { tokens: pricing.levelAuthoring().referenceBudgetTokens } };
+    const prices = resolvePriceList(authoredPriceList);
+    const { ok, allocation } = allocateBudget({ budget: priced, priceList: prices, poolWeights });
+    if (!ok) return true;
+    const { receipt } = evaluateConfiguratorSpend({ budget: priced, priceList: prices, allocation, layout, actors: [], resources: [] });
+    const pool = (receipt?.poolStatuses || []).find((entry) => entry?.id === "rooms");
+    return pool ? pool.status === "approved" : receipt?.status === "approved";
+  }
+
+  /** #983: `{ [actorId]: tokens }`, each actor quoted whole, so a boss can be told from a guard. */
+  function quoteActorCosts({ actors = [], priceList: authoredPriceList } = {}) {
+    const priceMap = normalizePriceItems(resolvePriceList(authoredPriceList));
+    return Object.fromEntries(actors.filter((actor) => typeof actor?.id === "string").map((actor) => [
+      actor.id, calculateActorConfigurationUnitCost({ entry: actor, priceMap, normalizeMotivations }).cost ?? 0]));
+  }
+
   function boundPriceMixedRoomDesignSpend(args = {}) {
     return priceMixedRoomDesignSpend(
       withPersonaDefaults(args, { priceList: getPriceList() }),
@@ -685,6 +707,8 @@ export function attachAllocatorServices({
     wardenShareApproved,
     delverShareApproved,
     hazardShareApproved,
+    roomsShareApproved,
+    quoteActorCosts,
     priceMixedRoomDesignSpend: boundPriceMixedRoomDesignSpend,
     registerBudget,
     validateSpend,

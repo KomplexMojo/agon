@@ -221,6 +221,10 @@ Two read-only public capabilities keep build glue from making Allocator policy d
   delver's own minions (a retinue led by a delver).
 - `hazardShareApproved({ receipt })` (#418), the same question for the hazard pool. The Configurator
   drops tactic hazards (minefields, shrines) until it holds.
+- `roomsShareApproved({ layout, budget, priceList, poolWeights })` (#983) says whether a layout's own floor fits
+  the rooms pool, before anything is seated in it. The Configurator shrinks a boss room until it holds.
+- `quoteActorCosts({ actors, priceList })` (#983) quotes each actor whole, `{ [id]: tokens }`, so the Configurator can
+  seat the dearest warden as a boss without pricing anything itself.
 
 Neither capability registers a budget, issues a receipt, changes FSM state, or mutates caller data.
 `orchestrateBuild` supplies artifacts and consumes the answers; it contains no price-item merge, actor

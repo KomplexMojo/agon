@@ -8,18 +8,24 @@ import { layoutRoute } from "./terrain-layout.js";
 const inRoom = (room, { x, y }) => x >= room.x && y >= room.y && x < room.x + room.width && y < room.y + room.height;
 
 /** Room ids are drawn by the layout, so a room may also be named by its part in it (#949). */
-export const ROOM_ROLES = Object.freeze(["entry", "exit", "between"]);
+export const ROOM_ROLES = Object.freeze(["entry", "exit", "between", "centre"]);
 
 /**
  * The room `ref` names: a room id, else a role. `entry` and `exit` hold the spawn and the exit;
- * `between` is the middle room of those the spawn-to-exit route crosses on the way. A role the
- * level has no room for throws saying so; an id it does not have is `null`.
+ * `between` is the middle room of those the spawn-to-exit route crosses on the way; `centre` (#983)
+ * is the room nearest the middle of the level, the entry and exit rooms only when there is no other.
+ * A role the level has no room for throws saying so; an id it does not have is `null`.
  */
 export function resolveRoomRef(layout, ref) {
   const data = layout?.data || layout || {};
   const rooms = (Array.isArray(data.rooms) ? data.rooms : []).filter((room) => typeof room?.id === "string");
   const named = rooms.find((room) => room.id === ref);
   if (named || !ROOM_ROLES.includes(ref)) return named ?? null;
+  if (ref === "centre") {
+    const inner = rooms.filter((room) => room.id !== data.entryRoomId && room.id !== data.exitRoomId);
+    const gap = (room) => Math.abs(2 * room.x + room.width - data.width) + Math.abs(2 * room.y + room.height - data.height);
+    return (inner.length > 0 ? inner : rooms).reduce((best, room) => (best && gap(best) <= gap(room) ? best : room), null);
+  }
   if (ref !== "between") return rooms.find((room) => room.id === data[`${ref}RoomId`]) ?? null;
   const ends = [data.entryRoomId, data.exitRoomId];
   const crossed = [];
