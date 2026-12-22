@@ -1,0 +1,3080 @@
+{
+  "schemaVersion": "agon-benchmark-result/v2",
+  "run": {
+    "id": "2026-12-22T08-49-40-330Z-3f558fbefbbf-543277ea1ff2",
+    "key": "543277ea1ff2a73ef823e32968ad8b5f9b7519ddf51483b863cd8ae8c4bb2baf",
+    "status": "completed",
+    "startedAt": "2026-12-22T08:49:40.330Z",
+    "completedAt": "2026-12-22T08:55:34.410Z",
+    "durationMs": 354080,
+    "runnerContractVersion": "benchmark-agent-v3"
+  },
+  "source": {
+    "repository": "agon",
+    "ref": "main",
+    "commit": "3f558fbefbbf0576c9317726869f6f0dec155d76",
+    "tree": "42e3c1cba527fa88667da6e8412f301c56518998"
+  },
+  "harness": {
+    "repository": "agon-ops",
+    "ref": "main",
+    "commit": "d1411a041ab8b0986e7c0ce6677a1aef9cc4d4d0",
+    "tree": "c776f6297f427a3b42b150a1f05bea91904ca577"
+  },
+  "runner": {
+    "id": "871bf244fdb6d05d",
+    "platform": "linux",
+    "arch": "x64",
+    "label": null
+  },
+  "trigger": {
+    "previousEvaluatedCommit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "reasons": [
+      "matrix_hash",
+      "relevant_source",
+      "relevant_harness"
+    ],
+    "relevantPaths": [
+      "packages/adapters-cli/src/cli/agon-impl.mjs",
+      "packages/adapters-cli/src/cli/commands/authoring.mjs",
+      "packages/adapters-cli/src/cli/commands/harness.mjs",
+      "packages/adapters-cli/src/cli/commands/shared.mjs",
+      "packages/adapters-cli/src/mcp/README.md",
+      "packages/adapters-cli/src/mcp/server.mjs",
+      "packages/adapters-cli/src/mcp/tools/authoring.mjs",
+      "packages/adapters-cli/src/mcp/tools/harness.mjs",
+      "packages/core-ts/src/rules/actor-cast.ts",
+      "packages/core-ts/src/rules/actor-exposure.ts",
+      "packages/core-ts/src/rules/actor-fields.ts",
+      "packages/core-ts/src/rules/actor-observation.ts",
+      "packages/core-ts/src/rules/actor-receiver.ts",
+      "packages/core-ts/src/state/actor-registry.ts",
+      "packages/core-ts/src/state/affinity-table.ts",
+      "packages/core-ts/src/state/visibility.ts",
+      "packages/runtime/src/build/orchestrate-build.js",
+      "packages/runtime/src/commands/authoring-specs.js",
+      "packages/runtime/src/commands/harness-host.js",
+      "packages/runtime/src/commands/harness-scenario.js",
+      "packages/runtime/src/commands/recipe-catalogue.js",
+      "packages/runtime/src/contracts/artifacts.ts",
+      "packages/runtime/src/contracts/content-id.js",
+      "packages/runtime/src/contracts/engine-version.js",
+      "packages/runtime/src/contracts/harness.js",
+      "packages/runtime/src/contracts/persona-stamps.js",
+      "packages/runtime/src/contracts/play-view.js",
+      "packages/runtime/src/contracts/schema-catalog.js",
+      "packages/runtime/src/contracts/sha256.js",
+      "packages/runtime/src/contracts/tool-arguments.js",
+      "packages/runtime/src/contracts/turn-events.js",
+      "packages/runtime/src/personas/allocator/README.md",
+      "packages/runtime/src/personas/allocator/allocator-services.js",
+      "packages/runtime/src/personas/allocator/base-costs.json",
+      "packages/runtime/src/personas/allocator/controller.js",
+      "packages/runtime/src/personas/allocator/harness-injection.js",
+      "packages/runtime/src/personas/allocator/harness-receipt.js",
+      "packages/runtime/src/personas/allocator/validate-spend.js",
+      "packages/runtime/src/personas/annotator/README.md",
+      "packages/runtime/src/personas/annotator/battle-log.js",
+      "packages/runtime/src/personas/annotator/controller.js",
+      "packages/runtime/src/personas/annotator/harness-observation.js",
+      "packages/runtime/src/personas/configurator/README.md",
+      "packages/runtime/src/personas/configurator/candidate-authoring.js",
+      "packages/runtime/src/personas/configurator/configurator-services.js",
+      "packages/runtime/src/personas/configurator/controller.js",
+      "packages/runtime/src/personas/configurator/harness-injection.js",
+      "packages/runtime/src/personas/configurator/harness-live.js",
+      "packages/runtime/src/personas/configurator/harness-verdict.js",
+      "packages/runtime/src/personas/configurator/logical-validation.js",
+      "packages/runtime/src/personas/configurator/minefield.js",
+      "packages/runtime/src/personas/configurator/object-placement.js",
+      "packages/runtime/src/personas/configurator/placement-constraints.js",
+      "packages/runtime/src/personas/configurator/retinue.js",
+      "packages/runtime/src/personas/configurator/shrine.js",
+      "packages/runtime/src/personas/configurator/tactic-params.js",
+      "packages/runtime/src/personas/configurator/tactic-report.js",
+      "packages/runtime/src/personas/configurator/terrain-layout.js",
+      "packages/runtime/src/personas/configurator/torch.js",
+      "packages/runtime/src/personas/director/README.md",
+      "packages/runtime/src/personas/director/controller.js",
+      "packages/runtime/src/personas/director/harness-injection.js",
+      "packages/runtime/src/personas/moderator/README.md",
+      "packages/runtime/src/personas/moderator/controller.js",
+      "packages/runtime/src/personas/moderator/injection-arrivals.js",
+      "packages/runtime/src/personas/orchestrator/README.md",
+      "packages/runtime/src/personas/orchestrator/controller.js",
+      "packages/runtime/src/personas/orchestrator/harness-change.js",
+      "packages/runtime/src/personas/orchestrator/harness-loop.js",
+      "packages/runtime/src/personas/orchestrator/harness-prompt.js",
+      "packages/runtime/src/personas/orchestrator/harness-scenario.js",
+      "packages/runtime/src/personas/orchestrator/tactic-prompt.js",
+      "packages/runtime/src/ports/effects.js",
+      "packages/runtime/src/render/ascii-cell-style.js",
+      "packages/runtime/src/render/battle-log-lines.js",
+      "packages/runtime/src/runner/harness-session.js",
+      "packages/runtime/src/runner/play-session.js",
+      "packages/runtime/src/runner/runtime-fsm.mjs",
+      "tools/remote-ollama-control/benchmarks/content-gen/result.schema.json",
+      "tools/remote-ollama-control/config/llm-profiles.json",
+      "tools/remote-ollama-control/config/models.json",
+      "tools/remote-ollama-control/scripts/lib/agon-agent-loop.js",
+      "tools/remote-ollama-control/scripts/lib/agon-compare.js",
+      "tools/remote-ollama-control/scripts/lib/agon-matrix.js",
+      "tools/remote-ollama-control/scripts/lib/agon-runner.js",
+      "tools/remote-ollama-control/scripts/remote-ollama-mac.js"
+    ],
+    "pathClasses": [
+      "authoring",
+      "runtimeExecution"
+    ],
+    "modes": {
+      "authoring": true,
+      "runtimeExecution": true,
+      "generatedExecution": true
+    },
+    "scenarioHashChanged": false,
+    "matrixHashChanged": true,
+    "executionSuiteHashChanged": false
+  },
+  "scenarioSet": {
+    "count": 100,
+    "catalogCount": 100,
+    "sha256": "c32fb5db97e3dd6c3a141dad01bde4fdef8a04efc7cad9481024091ef528d1d6",
+    "tierCounts": {
+      "simple": 25,
+      "affinity": 25,
+      "complex": 25,
+      "constrained": 25
+    }
+  },
+  "matrix": {
+    "sha256": "594c992c18be3c8be89f29b65f551d3680ad9ec3055a140032324bb6ddf2a95a",
+    "configurationIds": [
+      "cg-v1--qwen3.5_9b--primary--ctx131072--out4096",
+      "cg-v1--qwen4_35b-a3b-q4_K_M--primary--ctx131072--out4096",
+      "cg-v1--qwen4_35b-a3b-q4_K_M--dual--ctx131072--out32768"
+    ],
+    "repeatPolicy": {
+      "minimumCompletePasses": 1,
+      "maximumPasses": 3,
+      "earlyStop": "mathematically_lossless"
+    }
+  },
+  "thresholds": {
+    "toolCallRate": 0.99,
+    "scenarioVerdictRate": 0.96,
+    "averageScore": 75
+  },
+  "configurations": [
+    {
+      "configurationId": "cg-v1--qwen3.5_9b--primary--ctx131072--out4096",
+      "eligible": true,
+      "profile": {
+        "id": "primary",
+        "hardwareClass": "single-primary",
+        "gpuCount": 1,
+        "gpuVisibility": "0",
+        "capacityRank": 2
+      },
+      "model": {
+        "id": "qwen3.5:9b",
+        "family": "qwen3.5",
+        "parameterBillions": 9.7
+      },
+      "settings": {
+        "contextTokens": 131072,
+        "outputTokens": 4096
+      },
+      "resourceOrder": {
+        "gpuCount": 1,
+        "capacityRank": 2,
+        "modelSizeBillions": 9.7,
+        "contextTokens": 131072,
+        "outputTokens": 4096
+      },
+      "plannedAttempts": {
+        "minimum": 100,
+        "maximum": 300
+      },
+      "completedAttempts": 100,
+      "completedPasses": 1,
+      "historicalContentGen": {
+        "contract": "agon-content-gen-aggregate/v1",
+        "scorerVersion": "agon-compare-v1",
+        "execOk": {
+          "pass": 59,
+          "total": 100,
+          "rate": 0.59
+        },
+        "toolCallOk": {
+          "pass": 100,
+          "total": 100,
+          "rate": 1
+        },
+        "avgScore": 69.4,
+        "scoreScale": {
+          "min": 0,
+          "max": 100
+        },
+        "attemptInclusionPolicy": "recorded-content-gen-attempts-v1",
+        "comparable": true,
+        "incomparabilityReasons": []
+      },
+      "scenarioVerdict": {
+        "pass": 63,
+        "total": 100,
+        "rate": 0.63
+      },
+      "perTier": {
+        "simple": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.84,
+          "averageScore": 75.5
+        },
+        "affinity": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.64,
+          "averageScore": 74.8
+        },
+        "complex": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.52,
+          "averageScore": 60
+        },
+        "constrained": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.52,
+          "averageScore": 67.3
+        }
+      },
+      "perScenario": [
+        {
+          "i": 1,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 2,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 3,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 4,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 5,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 6,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 65
+        },
+        {
+          "i": 7,
+          "tier": "simple",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 37
+        },
+        {
+          "i": 8,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 9,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 10,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 11,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 47
+        },
+        {
+          "i": 12,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 13,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 14,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 76
+        },
+        {
+          "i": 15,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 16,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 45
+        },
+        {
+          "i": 17,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 35
+        },
+        {
+          "i": 18,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 19,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 20,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        },
+        {
+          "i": 21,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 50
+        },
+        {
+          "i": 22,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 70
+        },
+        {
+          "i": 23,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 24,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 31
+        },
+        {
+          "i": 25,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 31
+        },
+        {
+          "i": 26,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 27,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 28,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 45
+        },
+        {
+          "i": 29,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 32
+        },
+        {
+          "i": 30,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 47
+        },
+        {
+          "i": 31,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 32,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 41
+        },
+        {
+          "i": 33,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 34,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 41
+        },
+        {
+          "i": 35,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 36,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 34
+        },
+        {
+          "i": 37,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 38,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 39,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 66
+        },
+        {
+          "i": 40,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 41,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 42,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 43,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 36
+        },
+        {
+          "i": 44,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 32
+        },
+        {
+          "i": 45,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 46,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 45
+        },
+        {
+          "i": 47,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 48,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 32
+        },
+        {
+          "i": 49,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 32
+        },
+        {
+          "i": 50,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 33
+        },
+        {
+          "i": 51,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 42
+        },
+        {
+          "i": 52,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 45
+        },
+        {
+          "i": 53,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 49
+        },
+        {
+          "i": 54,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 52
+        },
+        {
+          "i": 55,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 56,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 71
+        },
+        {
+          "i": 57,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 50
+        },
+        {
+          "i": 58,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 59,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        },
+        {
+          "i": 60,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 75
+        },
+        {
+          "i": 61,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 62,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 46
+        },
+        {
+          "i": 63,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 64,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 65,
+          "tier": "simple",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 40
+        },
+        {
+          "i": 66,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 67,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 68,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 65
+        },
+        {
+          "i": 69,
+          "tier": "simple",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 40
+        },
+        {
+          "i": 70,
+          "tier": "simple",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 40
+        },
+        {
+          "i": 71,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 72,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 73,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 74,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 75,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 76,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 77,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 78,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 79,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 80,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 81,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 85
+        },
+        {
+          "i": 82,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 83,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        },
+        {
+          "i": 84,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 85,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 73
+        },
+        {
+          "i": 86,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 87,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 40
+        },
+        {
+          "i": 88,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 42
+        },
+        {
+          "i": 89,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 44
+        },
+        {
+          "i": 90,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
+        },
+        {
+          "i": 91,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 54
+        },
+        {
+          "i": 92,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 80
+        },
+        {
+          "i": 93,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 94,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
+        },
+        {
+          "i": 95,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 70
+        },
+        {
+          "i": 96,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 80
+        },
+        {
+          "i": 97,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 66
+        },
+        {
+          "i": 98,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 56
+        },
+        {
+          "i": 99,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 100,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        }
+      ],
+      "verdict": {
+        "qualifies": false,
+        "failedGates": [
+          "authoring",
+          "runtime_execution",
+          "generated_execution"
+        ]
+      },
+      "authoring": {
+        "qualifies": false,
+        "failedGates": [
+          "matrix_incomplete",
+          "scenario_verdict_rate",
+          "average_score"
+        ]
+      },
+      "runtimeExecution": {
+        "qualifies": false,
+        "status": "failed",
+        "identity": {
+          "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b",
+          "evaluatorVersion": "execution-evaluator-v2",
+          "seedSetHash": "ddab1b7ea22018c95c88d171c48e100afb89da5d8360fc7556323a83f4c0d842",
+          "tickProfileHash": "c0a89e5b5811314697eb985a06df917d10f30eea1d72ee9865afaf67f17cb847"
+        }
+      },
+      "generatedExecution": {
+        "qualifies": false,
+        "status": "missing",
+        "identity": null
+      }
+    },
+    {
+      "configurationId": "cg-v1--qwen4_35b-a3b-q4_K_M--primary--ctx131072--out4096",
+      "eligible": true,
+      "profile": {
+        "id": "primary",
+        "hardwareClass": "single-primary",
+        "gpuCount": 1,
+        "gpuVisibility": "0",
+        "capacityRank": 2
+      },
+      "model": {
+        "id": "qwen4:35b-a3b-q4_K_M",
+        "family": "qwen4",
+        "parameterBillions": 35
+      },
+      "settings": {
+        "contextTokens": 131072,
+        "outputTokens": 4096
+      },
+      "resourceOrder": {
+        "gpuCount": 1,
+        "capacityRank": 2,
+        "modelSizeBillions": 35,
+        "contextTokens": 131072,
+        "outputTokens": 4096
+      },
+      "plannedAttempts": {
+        "minimum": 100,
+        "maximum": 300
+      },
+      "completedAttempts": 100,
+      "completedPasses": 1,
+      "historicalContentGen": {
+        "contract": "agon-content-gen-aggregate/v1",
+        "scorerVersion": "agon-compare-v1",
+        "execOk": {
+          "pass": 76,
+          "total": 100,
+          "rate": 0.76
+        },
+        "toolCallOk": {
+          "pass": 100,
+          "total": 100,
+          "rate": 1
+        },
+        "avgScore": 75.8,
+        "scoreScale": {
+          "min": 0,
+          "max": 100
+        },
+        "attemptInclusionPolicy": "recorded-content-gen-attempts-v1",
+        "comparable": true,
+        "incomparabilityReasons": []
+      },
+      "scenarioVerdict": {
+        "pass": 82,
+        "total": 100,
+        "rate": 0.82
+      },
+      "perTier": {
+        "simple": {
+          "attempts": 25,
+          "scenarioVerdictRate": 1,
+          "averageScore": 81.7
+        },
+        "affinity": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.88,
+          "averageScore": 82.8
+        },
+        "complex": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.64,
+          "averageScore": 64.7
+        },
+        "constrained": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.76,
+          "averageScore": 74
+        }
+      },
+      "perScenario": [
+        {
+          "i": 1,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 2,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 3,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 4,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 5,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 6,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 7,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 8,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 9,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 10,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 11,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 12,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 13,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 14,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 76
+        },
+        {
+          "i": 15,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 16,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 17,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 18,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 19,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 20,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 21,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 32
+        },
+        {
+          "i": 22,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
+        },
+        {
+          "i": 23,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 73
+        },
+        {
+          "i": 24,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 36
+        },
+        {
+          "i": 25,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 26,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 27,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 28,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 83
+        },
+        {
+          "i": 29,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 87
+        },
+        {
+          "i": 30,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 31,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 32,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 33,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 83
+        },
+        {
+          "i": 34,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 83
+        },
+        {
+          "i": 35,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 27
+        },
+        {
+          "i": 36,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 33
+        },
+        {
+          "i": 37,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 38,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 32
+        },
+        {
+          "i": 39,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 66
+        },
+        {
+          "i": 40,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 41,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 23
+        },
+        {
+          "i": 42,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 23
+        },
+        {
+          "i": 43,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 44,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 45,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 46,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 47,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        },
+        {
+          "i": 48,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 34
+        },
+        {
+          "i": 49,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 31
+        },
+        {
+          "i": 50,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 36
+        },
+        {
+          "i": 51,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 57
+        },
+        {
+          "i": 52,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 40
+        },
+        {
+          "i": 53,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 73
+        },
+        {
+          "i": 54,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 68
+        },
+        {
+          "i": 55,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
+        },
+        {
+          "i": 56,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 71
+        },
+        {
+          "i": 57,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 58,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 59,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 46
+        },
+        {
+          "i": 60,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 50
+        },
+        {
+          "i": 61,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 72
+        },
+        {
+          "i": 62,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 40
+        },
+        {
+          "i": 63,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 81
+        },
+        {
+          "i": 64,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 74
+        },
+        {
+          "i": 65,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 66,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 67,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 68,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 73
+        },
+        {
+          "i": 69,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 70,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 71,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 72,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 73,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 74,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 75,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 76,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 77,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 78,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 79,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 80,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 81,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 82,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 83,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        },
+        {
+          "i": 84,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 85,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 78
+        },
+        {
+          "i": 86,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 87,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 78
+        },
+        {
+          "i": 88,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 89,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 47
+        },
+        {
+          "i": 90,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 92
+        },
+        {
+          "i": 91,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 92,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 91
+        },
+        {
+          "i": 93,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 94,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 72
+        },
+        {
+          "i": 95,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 96,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 99
+        },
+        {
+          "i": 97,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 66
+        },
+        {
+          "i": 98,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 95
+        },
+        {
+          "i": 99,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 100,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        }
+      ],
+      "verdict": {
+        "qualifies": false,
+        "failedGates": [
+          "authoring",
+          "runtime_execution",
+          "generated_execution"
+        ]
+      },
+      "authoring": {
+        "qualifies": false,
+        "failedGates": [
+          "matrix_incomplete",
+          "scenario_verdict_rate"
+        ]
+      },
+      "runtimeExecution": {
+        "qualifies": false,
+        "status": "failed",
+        "identity": {
+          "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b",
+          "evaluatorVersion": "execution-evaluator-v2",
+          "seedSetHash": "ddab1b7ea22018c95c88d171c48e100afb89da5d8360fc7556323a83f4c0d842",
+          "tickProfileHash": "c0a89e5b5811314697eb985a06df917d10f30eea1d72ee9865afaf67f17cb847"
+        }
+      },
+      "generatedExecution": {
+        "qualifies": false,
+        "status": "missing",
+        "identity": null
+      }
+    },
+    {
+      "configurationId": "cg-v1--qwen4_35b-a3b-q4_K_M--dual--ctx131072--out32768",
+      "eligible": true,
+      "profile": {
+        "id": "dual",
+        "hardwareClass": "dual",
+        "gpuCount": 2,
+        "gpuVisibility": "0,1",
+        "capacityRank": 3
+      },
+      "model": {
+        "id": "qwen4:35b-a3b-q4_K_M",
+        "family": "qwen4",
+        "parameterBillions": 35
+      },
+      "settings": {
+        "contextTokens": 131072,
+        "outputTokens": 32768
+      },
+      "resourceOrder": {
+        "gpuCount": 2,
+        "capacityRank": 3,
+        "modelSizeBillions": 35,
+        "contextTokens": 131072,
+        "outputTokens": 32768
+      },
+      "plannedAttempts": {
+        "minimum": 100,
+        "maximum": 300
+      },
+      "completedAttempts": 100,
+      "completedPasses": 1,
+      "historicalContentGen": {
+        "contract": "agon-content-gen-aggregate/v1",
+        "scorerVersion": "agon-compare-v1",
+        "execOk": {
+          "pass": 78,
+          "total": 100,
+          "rate": 0.78
+        },
+        "toolCallOk": {
+          "pass": 99,
+          "total": 100,
+          "rate": 0.99
+        },
+        "avgScore": 74.4,
+        "scoreScale": {
+          "min": 0,
+          "max": 100
+        },
+        "attemptInclusionPolicy": "recorded-content-gen-attempts-v1",
+        "comparable": true,
+        "incomparabilityReasons": []
+      },
+      "scenarioVerdict": {
+        "pass": 84,
+        "total": 100,
+        "rate": 0.84
+      },
+      "perTier": {
+        "simple": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.96,
+          "averageScore": 82.1
+        },
+        "affinity": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.8,
+          "averageScore": 76.3
+        },
+        "complex": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.76,
+          "averageScore": 68.5
+        },
+        "constrained": {
+          "attempts": 25,
+          "scenarioVerdictRate": 0.84,
+          "averageScore": 70.6
+        }
+      },
+      "perScenario": [
+        {
+          "i": 1,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 2,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 3,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 4,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 5,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 6,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 7,
+          "tier": "simple",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 33
+        },
+        {
+          "i": 8,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 9,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 10,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 11,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 12,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 13,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 50
+        },
+        {
+          "i": 14,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 76
+        },
+        {
+          "i": 15,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 16,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 17,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 18,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 19,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 20,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 21,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 56
+        },
+        {
+          "i": 22,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
+        },
+        {
+          "i": 23,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 24,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 63
+        },
+        {
+          "i": 25,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 26,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        },
+        {
+          "i": 27,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 43
+        },
+        {
+          "i": 28,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 41
+        },
+        {
+          "i": 29,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 38
+        },
+        {
+          "i": 30,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 31,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 32,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 33,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 83
+        },
+        {
+          "i": 34,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 83
+        },
+        {
+          "i": 35,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 36,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 36
+        },
+        {
+          "i": 37,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 38,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 39,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 66
+        },
+        {
+          "i": 40,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 41,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 47
+        },
+        {
+          "i": 42,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 50
+        },
+        {
+          "i": 43,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 44,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 45,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 77
+        },
+        {
+          "i": 46,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 39
+        },
+        {
+          "i": 47,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        },
+        {
+          "i": 48,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 31
+        },
+        {
+          "i": 49,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 31
+        },
+        {
+          "i": 50,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 33
+        },
+        {
+          "i": 51,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 57
+        },
+        {
+          "i": 52,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 40
+        },
+        {
+          "i": 53,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 73
+        },
+        {
+          "i": 54,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 68
+        },
+        {
+          "i": 55,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
+        },
+        {
+          "i": 56,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 71
+        },
+        {
+          "i": 57,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 58,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 59,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 73
+        },
+        {
+          "i": 60,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 61,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 71
+        },
+        {
+          "i": 62,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 72
+        },
+        {
+          "i": 63,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 71
+        },
+        {
+          "i": 64,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 74
+        },
+        {
+          "i": 65,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 66,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 67,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 68,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 69,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 70,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
+        },
+        {
+          "i": 71,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 72,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 73,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 74,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 75,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 76,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 77,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 78,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 79,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 80,
+          "tier": "simple",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 81,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 85
+        },
+        {
+          "i": 82,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 83,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        },
+        {
+          "i": 84,
+          "tier": "affinity",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
+        },
+        {
+          "i": 85,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 78
+        },
+        {
+          "i": 86,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 87,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 78
+        },
+        {
+          "i": 88,
+          "tier": "complex",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
+        },
+        {
+          "i": 89,
+          "tier": "complex",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 47
+        },
+        {
+          "i": 90,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 92
+        },
+        {
+          "i": 91,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
+        },
+        {
+          "i": 92,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 91
+        },
+        {
+          "i": 93,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 60
+        },
+        {
+          "i": 94,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 82
+        },
+        {
+          "i": 95,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 67
+        },
+        {
+          "i": 96,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 99
+        },
+        {
+          "i": 97,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 66
+        },
+        {
+          "i": 98,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 0
+        },
+        {
+          "i": 99,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 66
+        },
+        {
+          "i": 100,
+          "tier": "constrained",
+          "n": 1,
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 93
+        }
+      ],
+      "verdict": {
+        "qualifies": false,
+        "failedGates": [
+          "authoring",
+          "runtime_execution",
+          "generated_execution"
+        ]
+      },
+      "authoring": {
+        "qualifies": false,
+        "failedGates": [
+          "matrix_incomplete",
+          "scenario_verdict_rate",
+          "average_score",
+          "infrastructure_error"
+        ]
+      },
+      "runtimeExecution": {
+        "qualifies": false,
+        "status": "failed",
+        "identity": {
+          "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b",
+          "evaluatorVersion": "execution-evaluator-v2",
+          "seedSetHash": "ddab1b7ea22018c95c88d171c48e100afb89da5d8360fc7556323a83f4c0d842",
+          "tickProfileHash": "c0a89e5b5811314697eb985a06df917d10f30eea1d72ee9865afaf67f17cb847"
+        }
+      },
+      "generatedExecution": {
+        "qualifies": false,
+        "status": "missing",
+        "identity": null
+      }
+    }
+  ],
+  "execution": {
+    "identity": {
+      "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b",
+      "evaluatorVersion": "execution-evaluator-v2",
+      "seedSetHash": "ddab1b7ea22018c95c88d171c48e100afb89da5d8360fc7556323a83f4c0d842",
+      "tickProfileHash": "c0a89e5b5811314697eb985a06df917d10f30eea1d72ee9865afaf67f17cb847"
+    },
+    "runtime": {
+      "status": "failed",
+      "identity": {
+        "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b",
+        "evaluatorVersion": "execution-evaluator-v2",
+        "seedSetHash": "ddab1b7ea22018c95c88d171c48e100afb89da5d8360fc7556323a83f4c0d842",
+        "tickProfileHash": "c0a89e5b5811314697eb985a06df917d10f30eea1d72ee9865afaf67f17cb847"
+      },
+      "attempts": 26,
+      "scenarios": [
+        {
+          "scenarioId": "EX-TR-01",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-TR-02",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-TR-03",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-TR-04",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-TR-05",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-CB-01",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-CB-02",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-CB-03",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-CB-04",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-CB-05",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-HZ-01",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-HZ-02",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-HZ-03",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-HZ-04",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-HZ-05",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-RS-01",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-RS-02",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-RS-03",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-RS-04",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-RS-05",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-ST-01",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-ST-02",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-ST-03",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-ST-04",
+          "status": "failed",
+          "aggregateQualifies": false
+        },
+        {
+          "scenarioId": "EX-ST-05",
+          "status": "failed",
+          "aggregateQualifies": false
+        }
+      ]
+    },
+    "generatedByConfiguration": {}
+  },
+  "minimumSuccessfulConfiguration": null,
+  "paretoFrontier": [],
+  "comparison": {
+    "comparable": false,
+    "incomparabilityReasons": [
+      "pipeline comparison not loaded"
+    ]
+  },
+  "failures": {
+    "configurations": 3,
+    "byGate": {
+      "authoring": 3,
+      "runtime_execution": 3,
+      "generated_execution": 3
+    }
+  },
+  "artifacts": {
+    "retentionId": "runs/543277ea1ff2a73ef823e32968ad8b5f9b7519ddf51483b863cd8ae8c4bb2baf"
+  },
+  "qualifies": false
+}
