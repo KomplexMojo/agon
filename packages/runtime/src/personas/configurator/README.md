@@ -601,7 +601,7 @@ lists `shrines: [{ id, kind, restores, name }]`; `name` is `healing well` when t
 `primaryVital` is health, else `shrine`. The hazard share prices them, and `fitTacticHazards` drops
 shrines and minefield hazards alike from the end of the last such tactic.
 
-`boss_room` (#983, `boss-room.js`, geometry in `boss-room-shape.js`): the one tactic that shapes the level, so it is
+`boss_room` (#983, `boss-room.js`, geometry in `boss-room-shape.js`) shapes the level, so it is
 handled before the carve. The build generates the plain level, `planBossRoom` picks the room on it (so a role means what
 it means elsewhere; unnamed, a middle room with space to grow), and the same seed is generated again with
 `{ focal: { roomId, entryRoomId, exitRoomId, size, bypass } }`: `growRoom` makes that room larger than every other
@@ -612,6 +612,15 @@ and route-sealing hazards off that way. `compileTactics` handles the boss room b
 dearest free warden (`tokenCosts`, the Allocator's) and the others pick other rooms. Minions are `composeRetinue`'s and
 hazards `composeFieldHazard`'s, so `fitRetinues` and `fitTacticHazards` shrink them too. `finishBossRoom` sets the row's
 `avoidable` once every barrier stands. With no `boss_room` in the plan, `focal` is null and none of this runs.
+
+`maze` (#985, `maze.js`, geometry in `maze-shape.js`) adds halls to the carved level. `planMaze` reads `{ loops, deadEnds }`
+and the level is generated with `{ maze }`, after any boss room; `composeMaze` draws from its own seed stream, so the
+level underneath is the one the seed always gave. Each loop takes the first room on the route that every way to the exit must pass and
+digs a hall between rooms on either side of it; when none is left, it links the two rooms whose walk is longest for the
+gap between them. A hall enters only the two rooms it joins. `fitMaze` drops dead ends, then loops, until `roomsShareApproved`
+holds; a floor budget leaves nothing to add. `mazeOpenCells` keeps dividers, cages and route-sealing hazards off a way
+around each avoidable room, and `finishMaze` lists `avoidable` and `mustPass` once every barrier stands. With no `maze` in
+the plan none of this runs.
 
 **Rooms by role, tactics by kind (`tactic-params.js`).** Every `room=` and every `--place` `room:<id>` takes an id or a
 role (#949): `entry`, `exit`, `between`, the middle room of those the spawn-to-exit route crosses (a level with none

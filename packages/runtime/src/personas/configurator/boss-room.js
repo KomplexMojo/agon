@@ -162,13 +162,18 @@ export function composeBossRoom({ room, rooms, params, leader, loot = [], takenI
   };
 }
 
+/** The cells of everything that stands in the way for good: dividers, cages, blocking hazards. */
+export function standingBarriers(actors) {
+  return new Set(actors.filter((actor) => actor?.capabilities?.blocksMovement && actor.capabilities.canMove === false
+    && !["warden", "delver"].includes(actor.category) && actor.position).map(({ position }) => `${position.x},${position.y}`));
+}
+
 /**
  * Once every barrier stands, say on the boss room's row whether the level can be finished without
  * entering it or breaking anything (`avoidable`). Creatures are not counted: they can move or fall.
  */
 export function finishBossRoom({ report = [], layout, actors = [] }) {
-  const blocked = new Set(actors.filter((actor) => actor?.capabilities?.blocksMovement && actor.capabilities.canMove === false
-    && !["warden", "delver"].includes(actor.category) && actor.position).map(({ position }) => `${position.x},${position.y}`));
+  const blocked = standingBarriers(actors);
   return report.map((row) => {
     if (row?.tactic !== BOSS_ROOM_TACTIC || !row.applied) return row;
     const avoidable = routeAvoidingRoom(layout, row.room, blocked) !== null;

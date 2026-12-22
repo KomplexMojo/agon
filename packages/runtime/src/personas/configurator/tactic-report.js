@@ -29,7 +29,10 @@
  * range `range=<n>` (1), drawn from the affinity table by the seed (shrine.js). A health shrine is
  * reported as a healing well. Priced from the hazard share like a minefield's hazards.
  *
- * `boss_room` (#983): the one tactic that shapes the level. A room is grown before carving
+ * `maze` (#985): halls added while the level is carved (maze.js), so there is more than one way
+ * through; it seats nothing, and its row says which rooms can be avoided.
+ *
+ * `boss_room` (#983): shapes the level too. A room is grown before carving
  * (`planBossRoom`), then its leader, minions, hazards and loot are seated in it (boss-room.js). It
  * claims its leader first, wherever it stands in the list, so an ambush never takes the boss.
  *
@@ -45,6 +48,7 @@ import { composeShrines, pickShrineRoom, readShrineParams } from "./shrine.js";
 import { composeTorches, readTorchParams } from "./torch.js";
 import { leftoverCategory } from "./unified-actors.js";
 import { BOSS_ROOM_TACTIC, composeBossRoom, dearestWarden, planBossRoom, readBossRoomParams } from "./boss-room.js";
+import { MAZE_TACTIC, mazeRow, readMazeParams } from "./maze.js";
 
 const NOT_APPLIED_NOTE = "recorded but not applied: the Configurator does not compile this tactic yet";
 const AMBUSH_PARAMS = Object.freeze({ guards: 2, resources: 1 });
@@ -94,7 +98,7 @@ function readAmbushParams(params = {}) {
 }
 
 const PARAM_READERS = Object.freeze({ ambush: readAmbushParams, retinue: readRetinueParams, minefield: readMinefieldParams,
-  shrine: readShrineParams, torch: readTorchParams, [BOSS_ROOM_TACTIC]: readBossRoomParams });
+  shrine: readShrineParams, torch: readTorchParams, [BOSS_ROOM_TACTIC]: readBossRoomParams, [MAZE_TACTIC]: readMazeParams });
 
 /**
  * #402 — check a tactic list before the build, for a plan the Configurator didn't author (the
@@ -129,6 +133,7 @@ export function validateTactics(tactics, { wardens = 0, resources = 0 } = {}) {
     }
   }
   if (tactics.filter((entry) => entry?.tactic === BOSS_ROOM_TACTIC).length > 1) errors.push("a level has one boss_room");
+  if (tactics.filter((entry) => entry?.tactic === MAZE_TACTIC).length > 1) errors.push("a level has one maze");
   if (wardensClaimed > wardens) errors.push(`the plan needs ${wardensClaimed} warden(s); the level has ${wardens}`);
   if (resourcesClaimed > resources) errors.push(`the plan needs ${resourcesClaimed} resource(s); the level has ${resources}`);
   return errors;
@@ -151,10 +156,10 @@ function inRoom(room) {
  * the actors the tactics add (retinue minions) and the hazards they add (minefields, shrines).
  * `hazards` are the level's authored hazards, so new ids and cells stay clear of them. `tokenCosts`
  * are the Allocator's prices by actor id, which pick a boss room's leader; `focal` is the room the
- * layout was shaped around (#983).
+ * layout was shaped around (#983); `maze` is `{ plan, made }`, the halls asked for and carved (#985).
  */
 export function compileTactics({ tactics = [], layout, actors = [], resources = [], hazards = [], placement = [], seed = 0,
-  tokenCosts = {}, focal = null } = {}) {
+  tokenCosts = {}, focal = null, maze = null } = {}) {
   if (!Array.isArray(tactics) || tactics.length === 0) return { placement, report: [], actors: [], hazards: [] };
   const data = layout?.data || layout || {};
   const allRooms = (Array.isArray(data.rooms) ? data.rooms : []).filter((room) => typeof room?.id === "string");
@@ -206,6 +211,10 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
   const report = tactics.map((entry, index) => {
     if (entry?.tactic === BOSS_ROOM_TACTIC) {
       return index === bossIndex ? bossRow : { tactic: BOSS_ROOM_TACTIC, ...withParams(entry), applied: false, note: "a level has one boss room; the first is used" };
+    }
+    if (entry?.tactic === MAZE_TACTIC) {
+      const first = tactics.findIndex((other) => other?.tactic === MAZE_TACTIC) === index;
+      return { tactic: MAZE_TACTIC, ...withParams(entry), ...(first ? mazeRow(maze?.plan, maze?.made) : { applied: false, note: "a level has one maze; the first is used" }) };
     }
     if (entry?.tactic === "minefield") {
       const params = readMinefieldParams(entry.params);
@@ -314,7 +323,7 @@ const THEMED_ADDITIONS = Object.freeze({
  * #956 — what each tactic adds to a level when themed to `kind` at its default size, composed as the
  * build composes it, so the Allocator can quote it before a level exists: `[{ tactic, spec, adds,
  * count, entries }]`. A retinue is led by a defending warden of that kind. `ambush` adds nothing (it
- * seats the level's own wardens), and `boss_room` floor alone (its `note`, #983); a tactic that cannot be of `kind` is left out.
+ * seats the level's own wardens), and `boss_room` and `maze` floor alone (their `note`); a tactic that cannot be of `kind` is left out.
  */
 export function themedTacticAdditions(kind) {
   readTacticKind("theme", { kind });
@@ -331,5 +340,8 @@ export function themedTacticAdditions(kind) {
   // #983: a boss room adds nothing by default but floor, which the level's own size prices.
   rows.push({ tactic: BOSS_ROOM_TACTIC, type: null, spec: `${BOSS_ROOM_TACTIC};kind=${kind}`, adds: null, count: 0, entries: [],
     note: "adds floor to one room, priced from the rooms share when the level is built" });
+  // #985: a maze is of no kind, so its spec names none.
+  rows.push({ tactic: MAZE_TACTIC, type: null, spec: `${MAZE_TACTIC};loops=2`, adds: null, count: 0, entries: [],
+    note: "adds halls between rooms, priced from the rooms share when the level is built" });
   return rows;
 }

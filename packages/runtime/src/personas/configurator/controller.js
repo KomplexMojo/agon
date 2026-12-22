@@ -148,6 +148,11 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     fitBossRoom: services.fitBossRoom,
     bossRoomBypassCells: services.bossRoomBypassCells,
     finishBossRoom: services.finishBossRoom,
+    // #985 — the maze: read before the level is carved, sized to the rooms share, checked once it stands.
+    planMaze: services.planMaze,
+    fitMaze: services.fitMaze,
+    mazeOpenCells: services.mazeOpenCells,
+    finishMaze: services.finishMaze,
     // The hazard a minefield or shrine adds, as the build composes it (#651 prices one to size `--tactic auto`).
     composeFieldHazard: services.composeFieldHazard,
     // #263 — a hazard authored with no affinity gets one picked from the run seed.

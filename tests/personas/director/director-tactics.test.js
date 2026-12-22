@@ -23,8 +23,8 @@ test("a tactic spec reads as { tactic, params }, numbers kept as numbers", async
 test("an unknown tactic, an empty one or a bad param is refused with a reason", async () => {
   const { createDirectorPersona, PLAN_TACTIC_IDS } = await load();
   const director = createDirectorPersona({ clock: () => CREATED_AT });
-  assert.deepEqual([...PLAN_TACTIC_IDS], ["ambush", "retinue", "minefield", "shrine", "torch", "boss_room"]);
-  assert.throws(() => director.parseTactic("flank"), /unknown tactic "flank".*ambush, retinue, minefield, shrine, torch, boss_room/);
+  assert.deepEqual([...PLAN_TACTIC_IDS], ["ambush", "retinue", "minefield", "shrine", "torch", "boss_room", "maze"]);
+  assert.throws(() => director.parseTactic("flank"), /unknown tactic "flank".*ambush, retinue, minefield, shrine, torch, boss_room, maze/);
   assert.throws(() => director.parseTactic(""), /tactic/);
   assert.throws(() => director.parseTactic("ambush;guards"), /guards.*key=value/);
   assert.throws(() => director.normalizeTactics([{ tactic: "ambush", params: { guards: [2] } }]), /guards/);

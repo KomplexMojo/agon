@@ -1,6 +1,8 @@
 import { normalizeLevelGenInput } from "./level-gen.js";
 import { bossRoomBypassCells } from "./boss-room.js";
 import { growRoom, insideRoom, pathAroundRoom } from "./boss-room-shape.js";
+import { composeMaze } from "./maze-shape.js";
+import { mazeOpenCells } from "./maze.js";
 import { LEVEL_GEN_DEFAULTS } from "./defaults.js";
 
 const DEFAULT_ROOM_COUNT = 4;
@@ -2865,11 +2867,28 @@ function carveBypass(mask, focalRoom, from, to, blockedIndex, portals) {
   (path || []).forEach(({ x, y }) => { mask[y][x] = true; });
 }
 
+// #985: a maze draws from its own stream, so the level under it is the one the seed always gave.
+const MAZE_SEED_OFFSET = 985;
+
+// #985: the maze's halls, carved last. Nothing opens beside a portal: its approach is its one floor side.
+function carveMaze(mask, rooms, maze, from, to, blockedIndex, portals, seed) {
+  const width = mask[0].length;
+  const height = mask.length;
+  const closed = new Set(portals.flatMap(({ x, y }) => [{ dx: 0, dy: 0 }, ...NEIGHBORS].map(({ dx, dy }) => `${x + dx},${y + dy}`)));
+  return composeMaze({
+    width, height, rooms, from, to, loops: maze.loops, deadEnds: maze.deadEnds, random: createRng(seed + MAZE_SEED_OFFSET),
+    isFloor: (x, y) => Boolean(mask[y]?.[x]),
+    canCarve: (x, y) => isInteriorCell(x, y, width, height) && !blockedIndex?.has(`${x},${y}`) && !closed.has(`${x},${y}`),
+    open: (x, y) => { mask[y][x] = true; },
+  });
+}
+
 /**
  * `focal` (#983) shapes one room as a boss room: `{ roomId, entryRoomId, exitRoomId, size, bypass }`
- * from `planBossRoom`. Without it nothing here changes.
+ * from `planBossRoom`. `maze` (#985), `{ loops, deadEnds }` from `planMaze`, adds halls. Without them
+ * nothing here changes.
  */
-export function generateGridLayout(levelGen, { focal = null } = {}) {
+export function generateGridLayout(levelGen, { focal = null, maze = null } = {}) {
   const seed = Number.isFinite(levelGen.seed) ? levelGen.seed : 0;
   const rng = createRng(seed);
   const { mask, rooms } = generateMask(levelGen, rng, focal);
@@ -3003,6 +3022,10 @@ export function generateGridLayout(levelGen, { focal = null } = {}) {
   if (focalRoom && focal.bypass && !walkableTilesTarget) {
     carveBypass(mask, focalRoom, spawnApproach, exitApproach, blockingHazardIndex, [spawn, exit]);
   }
+  // A floor budget says how much floor the level has, so there is none to add.
+  const mazeMade = !maze ? null : walkableTilesTarget
+    ? { halls: [], deadEnds: [], budgeted: true }
+    : carveMaze(mask, rooms, maze, spawnApproach, exitApproach, blockingHazardIndex, [spawn, exit], seed);
 
   const layout = {
     width: levelGen.width,
@@ -3037,12 +3060,14 @@ export function generateGridLayout(levelGen, { focal = null } = {}) {
     ...hazards.map((hazard) => ({ x: hazard.x, y: hazard.y })),
     // #983: no divider stands on the way past a boss room.
     ...bossRoomBypassCells(layout, focal),
+    ...mazeOpenCells(layout, maze),
   ];
   layout.interiorBarriers = planInteriorBarrierCells(mask, rooms, levelGen, {
     reserved: reservedForBarriers,
     spawnApproach,
     exitApproach,
   });
+  if (mazeMade) Object.defineProperty(layout, "_maze", { value: mazeMade, enumerable: false });
   if (hazardMappingErrors.length > 0) {
     // Non-enumerable so JSON.stringify(layout) / normal consumers stay
     // unaffected; generateGridLayoutFromInput reads this to reject the
@@ -3073,12 +3098,13 @@ function countLayoutWalkableTiles(layout) {
     count + (terrain === "floor" && !blocked.has(index) ? 1 : 0), 0);
 }
 
-export function generateGridLayoutFromInput(input, { focal = null } = {}) {
+/** As `generateGridLayout`, checked. With a `maze`, the result also has what was carved: `maze: { halls, deadEnds }`. */
+export function generateGridLayoutFromInput(input, { focal = null, maze = null } = {}) {
   const normalized = normalizeLevelGenInput(input);
   if (!normalized.ok) {
     return normalized;
   }
-  const layout = generateGridLayout(normalized.value, { focal });
+  const layout = generateGridLayout(normalized.value, { focal, maze });
 
   if (Array.isArray(layout._hazardMappingErrors) && layout._hazardMappingErrors.length > 0) {
     return { ok: false, errors: layout._hazardMappingErrors, warnings: normalized.warnings, value: null };
@@ -3188,5 +3214,6 @@ export function generateGridLayoutFromInput(input, { focal = null } = {}) {
     errors: [],
     warnings: normalized.warnings,
     value: layout,
+    ...(layout._maze ? { maze: layout._maze } : {}),
   };
 }

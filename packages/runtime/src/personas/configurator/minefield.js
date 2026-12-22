@@ -153,7 +153,10 @@ export function composeMinefield({ layout, room, params, seed = 0, reward = null
   const shortRoute = shortestPath(new Set([...roomCells.map(key), ...endKeys]), ends[0], isEnd);
   if (!shortRoute) return { row: { applied: false, note: `${room.id} has no line from doorway to doorway` } };
   const clearance = minefieldClearance(params.range);
-  const zoneOf = (line) => roomCells.filter((cell) => [...occupied].every((entry) => {
+  // Delvers arrive and leave on the approach tiles, so the placement refuses anything seated there.
+  const data = layout?.data || layout || {};
+  const portals = new Set([data.spawnApproach, data.exitApproach].filter(Boolean).map(key));
+  const zoneOf = (line) => roomCells.filter((cell) => !portals.has(key(cell)) && [...occupied].every((entry) => {
     const [x, y] = entry.split(",").map(Number);
     return chebyshev(cell, { x, y }) > 1;
   }) && line.every((step) => chebyshev(cell, step) >= clearance)).sort((left, right) => left.y - right.y || left.x - right.x);

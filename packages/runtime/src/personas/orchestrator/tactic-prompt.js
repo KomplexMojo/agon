@@ -16,6 +16,7 @@ const CATALOGUE_LINES = Object.freeze([
   "- shrine: params count (hazards whose field restores a vital, in a room off the route), range (each one's reach, >= 1).",
   "- torch: params wall, standing (cheap light fixtures in a room), range (>= 1), burn (turns lit per full pool), sustain=1 (stays lit); not part of an auto mix.",
   "- boss_room: makes one room larger than the rest and seats a strong warden in it. Params leader (a warden id; default the dearest), room (centre, exit or between), size (1 to 4, how much larger), minions, hazards, resources (loot from the level), bypass (true adds a way to the exit that avoids the room), kind (an affinity). At most one. Use it when one warden clearly outclasses the others or the goal wants a climax; leave it out of a short or evenly matched level. Set bypass=true when a weak delver should be able to slip past.",
+  "- maze: adds winding halls between rooms, so there is more than one way through. Params loops (1 to 6, default 2; each gives a way around a room every route must pass, then shortcuts), dead_ends (0 to 6, short blind halls). At most one. Use it when escape and evasion should be possible or the goal wants exploration; leave it out of a short or straightforward level. Halls cost floor. Not part of an auto mix.",
 ]);
 
 /** The prompt asking for a tactic plan for this level. */
