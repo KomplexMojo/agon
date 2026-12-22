@@ -69,7 +69,7 @@ test("composeMixedRooms deterministically assigns room profiles and authors affi
       roomId: "R2",
       affinity: { kind: "fire", expression: "emit", stacks: 2, targetType: "floor" },
       vitals: {
-        mana: { current: 12, max: 12, regen: 4 },
+        mana: { current: 36, max: 36, regen: 12 },
         durability: { current: 10, max: 10, regen: 0 },
       },
     },
@@ -82,7 +82,7 @@ test("composeMixedRooms deterministically assigns room profiles and authors affi
       roomId: "R1",
       affinity: { kind: "water", expression: "emit", stacks: 1, targetType: "floor" },
       vitals: {
-        mana: { current: 9, max: 9, regen: 3 },
+        mana: { current: 12, max: 12, regen: 4 },
         durability: { current: 5, max: 5, regen: 0 },
       },
     },

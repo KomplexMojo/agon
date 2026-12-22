@@ -86,10 +86,10 @@ export const AFFINITY_FORMULAS = Object.freeze({
     formula: '1 + 2 × (stacks − 1) barriers, centred on the aimed tile',
     source: 'rules/actor-cast.ts raisedBarrierWidth',
   }),
-  upkeep_table_at_range_plus_intensity: Object.freeze({
+  twice_the_matching_cast: Object.freeze({
     quantity: 'upkeep (emit, draw), mana a turn',
-    formula: 'upkeep table at range + intensity² (the Configurator table is 2 + n)',
-    source: 'rules/actor-upkeep.ts chargeActorAffinityUpkeep',
+    formula: '2 × the matching cast (emit: push, draw: pull) at the same range and intensity: 2 × base × intensity² × range × (range + 1) / 2',
+    source: 'rules/actor-upkeep.ts affinityUpkeepMana',
   }),
 });
 
@@ -97,7 +97,7 @@ const FORMULAS = Object.freeze({
   magnitude: 'expression_base_times_intensity_squared',
   reach: 'range_tiles',
   castMana: 'cast_base_times_triangular_range',
-  upkeep: 'upkeep_table_at_range_plus_intensity',
+  upkeep: 'twice_the_matching_cast',
   raiseWidth: 'one_plus_two_per_extra_stack',
 } as const);
 

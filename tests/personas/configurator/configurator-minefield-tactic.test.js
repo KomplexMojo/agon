@@ -109,11 +109,11 @@ test("drawn kinds are damaging rows of the table, never opposites of each other"
 });
 
 test("hazards keep their field lit and meet the viability floor", async () => {
-  const { computeInternalManaUpkeep } = await import("../../../packages/runtime/src/personas/configurator/cost-model.js");
+  const { resolveAffinityUpkeep } = await import("../../../packages/runtime/src/personas/configurator/affinity-rules.js");
   const { hazards } = await compile({ params: { range: 2, hazards: 1 }, layout: corridorLayout({ middle: { x: 9, y: 0, width: 11, height: 11 } }) });
   const [hazard] = hazards;
   assert.deepEqual(hazard.affinityStacks[0], { kind: hazard.affinity, expression: "emit", stacks: 2, intensity: 1, targetType: "floor" });
-  assert.ok(hazard.vitals.mana.regen >= computeInternalManaUpkeep(3), JSON.stringify(hazard.vitals.mana));
+  assert.ok(hazard.vitals.mana.regen >= resolveAffinityUpkeep({ kind: hazard.affinity, expression: "emit", stacks: 2, intensity: 1 }), JSON.stringify(hazard.vitals.mana));
   assert.ok(hazard.vitals.mana.max >= 10 && hazard.vitals.durability.max >= 10 && hazard.vitals.durability.regen >= 1);
 });
 

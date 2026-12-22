@@ -445,7 +445,7 @@ test("deferred and capability-absent solvers retain the exact hazards-first row-
       id: "hazard_first", position: { x: 2, y: 1 }, alignment: "dungeon",
       lifecycle: "alive", defeatVital: "durability",
       vitals: {
-        mana: { current: 12, max: 12, regen: 4 }, // upkeep 2 + range 1 + intensity 1 (#340)
+        mana: { current: 12, max: 12, regen: 4 }, // pool of three upkeeps, regen one upkeep: twice the matching cast (#901)
         durability: { current: 5, max: 5, regen: 0 },
       },
       capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false,

@@ -91,9 +91,8 @@ import {
 } from "./interior-barriers.js";
 import { buildSimConfigArtifact, buildInitialStateArtifact } from "./artifact-builders.js";
 import { resolveAffinityEffects } from "./affinity-effects.js";
-import { normalizeAffinityRulesArtifact, resolveAffinityRules, resolveAffinityManaCost, resolveActorTurnCosts } from "./affinity-rules.js";
+import { normalizeAffinityRulesArtifact, resolveAffinityRules, resolveAffinityManaCost, resolveAffinityUpkeep, resolveActorTurnCosts } from "./affinity-rules.js";
 import { buildAmbientAffinityPressure } from "./affinity-pressure.js";
-import { computeInternalManaUpkeep } from "./cost-model.js";
 import { composeMixedRooms } from "./mixed-room-composition.js";
 import { placeActors } from "./actor-placement.js";
 import { prepareObjectPlacement, completeObjectPlacement, levelObjectRequests } from "./object-placement.js";
@@ -483,7 +482,7 @@ export function attachConfiguratorServices({ fsm } = {}) {
     resolveAffinityManaCost,
     resolveActorTurnCosts,
     buildAmbientAffinityPressure,
-    computeInternalManaUpkeep,
+    resolveAffinityUpkeep,
     composeMixedRooms,
     placeActors,
     prepareObjectPlacement,

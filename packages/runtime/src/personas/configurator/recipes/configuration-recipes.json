@@ -14,7 +14,7 @@
         },
         "mana": {
           "max": 48,
-          "regen": 6
+          "regen": 9
         },
         "stamina": {
           "max": 30,
@@ -35,7 +35,7 @@
         {
           "kind": "dark",
           "expression": "emit",
-          "range": 3,
+          "range": 2,
           "intensity": 1
         },
         {
@@ -45,7 +45,7 @@
           "intensity": 1
         }
       ],
-      "weaknesses": "Glass vitals; its light cancels some of its own dark (#290); emits run about 6 turns before mana runs out.",
+      "weaknesses": "Glass vitals; its light cancels some of its own dark (#290); emits run about 7 turns before mana runs out.",
       "strategies": [
         "ambush-from-the-dark",
         "hit-and-fade",
@@ -555,7 +555,7 @@
           "intensity": 1
         }
       ],
-      "weaknesses": "The repair field also repairs enemy traps; mana regen is one short of the field's upkeep.",
+      "weaknesses": "The repair field also repairs enemy traps; mana regen is half the field's upkeep.",
       "strategies": [
         "triage-heal",
         "guard-the-leader"
@@ -622,7 +622,7 @@
         },
         "mana": {
           "max": 50,
-          "regen": 5
+          "regen": 9
         },
         "stamina": {
           "max": 20,
@@ -637,7 +637,7 @@
         {
           "kind": "{K}",
           "expression": "draw",
-          "range": 2,
+          "range": 1,
           "intensity": 2
         },
         {
@@ -653,7 +653,7 @@
           "intensity": 1
         }
       ],
-      "weaknesses": "Useless against casts of the kind; upkeep 12 against regen 5; it needs to know the enemy's kind.",
+      "weaknesses": "Useless against casts of the kind; upkeep 20 against regen 9; it needs to know the enemy's kind.",
       "strategies": [
         "attack-alignment",
         "mana-discipline"
@@ -800,14 +800,14 @@
       "name": "scout",
       "title": "Scout",
       "archetype": "scout",
-      "description": "Lights range 4, reveals what stands there, and moves fast.",
+      "description": "Lights range 3, reveals what stands there, and moves fast.",
       "vitals": {
         "health": {
           "max": 35,
           "regen": 1
         },
         "mana": {
-          "max": 42,
+          "max": 50,
           "regen": 8
         },
         "stamina": {
@@ -823,7 +823,7 @@
         {
           "kind": "light",
           "expression": "emit",
-          "range": 4,
+          "range": 3,
           "intensity": 1
         },
         {
@@ -847,7 +847,7 @@
       "description": "Stealth and little else: its dark hides it and drains anyone passing.",
       "vitals": {
         "health": {
-          "max": 50,
+          "max": 90,
           "regen": 1
         },
         "mana": {
@@ -867,8 +867,8 @@
         {
           "kind": "dark",
           "expression": "emit",
-          "range": 3,
-          "intensity": 2
+          "range": 2,
+          "intensity": 1
         }
       ],
       "weaknesses": "No way to finish a kill.",
@@ -889,7 +889,7 @@
         },
         "mana": {
           "max": 60,
-          "regen": 10
+          "regen": 20
         },
         "stamina": {
           "max": 30,
@@ -905,7 +905,7 @@
           "kind": "light",
           "expression": "emit",
           "range": 3,
-          "intensity": 2
+          "intensity": 1
         },
         {
           "kind": "light",
@@ -920,7 +920,7 @@
           "intensity": 1
         }
       ],
-      "weaknesses": "Dark fields hit it at double; its light refills enemy mana; upkeep 9 against regen 5.",
+      "weaknesses": "Dark fields hit it at double; its light refills enemy mana; upkeep 24 against regen 20.",
       "strategies": [
         "read-before-engaging",
         "loot-run",

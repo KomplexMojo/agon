@@ -93,4 +93,4 @@ Every row names one formula per stack-driven quantity. Token prices are the Allo
 | `range_tiles` | field reach and cast range | casts Chebyshev ≤ stacks; fields Manhattan ≤ stacks, occluded by walls/sight-blockers | rules/actor-cast.ts actorCastRange; rules/actor-fields.ts projectedFalloff |
 | `cast_base_times_triangular_range` | cast mana (push, pull) | cast base × intensity² × range × (range + 1) / 2 | rules/actor-cast.ts actorCastManaPrice |
 | `one_plus_two_per_extra_stack` | raised barrier line width (#566) | 1 + 2 × (stacks − 1) barriers, centred on the aimed tile | rules/actor-cast.ts raisedBarrierWidth |
-| `upkeep_table_at_range_plus_intensity` | upkeep (emit, draw), mana a turn | upkeep table at range + intensity² (the Configurator table is 2 + n) | rules/actor-upkeep.ts chargeActorAffinityUpkeep |
+| `twice_the_matching_cast` | upkeep (emit, draw), mana a turn | 2 × the matching cast (emit: push, draw: pull) at the same range and intensity: 2 × base × intensity² × range × (range + 1) / 2 | rules/actor-upkeep.ts affinityUpkeepMana |

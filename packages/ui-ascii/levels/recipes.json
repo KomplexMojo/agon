@@ -30,9 +30,9 @@
       "args": [
         "--room", "size=small;count=3",
         "--delver", "count=1;affinity=wind;motivation=exploring+user_controlled",
-        "--hazard", "affinity=fire;expression=emit;stacks=2;intensity=2;proximityRadius=1;mana=regen:30:30:6",
-        "--hazard", "affinity=water;expression=emit;stacks=2;intensity=2;proximityRadius=1;mana=regen:30:30:6",
-        "--hazard", "affinity=decay;expression=emit;stacks=2;intensity=1;proximityRadius=1;mana=regen:30:30:5"
+        "--hazard", "affinity=fire;expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:32:32:16",
+        "--hazard", "affinity=water;expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:32:32:16",
+        "--hazard", "affinity=decay;expression=emit;stacks=2;intensity=1;proximityRadius=1;mana=regen:36:36:18"
       ]
     }
   ]

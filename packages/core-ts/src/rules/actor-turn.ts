@@ -89,8 +89,6 @@ export interface ActorTurnCosts {
   /** Per-key base of the escalating cast curve, base × s(s+1)/2 (#232). */
   castManaBase: ActorCastManaBases;
   movementStamina: Record<string, number>;
-  /** Per-turn mana upkeep of a lasting affinity, indexed by range + intensity²; absent means none. */
-  persistentUpkeep?: number[];
   /** #408: mana a leader pays per living minion per turn, priced by the Allocator; absent means none. */
   minionUpkeep?: number;
 }
@@ -114,8 +112,7 @@ export function createActorTurn(
   if (!Number.isSafeInteger(tick) || tick < 0) throw new Error('invalid turn tick');
   if (Object.values(costs.movementStamina).some(cost => !Number.isSafeInteger(cost) || cost < 0)
     || Object.hasOwn(costs, 'castMana')
-    || costs.persistentUpkeep !== undefined && (!Array.isArray(costs.persistentUpkeep)
-      || costs.persistentUpkeep.some(cost => !Number.isSafeInteger(cost) || cost < 0))
+    || Object.hasOwn(costs, 'persistentUpkeep')
     || costs.minionUpkeep !== undefined && (!Number.isSafeInteger(costs.minionUpkeep) || costs.minionUpkeep < 0)) {
     throw new Error('invalid action costs');
   }
@@ -295,7 +292,7 @@ export function createActorTurn(
     },
     regenerate(): boolean {
       if (!state.fieldsResolved || state.regenerated) return false;
-      if (prices.persistentUpkeep) registry.chargeAffinityUpkeep(prices.persistentUpkeep);
+      registry.chargeAffinityUpkeep(castPrices(prices));
       if (prices.minionUpkeep) registry.chargeMinionUpkeep(prices.minionUpkeep);
       registry.chargeWatchUpkeep(WATCH_MANA_UPKEEP);
       registry.erodeRaisedBarriers(RAISED_BARRIER_UPKEEP, RAISED_BARRIER_EROSION);
@@ -309,7 +306,7 @@ export function createActorTurn(
         }
       }
       const before = readVitals(registry);
-      registry.regenerate(regenScales(readActorOverwhelms(registry), restedActorIds), prices.persistentUpkeep ?? []);
+      registry.regenerate(regenScales(readActorOverwhelms(registry), restedActorIds), castPrices(prices));
       addVitalChanges(state, before, readVitals(registry), 'regen');
       state.regenerated = true; return true;
     },

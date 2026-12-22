@@ -21,8 +21,7 @@ function torch(dormant: ActorRecord['dormant']): ActorRecord {
   return record;
 }
 
-const UPKEEP = Array.from({ length: 101 }, (_, stacks) => (stacks === 0 ? 0 : 2 + stacks));
-const costs = { castManaBase: {}, movementStamina: {}, persistentUpkeep: UPKEEP };
+const costs = { castManaBase: { 'light:push': 1 }, movementStamina: {} };
 
 function build(actors: ActorRecord[]) {
   return createActorRegistry({ dimensions: { width: 12, height: 1 }, terrain: Array(12).fill('floor'), actors });

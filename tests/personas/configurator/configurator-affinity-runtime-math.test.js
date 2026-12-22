@@ -32,14 +32,17 @@ test("the Configurator has no push/pull mana formula of its own", async () => {
   assert.equal(costModel.computeExternalManaUse, undefined);
 });
 
-test("runtime internal mana upkeep: 2 + s (design §9.2)", async () => {
-  const { computeInternalManaUpkeep } = await import("../../../packages/runtime/src/personas/configurator/cost-model.js");
-
-assert.equal(computeInternalManaUpkeep(1), 3);
-assert.equal(computeInternalManaUpkeep(2), 4);
-assert.equal(computeInternalManaUpkeep(3), 5);
-assert.equal(computeInternalManaUpkeep(4), 6);
-assert.equal(computeInternalManaUpkeep(5), 7);
+test("runtime lasting upkeep is twice the matching cast (#901)", async () => {
+  const { resolveAffinityUpkeep, resolveAffinityManaCost } = await import("../../../packages/runtime/src/personas/configurator/affinity-rules.js");
+  // fire:emit r1 i1 costs 4 a turn; r3 i3 costs 216: 2 × (base 2 × 9 × 6).
+  assert.equal(resolveAffinityUpkeep({ kind: "fire", expression: "emit", stacks: 1, intensity: 1 }), 4);
+  assert.equal(resolveAffinityUpkeep({ kind: "fire", expression: "emit", stacks: 3, intensity: 3 }), 216);
+  // Emit reads the kind's push, draw its pull; decay casts at base 3.
+  assert.equal(resolveAffinityUpkeep({ kind: "decay", expression: "draw", stacks: 2, intensity: 2 }),
+    2 * resolveAffinityManaCost({ kind: "decay", expression: "pull", stacks: 2, intensity: 2 }));
+  assert.equal(resolveAffinityUpkeep({ kind: "decay", expression: "emit", stacks: 1, intensity: 1 }), 6);
+  // A cast pays nothing a turn.
+  assert.equal(resolveAffinityUpkeep({ kind: "fire", expression: "push", stacks: 2, intensity: 1 }), null);
 });
 
 // Push/pull range is core's: a cast reaches `stacks` tiles (actor-cast.ts; maintainer, 2026-10-13,

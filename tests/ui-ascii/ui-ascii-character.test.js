@@ -24,9 +24,9 @@ test("the screen shows every row with its price, the budget, and the keys", asyn
   assert.match(text, /Affinities: 3 equipped, then the pack/);
   assert.match(text, /> 1\s+\[fire\]/, "the cursor opens on the first slot's kind");
   assert.match(text, /    3   none      push    1     1                      0/, "an empty slot is kind none at the default form and range, and spends no mana");
-  assert.match(text, /\[fire\]     emit    2     1     5\/tick          53/, "an emit's mana is per tick");
+  assert.match(text, /\[fire\]     emit    2     1     12\/tick         53/, "an emit's mana is per tick");
   assert.match(text, /fire      push    3     1     12\/cast         73/, "a push's mana is per cast");
-  assert.match(text, /emits and draws together: 5 mana a tick, against mana regen 3/);
+  assert.match(text, /emits and draws together: 12 mana a tick, against mana regen 3/);
   assert.match(text, /mana\s+30\s+3\s+39/);
   assert.match(text, /Ready: 708 tokens left/);
   assert.match(text, /Enter play/);
@@ -98,7 +98,7 @@ test("> loads the next recipe and the screen names it", async () => {
   sheet.apply(sheetIntentForKey(">"));
   const text = renderCharacterScreen(sheet.view());
   assert.match(text, /Recipe\s+Shadowblade: Hides in its own dark/);
-  assert.match(text, /Spent 436 \/ 942/);
+  assert.match(text, /Spent 425 \/ 942/);
   sheet.apply(sheetIntentForKey("+"));
   assert.match(renderCharacterScreen(sheet.view()), /Recipe\s+Shadowblade \(edited\)/);
   assert.equal(sheetIntentForKey("<"), sheetIntentForKey(","));

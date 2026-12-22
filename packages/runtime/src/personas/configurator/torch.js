@@ -7,7 +7,7 @@
  * lasting-affinity switch-off path (#412) refills it, so it flickers rather than burns for free.
  * `composeFieldHazard` (minefield.js) is unchanged and keeps the floor.
  */
-import { computeInternalManaUpkeep } from "./cost-model.js";
+import { resolveAffinityUpkeep } from "./affinity-rules.js";
 import { terrainPositions } from "./terrain-layout.js";
 
 export const TORCH_ROLES = Object.freeze(["wall", "standing"]);
@@ -23,7 +23,7 @@ const TORCH_REGEN = 1;
  */
 export function composeTorchFixture(id, role, range = 1, { burn = TORCH_BURN_TURNS, sustain = false } = {}) {
   if (!TORCH_ROLES.includes(role)) throw new Error(`torch: role must be one of ${TORCH_ROLES.join(", ")}.`);
-  const upkeep = computeInternalManaUpkeep(range + INTENSITY);
+  const upkeep = resolveAffinityUpkeep({ kind: "light", expression: "emit", stacks: range, intensity: INTENSITY });
   const mana = upkeep * burn;
   // #917: `sustain` raises regen to the upkeep, so a woken torch stays lit; the Allocator prices
   // the larger regen through the ordinary hazard path.
