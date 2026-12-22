@@ -57,10 +57,12 @@ const incompleteTake: ActionV1 = { ...envelope, kind: 'take', params: { targetId
 const invalidEquip: ActionV1 = { ...envelope, kind: 'equip_affinity', params: { affinityKey: 'fire' } };
 // @ts-expect-error casters cannot supply an arbitrary stack count
 const inflatedCast: ActionV1 = { ...envelope, kind: 'cast_affinity', params: { targetId: 'b', stacks: 999 } };
-// @ts-expect-error mana is owned by the actor, never an affinity entry
-const pool: ActorAffinityEntry = { kind: 'fire', expression: 'emit', stacks: 1, mana: 10 };
-// @ts-expect-error affinity loot has no transferable stack quantity
-const inflatedLoot: ActorHolding = { ...holding, stacks: 8 };
+// #971: a picked-up grant may carry its own charge; an entry still has no other mana field.
+const charged: ActorAffinityEntry = { kind: 'fire', expression: 'emit', stacks: 1, mana: 10, manaMax: 10, manaRegen: 0 };
+// @ts-expect-error an affinity entry has no pool field besides its grant charge
+const pool: ActorAffinityEntry = { kind: 'fire', expression: 'emit', stacks: 1, energy: 10 };
+// #970: an authored floor holding carries the stacks a claim adds (derived defeat loot has none).
+const floorLoot: ActorHolding = { ...holding, stacks: 8 };
 // @ts-expect-error category metadata is not mechanical actor state
 const categorized: ActorRecord = { ...actor, category: 'warden' };
 // @ts-expect-error a health-governed actor must have a health vital
