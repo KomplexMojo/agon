@@ -4,6 +4,15 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+## 0.14.0
+
+### Changed
+
+- Emit and draw upkeep (#901) is twice the matching cast at the same range and intensity: `2 x base x intensity^2 x range x (range + 1) / 2`, with the kind's push base for an emit and pull base for a draw. It was `2 + range + intensity^2` for every kind. Hazards, torches and the `sneak`, `lantern-bearer`, `scout`, `spellward` and `shadowblade` recipes are retuned to afford it.
+- A resource built with an affinity offers it on the floor (#970): `view().loot` lists it while the resource is intact, and taking it adds its authored stacks. A defeated actor still gives one stack.
+- An affinity taken from the floor carries its own mana (#971): its casts and upkeep spend that charge, not the actor's mana. `manaRegen` refills it; without regen it is gone once it cannot pay for another use.
+- Rebuild levels when you upgrade. Existing levels still load, without the new fields. Engines before 0.14.0 refuse levels built with this one. A save made on an earlier engine is refused on resume when these rules change how it replays.
+
 ### Added
 
 - `tokenCost` (#976): the tokens spent on an element, on `view().player`, `view().actors`, `view().hazards` and every `buildBoardFrame()` entity, so a client can pick an image by power. It is the total of the element's receipt lines, fixed when the level was priced; a minion's is its own. It is absent when unknown (a level built before this release, a raised barrier). `InitialStateArtifact.presentation[id]` carries it, optional.
