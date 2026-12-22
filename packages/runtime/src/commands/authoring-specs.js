@@ -1922,6 +1922,17 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
         wardens: { room: tokensOf("wardens") - wardenCount * minionUnit, unit: minionUnit },
       };
     };
+    // #983: the wardens as the model sees them, each with the Allocator's quote for it.
+    const wardenRoster = () => {
+      const sizer = createAllocatorPersona({ clock: UNUSED_CLOCK, normalizeMotivations: configurator.normalizeMotivations });
+      return parsedWardens.flatMap(({ value }) => {
+        const affinities = value.affinities ?? (value.affinity ? [{ kind: value.affinity, expression: "push", stacks: 1, intensity: 1 }] : []);
+        const tokens = sizer.pricing.quoteActor({ type: "warden", vitals: value.vitals, affinities,
+          affinitySlots: affinities.length, motivations: value.motivations || [] }).cost;
+        return Array.from({ length: Number(value.count) || 1 }, (_, index) => ({
+          id: `${value.id}-${index + 1}`, kind: affinities[0]?.kind ?? null, tokens }));
+      });
+    };
     if (autoTactics) {
       const levelCounts = {
         wardens: parsedWardens.reduce((sum, entry) => sum + (Number(entry.value.count) || 1), 0),
@@ -1930,7 +1941,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       tactics = tacticDirector.pickSeededTactics(buildSeed, levelCounts, estimateTacticSizing());
       if (tacticMode === "llm") {
         ({ tactics, tacticPlan } = await planTacticsWithLlm({
-          args, seededTactics: tactics, levelCounts, rooms: normalizeList(args.room).length,
+          args, seededTactics: tactics, levelCounts, rooms: normalizeList(args.room).length, roster: wardenRoster(),
         }));
       }
     }

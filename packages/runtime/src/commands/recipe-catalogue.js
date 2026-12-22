@@ -63,12 +63,13 @@ export function createRecipeCatalogue({ configurator, allocator, strategyRecipes
     for (const kind of AFFINITY_KINDS) {
       for (const addition of config.themedTacticAdditions(kind)) {
         const row = rows.get(addition.tactic) ?? { kind: "tactic", name: addition.tactic,
-          spec: addition.spec.replace(`kind=${kind}`, "kind=<kind>"), adds: addition.adds, count: addition.count, cost: {} };
+          spec: addition.spec.replace(`kind=${kind}`, "kind=<kind>"), adds: addition.adds, count: addition.count, ...(addition.note ? { note: addition.note } : {}), cost: {} };
         row.cost[kind] = quoteTactic(addition).reduce((sum, quoted) => sum + quoted.cost, 0);
         rows.set(addition.tactic, row);
       }
     }
-    return [...rows.values()];
+    // A tactic with only a note to quote (a boss room, #983) comes last.
+    return [...rows.values()].sort((left, right) => Number(Boolean(left.note)) - Number(Boolean(right.note)));
   }
 
   function showTactic(name, kind) {

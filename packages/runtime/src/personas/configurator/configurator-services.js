@@ -102,6 +102,7 @@ import { characterStateFromActor, seatArrivingCharacter, validateCharacterState 
 import { reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
 import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
 import { fitTacticHazards, composeFieldHazard } from "./minefield.js";
+import { bossRoomBypassCells, finishBossRoom, fitBossRoom, planBossRoom } from "./boss-room.js";
 import { applyTorchActivation } from "./torch.js";
 import { nameUnnamedHazardAffinities } from "./unnamed-affinity.js";
 import { normalizeMotivationRulesArtifact, resolveMotivationRules } from "./motivation-rules.js";
@@ -507,6 +508,10 @@ export function attachConfiguratorServices({ fsm } = {}) {
     composeRetinue,
     retinueRoles: () => [...RETINUE_ROLES],
     fitTacticHazards,
+    planBossRoom,
+    fitBossRoom,
+    bossRoomBypassCells,
+    finishBossRoom,
     composeFieldHazard,
     nameUnnamedHazardAffinities,
     normalizeMotivationRulesArtifact,

@@ -4,7 +4,7 @@
  * A tactic is a named, parameterised placement pattern: `ambush` (a resource room with
  * hidden guards), `retinue` (a boss with minions), `minefield` (a room of hazards with a
  * safe line through it), `shrine` (#486: a hazard whose field restores a vital, a detour worth
- * taking). The Director owns which tactics exist
+ * taking), `boss_room` (#983: a room made larger than the others around one strong warden). The Director owns which tactics exist
  * and puts the authored list in the plan (`directives.tactics`) and the BuildSpec
  * (`plan.hints.tactics`); the Configurator compiles them into roles and placement
  * constraints in later steps. Until it does, a known tactic is carried and reported, not
@@ -12,7 +12,7 @@
  */
 import { validateTacticList } from "../../contracts/build-spec.js";
 
-export const PLAN_TACTIC_IDS = Object.freeze(["ambush", "retinue", "minefield", "shrine", "torch"]);
+export const PLAN_TACTIC_IDS = Object.freeze(["ambush", "retinue", "minefield", "shrine", "torch", "boss_room"]);
 
 // #401: `--tactic auto` asks the Director for a seeded mix instead of an authored list.
 export const AUTO_TACTIC = "auto";
@@ -25,7 +25,10 @@ const TACTIC_BUDGET_POOLS = Object.freeze({ minefield: Object.freeze(["hazards"]
 /** The budget pools the tactics add things to, in first-asked order, each once. */
 export function tacticBudgetPools(tactics) {
   if (!Array.isArray(tactics)) return [];
-  return [...new Set(tactics.flatMap((entry) => TACTIC_BUDGET_POOLS[entry?.tactic] || []))];
+  // #983: a boss room adds hazards only when it is asked to.
+  return [...new Set(tactics.flatMap((entry) => (entry?.tactic === "boss_room"
+    ? (Number(entry.params?.hazards) > 0 ? ["hazards"] : [])
+    : TACTIC_BUDGET_POOLS[entry?.tactic] || [])))];
 }
 
 function refuseUnknown(tactic) {
@@ -86,6 +89,9 @@ function between(rng, min, max) {
   return min + Math.floor(rng() * (max - min + 1));
 }
 
+// #983: how often a seeded mix with no retinue and a warden to spare has a boss room.
+const BOSS_ROOM_CHANCE = 2 / 3;
+
 /**
  * #401 — `--tactic auto`: the seed picks a mix of tactics, with their sizes, for a level with
  * `wardens` wardens and `resources` resources. An ambush needs both and a retinue needs a
@@ -114,6 +120,14 @@ export function pickSeededTactics(seed, { wardens = 0, resources = 0 } = {}, siz
     if (tactic === "retinue") tactics.push({ tactic, params: { size: between(rng, 1, 3) } });
     if (tactic === "minefield") tactics.push({ tactic, params: { hazards: between(rng, 2, 5) } });
     if (tactic === "shrine") tactics.push({ tactic, params: { count: between(rng, 1, 2) } });
+  }
+  // #983: a boss room when a warden is left to be its boss. Drawn last, so the picks above are the
+  // ones the seed always gave.
+  // Never beside a retinue: a boss with minions is one already, and seating both can take the
+  // placement search over a minute.
+  const guards = tactics.find((entry) => entry.tactic === "ambush")?.params.guards ?? 0;
+  if (!chosen.has("retinue") && wardens > guards && rng() < BOSS_ROOM_CHANCE) {
+    tactics.push({ tactic: "boss_room", params: { size: between(rng, 1, 2), minions: between(rng, 0, 2), bypass: rng() < 0.5 ? "true" : "false" } });
   }
   return sizing ? growTacticsToPools(tactics, sizing) : tactics;
 }

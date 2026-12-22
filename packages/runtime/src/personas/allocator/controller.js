@@ -182,6 +182,9 @@ export function createAllocatorPersona({
     wardenShareApproved: services.wardenShareApproved,
     delverShareApproved: services.delverShareApproved,
     hazardShareApproved: services.hazardShareApproved,
+    // #983: what the Configurator asks while it sizes a boss room and picks its leader.
+    roomsShareApproved: services.roomsShareApproved,
+    quoteActorCosts: services.quoteActorCosts,
     priceMixedRoomDesignSpend: services.priceMixedRoomDesignSpend,
     registerBudget: services.registerBudget,
     validateSpend: services.validateSpend,

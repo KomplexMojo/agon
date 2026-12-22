@@ -143,6 +143,11 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     composeRetinue: services.composeRetinue,
     retinueRoles: services.retinueRoles,
     fitTacticHazards: services.fitTacticHazards,
+    // #983 — the boss room: picked and sized before the level is carved, checked once it stands.
+    planBossRoom: services.planBossRoom,
+    fitBossRoom: services.fitBossRoom,
+    bossRoomBypassCells: services.bossRoomBypassCells,
+    finishBossRoom: services.finishBossRoom,
     // The hazard a minefield or shrine adds, as the build composes it (#651 prices one to size `--tactic auto`).
     composeFieldHazard: services.composeFieldHazard,
     // #263 — a hazard authored with no affinity gets one picked from the run seed.

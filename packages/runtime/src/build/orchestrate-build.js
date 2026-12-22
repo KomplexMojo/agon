@@ -315,10 +315,39 @@ export async function orchestrateBuild({
     const unpositionedHazards = authoredHazards.filter(
       (hazard) => !Number.isFinite(hazard?.x) || !Number.isFinite(hazard?.y),
     );
-    const layoutResult = generateGridLayoutFromInput({
-      ...levelGenInput,
-      hazards: positionedHazards,
-    });
+    const shapedLevelGen = { ...levelGenInput, hazards: positionedHazards };
+    let layoutResult = generateGridLayoutFromInput(shapedLevelGen);
+    // #983: a boss room is picked on the plain build, then the same seed is carved again around it,
+    // at the largest size the Allocator approves for the rooms share.
+    let bossRoom = null;
+    if (layoutResult.ok) {
+      const planned = configuratorBuild.planBossRoom({
+        tactics: planTactics,
+        layout: layoutResult.value,
+        seed: Number.isFinite(levelGenInput.seed) ? levelGenInput.seed : 0,
+      });
+      if (planned) {
+        const sizer = createAllocatorPersona({
+          priceListMeta: createBuildMeta(spec, producedBy, "default_price_list"),
+          clock: UNUSED_CLOCK,
+        });
+        const affordable = (focal) => {
+          const carved = generateGridLayoutFromInput(shapedLevelGen, { focal });
+          if (!carved.ok) return false;
+          return budgetReceipt ? true : sizer.roomsShareApproved({
+            layout: carved.value,
+            budget: mapped.budget?.budget,
+            priceList: mapped.budget?.priceList,
+            poolWeights: spec.intent?.hints?.poolWeights,
+          });
+        };
+        bossRoom = configuratorBuild.fitBossRoom({ focal: planned, affordable });
+        const carved = generateGridLayoutFromInput(shapedLevelGen, { focal: bossRoom });
+        // A floor budget too small to carve it (the bypass costs floor): keep the plain level.
+        if (carved.ok) layoutResult = carved;
+        else bossRoom = { ...planned, size: 0, bypass: false, uncarved: true };
+      }
+    }
     if (!layoutResult.ok) {
       const details = layoutResult.errors.map((err) => {
         return `${err.field}:${err.code}${formatLevelGenErrorDetail(err)}`;
@@ -416,7 +445,17 @@ export async function orchestrateBuild({
       hazards: authoredHazards,
       placement: Array.isArray(configuratorInputs?.placement) ? configuratorInputs.placement : [],
       seed,
+      // #983: a boss room's leader is the warden the Allocator prices highest.
+      ...(bossRoom ? {
+        focal: bossRoom,
+        tokenCosts: createAllocatorPersona({
+          priceListMeta: createBuildMeta(spec, producedBy, "default_price_list"),
+          clock: UNUSED_CLOCK,
+          normalizeMotivations: configuratorMotivations,
+        }).quoteActorCosts({ actors: actorsInput.actors, priceList: mapped.budget?.priceList }),
+      } : {}),
     });
+    const keepOpen = configuratorBuild.bossRoomBypassCells(layout, bossRoom);
     compiledTacticReport = compiled.report;
     // #400: the actors a tactic adds (retinue minions) are priced and floored like authored ones.
     if (compiled.actors.length > 0) {
@@ -439,6 +478,7 @@ export async function orchestrateBuild({
       affinityRules,
       // #301: the authored relational placement constraints, then the compiled tactics (#398).
       ...(compiled.placement.length > 0 ? { placement: compiled.placement } : {}),
+      ...(keepOpen.length > 0 ? { keepOpen } : {}),
       meta: createBuildMeta(spec, producedBy, "object_placement"),
     });
     if (!objectPlacement?.ok) {
@@ -694,6 +734,7 @@ export async function orchestrateBuild({
           occupied: occupiedBeforeBarriers,
           tokenValueById: resourceTokenValueById,
           skipKeys: dividerKeys,
+          keepOpen,
         }),
       ].map(prepareForPricing)
       : [];
@@ -723,6 +764,9 @@ export async function orchestrateBuild({
         && !occupiedAfterPlace.has(barrierCellKey(actor.position))
       ))];
     resolvedActors = actorsInput.actors;
+    if (bossRoom) {
+      compiledTacticReport = configuratorBuild.finishBossRoom({ report: compiledTacticReport, layout, actors: actorsInput.actors });
+    }
 
     simConfig = buildSimConfigArtifact({
       meta: createBuildMeta(spec, producedBy, "sim_config"),

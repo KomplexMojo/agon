@@ -142,10 +142,12 @@ export function composeRetinue({ leader, size, roles: named = null, kind: theme 
   return { minions, roles, placement, notes };
 }
 
-/** #977: `{ [minionId]: role }` over every retinue row of a tactic report. */
+const leadsMinions = (row) => ["retinue", "boss_room"].includes(row?.tactic) && Array.isArray(row.minions);
+
+/** #977: `{ [minionId]: role }` over every tactic row that seats minions (a retinue, or a boss room's own, #983). */
 export function minionRolesOf(report) {
   return Object.fromEntries((Array.isArray(report) ? report : [])
-    .filter((row) => row?.tactic === "retinue" && Array.isArray(row.minions))
+    .filter(leadsMinions)
     .flatMap((row) => row.minions.map(({ id, role }) => [id, role])));
 }
 
@@ -156,7 +158,7 @@ export function minionRolesOf(report) {
  * the report rows with their kept minions and a note per shrunk retinue.
  */
 export function fitRetinues({ report = [], affordable }) {
-  const order = report.filter((row) => row?.tactic === "retinue" && Array.isArray(row.minions))
+  const order = report.filter(leadsMinions)
     .flatMap((row) => row.minions.map((minion) => minion.id));
   const dropped = new Set();
   while (order.length > dropped.size && !affordable(dropped)) dropped.add(order[order.length - 1 - dropped.size]);
@@ -164,7 +166,7 @@ export function fitRetinues({ report = [], affordable }) {
   return {
     dropped,
     report: report.map((row) => {
-      if (row?.tactic !== "retinue" || !Array.isArray(row.minions)) return row;
+      if (!leadsMinions(row)) return row;
       const kept = row.minions.filter((minion) => !dropped.has(minion.id));
       if (kept.length === row.minions.length) return row;
       const note = `the warden share affords ${kept.length} of ${row.minions.length} minions`;

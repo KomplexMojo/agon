@@ -4,6 +4,15 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Added
+
+- `boss_room` tactic (#983): `agon create --tactic "boss_room;minions=2;bypass=true"` and `agon_create` `tactics`. It makes one room larger than the others and seats the dearest warden in it, with the minions, hazards and loot asked for; `bypass=true` adds a way to the exit that avoids the room. Its `placementReport` row has `avoidable`. A level that does not ask for it is unchanged.
+- Room role `centre` (#983) in `--place` and every tactic's `room=`.
+
+### Changed
+
+- `--tactic llm` (#983) tells the model each warden's id, affinity and token cost, and accepts `true`/`false` in a tactic's params. `--tactic auto` adds a boss room to about two thirds of its mixes that have no retinue and a warden to spare, so those seeds build a different level.
+
 ## 0.14.0
 
 ### Changed

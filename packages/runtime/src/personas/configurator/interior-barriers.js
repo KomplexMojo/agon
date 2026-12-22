@@ -201,12 +201,15 @@ export function buildResourceEnclosureBarrierActors(cells = [], {
  *
  * @param {object} layout
  * @param {Array} resources
- * @param {{ occupied?: Set<string>, tokenValueById?: Map<string, number>|Record<string, number>, skipKeys?: Set<string> }} [opts]
+ * `keepOpen` (#983): the way past a boss room; a cage that would stand on it is not built.
+ *
+ * @param {{ occupied?: Set<string>, tokenValueById?: Map<string, number>|Record<string, number>, skipKeys?: Set<string>, keepOpen?: Array<{x: number, y: number}> }} [opts]
  */
 export function buildResourceEnclosureBarrierActorsForResources(layout, resources = [], {
   occupied = new Set(),
   tokenValueById = null,
   skipKeys = new Set(),
+  keepOpen = [],
 } = {}) {
   if (!Array.isArray(resources) || resources.length === 0) return [];
   const readTokens = (id) => {
@@ -229,6 +232,7 @@ export function buildResourceEnclosureBarrierActorsForResources(layout, resource
     if (at) solid.add(cellKey(at.x, at.y));
   }
   const mustOpen = cageCellsToOpenForPassage(layout, new Set(cages.flatMap((cage) => cage.keys)), solid);
+  keepOpen.forEach(({ x, y }) => mustOpen.add(cellKey(x, y)));
   const durabilityByCell = new Map();
   for (const cage of cages) {
     if (cage.keys.some((key) => mustOpen.has(key))) continue;

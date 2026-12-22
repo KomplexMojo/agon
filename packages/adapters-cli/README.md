@@ -511,7 +511,7 @@ Inputs/outputs:
     --warden "count=3;affinity=earth;motivation=stationary" \
     --place "hazard:trap1;near=exit:1" --place "warden:*;near=hazard:trap1:2;count=2"
   ```
-- `--tactic` (repeatable, `tactics` on `agon_create`) asks for a placement tactic: `<ambush|retinue|minefield|shrine|torch>[;key=value...]`.
+- `--tactic` (repeatable, `tactics` on `agon_create`) asks for a placement tactic: `<ambush|retinue|minefield|shrine|torch|boss_room>[;key=value...]`.
   The Director reads it and refuses an unknown tactic, naming the known ones; the list rides in the plan
   (`directives.tactics`) and the BuildSpec (`plan.hints.tactics`), and the result echoes it as `tactics`. Each tactic
   gets a row in `placementReport`. `ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true]` (#398) puts that
@@ -539,15 +539,24 @@ Inputs/outputs:
   `kinds=` must name restoring kinds. A shrine that restores health is reported as a healing well. Like a minefield it
   needs no `--hazard`: the Allocator prices it from the hazard share, and one the share can't afford is dropped. The row
   has `room`, `hazards: [{ id, kind }]`, `shrines: [{ id, kind, restores, name }]`, `note`.
-  Any `room=` takes a room id or a role: `entry`, `exit` or `between`, the middle room of those the route crosses (#949;
+  `boss_room[;leader=<warden id>][;room=<id>][;size=<n>][;minions=<n>][;hazards=<n>][;resources=<n>][;bypass=true]` (#983)
+  is the one tactic that shapes the level: before anything is carved, one room is made larger than every other by `size`
+  steps (1 to 4, default 1; two tiles a side each), and `leader` (default: the free warden the Allocator prices highest)
+  is seated in it with `minions` like a retinue's, `hazards` emit hazards of the leader's kind and `resources` of the
+  level's own loot (all default 0). `room=` picks it, else the seed picks a middle room. `bypass=true` adds a way from
+  spawn to exit that avoids the room, and no divider, cage or blocking hazard is put on it; it does not limit the boss's reach
+  or pursuit. The floor is paid from the rooms share: a room it can't afford shrinks and the row says so. One per level.
+  The row has `room`, `dimensions`, `leader`, `minions`, `hazards`, `resources`, `avoidable`, `note`. It changes nothing in a
+  level that does not ask for it.
+  Any `room=` takes a room id or a role: `entry`, `exit`, `centre` (the room nearest the middle, #983) or `between`, the middle room of those the route crosses (#949;
   the layout draws ids per seed). `--place` takes the same roles (`near=room:between:0`). `kind=<affinity>` (#956) themes a
   tactic to one kind: what a minefield, shrine or retinue adds, and which of the level's wardens an ambush picks. A
   retinue's leader keeps its own affinities, and an unnamed leader is a warden of that kind when there is one.
   `torch` (#906) seats cheap light fixtures in a room: `wall=<n>` (2) against its walls, `standing=<n>` (1) inside it,
   `range=<n>` (1), `room=<id>`, `burn=<turns>` (2: turns lit per full pool), `sustain=1` (regen pays the upkeep, so a woken torch stays lit; costs more, #917). Each is a small light emit hazard that dims when its mana runs out and refills; priced from the hazard share. Not in `auto`.
   `--tactic auto` (alone; #401) lets the Director pick the mix from the build seed: a minefield and a shrine (#531) always
-  fit, a retinue needs a warden, an ambush a warden and a resource, each with a seeded size (a shrine's `count` is 1 or 2). The result's `tactics` lists the picks.
-  `--tactic llm` (alone; #402) asks a model for the mix instead (`--fixture` replays a recorded reply; live needs
+  fit, a retinue needs a warden, an ambush a warden and a resource, each with a seeded size (a shrine's `count` is 1 or 2), and about two thirds of the mixes with no retinue and a warden to spare have a boss room (#983). The result's `tactics` lists the picks.
+  `--tactic llm` (alone; #402) asks a model for the mix instead, telling it each warden's id, affinity and token cost (#983) (`--fixture` replays a recorded reply; live needs
   `AGON_LLM_LIVE=1`, with `--model`/`--base-url`). The Director refuses unknown tactics and the Configurator checks params
   and the wardens and resources the plan claims; no model, a failed call or an invalid reply falls back to the seeded
   pick. The result's `tacticPlan` says which decided (`decidedBy: llm|seeded`, `reasons`, the model's `response`), and
@@ -682,7 +691,7 @@ MCP twins: `agon_recipe_list` (`kind`, `role`) and `agon_recipe_show` (`name`, `
 now carry `intensity` too.
 
 Placement tactics (#956): `agon recipes --kind tactic` lists what each tactic adds at its default size and its price for
-every kind it can be of, quoted from the same composition the build uses; `agon recipe retinue --kind water` lists each
+every kind it can be of, quoted from the same composition the build uses (a boss room adds only floor, priced when the level is built); `agon recipe retinue --kind water` lists each
 addition. Use the row's `spec` as a `--tactic`.
 
 Strategy recipes (#719) are the Actor's: `agon recipes --kind strategy` lists each with its postures, mobility

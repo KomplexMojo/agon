@@ -23,8 +23,8 @@ test("a tactic spec reads as { tactic, params }, numbers kept as numbers", async
 test("an unknown tactic, an empty one or a bad param is refused with a reason", async () => {
   const { createDirectorPersona, PLAN_TACTIC_IDS } = await load();
   const director = createDirectorPersona({ clock: () => CREATED_AT });
-  assert.deepEqual([...PLAN_TACTIC_IDS], ["ambush", "retinue", "minefield", "shrine", "torch"]);
-  assert.throws(() => director.parseTactic("flank"), /unknown tactic "flank".*ambush, retinue, minefield, shrine, torch/);
+  assert.deepEqual([...PLAN_TACTIC_IDS], ["ambush", "retinue", "minefield", "shrine", "torch", "boss_room"]);
+  assert.throws(() => director.parseTactic("flank"), /unknown tactic "flank".*ambush, retinue, minefield, shrine, torch, boss_room/);
   assert.throws(() => director.parseTactic(""), /tactic/);
   assert.throws(() => director.parseTactic("ambush;guards"), /guards.*key=value/);
   assert.throws(() => director.normalizeTactics([{ tactic: "ambush", params: { guards: [2] } }]), /guards/);
@@ -76,6 +76,22 @@ test("a BuildSpec without tactics carries no tactic field", async () => {
   assert.equal("tactics" in built.spec.plan.hints, false);
 });
 
+test("a seeded mix has a boss room some of the time, only with a warden to spare (#983)", async () => {
+  const { pickSeededTactics, tacticBudgetPools } = await import("../../../packages/runtime/src/personas/director/tactics.js");
+  const boss = (counts) => Array.from({ length: 400 }, (_, seed) => pickSeededTactics(seed, counts))
+    .filter((tactics) => tactics.some((entry) => entry.tactic === "boss_room"));
+  const mixes = boss({ wardens: 3, resources: 2 });
+  assert.ok(mixes.length > 40 && mixes.length < 160, `${mixes.length} of 400`);
+  for (const mix of mixes) {
+    assert.ok(!mix.some((entry) => entry.tactic === "retinue"), "one warden with minions a mix, so the search stays quick");
+    assert.ok((mix.find((entry) => entry.tactic === "ambush")?.params.guards ?? 0) < 3, JSON.stringify(mix));
+  }
+  assert.equal(boss({ wardens: 0, resources: 2 }).length, 0);
+  assert.ok(boss({ wardens: 1, resources: 2 }).every((mix) => !mix.some((entry) => entry.tactic === "ambush")), "a lone warden is not both guard and boss");
+  assert.deepEqual(tacticBudgetPools([{ tactic: "boss_room", params: { minions: 2 } }]), []);
+  assert.deepEqual(tacticBudgetPools([{ tactic: "boss_room", params: { hazards: 1 } }]), ["hazards"]);
+});
+
 // ## TODO: Test Permutations
 // - params with negative and decimal numbers keep their sign and fraction
 // - a duplicate tactic id is kept twice, in order
@@ -93,7 +109,7 @@ test("pickSeededTactics: same seed, same plan; picks fit the level's wardens and
     // An ordinary tactic list: it normalizes to itself, in catalogue order.
     assert.deepEqual(director.normalizeTactics(plan), plan);
     const ids = plan.map((entry) => entry.tactic);
-    assert.deepEqual(ids, ["ambush", "retinue", "minefield", "shrine", "torch"].filter((id) => ids.includes(id)));
+    assert.deepEqual(ids, ["ambush", "retinue", "minefield", "shrine", "torch", "boss_room"].filter((id) => ids.includes(id)));
     const shrine = plan.find((entry) => entry.tactic === "shrine");
     if (shrine) assert.ok([1, 2].includes(shrine.params.count), JSON.stringify(shrine));
   }

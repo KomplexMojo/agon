@@ -12,6 +12,15 @@ test("the tactic prompt names the level, the catalogue and the reply shape", asy
   }
 });
 
+test("the prompt lists each warden with its strength, and offers a boss room as one choice (#983)", async () => {
+  const { buildTacticPlanPrompt, readTacticPlanResponse } = await import("../../../packages/runtime/src/personas/orchestrator/controller.js");
+  const prompt = buildTacticPlanPrompt({ wardens: 2, roster: [{ id: "a-1", kind: "decay", tokens: 98 }, { id: "z-1", kind: "water", tokens: 342 }] });
+  for (const part of ["- a-1: decay, 98", "- z-1: water, 342", "- boss_room:", "leave it out"]) assert.ok(prompt.includes(part), part);
+  assert.ok(!buildTacticPlanPrompt({ wardens: 2 }).includes("strength in tokens"), "no roster, no list");
+  assert.deepEqual(readTacticPlanResponse("{\"tactics\":[{\"tactic\":\"boss_room\",\"params\":{\"bypass\":true,\"size\":2}}]}"),
+    { tactics: [{ tactic: "boss_room", params: { bypass: "true", size: 2 } }] });
+});
+
 test("a reply reads into raw tactic entries; no text, no list or an empty list are reasons", async () => {
   const { readTacticPlanResponse } = await import("../../../packages/runtime/src/personas/orchestrator/controller.js");
   assert.deepEqual(readTacticPlanResponse({ response: "```json\n{\"tactics\":[{\"tactic\":\"retinue\"}]}\n```" }),

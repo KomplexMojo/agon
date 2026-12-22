@@ -222,7 +222,7 @@ function remapResolved(resolved, objects) {
 
 const entityIndex = (key) => Number(key.slice(4));
 
-function buildPlacementContext({ layout, hazards = [], resources = [], actors = [], affinityRules, placement } = {}) {
+function buildPlacementContext({ layout, hazards = [], resources = [], actors = [], affinityRules, placement, keepOpen = [] } = {}) {
   if (!layout || typeof layout !== "object" || Array.isArray(layout)) {
     return { status: "error", reason: "invalid_layout" };
   }
@@ -334,13 +334,15 @@ function buildPlacementContext({ layout, hazards = [], resources = [], actors = 
   }
 
   const pending = objects.filter((object) => !fixed.has(object.index));
+  // #983: nothing that seals a cell is seated on the way past a boss room.
+  const openKeys = new Set(keepOpen.map(pointKey));
   const candidates = pending.map((object) => {
     const room = object.value?.roomId ? rooms.get(object.value.roomId) : null;
     if (object.value?.roomId && !room) return [];
     const ownFilters = filters.get(`obj:${object.index}`) || [];
     return cells
       .map((_cell, index) => index)
-      .filter((index) => !occupied.has(pointKey(cells[index])) && (!room || roomContains(room, cells[index]))
+      .filter((index) => !occupied.has(pointKey(cells[index])) && !(object.sealsRoute && openKeys.has(pointKey(cells[index]))) && (!room || roomContains(room, cells[index]))
         && ownFilters.every((filter) => passes(cells[index], filter, `obj:${object.index}`)));
   });
   for (const [pendingIndex, object] of pending.entries()) {
