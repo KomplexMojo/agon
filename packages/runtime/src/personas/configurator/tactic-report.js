@@ -28,10 +28,15 @@
  * route room when there is no other) gets `count=<n>` (1) emit hazards of a restoring kind,
  * range `range=<n>` (1), drawn from the affinity table by the seed (shrine.js). A health shrine is
  * reported as a healing well. Priced from the hazard share like a minefield's hazards.
+ *
+ * Every `room=` takes a room id or a role: `entry`, `exit` or `between` (#949). `kind=<affinity>`
+ * (#956) holds a tactic to one kind: what a minefield, shrine or retinue adds, and which of the
+ * level's own wardens an ambush picks.
  */
 import { hiddenRoomCells } from "./doorway-sight.js";
-import { composeRetinue, readRetinueParams } from "./retinue.js";
-import { composeMinefield, pickMinefieldRoom, readMinefieldParams } from "./minefield.js";
+import { composeRetinue, leaderKind, readRetinueParams } from "./retinue.js";
+import { readTacticKind, readTacticRoom } from "./tactic-params.js";
+import { composeFieldHazard, composeMinefield, pickMinefieldRoom, readMinefieldParams } from "./minefield.js";
 import { composeShrines, pickShrineRoom, readShrineParams } from "./shrine.js";
 import { composeTorches, readTorchParams } from "./torch.js";
 import { leftoverCategory } from "./unified-actors.js";
@@ -70,8 +75,8 @@ function readCount(params, name) {
 }
 
 function readAmbushParams(params = {}) {
-  const unknown = Object.keys(params).filter((name) => !["guards", "resources", "room", "visible"].includes(name));
-  if (unknown.length > 0) throw new Error(`tactic ambush: unknown param ${unknown.join(", ")} (guards, resources, room, visible).`);
+  const unknown = Object.keys(params).filter((name) => !["guards", "resources", "room", "visible", "kind"].includes(name));
+  if (unknown.length > 0) throw new Error(`tactic ambush: unknown param ${unknown.join(", ")} (guards, resources, room, visible, kind).`);
   const visible = params.visible === undefined ? false : String(params.visible);
   if (![false, "true", "false"].includes(visible)) throw new Error("tactic ambush: visible must be true or false.");
   return {
@@ -79,6 +84,7 @@ function readAmbushParams(params = {}) {
     resources: readCount(params, "resources"),
     room: params.room === undefined ? null : String(params.room),
     visible: visible === "true",
+    kind: readTacticKind("ambush", params),
   };
 }
 
@@ -153,6 +159,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
     picked.forEach((id) => claimed.add(id));
     return picked;
   };
+  const ofKind = (ids, kind) => ids.filter((id) => leaderKind(actors.find((actor) => actor?.id === id)) === kind);
   const compiled = [];
   const added = [];
   const takenIds = new Set(actors.map((actor) => actor?.id).filter((id) => typeof id === "string"));
@@ -164,8 +171,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
   const report = tactics.map((entry, index) => {
     if (entry?.tactic === "minefield") {
       const params = readMinefieldParams(entry.params);
-      const room = params.room ? rooms.find((candidate) => candidate.id === params.room) : pickMinefieldRoom(layout, rooms, seed, index);
-      if (params.room && !room) throw new Error(`tactic minefield: no room "${params.room}" in this level.`);
+      const room = readTacticRoom("minefield", layout, params.room) ?? pickMinefieldRoom(layout, rooms, seed, index);
       if (!room) return { tactic: "minefield", ...withParams(entry), applied: false, note: "this level has no room with two doorways for a minefield" };
       const reward = take(loot, 1)[0] ?? null;
       const minefield = composeMinefield({ layout, room, params, seed, reward, takenIds: hazardIds, occupied: hazardCells });
@@ -178,8 +184,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
     if (entry?.tactic === "torch") {
       // #906: wall and standing light fixtures in a room (`room=`, else picked from the seed).
       const params = readTorchParams(entry.params || {});
-      const room = params.room ? rooms.find((candidate) => candidate.id === params.room) : pickRoom(rooms, data, seed, index);
-      if (params.room && !room) throw new Error(`tactic torch: no room "${params.room}" in this level.`);
+      const room = readTacticRoom("torch", layout, params.room) ?? pickRoom(rooms, data, seed, index);
       if (!room) return { tactic: "torch", ...withParams(entry), applied: false, note: "this level has no room for a torch" };
       const torch = composeTorches({ layout, room, params, takenIds: hazardIds, occupied: hazardCells });
       addedHazards.push(...(torch.hazards || []));
@@ -189,8 +194,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
     }
     if (entry?.tactic === "shrine") {
       const params = readShrineParams(entry.params);
-      const room = params.room ? rooms.find((candidate) => candidate.id === params.room) : pickShrineRoom(layout, rooms, seed, index);
-      if (params.room && !room) throw new Error(`tactic shrine: no room "${params.room}" in this level.`);
+      const room = readTacticRoom("shrine", layout, params.room) ?? pickShrineRoom(layout, rooms, seed, index);
       if (!room) return { tactic: "shrine", ...withParams(entry), applied: false, note: "this level has no room for a shrine" };
       const shrine = composeShrines({ layout, room, params, seed, takenIds: hazardIds, occupied: hazardCells });
       addedHazards.push(...(shrine.hazards || []));
@@ -200,7 +204,8 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
     }
     if (entry?.tactic === "retinue") {
       const params = readRetinueParams(entry.params);
-      const leaderId = params.leader ?? wardens.find((id) => !claimed.has(id));
+      const open = wardens.filter((id) => !claimed.has(id));
+      const leaderId = params.leader ?? (params.kind ? ofKind(open, params.kind)[0] : undefined) ?? open[0];
       // A named leader may be a warden or a delver (the player's own minions); an unnamed one is a free warden.
       const named = params.leader ? actors.find((actor) => actor?.id === params.leader && (isWarden(actor) || isDelver(actor))) : null;
       if (params.leader && !named) {
@@ -209,7 +214,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
       if (!leaderId) return { tactic: "retinue", ...withParams(entry), applied: false, note: "this level has no warden to lead a retinue" };
       claimed.add(leaderId);
       const leader = actors.find((actor) => actor?.id === leaderId);
-      const retinue = composeRetinue({ leader, size: params.size, roles: params.roles, takenIds,
+      const retinue = composeRetinue({ leader, size: params.size, roles: params.roles, kind: params.kind, takenIds,
         category: isDelver(leader) ? "delver" : "warden" });
       added.push(...retinue.minions);
       compiled.push(...retinue.placement);
@@ -220,13 +225,12 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
     }
     if (entry?.tactic !== "ambush") return reportTactics([entry])[0];
     const params = readAmbushParams(entry.params);
-    const room = params.room ? rooms.find((candidate) => candidate.id === params.room) : pickRoom(rooms, data, seed, index);
-    if (params.room && !room) throw new Error(`tactic ambush: no room "${params.room}" in this level.`);
+    const room = readTacticRoom("ambush", layout, params.room) ?? pickRoom(rooms, data, seed, index);
     if (!room) return { tactic: "ambush", ...withParams(entry), applied: false, note: "this level has no rooms to set an ambush in" };
-    const guards = take(wardens, params.guards);
+    const guards = take(params.kind ? ofKind(wardens, params.kind) : wardens, params.guards);
     const items = take(loot, params.resources);
     const notes = [];
-    if (guards.length < params.guards) notes.push(`${guards.length} of ${params.guards} guards: the level has no more free wardens`);
+    if (guards.length < params.guards) notes.push(`${guards.length} of ${params.guards} guards: the level has no more free ${params.kind ? `${params.kind} ` : ""}wardens`);
     if (items.length < params.resources) notes.push(`${items.length} of ${params.resources} resources: the level has no more free resources`);
     items.forEach((id) => compiled.push({ label: `ambush ${room.id}: resource:${id} in the room`,
       subject: { kind: "resource", ref: id }, near: { target: inRoom(room), distance: 0 } }));
@@ -259,4 +263,32 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
     };
   });
   return { placement: [...placement, ...compiled], report, actors: added, hazards: addedHazards };
+}
+
+// The sizes a tactic takes when its spec gives none, for quoting what it adds.
+const THEMED_ADDITIONS = Object.freeze({
+  retinue: { type: "warden", adds: "minion", param: "size" },
+  minefield: { type: "hazard", adds: "hazard", param: "hazards" },
+  shrine: { type: "hazard", adds: "hazard", param: "count" },
+});
+
+/**
+ * #956 — what each tactic adds to a level when themed to `kind` at its default size, composed as the
+ * build composes it, so the Allocator can quote it before a level exists: `[{ tactic, spec, adds,
+ * count, entries }]`. A retinue is led by a defending warden of that kind. `ambush` adds nothing (it
+ * seats the level's own wardens); a tactic that cannot be of `kind` is left out.
+ */
+export function themedTacticAdditions(kind) {
+  readTacticKind("theme", { kind });
+  const rows = [{ tactic: "ambush", type: null, spec: `ambush;kind=${kind}`, adds: null, count: 0, entries: [] }];
+  for (const [tactic, { type, adds, param }] of Object.entries(THEMED_ADDITIONS)) {
+    let params;
+    try { params = PARAM_READERS[tactic]({ kind }); } catch { continue; }
+    const count = params[param];
+    const entries = tactic === "retinue"
+      ? composeRetinue({ leader: { id: "leader", motivations: ["defending"], affinities: [{ kind, expression: "push" }] }, size: count, kind }).minions
+      : Array.from({ length: count }, (_, index) => composeFieldHazard(`${tactic}_${index + 1}`, kind, params.range));
+    rows.push({ tactic, type, spec: `${tactic};kind=${kind};${param}=${count}`, adds, count, entries });
+  }
+  return rows;
 }

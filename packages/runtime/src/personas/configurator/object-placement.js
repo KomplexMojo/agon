@@ -14,6 +14,7 @@ import {
 } from "../../contracts/constraint-problem.js";
 import { UNUSED_CLOCK } from "../_shared/require-clock.js";
 import { leftoverCategory } from "./unified-actors.js";
+import { resolveRoomRef } from "./tactic-params.js";
 import { cellsSeenFromDoorways } from "./doorway-sight.js";
 import {
   checkPlacementConstraints,
@@ -184,7 +185,7 @@ function constraintFailure(reason, detail) {
  * actors. Returns the actors the constraints name (placed by this search) and the resolved
  * constraints keyed by provisional entity keys, remapped once objects are indexed.
  */
-function resolveConstraintEntities({ constraints, objectsWithoutActors, actors, rooms, markers }) {
+function resolveConstraintEntities({ constraints, objectsWithoutActors, actors, rooms, layout, markers }) {
   const entities = [
     ...objectsWithoutActors.map((object) => ({ key: `obj:${object.index}`, id: object.id, kind: object.kind })),
     ...actors
@@ -192,7 +193,7 @@ function resolveConstraintEntities({ constraints, objectsWithoutActors, actors, 
       .slice().sort((left, right) => String(left.id).localeCompare(String(right.id)))
       .map((actor) => ({ key: `actor:${actor.id}`, id: actor.id, kind: actorPlacementKind(actor) })),
   ];
-  const resolved = resolvePlacementConstraints(constraints, { entities, rooms, markers });
+  const resolved = resolvePlacementConstraints(constraints, { entities, rooms, markers, roomFor: (ref) => resolveRoomRef(layout, ref) });
   const named = new Set();
   resolved.forEach((entry) => {
     entry.subjects.forEach((key) => named.add(key));
@@ -248,6 +249,7 @@ function buildPlacementContext({ layout, hazards = [], resources = [], actors = 
         objectsWithoutActors: collectObjects(Array.isArray(hazards) ? hazards : [], Array.isArray(resources) ? resources : []),
         actors: actorList,
         rooms,
+        layout,
         markers: { spawn, exit },
       }));
     }

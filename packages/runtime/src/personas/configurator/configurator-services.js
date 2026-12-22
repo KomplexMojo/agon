@@ -100,7 +100,7 @@ import { prepareObjectPlacement, completeObjectPlacement, levelObjectRequests } 
 import { parsePlacementConstraint, normalizePlacementConstraints } from "./placement-constraints.js";
 import { checkLevelObjectives, parseObjectiveSpec, withLevelObjectives } from "./objective-authoring.js";
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
-import { reportTactics, compileTactics, validateTactics } from "./tactic-report.js";
+import { reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
 import { composeRetinue, fitRetinues, RETINUE_ROLES } from "./retinue.js";
 import { fitTacticHazards, composeFieldHazard } from "./minefield.js";
 import { applyTorchActivation } from "./torch.js";
@@ -501,6 +501,7 @@ export function attachConfiguratorServices({ fsm } = {}) {
     reportTactics,
     compileTactics,
     validateTactics,
+    themedTacticAdditions,
     fitRetinues,
     composeRetinue,
     retinueRoles: () => [...RETINUE_ROLES],

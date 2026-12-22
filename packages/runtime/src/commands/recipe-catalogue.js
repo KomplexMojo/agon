@@ -3,8 +3,10 @@
  * tools, the character sheet and the LLM planner. Glue only: the recipes are the Configurator's
  * (configuration) and the Actor's (strategy), each row's price is the Allocator's quote of the
  * recipe's expansion. Nothing here decides what a recipe holds or costs. Strategy recipes have no
- * price (decided): the motivations they add are priced where the spec is.
+ * price (decided): the motivations they add are priced where the spec is. Placement tactics (#956)
+ * are listed with what they add per affinity kind, so a themed group can be budgeted before a build.
  */
+import { AFFINITY_KINDS } from "../contracts/domain-constants.js";
 import { UNUSED_CLOCK } from "../personas/_shared/require-clock.js";
 import { createAllocatorPersona } from "../personas/allocator/persona.js";
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
@@ -17,7 +19,7 @@ const ACTOR_STRATEGY_RECIPES = Object.freeze({
   names: actorStrategyRecipeNames,
 });
 
-export const RECIPE_LISTING_KINDS = Object.freeze(["config", "strategy"]);
+export const RECIPE_LISTING_KINDS = Object.freeze(["config", "strategy", "tactic"]);
 export const RECIPE_LISTING_ROLES = Object.freeze(["attack", "defence", "support"]);
 const PRICED_ROLES = Object.freeze(["delver", "warden"]);
 // What a recipe is quoted with: a playable delver (the character sheet's case) and a defending
@@ -49,7 +51,40 @@ export function createRecipeCatalogue({ configurator, allocator, strategyRecipes
     return typeof strategyRecipes?.describe === "function" ? strategyRecipes.describe().map((row) => ({ kind: "strategy", ...row })) : [];
   }
 
-  /** Every recipe, optionally only one kind (config | strategy) or only config recipes with a slot of `role`. */
+  // #956: what one tactic themed to `kind` adds, priced line by line by the Allocator.
+  function quoteTactic({ type, entries }) {
+    return entries.map((entry) => pricing.pricing.quoteActor({ type, vitals: entry.vitals, affinities: entry.affinityStacks ?? entry.affinities,
+      affinitySlots: 1, motivations: entry.motivations ?? [] }));
+  }
+
+  // One row per placement tactic: its themed spec, and what it adds for each kind it can be of.
+  function tacticRows() {
+    const rows = new Map();
+    for (const kind of AFFINITY_KINDS) {
+      for (const addition of config.themedTacticAdditions(kind)) {
+        const row = rows.get(addition.tactic) ?? { kind: "tactic", name: addition.tactic,
+          spec: addition.spec.replace(`kind=${kind}`, "kind=<kind>"), adds: addition.adds, count: addition.count, cost: {} };
+        row.cost[kind] = quoteTactic(addition).reduce((sum, quoted) => sum + quoted.cost, 0);
+        rows.set(addition.tactic, row);
+      }
+    }
+    return [...rows.values()];
+  }
+
+  function showTactic(name, kind) {
+    const row = tacticRows().find((entry) => entry.name === name);
+    if (!row || kind === undefined) return row;
+    if (!(kind in row.cost)) throw new Error(`tactic ${name} cannot be of kind ${JSON.stringify(kind)} (one of: ${Object.keys(row.cost).join(", ")}).`);
+    const addition = config.themedTacticAdditions(kind).find((entry) => entry.tactic === name);
+    const quotes = quoteTactic(addition);
+    return { ...row, spec: addition.spec, cost: { [kind]: row.cost[kind] },
+      additions: addition.entries.map((entry, index) => ({
+        affinities: (entry.affinityStacks ?? entry.affinities).map(({ kind: of, expression, stacks, intensity }) => ({ kind: of, expression, stacks, intensity })),
+        vitals: entry.vitals, cost: quotes[index].cost,
+      })) };
+  }
+
+  /** Every recipe, optionally only one kind (config | strategy | tactic) or only config recipes with a slot of `role`. */
   function list({ kind, role } = {}) {
     if (kind !== undefined && !RECIPE_LISTING_KINDS.includes(kind)) {
       throw new Error(`recipes --kind must be one of ${RECIPE_LISTING_KINDS.join(", ")}, got ${JSON.stringify(kind)}.`);
@@ -60,6 +95,7 @@ export function createRecipeCatalogue({ configurator, allocator, strategyRecipes
     return [
       ...(kind === undefined || kind === "config" ? configRows({ role }) : []),
       ...((kind === undefined || kind === "strategy") && role === undefined ? strategyRows() : []),
+      ...((kind === undefined || kind === "tactic") && role === undefined ? tacticRows() : []),
     ];
   }
 
@@ -73,7 +109,9 @@ export function createRecipeCatalogue({ configurator, allocator, strategyRecipes
     }
     const strategy = typeof strategyRecipes?.show === "function" ? strategyRecipes.show(name) : undefined;
     if (strategy) return { kind: "strategy", ...strategy };
-    const known = [...config.configurationRecipeNames(), ...(typeof strategyRecipes?.names === "function" ? strategyRecipes.names() : [])];
+    const tactic = showTactic(name, kind);
+    if (tactic) return tactic;
+    const known = [...config.configurationRecipeNames(), ...(typeof strategyRecipes?.names === "function" ? strategyRecipes.names() : []), ...tacticRows().map((row) => row.name)];
     throw new Error(`unknown recipe ${JSON.stringify(name)} (known: ${known.join(", ")}).`);
   }
 

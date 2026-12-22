@@ -219,6 +219,9 @@ export async function recipesCommand(argv) {
     if (row.kind === "config") {
       const roles = Object.entries(row.roles).filter(([, n]) => n > 0).map(([role, n]) => `${role} ${n}`).join(", ") || "none";
       console.log(`${row.name.padEnd(16)} ${String(row.cost.delver).padStart(4)} t  ${row.archetype.padEnd(11)} ${roles.padEnd(26)} ${row.affinities.join(" ")}`);
+    } else if (row.kind === "tactic") {
+      const costs = Object.entries(row.cost).map(([kind, cost]) => `${kind} ${cost}`).join(", ");
+      console.log(`${row.name.padEnd(22)} tactic    ${row.spec.padEnd(30)} ${row.adds ? `adds ${row.count} ${row.adds}(s): ${costs} t` : "adds nothing; seats the level's own wardens and resources"}`);
     } else {
       const tags = [row.postures.join("/"), row.mobility, row.fits === "list" ? null : row.fits].filter(Boolean).join(" · ");
       console.log(`${row.name.padEnd(22)} strategy  ${tags.padEnd(30)} ${row.title}`);
