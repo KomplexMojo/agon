@@ -18,8 +18,7 @@ function actor(id: string, x: number, overrides: Partial<ActorRecord> = {}): Act
     affinities: [{ kind: 'fire', expression: 'emit', stacks: 3 }, { kind: 'water', expression: 'push', stacks: 3 }],
     activeAffinityKey: null, holdings: [], ...overrides } as ActorRecord;
 }
-const UPKEEP = Array.from({ length: 11 }, (_, stacks) => (stacks === 0 ? 0 : 2 + stacks));
-const costs = { castManaBase: { 'water:push': 1 }, movementStamina: {}, persistentUpkeep: UPKEEP };
+const costs = { castManaBase: { 'water:push': 1, 'fire:push': 1 }, movementStamina: {} };
 const corridor = (actors: ActorRecord[]) =>
   createActorRegistry({ dimensions: { width: 8, height: 1 }, terrain: Array(8).fill('floor'), actors });
 function act(registry: ReturnType<typeof corridor>, tick: number, action: object) {
@@ -32,13 +31,13 @@ function act(registry: ReturnType<typeof corridor>, tick: number, action: object
 const equip = (affinityKey: string, stacks?: number) =>
   ({ kind: 'equip_affinity', params: stacks === undefined ? { affinityKey } : { affinityKey, stacks } });
 
-test('equipping at a lower level runs it there and pays 2 + running range + intensity; held stacks stay', () => {
+test('equipping at a lower level runs it there and pays twice the matching cast at the running range (#901); held stacks stay', () => {
   const registry = corridor([actor('a', 0)]);
   expect(act(registry, 1, equip('fire:emit', 1)).accepted).toBe(true);
   const record = registry.getActor('a')!;
   expect(record.equippedAffinityStacks).toEqual({ 'fire:emit': 1 });
   expect(record.affinities.find(pair => pair.kind === 'fire')!.stacks).toBe(3);
-  expect(record.vitals.mana!.current).toBe(20 - (2 + 1 + 1));
+  expect(record.vitals.mana!.current).toBe(20 - 2);
   expect(equippedActorAffinities(record)).toEqual([{ kind: 'fire', expression: 'emit', stacks: 1 }]);
 });
 

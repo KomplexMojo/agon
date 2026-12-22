@@ -7,7 +7,7 @@
     "createdAt": "2026-10-10T00:00:00.000Z",
     "producedBy": "configurator",
     "cost": {
-      "runTotalTokens": 631,
+      "runTotalTokens": 728,
       "budgetTokens": 2500,
       "receiptRef": {
         "id": "trap-rooms_budget_receipt",
@@ -610,9 +610,9 @@
       "defeatVital": "durability",
       "vitals": {
         "mana": {
-          "current": 30,
-          "max": 30,
-          "regen": 6
+          "current": 32,
+          "max": 32,
+          "regen": 16
         },
         "durability": {
           "current": 1,
@@ -634,7 +634,7 @@
         {
           "kind": "fire",
           "expression": "emit",
-          "stacks": 2,
+          "stacks": 1,
           "intensity": 2
         }
       ],
@@ -644,7 +644,7 @@
     {
       "id": "hazard_2",
       "position": {
-        "x": 15,
+        "x": 14,
         "y": 4
       },
       "alignment": "dungeon",
@@ -652,9 +652,9 @@
       "defeatVital": "durability",
       "vitals": {
         "mana": {
-          "current": 30,
-          "max": 30,
-          "regen": 6
+          "current": 32,
+          "max": 32,
+          "regen": 16
         },
         "durability": {
           "current": 1,
@@ -676,7 +676,7 @@
         {
           "kind": "water",
           "expression": "emit",
-          "stacks": 2,
+          "stacks": 1,
           "intensity": 2
         }
       ],
@@ -686,7 +686,7 @@
     {
       "id": "hazard_3",
       "position": {
-        "x": 18,
+        "x": 17,
         "y": 4
       },
       "alignment": "dungeon",
@@ -694,9 +694,9 @@
       "defeatVital": "durability",
       "vitals": {
         "mana": {
-          "current": 30,
-          "max": 30,
-          "regen": 5
+          "current": 36,
+          "max": 36,
+          "regen": 18
         },
         "durability": {
           "current": 1,

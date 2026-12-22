@@ -9,7 +9,7 @@ import type { ActorRecord, ActorAffinityEntry } from '../../packages/core-ts/src
 
 // Equipped affinity slots (maintainer, 2026-10-12): an actor equips up to
 // `affinitySlots` affinities at once (omitted = 1, today's behaviour). Every lit
-// emit/draw slot is its own field and pays its own 2 + range + intensity upkeep (#340); a slot that
+// emit/draw slot is its own field and pays its own upkeep, twice the matching cast (#901); a slot that
 // cannot pay goes off on its own. Nothing is refused for being unwise: opposite
 // emits on one actor are allowed and cancel through the field overlap rule.
 
@@ -29,9 +29,7 @@ function actor(id: string, x: number, overrides: Partial<ActorRecord> = {}): Act
 }
 const corridor = (actors: ActorRecord[], width = 10) =>
   createActorRegistry({ dimensions: { width, height: 1 }, terrain: Array(width).fill('floor'), actors });
-const UPKEEP = Array.from({ length: 11 }, (_, stacks) => (stacks === 0 ? 0 : 2 + stacks));
-const costs = { castManaBase: { 'fire:push': 1, 'water:push': 1 }, movementStamina: {},
-  persistentUpkeep: UPKEEP };
+const costs = { castManaBase: { 'fire:push': 1, 'water:push': 1, 'light:push': 1, 'dark:push': 1 }, movementStamina: {} };
 
 function act(registry: ReturnType<typeof corridor>, tick: number, action: object): { accepted: boolean; reason: string | null } {
   const turn = createActorTurn(registry, tick, costs);
@@ -83,12 +81,12 @@ test('unequip frees the slot and takes the turn; unequipping what is not equippe
 
 test('each lit slot pays its own upkeep; the one that cannot pay goes off alone and returns at full mana', () => {
   const a = actor('a', 0, { affinitySlots: 2, activeAffinityKey: 'light:emit', equippedAffinityKeys: ['light:emit', 'dark:emit'] });
-  a.vitals.mana = { current: 4, max: 20, regen: 0 };
+  a.vitals.mana = { current: 3, max: 20, regen: 0 };
   const registry = corridor([a]);
   act(registry, 1, { kind: 'wait' });
   const record = registry.getActor('a')!;
-  // light pays 2 + 1 + 1 = 4 from 4; dark cannot pay and goes off alone.
-  expect(record.vitals.mana!.current).toBe(0);
+  // light pays 2 × 1 × 1 × 1 = 2 from 3; dark cannot pay the other 2 and goes off alone.
+  expect(record.vitals.mana!.current).toBe(1);
   expect(record.exhaustedAffinityKeys).toEqual(['dark:emit']);
   expect(record.affinityExhausted).toBe(true);
   const full = registry.getActor('a')!;
@@ -116,7 +114,7 @@ test('light and dark emitted by one actor are allowed, both pay, and they cancel
   const registry = corridor([a]);
   expect(projectActorFields(registry).fields.filter(cell => cell.kind === 'light' || cell.kind === 'dark')).toEqual([]);
   act(registry, 1, { kind: 'wait' });
-  expect(registry.getActor('a')!.vitals.mana!.current).toBe(20 - 4 - 4);
+  expect(registry.getActor('a')!.vitals.mana!.current).toBe(20 - 2 - 2);
 });
 
 test('light from any lit light:emit slot lights the actor\'s surroundings, not only the first slot', () => {
@@ -129,7 +127,7 @@ test('a cast names its slot, or uses the first equipped push or pull', () => {
   const registry = corridor([actor('a', 0, { affinitySlots: 3, activeAffinityKey: 'light:emit',
     equippedAffinityKeys: ['light:emit', 'fire:push', 'water:push'] }), actor('b', 1, { affinities: [] })]);
   expect(act(registry, 1, { kind: 'cast_affinity', params: { targetId: 'b' } }).accepted).toBe(true);
-  expect(registry.getActor('a')!.vitals.mana!.current).toBe(20 - 1 - 4); // fire:push at range 1, then light upkeep 2 + 1 + 1
+  expect(registry.getActor('a')!.vitals.mana!.current).toBe(20 - 1 - 2); // fire:push at range 1, then light upkeep 2 × 1
   expect(act(registry, 2, { kind: 'cast_affinity', params: { targetId: 'b', affinityKey: 'water:push' } }).accepted).toBe(true);
   expect(registry.getActor('b')!.vitals.health!.current).toBeLessThan(10);
   expect(act(registry, 3, { kind: 'cast_affinity', params: { targetId: 'b', affinityKey: 'dark:emit' } }))

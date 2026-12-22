@@ -3,6 +3,7 @@ import type { ActorCastTrail, ActorSpreadEmber, ActorPosition, ActorRecord, Acto
 
 import { validateActorRecordVitals, changeActorVital, regenerateActor } from './actor-vitals.ts';
 import { chargeActorAffinityUpkeep, recoverActorAffinity } from '../rules/actor-upkeep.ts';
+import type { ActorCastPrices } from '../rules/actor-cast.ts';
 import { wakeDormantActors } from '../rules/actor-dormancy.ts';
 import { chargeMinionUpkeep, restoreMinionBonds } from '../rules/minion-upkeep.ts';
 
@@ -227,8 +228,8 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
       return wakeDormantActors(ordered);
     },
     /** Lasting affinities pay their per-turn upkeep; call before regenerate(). */
-    chargeAffinityUpkeep(upkeepByStacks: readonly number[]): void {
-      for (const actor of ordered) chargeActorAffinityUpkeep(actor, upkeepByStacks);
+    chargeAffinityUpkeep(prices: Pick<ActorCastPrices, 'castManaBase'> | undefined): void {
+      for (const actor of ordered) chargeActorAffinityUpkeep(actor, prices);
     },
     /**
      * #408: each living leader pays `upkeep` mana for each living minion whose bond holds, in
@@ -371,18 +372,18 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
     },
     /**
      * `scaleByActor` multiplies regen per actor and vital this turn (overwhelm, #289);
-     * `upkeepByStacks` is the table chargeAffinityUpkeep read, so recovery knows what full mana pays (#441).
+     * `prices` is the list chargeAffinityUpkeep read, so recovery knows what full mana pays (#441).
      * A paused vital (#478) regenerates nothing, and each pause counts down one phase.
      */
     regenerate(scaleByActor: Readonly<Record<string, Partial<Record<ActorVitalKind, number>>>> = {},
-      upkeepByStacks: readonly number[] = []): void {
+      prices: Pick<ActorCastPrices, 'castManaBase'> | undefined = undefined): void {
       for (const actor of ordered) {
         const paused = actor.regenPaused ?? {};
         const scale = { ...(scaleByActor[actor.id] ?? {}) };
         for (const vital of Object.keys(paused) as ActorVitalKind[]) scale[vital] = 0;
         regenerateActor(actor, scale);
         regenerateAffinityCharges(actor);
-        recoverActorAffinity(actor, upkeepByStacks);
+        recoverActorAffinity(actor, prices);
         if (!actor.regenPaused) continue;
         const left = Object.fromEntries(Object.entries(paused).filter(([, turns]) => turns! > 1)
           .map(([vital, turns]) => [vital, turns! - 1]));

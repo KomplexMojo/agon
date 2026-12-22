@@ -11,6 +11,7 @@ import {
 // two independently retyped strings 80 lines apart, either of which could have drifted.
 import { AFFINITY_RULES_ARTIFACT_SCHEMA } from "../../contracts/artifacts.ts";
 import { BEHAVIOR_COMPLEXITY_CLASSES } from "./motivation-rules.js";
+import { LASTING_UPKEEP_CASTS } from "../../../../core-ts/src/rules/actor-upkeep.ts";
 import { actorCastManaPrice } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { AFFINITY_TABLE } from "../../../../core-ts/src/state/affinity-table.ts";
 
@@ -600,6 +601,17 @@ export function resolveAffinityManaCost({ rules, kind, expression, stacks = 1, i
   if (!Number.isInteger(tierRule?.manaCost)) return null;
   const strength = Number.isInteger(intensity) && intensity >= 1 ? intensity : 1;
   return cast ? actorCastManaPrice(tierRule.manaCost, count, strength) : tierRule.manaCost;
+}
+
+/**
+ * The mana an emit or draw pays each turn (Darren, 2026-11-21, #901): twice the matching cast
+ * (emit: push, draw: pull) at the same range and intensity, as core charges it from `castManaBase`.
+ * Null for a cast, or a kind the rules do not describe.
+ */
+export function resolveAffinityUpkeep({ rules, kind, expression, stacks = 1, intensity = 1 } = {}) {
+  if (expression !== 'emit' && expression !== 'draw') return null;
+  const cast = resolveAffinityManaCost({ rules, kind, expression: expression === 'emit' ? 'push' : 'pull', stacks, intensity });
+  return cast === null ? null : LASTING_UPKEEP_CASTS * cast;
 }
 
 // ── AM.4 — the parallel cast/interaction EVALUATOR was deleted here ─────────

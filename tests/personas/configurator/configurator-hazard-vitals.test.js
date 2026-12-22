@@ -19,10 +19,10 @@ test("resolveAffinityEffects computes hazard vitals from expression and stacks w
 
     assert.equal(result.hazards.length, 1);
     const hazard = result.hazards[0];
-    // Upkeep 2 + range 2 + intensity 1 = 5 (#340): a pool of three ticks, regen sustains it.
-    assert.equal(hazard.vitals.mana.current, 15);
-    assert.equal(hazard.vitals.mana.max, 15);
-    assert.equal(hazard.vitals.mana.regen, 5);
+    // Upkeep is twice the matching cast (#901): 2 × (base 2 × 1² × 3) = 12 at range 2, a pool of three ticks, regen sustains it.
+    assert.equal(hazard.vitals.mana.current, 36);
+    assert.equal(hazard.vitals.mana.max, 36);
+    assert.equal(hazard.vitals.mana.regen, 12);
     assert.equal(hazard.vitals.durability.current, 10);
     assert.equal(hazard.vitals.durability.max, 10);
     assert.equal(hazard.vitals.durability.regen, 0);
@@ -116,8 +116,8 @@ test("hazard vitals computation scales with stack levels", async () => {
     });
 
     const hazard = result.hazards[0];
-    // #340: upkeep is 2 + range + intensity² (2026-10-29); an omitted intensity reads 1.
-    const expectedUpkeep = 2 + stacks + (intensity ?? 1) ** 2;
+    // #901: upkeep is twice the matching cast, 2 × base 2 × intensity² × range(range + 1)/2; an omitted intensity reads 1.
+    const expectedUpkeep = 2 * 2 * (intensity ?? 1) ** 2 * stacks * (stacks + 1) / 2;
     const expectedPool = expectedUpkeep * 3;
     const expectedRegen = expectedUpkeep;
     const expectedDurability = stacks * 5;
@@ -179,7 +179,7 @@ test("mapHazards converts one-time amount vitals and keeps computed defaults for
     affinity: { kind: "fire", expression: "emit", stacks: 2 },
     vitals: { mana: { kind: "one-time" } },
   }]);
-  assert.deepEqual(kept.vitals, computeHazardVitals("emit", 2));
+  assert.deepEqual(kept.vitals, computeHazardVitals("emit", 2, "fire"));
 });
 
 test("mapHazards accepts CLI string affinity and affinityStacks", async () => {

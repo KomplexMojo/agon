@@ -27,7 +27,7 @@ function actor(id, position, motivation = "exploring") {
     activeAffinityKey: "fire:emit",
     vitals: {
       health: { current: 20, max: 20, regen: 0 },
-      mana: { current: 20, max: 20, regen: 0 },
+      mana: { current: 500, max: 500, regen: 0 },
       stamina: { current: 8, max: 8, regen: 4 },
     },
   };

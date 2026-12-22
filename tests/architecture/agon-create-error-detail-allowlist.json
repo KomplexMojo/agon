@@ -26,7 +26,7 @@
   },
   {
     "file": "packages/runtime/src/personas/configurator/affinity-rules.js",
-    "line": 547,
+    "line": 548,
     "reason": "Module-load-time assertion on the hardcoded DEFAULT_AFFINITY_RULES_ARTIFACT constant -- fires once at import, never from a create request. Already reports field:code for every error."
   },
   {
@@ -52,6 +52,6 @@
   {
     "file": "packages/runtime/src/personas/configurator/motivation-rules.js",
     "line": 419,
-    "reason": "Module-load-time assertion on the hardcoded DEFAULT_MOTIVATION_RULES_ARTIFACT constant -- same as affinity-rules.js:547, not model-facing, already reports field:code."
+    "reason": "Module-load-time assertion on the hardcoded DEFAULT_MOTIVATION_RULES_ARTIFACT constant -- same as affinity-rules.js:548, not model-facing, already reports field:code."
   }
 ]

@@ -827,7 +827,7 @@ export async function createPlaySession({
   function readingOf(actor, actorId, fogOn) {
     const levels = fogOn && typeof runtime.readRevealLevels === "function" ? runtime.readRevealLevels(actorId) : null;
     const level = levels && !partyIds.includes(actor.id) ? Math.max(1, levels[actor.id] ?? 0) : undefined;
-    return toViewActor(actor, presentation, labels, level, typeof runtime.readAffinityUpkeepTable === "function" ? runtime.readAffinityUpkeepTable() : []);
+    return toViewActor(actor, presentation, labels, level, castPrices);
   }
 
   // #519: an actor the seat watches (it pays mana a turn, in core) reads live while in sight and
@@ -1063,7 +1063,6 @@ export async function createPlaySession({
       labels,
       field: typeof runtime.readFieldCells === "function" ? runtime.readFieldCells() : null,
       drawField: typeof runtime.readDrawCells === "function" ? runtime.readDrawCells() : null,
-        upkeepTable: typeof runtime.readAffinityUpkeepTable === "function" ? runtime.readAffinityUpkeepTable() : [],
         castPrices,
         movementStamina: simConfig.actionCosts?.movementStamina,
         minionUpkeep,
@@ -1272,7 +1271,7 @@ function applyFog(frame, visible, explored, fogMemory = true) {
 // shows (no fog, or one's own party). At 0 only its glyph and role show (and its colour,
 // the kind it has equipped); above 0 its properties show, and any affinity range or
 // intensity above the level reads as the level with a `+` (core's `revealedValue`).
-export function toViewActor(actor, presentation, labels, revealLevel, upkeepTable = []) {
+export function toViewActor(actor, presentation, labels, revealLevel, upkeepPrices = undefined) {
   const category = categoryOf(actor, presentation) ?? null;
   // Off (#412): every equipped slot ran out of mana and waits for a full pool, so the
   // source has no field; read through core's helpers, never recomputed.
@@ -1280,7 +1279,7 @@ export function toViewActor(actor, presentation, labels, revealLevel, upkeepTabl
   const exhausted = exhaustedActorAffinityKeys(actor);
   const off = equipped.length > 0 && equipped.every((key) => exhausted.includes(key));
   // #454: off for good when full mana can't pay any of its off slots; the dearest upkeep is named.
-  const unpayable = off ? unpayableActorAffinities(actor, upkeepTable).filter((entry) => exhausted.includes(entry.key)) : [];
+  const unpayable = off ? unpayableActorAffinities(actor, upkeepPrices).filter((entry) => exhausted.includes(entry.key)) : [];
   const offForGood = unpayable.length > 0 && unpayable.length === exhausted.filter((key) => equipped.includes(key)).length;
   const shown = {
     id: actor.id,
@@ -1367,7 +1366,7 @@ function moveStaminaCosts(cardinal, soaked) {
   };
 }
 
-export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend, playerId, tick, status, visible = null, explored = null, fogMemory = true, labels = playActorLabels(snapshot.actors, presentation), field = null, drawField = null, reveal = null, upkeepTable = [], castPrices = undefined, movementStamina = undefined, minionUpkeep = 0, glyphSet = "unicode", seed = 0 }) {
+export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend, playerId, tick, status, visible = null, explored = null, fogMemory = true, labels = playActorLabels(snapshot.actors, presentation), field = null, drawField = null, reveal = null, castPrices = undefined, movementStamina = undefined, minionUpkeep = 0, glyphSet = "unicode", seed = 0 }) {
   // Actor glyphs (#575) come from the glyph set; the table rides on the legend for every UI to read.
   const glyphs = actorGlyphs(glyphSet);
   const legend = { ...baseLegend, ...(baseLegend.barrier === ASCII_TERRAIN_GLYPHS.barrier ? { barrier: glyphs.barrier } : {}) };
@@ -1401,10 +1400,10 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
     status,
     // With fog, only traps in sight right now.
     hazards: others.filter((actor) => categoryOf(actor, presentation) === HAZARD_CATEGORY)
-      .map((actor) => toViewActor(actor, presentation, labels, reveal?.[actor.id], upkeepTable)),
+      .map((actor) => toViewActor(actor, presentation, labels, reveal?.[actor.id], castPrices)),
     player: player
       ? {
-        ...buildActorHudModel({ ...toViewActor(player, presentation, labels, undefined, upkeepTable), role: categoryOf(player, presentation) }),
+        ...buildActorHudModel({ ...toViewActor(player, presentation, labels, undefined, castPrices), role: categoryOf(player, presentation) }),
         ...(labels.has(player.id) ? { label: labels.get(player.id) } : {}),
         affinities: player.affinities.map((pair) => ({ ...pair })),
         activeAffinityKey: player.activeAffinityKey,
@@ -1418,7 +1417,7 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
         equippedAffinityKeys: equippedActorAffinityKeys(player),
         exhaustedAffinityKeys: exhaustedActorAffinityKeys(player),
         // #454: off slots whose upkeep is above max mana never come back; each with its upkeep.
-        unpayableAffinities: unpayableActorAffinities(player, upkeepTable)
+        unpayableAffinities: unpayableActorAffinities(player, castPrices)
           .map((entry) => ({ ...entry, maxMana: player.vitals.mana?.max ?? 0 })),
         equippedAffinityStacks: { ...(player.equippedAffinityStacks ?? {}) },
         equippedAffinityIntensity: { ...(player.equippedAffinityIntensity ?? {}) },
@@ -1446,7 +1445,7 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
     // nothing left to take is gone from the board (Darren, 2026-10-30); the session marks
     // where it was for a few ticks.
     actors: others.filter((actor) => categoryOf(actor, presentation) !== HAZARD_CATEGORY && !isSpent(actor, presentation))
-      .map((actor) => toViewActor(actor, presentation, labels, reveal?.[actor.id], upkeepTable)),
+      .map((actor) => toViewActor(actor, presentation, labels, reveal?.[actor.id], castPrices)),
     // Darren, 2026-10-30 ("show it as a resource"): a defeated actor in sight that still holds
     // something. `claimable` follows core (#406 + AK-7): enemy corpses yes, same-side no — the
     // board only draws claimable ones as loot; sealed allies still sit here for the g refusal.

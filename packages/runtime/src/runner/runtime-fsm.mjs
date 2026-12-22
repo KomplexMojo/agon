@@ -59,24 +59,6 @@ const ACTION_KIND = Object.freeze({
   DeferRequest: 7,
 });
 
-const configuratorPersonaSurface = createConfiguratorPersona({ clock: UNUSED_CLOCK });
-
-/**
- * Every affinity has a mana cost (maintainer, 2026-10-11). Persistent
- * expressions (emit, draw) pay a per-tick upkeep, authored by the Configurator
- * (`computeInternalManaUpkeep`, 2 + n). Core charges it from this table at
- * range + intensity² (2026-10-29); the last entry covers anything higher, so
- * upkeep stops rising past 1,000. The rule has no such cap; the table stops there
- * only because intensity 31 already costs about 10 × 31² ≈ 9,600 budget tokens,
- * beyond any level's budget. Raise this if budgets ever reach it.
- */
-const PERSISTENT_UPKEEP_TABLE_STACKS = 1000;
-const persistentAffinityUpkeepTable = Object.freeze(
-  Array.from({ length: PERSISTENT_UPKEEP_TABLE_STACKS + 1 }, (_, stacks) => (
-    stacks === 0 ? 0 : configuratorPersonaSurface.computeInternalManaUpkeep(stacks)
-  )),
-);
-
 const AFFINITY_KIND_CODES = Object.freeze(
   AFFINITY_KINDS.reduce((acc, kind, index) => {
     acc[kind] = index + 1;
@@ -1230,7 +1212,7 @@ export function createFsmRuntime({
     const moves = [];
     const defaultTick = tick;
     const actorTurn = actorRegistry && actorCosts
-      ? createActorTurn(actorRegistry, defaultTick, { ...actorCosts, persistentUpkeep: [...persistentAffinityUpkeepTable] },
+      ? createActorTurn(actorRegistry, defaultTick, actorCosts,
         undefined, { seed: runSeed })
       : null;
 
@@ -1860,11 +1842,6 @@ export function createFsmRuntime({
     readDrawCells() {
       const observation = readCachedObservation();
       return observation ? readActorRegistryDrawCells(observation) : [];
-    },
-
-    /** The lasting-affinity upkeep table core charges from, indexed by range + intensity² (#454, 2026-10-29). */
-    readAffinityUpkeepTable() {
-      return [...persistentAffinityUpkeepTable];
     },
 
     /** Core's verdict on whether `actorId` has left the level. */

@@ -13,7 +13,7 @@ import {
 // Maintainer rulings: levels are unlit; any emitted light makes the cells it
 // reaches visible in line of sight; a light shines while its affinity is on and
 // goes dark when it drains (sight reads the field, #288); every lasting affinity
-// (emit, draw) pays 2 + range + intensity² a turn (#340; intensity² since 2026-10-29), and one that cannot pay
+// (emit, draw) pays twice the matching cast a turn (#901), and one that cannot pay
 // stays off until its mana regenerates to full.
 
 function actor(id: string, x: number, y = 0): ActorRecord {
@@ -34,9 +34,10 @@ function corridor(width: number, actors: ActorRecord[]) {
   return createActorRegistry({ dimensions: { width, height: 1 }, terrain: Array(width).fill('floor'), actors });
 }
 
-// 2 + n, read at n = range + intensity² (what the runtime builds from the Configurator).
-const UPKEEP = Array.from({ length: 101 }, (_, stacks) => (stacks === 0 ? 0 : 2 + stacks));
-const costs = { castManaBase: {}, movementStamina: {}, persistentUpkeep: UPKEEP };
+const KIND_LIST = ['fire', 'water', 'earth', 'wind', 'growth', 'decay', 'corrode', 'fortify', 'light', 'dark'] as const;
+// Cast base 1 for every kind, so a lasting slot pays 2 × 1 × intensity² × range(range + 1)/2 (#901).
+const castManaBase = Object.fromEntries(KIND_LIST.flatMap(kind => [[`${kind}:push`, 1], [`${kind}:pull`, 1]]));
+const costs = { castManaBase, movementStamina: {} };
 
 function closeTurn(registry: ReturnType<typeof corridor>, tick: number) {
   const turn = createActorTurn(registry, tick, costs);
@@ -81,41 +82,41 @@ test("an observer's own sight radius follows its lit light", () => {
     .toEqual([1, 1, 0, 0, 0, 0]);
 });
 
-test('a lasting affinity pays 2 + range + intensity² each turn before regen; push pays nothing', () => {
+test('a lasting affinity pays twice the matching cast each turn before regen; push pays nothing', () => {
   const emitter = lamp('lamp', 0, 3); emitter.vitals.mana = { current: 20, max: 20, regen: 1 };
   const pusher = actor('pusher', 3);
   pusher.affinities = [{ kind: 'fire', expression: 'push', stacks: 3 }];
   pusher.activeAffinityKey = 'fire:push';
   const registry = corridor(6, [emitter, pusher]);
   closeTurn(registry, 0);
-  // Range 3, intensity 1 (absent): 2 + 3 + 1 = 6.
-  expect(registry.getActor('lamp')!.vitals.mana!.current).toBe(20 - 6 + 1);
-  const strong = lamp('lamp', 0, 3); strong.affinities[0].intensity = 3; strong.vitals.mana = { current: 20, max: 20, regen: 1 };
+  // Range 3, intensity 1 (absent): 2 × 1 × 1 × 6 = 12.
+  expect(registry.getActor('lamp')!.vitals.mana!.current).toBe(20 - 12 + 1);
+  const strong = lamp('lamp', 0, 2); strong.affinities[0].intensity = 2; strong.vitals.mana = { current: 30, max: 30, regen: 1 };
   const second = corridor(6, [strong]);
   closeTurn(second, 0);
-  // Range 3, intensity 3: 2 + 3 + 9 = 14.
-  expect(second.getActor('lamp')!.vitals.mana!.current).toBe(20 - 14 + 1);
+  // Range 2, intensity 2: 2 × 4 × 3 = 24.
+  expect(second.getActor('lamp')!.vitals.mana!.current).toBe(30 - 24 + 1);
   expect(registry.getActor('pusher')!.vitals.mana!.current).toBe(10);
 });
 
 test('a source that cannot pay goes dark and projects nothing until its mana is full again', () => {
-  // Range 2 at intensity 1 pays 2 + 2 + 1 = 5 a turn.
-  const emitter = lamp('lamp', 0, 2); emitter.vitals.mana = { current: 6, max: 6, regen: 2 };
+  // Range 2 at intensity 1 pays 2 × 3 = 6 a turn.
+  const emitter = lamp('lamp', 0, 2); emitter.vitals.mana = { current: 8, max: 8, regen: 2 };
   const registry = corridor(6, [emitter]);
-  closeTurn(registry, 0); // pays 5 → 1, regen → 3
+  closeTurn(registry, 0); // pays 6 → 2, regen → 4
   expect(registry.getActor('lamp')!.affinityExhausted).toBeUndefined();
-  closeTurn(registry, 1); // cannot pay 5 from 3: exhausted; regen → 5
+  closeTurn(registry, 1); // cannot pay 6 from 4: exhausted; regen → 6
   expect(registry.getActor('lamp')!.affinityExhausted).toBe(true);
-  expect(registry.getActor('lamp')!.vitals.mana!.current).toBe(5);
+  expect(registry.getActor('lamp')!.vitals.mana!.current).toBe(6);
   expect(readActorRegistryLightByCell(registry.snapshot())).toEqual({});
   expect(readActorRegistryObservation(registry, 2).affinityFields).toEqual([]);
-  closeTurn(registry, 2); // exhausted pays nothing; regen → 6 = full: back on
+  closeTurn(registry, 2); // exhausted pays nothing; regen → 8 = full: back on
   expect(registry.getActor('lamp')!.affinityExhausted).toBeUndefined();
-  expect(registry.getActor('lamp')!.vitals.mana!.current).toBe(6);
+  expect(registry.getActor('lamp')!.vitals.mana!.current).toBe(8);
   expect(Object.keys(readActorRegistryLightByCell(registry.snapshot())).length).toBeGreaterThan(0);
 });
 
-test('without an upkeep table nothing is charged', () => {
+test('without cast prices nothing is charged', () => {
   const registry = corridor(4, [lamp('lamp', 0, 3)]);
   const turn = createActorTurn(registry, 0, { castManaBase: {}, movementStamina: {} });
   turn.closeActions(); turn.resolveFields(); turn.regenerate();
@@ -136,7 +137,7 @@ const KINDS = ['fire', 'water', 'earth', 'wind', 'growth', 'decay', 'corrode', '
 test.each(KINDS.flatMap(kind => (['emit', 'draw'] as const).map(expression => [kind, expression] as const)))(
   'a %s %s whose upkeep exceeds max mana stays off and never runs for free (#441)', (kind, expression) => {
     const record = actor('src', 0);
-    record.vitals.mana = { current: 4, max: 4, regen: 0 }; // r2 x1 costs 2 + 2 + 1 = 5
+    record.vitals.mana = { current: 4, max: 4, regen: 0 }; // r2 x1 costs 2 × 3 = 6
     record.affinities = [{ kind, expression, stacks: 2 }]; record.activeAffinityKey = `${kind}:${expression}`;
     const registry = corridor(6, [record]);
     for (let tick = 0; tick < 4; tick += 1) closeTurn(registry, tick);
@@ -150,35 +151,35 @@ test('of two exhausted slots, only the one full mana can pay comes back on (#441
   record.vitals.mana = { current: 4, max: 4, regen: 0 };
   record.affinities = [{ kind: 'earth', expression: 'emit', stacks: 2 }, { kind: 'wind', expression: 'draw', stacks: 1 }];
   record.activeAffinityKey = 'earth:emit'; record.affinitySlots = 2; record.equippedAffinityKeys = ['earth:emit', 'wind:draw'];
-  record.affinityExhausted = true; // both off; wind draw r1 x1 costs 4, earth emit r2 x1 costs 5
+  record.affinityExhausted = true; // both off; wind draw r1 x1 costs 2, earth emit r2 x1 costs 6
   const registry = corridor(6, [record]);
   closeTurn(registry, 0);
   expect(registry.getActor('src')!.exhaustedAffinityKeys).toEqual(['earth:emit']);
 });
 
-// Playtest AK-11 (first-look seed 9): light draw r4×4 and dark emit r4×4 both cost
-// 2 + 4 + 16 = 22; mana 30 / regen 20 can sustain only one. Equip-order light pays,
+// Playtest AK-11 (first-look seed 9): light draw r2×2 and dark emit r2×2 both cost
+// 2 × 4 × 3 = 24 here; mana 40 of 50 / regen 20 can sustain only one. Equip-order light pays,
 // dark goes off, and recovery needs a *full* pool — light's upkeep keeps mana at
-// 28 after regen, so dark stays off forever while light remains lit. Intended (#412).
+// 36 after regen, so dark stays off forever while light remains lit. Intended (#412).
 test('a lit lasting slot that keeps mana below max leaves a drained sibling off (#412)', () => {
   const record = actor('hero', 0);
   record.affinitySlots = 3;
   record.affinities = [
-    { kind: 'light', expression: 'draw', stacks: 4, intensity: 4 },
-    { kind: 'dark', expression: 'emit', stacks: 4, intensity: 4 },
+    { kind: 'light', expression: 'draw', stacks: 2, intensity: 2 },
+    { kind: 'dark', expression: 'emit', stacks: 2, intensity: 2 },
   ];
   record.activeAffinityKey = 'light:draw';
   record.equippedAffinityKeys = ['light:draw', 'dark:emit'];
-  record.vitals.mana = { current: 30, max: 30, regen: 20 };
+  record.vitals.mana = { current: 40, max: 50, regen: 20 };
   const registry = corridor(6, [record]);
   closeTurn(registry, 0);
   const after = registry.getActor('hero')!;
   expect(after.exhaustedAffinityKeys).toEqual(['dark:emit']);
-  expect(after.vitals.mana!.current).toBe(28); // 30 − 22 + 20
+  expect(after.vitals.mana!.current).toBe(36); // 40 − 24 + 20
   closeTurn(registry, 1);
   closeTurn(registry, 2);
   expect(registry.getActor('hero')!.exhaustedAffinityKeys).toEqual(['dark:emit']);
-  expect(registry.getActor('hero')!.vitals.mana!.current).toBeLessThan(30);
+  expect(registry.getActor('hero')!.vitals.mana!.current).toBeLessThan(50);
 });
 
 test('an exhausted flag survives a snapshot round trip and rejects non-booleans', () => {

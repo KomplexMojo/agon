@@ -595,14 +595,14 @@ test("orchestrateBuild maps room affinities to warden placement and tile emit ha
   assert.ok(waterHazards.length > 0);
 
   assert.equal(fireHazards.every((actor) => actor.affinities?.some((affinity) => affinity.kind === "fire" && affinity.stacks === 2)), true);
-  assert.equal(fireHazards.every((actor) => actor.vitals?.mana?.current === 12), true);
-  assert.equal(fireHazards.every((actor) => actor.vitals?.mana?.max === 12), true);
-  assert.equal(fireHazards.every((actor) => actor.vitals?.mana?.regen === 4), true);
+  assert.equal(fireHazards.every((actor) => actor.vitals?.mana?.current === 36), true);
+  assert.equal(fireHazards.every((actor) => actor.vitals?.mana?.max === 36), true);
+  assert.equal(fireHazards.every((actor) => actor.vitals?.mana?.regen === 12), true);
 
   assert.equal(waterHazards.every((actor) => actor.affinities?.some((affinity) => affinity.kind === "water" && affinity.stacks === 1)), true);
-  assert.equal(waterHazards.every((actor) => actor.vitals?.mana?.current === 9), true);
-  assert.equal(waterHazards.every((actor) => actor.vitals?.mana?.max === 9), true);
-  assert.equal(waterHazards.every((actor) => actor.vitals?.mana?.regen === 3), true);
+  assert.equal(waterHazards.every((actor) => actor.vitals?.mana?.current === 12), true);
+  assert.equal(waterHazards.every((actor) => actor.vitals?.mana?.max === 12), true);
+  assert.equal(waterHazards.every((actor) => actor.vitals?.mana?.regen === 4), true);
 
   const hazardKey = (actor) => [
     actor.position.x,

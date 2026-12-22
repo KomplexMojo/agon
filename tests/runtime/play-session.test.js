@@ -313,10 +313,10 @@ test("with fog, a light-emitting trap lights its cells, which the player sees fr
 });
 
 test("with fog, a lamp that cannot pay its mana upkeep goes dark", async () => {
-  // Every affinity costs mana (2026-10-11). Light on emit at 2 stacks costs 2 + 2 = 4
-  // a turn. With 6 mana and no regen the lamp pays once (6 -> 2), then cannot pay and
+  // Every affinity costs mana (2026-10-11). Light on emit at 2 stacks costs twice a
+  // push (#901), 2 × 2 × 3 = 12 a turn. With 14 mana and no regen the lamp pays once (14 -> 2), then cannot pay and
   // goes dark until its mana is full, which is never.
-  const level = mazeLevel([trap("lamp", "light", { x: 3, y: 3 }, { stacks: 2, mana: 6, regen: 0 })]);
+  const level = mazeLevel([trap("lamp", "light", { x: 3, y: 3 }, { stacks: 2, mana: 14, regen: 0 })]);
   const session = await createPlaySession({ ...level, fog: true });
   assert.equal(session.view().sight[3][3], PLAY_SIGHT.VISIBLE, "lit at the start");
   await session.act({ kind: "wait" });
@@ -364,7 +364,7 @@ test('with fogMemory "structure", walls are remembered and floor is not', async 
 });
 
 test("with fogMemory off, light emit is what shows cells beyond adjacency, and only while it shines", async () => {
-  const level = mazeLevel([trap("lamp", "light", { x: 3, y: 3 }, { stacks: 2, mana: 6, regen: 0 })]);
+  const level = mazeLevel([trap("lamp", "light", { x: 3, y: 3 }, { stacks: 2, mana: 14, regen: 0 })]);
   const session = await createPlaySession({ ...level, fog: true, fogMemory: false });
   assert.equal(session.view().sight[3][3], PLAY_SIGHT.VISIBLE, "two tiles off, seen because it is lit");
   await session.act({ kind: "wait" });
@@ -573,7 +573,7 @@ test("watch refuses a missing target and yourself, with no tick", async () => {
 test("a warden a field defeats is reported as the field's doing", async () => {
   const warden = { category: "warden", id: "guard", position: { x: 6, y: 1 }, vitals: viableVitals({ health: 10 }), motivations: ["defending"] };
   const trap = { category: "hazard", id: "rot", position: { x: 7, y: 1 },
-    vitals: { durability: { current: 10, max: 10, regen: 1 }, mana: { current: 100, max: 100, regen: 100 } },
+    vitals: { durability: { current: 10, max: 10, regen: 1 }, mana: { current: 400, max: 400, regen: 400 } },
     affinities: [{ kind: "decay", expression: "emit", stacks: 3, intensity: 3 }], activeAffinityKey: "decay:emit" };
   const session = await createPlaySession(buildUnifiedLevel({ id: "rot", tiles: MAZE, actors: [PLAYER, warden, trap] }));
   let seen = null;

@@ -26,10 +26,17 @@ async function makeAllocator() {
   return createAllocatorPersona({ clock: CLOCK, normalizeMotivations: configurator.normalizeMotivations });
 }
 
-/** The upkeep table the runtime hands core: the Configurator's `2 + n`, read at range + intensity². */
-async function upkeepTable() {
-  const { computeInternalManaUpkeep } = await import(`${P}configurator/cost-model.js`);
-  return Array.from({ length: 64 }, (_, n) => (n === 0 ? 0 : computeInternalManaUpkeep(n)));
+/** The cast prices the runtime hands core; a lasting slot pays twice the matching cast (#901). */
+async function castPrices() {
+  const { createConfiguratorPersona } = await import(`${P}configurator/persona.js`);
+  return { castManaBase: createConfiguratorPersona({ clock: CLOCK }).resolveActorTurnCosts({ movementStamina: {} }).castManaBase };
+}
+
+/** What each kit slot pays a turn, as core charges it. */
+async function kitUpkeep() {
+  const { affinityUpkeepMana } = await import(`${CORE}rules/actor-upkeep.ts`);
+  const prices = await castPrices();
+  return KIT.map((pair) => affinityUpkeepMana(prices, pair));
 }
 
 /** Run `ticks` turns of a lone actor wearing the kit; count the turns each slot was lit. */
@@ -37,17 +44,20 @@ async function litTurns({ manaRegen, ticks = 20 }) {
   const { createActorRegistry } = await import(`${CORE}state/actor-registry.ts`);
   const { createActorTurn } = await import(`${CORE}rules/actor-turn.ts`);
   const { litActorAffinities } = await import(`${CORE}rules/actor-upkeep.ts`);
-  const table = await upkeepTable();
+  const prices = await castPrices();
+  const upkeep = await kitUpkeep();
+  // The pool covers one turn of all three slots with a little to spare (the kit's 60 against 29 + 23).
+  const pool = upkeep.reduce((sum, cost) => sum + cost, 0) + 8;
   const registry = createActorRegistry({ dimensions: { width: 3, height: 3 }, terrain: Array(9).fill("floor"), actors: [{
     id: "hero", alignment: "external", lifecycle: "alive", position: { x: 1, y: 1 }, defeatVital: "health",
-    vitals: { health: { current: 10, max: 10, regen: 0 }, mana: { current: 60, max: 60, regen: manaRegen } },
+    vitals: { health: { current: 10, max: 10, regen: 0 }, mana: { current: pool, max: pool, regen: manaRegen(upkeep[0] + upkeep[1]) } },
     capabilities: { canMove: true, canCast: true, canEquip: true, canTake: false, canExit: false, blocksMovement: false, blocksSight: false },
     motivations: ["user_controlled"], affinities: KIT.map((pair) => ({ ...pair })), holdings: [],
     activeAffinityKey: "dark:emit", affinitySlots: 3, equippedAffinityKeys: ["dark:emit", "wind:emit", "fire:draw"],
   }] });
   const lit = { "dark:emit": 0, "wind:emit": 0, "fire:draw": 0 };
   for (let tick = 0; tick < ticks; tick += 1) {
-    const turn = createActorTurn(registry, tick, { castManaBase: {}, movementStamina: { hero: 1 }, persistentUpkeep: table });
+    const turn = createActorTurn(registry, tick, { castManaBase: prices.castManaBase, movementStamina: { hero: 1 } });
     turn.apply({ actorId: "hero", tick, kind: "wait" });
     turn.closeActions();
     turn.resolveFields();
@@ -73,26 +83,21 @@ test("the kit's quote: mana regen is 3 a point, and the k-th lasting slot costs 
   assert.equal(quote.cost, 1410);
 });
 
-test("upkeep is 2 + range + intensity² a turn, so the two emits cost 29 together", async () => {
-  const { affinityUpkeepIndex, affinityUpkeepForStacks } = await import(`${CORE}rules/actor-upkeep.ts`);
-  const table = await upkeepTable();
-  const upkeep = KIT.map((pair) => affinityUpkeepForStacks(table, affinityUpkeepIndex(pair.stacks, pair.intensity)));
-  assert.deepEqual(upkeep, [14, 15, 23]);
+test("upkeep is twice the matching cast a turn: 2 × base × intensity² × range(range + 1)/2 (#901)", async () => {
+  // Plain kinds cast at base 2, so dark r3 i3 = 4 × 9 × 6 and wind r4 i3 = 4 × 9 × 10; fire pull r5 i4 = 4 × 16 × 15.
+  assert.deepEqual(await kitUpkeep(), [216, 360, 960]);
 });
 
-test("regen 34 covers both emits, so they never go off; the draw cycles", async () => {
-  const lit = await litTurns({ manaRegen: 34 });
+test("regen covering both emits (plus 5) keeps them on; the draw cycles", async () => {
+  const lit = await litTurns({ manaRegen: (emits) => emits + 5 });
   assert.equal(lit["dark:emit"], 20, "dark emit lit every turn");
   assert.equal(lit["wind:emit"], 20, "wind emit lit every turn");
-  assert.ok(lit["fire:draw"] < 20, "the draw (23 more) cannot also be sustained");
+  assert.ok(lit["fire:draw"] < 20, "the draw cannot also be sustained");
 });
 
-test("perturbation: one regen below the emits' combined upkeep (28) and they no longer stay on", async () => {
-  const lit = await litTurns({ manaRegen: 28 });
+test("perturbation: one regen below the emits' combined upkeep and they no longer stay on", async () => {
+  const lit = await litTurns({ manaRegen: (emits) => emits - 1 });
   assert.ok(lit["dark:emit"] + lit["wind:emit"] < 40, `emits lit ${lit["dark:emit"]} + ${lit["wind:emit"]} of 40 turns`);
 });
 
 // ## TODO: Test Permutations
-// - one emit alone at regen = its upkeep exactly (sustained) and one below (cycles)
-// - the same kit with the draw unequipped: both emits sustained at regen 29
-// - a kit whose upkeep exceeds max mana (#441): never back on once off

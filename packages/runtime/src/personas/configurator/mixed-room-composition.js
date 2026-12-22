@@ -1,7 +1,7 @@
 import { terrainMarker } from "./terrain-layout.js";
 import { ROOM_AFFINITY_EMIT_PERCENT_PER_STACK } from "../../contracts/domain-constants.js";
 import { resolveAffinityRules } from "./affinity-rules.js";
-import { computeInternalManaUpkeep } from "./cost-model.js";
+import { resolveAffinityUpkeep } from "./affinity-rules.js";
 
 const ROOM_AFFINITY_ASSIGNMENT_SEED_XOR = 0x9e3779b9;
 
@@ -277,7 +277,7 @@ function collectCardAffinityHazards({
     }
     if (candidates.length === 0) return;
     const chosen = candidates[Math.floor(assignmentRng() * candidates.length)];
-    const upkeep = computeInternalManaUpkeep(stacks);
+    const upkeep = resolveAffinityUpkeep({ kind, expression: "emit", stacks });
     const manaPool = upkeep * 3;
     const durability = stacks * 5;
     generated.push({
