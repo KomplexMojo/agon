@@ -7,6 +7,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 ### Added
 
 - `tokenCost` (#976): the tokens spent on an element, on `view().player`, `view().actors`, `view().hazards` and every `buildBoardFrame()` entity, so a client can pick an image by power. It is the total of the element's receipt lines, fixed when the level was priced; a minion's is its own. It is absent when unknown (a level built before this release, a raised barrier). `InitialStateArtifact.presentation[id]` carries it, optional.
+- `pickup` (#977): what a pickup in sight holds, on `view().actors` (resources), `view().lootBodies` and `buildBoardFrame()` entities: `{ yields: "vital", vital, permanence, spent }` or `{ yields: "affinity", affinity, expression, spent }`. `spent` is true when nothing is left to take. `elementKeyFor({ ...entity.sprite, ...entity.pickup })` names its art.
+- `minionRole` (#977): `"shield"`, `"support"` or `"striker"`, on `view().player`, `view().actors` and `buildBoardFrame()` entities, for minions a retinue composed. `InitialStateArtifact.presentation[id]` carries it, optional.
 
 ## 0.13.0
 

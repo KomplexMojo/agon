@@ -144,6 +144,12 @@ function tokenCostOf(actor, presentation) {
   const tokenCost = presentation[actor.id]?.tokenCost;
   return tokenCost === undefined ? {} : { tokenCost };
 }
+
+// #977: the role the retinue tactic gave a minion; absent on everyone else.
+function minionRoleOf(actor, presentation) {
+  const minionRole = presentation[actor.id]?.minionRole;
+  return minionRole === undefined ? {} : { minionRole };
+}
 /** The motivation that makes an actor on your side a companion you may order (Darren, #311). */
 export const COMPANION_MOTIVATION = "friendly";
 
@@ -1302,6 +1308,9 @@ export function toViewActor(actor, presentation, labels, revealLevel, upkeepPric
     ...(actor.fixture === "wall" || actor.fixture === "standing" ? { fixture: actor.fixture } : {}),
     // #976: the tokens spent on it, for anything in sight: its image shows its power before it is inspected.
     ...tokenCostOf(actor, presentation),
+    // #977: likewise what a pickup holds, and the role a minion plays.
+    ...(category === RESOURCE_CATEGORY ? pickupOf(actor) : {}),
+    ...minionRoleOf(actor, presentation),
   };
   if (revealLevel === 0) return { ...shown, revealed: 0 };
   const capped = (value) => (revealLevel === undefined ? value : revealedValue(value, revealLevel));
@@ -1323,6 +1332,24 @@ const holdsUnclaimed = (actor) => (Array.isArray(actor.holdings) ? actor.holding
 // A resource still has something to give while it holds an unclaimed holding or, intact, an
 // affinity (core derives that reward when it is broken).
 const hasLoot = (actor) => holdsUnclaimed(actor) || (actor.lifecycle === "alive" && Array.isArray(actor.affinities) && actor.affinities.length > 0);
+
+/**
+ * #977: `{ pickup }`, what a pickup gives, for the one mark a client draws on it: the first holding still
+ * to be taken, else the first there was (`spent`). `loot` lists every holding once the player is beside it.
+ * An affinity with no holding of its own is still to come: core derives it when the resource is broken.
+ */
+function pickupOf(actor) {
+  const holdings = Array.isArray(actor.holdings) ? actor.holdings : [];
+  const derived = (actor.affinities ?? []).filter(({ kind, expression }) => !holdings.some((holding) => holding.id === `affinity:${kind}:${expression}`))
+    .map(({ kind, expression }) => ({ kind: "affinity", affinity: kind, expression, claimedBy: null }));
+  const all = [...holdings, ...derived];
+  const holding = all.find((entry) => entry.claimedBy === null) ?? all[0];
+  if (!holding) return {};
+  return { pickup: { yields: holding.kind,
+    ...(holding.kind === "vital" ? { vital: holding.vitals[0].key, permanence: holding.permanenceMode }
+      : { affinity: holding.affinity, expression: holding.expression }),
+    spent: holding.claimedBy !== null } };
+}
 const isSpent = (actor, presentation) => categoryOf(actor, presentation) === RESOURCE_CATEGORY && !hasLoot(actor);
 
 function lootNextTo(snapshot, player) {
@@ -1413,6 +1440,7 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
       ? {
         ...buildActorHudModel({ ...toViewActor(player, presentation, labels, undefined, castPrices), role: categoryOf(player, presentation) }),
         ...tokenCostOf(player, presentation),
+        ...minionRoleOf(player, presentation),
         ...(labels.has(player.id) ? { label: labels.get(player.id) } : {}),
         affinities: player.affinities.map((pair) => ({ ...pair })),
         activeAffinityKey: player.activeAffinityKey,
@@ -1461,7 +1489,7 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
     lootBodies: snapshot.actors.filter((actor) => actor.id !== playerId && actor.lifecycle === "defeated"
       && categoryOf(actor, presentation) !== BARRIER_CATEGORY && holdsUnclaimed(actor) && inSight(actor))
       .map((actor) => ({ id: actor.id, ...(labels.has(actor.id) ? { label: labels.get(actor.id) } : {}),
-        role: RESOURCE_CATEGORY, position: { ...actor.position },
+        role: RESOURCE_CATEGORY, position: { ...actor.position }, ...pickupOf(actor),
         claimable: Boolean(player && actorHoldingsClaimableBy(player, actor)) })),
   };
 }

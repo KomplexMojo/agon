@@ -692,7 +692,8 @@ Allocator spend; locked SimConfig layout data drops it and still rejects other
 extras. `buildInitialStateArtifact` requires `actors` as preset definitions, `dimensions`,
 `terrain`, `meta` and `simConfigRef`. Optional `tokenCosts` (the Allocator's `elementTokenCosts`) sets
 `presentation[id].tokenCost` (#976); `withTokenCosts({ initialState, tokenCosts })` replaces them all when a
-level is priced again. It emits one actor list and presentation map, and, when an
+level is priced again. Optional `minionRoles` (`minionRolesOf(tacticReport)`) sets `presentation[id].minionRole` on
+actors bound to a leader (#977). It emits one actor list and presentation map, and, when an
 authored actor carries a `strategy` (or `strategies` is passed by id), `strategies` keyed by actor id,
 each checked by the Actor's `normalizeActorStrategy`. The strategy rides on the authored card
 (`ACTOR_STRATEGY_FIELD`, copied through the Director like the equipment fields) but never onto the

@@ -744,6 +744,8 @@ export async function orchestrateBuild({
       terrain: layout.terrain,
       // #976: what the Allocator charged for each element, so a client can draw power.
       tokenCosts: buildAllocator.elementTokenCosts(budgetReceipt),
+      // #977: the role each retinue minion was given, so a client can draw it.
+      minionRoles: configuratorBuild.minionRolesOf(compiledTacticReport),
     });
     // #867 — the level's objectives, checked by the Configurator against the roster it just built.
     simConfig = configuratorBuild.withLevelObjectives({ simConfig, initialState, objectives: configuratorInputs?.objectives });

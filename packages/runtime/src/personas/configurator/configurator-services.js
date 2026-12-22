@@ -100,7 +100,7 @@ import { parsePlacementConstraint, normalizePlacementConstraints } from "./place
 import { checkLevelObjectives, parseObjectiveSpec, withLevelObjectives } from "./objective-authoring.js";
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
 import { reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
-import { composeRetinue, fitRetinues, RETINUE_ROLES } from "./retinue.js";
+import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
 import { fitTacticHazards, composeFieldHazard } from "./minefield.js";
 import { applyTorchActivation } from "./torch.js";
 import { nameUnnamedHazardAffinities } from "./unnamed-affinity.js";
@@ -503,6 +503,7 @@ export function attachConfiguratorServices({ fsm } = {}) {
     validateTactics,
     themedTacticAdditions,
     fitRetinues,
+    minionRolesOf,
     composeRetinue,
     retinueRoles: () => [...RETINUE_ROLES],
     fitTacticHazards,

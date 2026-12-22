@@ -1,6 +1,6 @@
 import { createActorRegistry } from '../../../core-ts/src/state/actor-registry.ts';
 import { createActorTurn } from '../../../core-ts/src/rules/actor-turn.ts';
-import { INITIAL_STATE_SCHEMA, SIM_CONFIG_SCHEMA, ACTOR_PRESENTATION_CATEGORIES } from '../contracts/artifacts.ts';
+import { INITIAL_STATE_SCHEMA, SIM_CONFIG_SCHEMA, ACTOR_PRESENTATION_CATEGORIES, MINION_ROLES } from '../contracts/artifacts.ts';
 import { createAllocatorPersona } from '../personas/allocator/persona.js';
 import { UNUSED_CLOCK } from '../personas/_shared/require-clock.js';
 
@@ -43,7 +43,7 @@ export function initializeCoreFromArtifacts({ simConfig, initialState } = {}) {
   if (!plain(presentation) || Object.keys(presentation).length !== actors.length
     || actors.some(actor => !Object.hasOwn(presentation, actor.id)
       || !plain(presentation[actor.id])
-      || Object.keys(presentation[actor.id]).some(key => key !== 'category' && key !== 'tokenCost')
+      || Object.keys(presentation[actor.id]).some(key => !['category', 'tokenCost', 'minionRole'].includes(key))
       || !ACTOR_PRESENTATION_CATEGORIES.includes(presentation[actor.id].category))) {
     throw new Error('presentation must contain exactly one valid category per actor ID');
   }
@@ -51,6 +51,11 @@ export function initializeCoreFromArtifacts({ simConfig, initialState } = {}) {
   for (const [id, entry] of Object.entries(presentation)) {
     if (Object.hasOwn(entry, 'tokenCost') && (!Number.isSafeInteger(entry.tokenCost) || entry.tokenCost < 0)) {
       throw new Error(`presentation of ${id}: tokenCost must be a whole number, 0 or more`);
+    }
+    // #977: display only too; a role belongs to an actor that follows a leader.
+    if (Object.hasOwn(entry, 'minionRole') && (!MINION_ROLES.includes(entry.minionRole)
+      || actors.find(actor => actor.id === id)?.minionOf === undefined)) {
+      throw new Error(`presentation of ${id}: minionRole must be one of ${MINION_ROLES.join(', ')}, on a minion`);
     }
   }
   // Strategies (Phase 2b) are the Actor's to read; the loader only checks whose they are.

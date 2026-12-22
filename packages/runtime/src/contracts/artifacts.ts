@@ -2296,10 +2296,14 @@ export type RunSummary = RunSummaryV1;
  */
 /** Presentation only: never supplied as an input to core mechanical rules. */
 export const ACTOR_PRESENTATION_CATEGORIES = ["delver", "warden", "hazard", "resource", "barrier"] as const;
+/** #400: what a retinue minion does for its leader; the Configurator composes each role. */
+export const MINION_ROLES = ["shield", "support", "striker"] as const;
 export interface ActorPresentation {
   category: typeof ACTOR_PRESENTATION_CATEGORIES[number];
   /** #976: tokens spent on this element (its receipt lines), fixed when the level was priced. Absent when unknown. */
   tokenCost?: number;
+  /** #977: the role the retinue tactic gave this minion. Absent on everyone else, and on a minion authored by hand. */
+  minionRole?: typeof MINION_ROLES[number];
 }
 
 /**
