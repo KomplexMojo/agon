@@ -56,6 +56,17 @@ test('an actor that can move keeps its holdings until it is defeated; reach is s
   expect(far.takeHolding('looter', 'chest', 'heal')).toBe(false);
 });
 
+test('#970: an authored floor affinity is taken from an intact resource with its stacks', () => {
+  const source = resource();
+  source.affinities.push({ kind: 'fire', expression: 'push', stacks: 4 });
+  source.holdings.push({ id: 'affinity:fire:push', kind: 'affinity', affinity: 'fire', expression: 'push', stacks: 4, claimedBy: null });
+  const state = registry(source);
+  expect(state.takeHolding('looter', 'chest', 'affinity:fire:push')).toBe(true);
+  expect(state.getActor('looter')!.affinities).toEqual([{ kind: 'fire', expression: 'push', stacks: 4 }]);
+  expect(state.getActor('chest')!.lifecycle).toBe('alive');
+  expect(state.takeHolding('looter', 'chest', 'affinity:fire:push')).toBe(false);
+});
+
 // ## TODO: Test Permutations
 // - a 'level' or 'permanent' holding taken intact raises max as it does from a broken resource
 // - a receiver without canTake cannot take from an intact resource

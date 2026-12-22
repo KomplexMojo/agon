@@ -1,11 +1,11 @@
 import type { ActorRecord, ActorHolding, ActorVitalHolding } from './actor-types.ts';
-import { affinityKey } from './actor-inventory.ts';
+import { affinityKey, isChargedAffinity } from './actor-inventory.ts';
 import { getActorAffinityEffect } from '../rules/actor-affinity.ts';
 
 /**
  * #406: whose holdings are open on the floor. A defeated actor's, always; an intact one's only
  * when it cannot move (a resource), and then only its authored holdings: affinity rewards
- * are derived at defeat, so an intact actor has none to give.
+ * are derived at defeat, so an intact actor offers an affinity only when authored (#970).
  *
  * Open is not the same as claimable: a same-side corpse stays open for enemies to scavenge,
  * but allies may not strip it (AK-7 / playtest seed 12 — "took growth push from" a dead minion).
@@ -41,7 +41,15 @@ export function validateActorHoldings(actor: ActorRecord): void {
     ids.add(holding.id);
     if (holding.kind === 'affinity') {
       getActorAffinityEffect(holding.affinity, holding.expression);
-      if (Object.keys(holding).length !== 5 || actor.lifecycle !== 'defeated'
+      const authored = holding.stacks !== undefined;
+      const charged = holding.mana !== undefined || holding.manaRegen !== undefined;
+      if (charged && (!authored || ![holding.mana, holding.manaRegen].every(value => Number.isFinite(value) && value! >= 0))) {
+        throw new Error('invalid derived affinity holding');
+      }
+      // #970: an authored floor holding (an intact resource, carrying its stacks) is the only
+      // affinity holding that is not derived at defeat.
+      if (Object.keys(holding).length !== (authored ? 6 : 5) + (charged ? 2 : 0)
+        || (authored ? !Number.isSafeInteger(holding.stacks) || holding.stacks! < 1 : actor.lifecycle !== 'defeated')
         || holding.id !== `affinity:${holding.affinity}:${holding.expression}`
         || !actor.affinities.some(entry => entry.kind === holding.affinity && entry.expression === holding.expression)) {
         throw new Error('invalid derived affinity holding');
@@ -106,11 +114,17 @@ export function takeActorHolding(receiver: ActorRecord | undefined, source: Acto
   if (!holding) return false;
   const draft = JSON.parse(JSON.stringify(receiver)) as ActorRecord;
   if (holding.kind === 'affinity') {
+    const gained = holding.stacks ?? 1;
     const entry = draft.affinities.find(entry => entry.kind === holding.affinity && entry.expression === holding.expression);
+    const charge = holding.mana !== undefined ? { mana: holding.mana, manaMax: holding.mana, manaRegen: holding.manaRegen ?? 0 } : undefined;
     if (entry) {
-      if (!Number.isSafeInteger(entry.stacks + 1)) return false;
-      entry.stacks += 1;
-    } else draft.affinities.push({ kind: holding.affinity, expression: holding.expression, stacks: 1 });
+      // #971: charges add; a grant onto an uncharged entry (paid from the actor's pool) adds stacks only.
+      if (charge && isChargedAffinity(entry)) {
+        entry.mana += charge.mana; entry.manaMax += charge.manaMax; entry.manaRegen += charge.manaRegen;
+      }
+      if (!Number.isSafeInteger(entry.stacks + gained)) return false;
+      entry.stacks += gained;
+    } else draft.affinities.push({ kind: holding.affinity, expression: holding.expression, stacks: gained, ...charge });
   } else if (!grantVitals(draft, holding)) return false;
   receiver.vitals = draft.vitals;
   receiver.affinities = draft.affinities;

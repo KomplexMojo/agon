@@ -1,10 +1,23 @@
 import type { createActorRegistry } from '../state/actor-registry.ts';
 import type { ActorAffinityEntry, ActorAffinityKey, ActorPosition, ActorRecord } from '../state/actor-types.ts';
-import { affinityIntensity, affinityKey, equippedActorAffinities } from '../state/actor-inventory.ts';
+import { affinityIntensity, affinityKey, affinityPayableMana, equippedActorAffinities, isChargedAffinity } from '../state/actor-inventory.ts';
 import { actorAffinityMagnitude, getActorAffinityEffect, resolveActorAffinity, type ActorVitalChange } from './actor-affinity.ts';
 import { receiverAbsorbedAmount, receiverUnabsorbedAmount } from './actor-receiver.ts';
 import { affinityTableRow } from '../state/affinity-table.ts';
 import { lineOfSightSteps } from '../state/visibility.ts';
+
+/**
+ * #971: pay one use of `pair`. A grant with its own charge pays from it (no vital changes); anything
+ * else pays from the caster's mana, as before. Returns the caster mana delta (0 for a charge).
+ */
+type ChargeRegistry = { getActor(id: string): ActorRecord | null; changeVital(id: string, key: 'mana', delta: number): number;
+  spendAffinityCharge?(id: string, key: ActorAffinityKey, cost: number): boolean };
+function payUse(registry: ChargeRegistry, sourceId: string, pair: ActorAffinityEntry, cost: number): number {
+  if (cost <= 0) return 0;
+  const held = registry.getActor(sourceId)?.affinities.find(entry => affinityKey(entry) === affinityKey(pair));
+  if (isChargedAffinity(held) && registry.spendAffinityCharge?.(sourceId, affinityKey(pair), cost)) return 0;
+  return registry.changeVital(sourceId, 'mana', -cost);
+}
 
 /** Configurator-authored per-kind base prices for the escalating cast curve (#232). */
 export type ActorCastManaBases = Partial<Record<ActorAffinityKey, number>>;
@@ -139,7 +152,7 @@ function displaceTarget(registry: DisplaceRegistry, sourceId: string, targetId: 
 }
 
 export function castFocusedActorAffinity(
-  registry: Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital'> & Partial<DisplaceRegistry> & Partial<SoakRegistry>,
+  registry: Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital'> & Partial<Pick<ReturnType<typeof createActorRegistry>, 'spendAffinityCharge'>> & Partial<DisplaceRegistry> & Partial<SoakRegistry>,
   sourceId: string, targetId: string, manaCosts: ActorCastPrices, castKey?: ActorAffinityKey,
 ): ActorCastResult {
   assertActorCastPrices(manaCosts);
@@ -156,9 +169,9 @@ export function castFocusedActorAffinity(
   if (effect.operation === 'drain' && sourceId === targetId) return reject('InvalidTarget');
   const cost = castManaCost(manaCosts, pair);
   if (cost === undefined) return reject('InvalidActionValue');
-  if ((source.vitals.mana?.current ?? 0) < cost) return reject('InsufficientMana');
+  if (affinityPayableMana(source, affinityKey(pair)) < cost) return reject('InsufficientMana');
   const changes: ActorVitalChange[] = [];
-  const pay = () => { if (cost > 0) changes.push({ actorId: sourceId, vital: 'mana', delta: registry.changeVital(sourceId, 'mana', -cost) }); };
+  const pay = () => { const delta = payUse(registry, sourceId, pair, cost); if (delta !== 0) changes.push({ actorId: sourceId, vital: 'mana', delta }); };
   // #413: a pull on a barrier, of any kind, takes it down.
   if (pair.expression === 'pull' && sourceId !== targetId && isBarrierActor(target)) {
     pay();
@@ -187,7 +200,7 @@ export function castFocusedActorAffinity(
     const mana = registry.changeVital(targetId, 'mana', absorbed);
     if (mana !== 0) effects.push({ actorId: targetId, vital: 'mana', delta: mana });
   }
-  const paid = cost > 0 ? registry.changeVital(sourceId, 'mana', -cost) : 0;
+  const paid = payUse(registry, sourceId, pair, cost);
   // #419: a hit that lands (not a self-cast, not one the receiver takes nothing from) displaces.
   const lands = sourceId !== targetId && received > 0;
   // #420: a landed soak-trait push soaks its target (before any displacement, on the actor hit).
@@ -261,7 +274,7 @@ export interface ActorTileCastResult extends ActorCastResult {
   struckId?: string;
 }
 
-type TileCastRegistry = Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital' | 'getActorsAt'
+type TileCastRegistry = Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital' | 'spendAffinityCharge' | 'getActorsAt'
   | 'isMovementBlocked' | 'isWall' | 'raiseBarrierAt' | 'leaveCastTrail'>;
 
 // The checks a cast and a raise at a tile share: a living caster that can cast, its slot, and reach.
@@ -303,7 +316,7 @@ export function castActorAffinityAtTile(
   if (source.position.x === target.x && source.position.y === target.y) return hit(sourceId, []);
   const cost = castManaCost(manaCosts, pair);
   if (cost === undefined) return reject('InvalidActionValue');
-  if ((source.vitals.mana?.current ?? 0) < cost) return reject('InsufficientMana');
+  if (affinityPayableMana(source, affinityKey(pair)) < cost) return reject('InsufficientMana');
   const crossed: ActorPosition[] = [];
   for (const { cell, corner } of lineOfSightSteps(source.position, target)) {
     if (corner && (registry.isWall(corner[0]) || registry.isWall(corner[1]))) break;
@@ -315,7 +328,7 @@ export function castActorAffinityAtTile(
   if (pair.expression === 'push') {
     registry.leaveCastTrail({ sourceId, kind: pair.kind, stacks: pair.stacks, intensity: affinityIntensity(pair), cells: crossed });
   }
-  const paid = cost > 0 ? registry.changeVital(sourceId, 'mana', -cost) : 0;
+  const paid = payUse(registry, sourceId, pair, cost);
   return { accepted: true, raised: [], path: crossed,
     changes: paid !== 0 ? [{ actorId: sourceId, vital: 'mana', delta: paid }] : [] };
 }
@@ -339,7 +352,7 @@ export function raiseActorBarriersAt(
   if (pair.expression !== 'push' || !empty(target)) return reject('InvalidTarget');
   const cost = castManaCost(manaCosts, pair);
   if (cost === undefined) return reject('InvalidActionValue');
-  if ((source.vitals.mana?.current ?? 0) < cost) return reject('InsufficientMana');
+  if (affinityPayableMana(source, affinityKey(pair)) < cost) return reject('InsufficientMana');
   const intensity = affinityIntensity(pair);
   const { mana, durability } = raisedBarrierStats(intensity, affinityTableRow(pair.kind)?.raiseScale ?? 1);
   const raised: string[] = [];
@@ -354,6 +367,6 @@ export function raiseActorBarriersAt(
     });
     if (id) raised.push(id);
   }
-  const paid = cost > 0 ? registry.changeVital(sourceId, 'mana', -cost) : 0;
+  const paid = payUse(registry, sourceId, pair, cost);
   return { accepted: true, raised, changes: paid !== 0 ? [{ actorId: sourceId, vital: 'mana', delta: paid }] : [] };
 }

@@ -38,15 +38,31 @@ export interface ActorAffinityEntry {
   stacks: number;
   /** Strength per hit or per tile (#340); absent reads as 1, which is how older entries load. */
   intensity?: number;
+  /**
+   * #971: a picked-up grant's own charge. Present, the entry's casts and upkeep pay from `mana`
+   * (never the actor's pool), `manaRegen` refills it up to `manaMax`, and with no regen the entry
+   * is removed once it cannot pay for another use. Absent, the entry is paid from the actor's vitals.
+   */
+  mana?: number;
+  manaMax?: number;
+  manaRegen?: number;
 }
 
-/** A claim transfers one stack, regardless of the defeated source's stack count. */
+/**
+ * A claim from a defeated source transfers one stack, regardless of its stack count (derived loot).
+ * A floor holding on an intact resource (#970) is authored and carries `stacks`: a claim adds that many.
+ */
 export interface ActorAffinityHolding {
   id: string;
   kind: "affinity";
   affinity: AffinityKind;
   expression: AffinityExpression;
   claimedBy: string | null;
+  /** #970: authored on an intact resource's floor holding only; absent reads as 1. */
+  stacks?: number;
+  /** #971: the charge a claimed grant arrives with (authored on an intact resource's floor holding). */
+  mana?: number;
+  manaRegen?: number;
 }
 
 /** Explicit rewards are separate from the source's current living vital pools. */
