@@ -90,7 +90,18 @@
             }
           ],
           "activeAffinityKey": "water:emit",
-          "holdings": [],
+          "holdings": [
+            {
+              "id": "affinity:water:emit",
+              "kind": "affinity",
+              "affinity": "water",
+              "expression": "emit",
+              "stacks": 2,
+              "mana": 50,
+              "manaRegen": 5,
+              "claimedBy": null
+            }
+          ],
           "category": "resource"
         },
         {
@@ -1852,7 +1863,18 @@
             }
           ],
           "activeAffinityKey": "water:emit",
-          "holdings": [],
+          "holdings": [
+            {
+              "id": "affinity:water:emit",
+              "kind": "affinity",
+              "affinity": "water",
+              "expression": "emit",
+              "stacks": 2,
+              "mana": 50,
+              "manaRegen": 5,
+              "claimedBy": null
+            }
+          ],
           "category": "resource"
         },
         {
