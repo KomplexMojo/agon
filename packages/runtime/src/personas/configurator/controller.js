@@ -138,6 +138,7 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     // #956 — what a tactic themed to one kind adds, for the recipe catalogue to have priced.
     themedTacticAdditions: services.themedTacticAdditions,
     fitRetinues: services.fitRetinues,
+    minionRolesOf: services.minionRolesOf,
     // A retinue's minions for a leader, as the build composes them (the character sheet prices them).
     composeRetinue: services.composeRetinue,
     retinueRoles: services.retinueRoles,

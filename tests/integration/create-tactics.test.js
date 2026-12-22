@@ -103,6 +103,17 @@ test("the same tactics and seed rebuild the same level", async () => {
   assert.deepEqual(second.initialState, first.initialState);
 });
 
+// #977: the roles the report names are the ones the level carries for a client to draw.
+test("a warden's retinue carries its roles in the level", async () => {
+  const result = await create({ ...level, tactics: ["retinue;size=3"], seed: 7 });
+  assert.equal(result.status, 0, result.output);
+  const { minions } = result.summary.placementReport.find((row) => row.tactic === "retinue");
+  assert.ok(minions.length > 0);
+  const roles = Object.fromEntries(Object.entries(result.initialState.presentation)
+    .filter(([, entry]) => entry.minionRole !== undefined).map(([id, entry]) => [id, entry.minionRole]));
+  assert.deepEqual(roles, Object.fromEntries(minions.map(({ id, role }) => [id, role])));
+});
+
 test("a tactic without a seed draws one and reports it", async () => {
   const result = await create({ ...level, tactics: ["retinue"] });
   assert.equal(result.status, 0, result.output);

@@ -30,9 +30,10 @@
  */
 import { AFFINITY_TABLE } from "../../../../core-ts/src/state/affinity-table.ts";
 import { readTacticKind } from "./tactic-params.js";
+import { MINION_ROLES } from "../../contracts/artifacts.ts";
 import { ACTOR_VIABILITY_FLOOR } from "../../contracts/domain-constants.js";
 
-export const RETINUE_ROLES = Object.freeze(["shield", "support", "striker"]);
+export const RETINUE_ROLES = Object.freeze([...MINION_ROLES]);
 const RETINUE_PARAMS = Object.freeze(["leader", "size", "roles", "kind"]);
 // Keep near the leader; friendly so the seat may order them; goal_oriented so orders are followed.
 const DELVER_MINION_MOTIVATIONS = Object.freeze(["escorting", "friendly", "goal_oriented"]);
@@ -95,7 +96,8 @@ function floorVitals() {
 
 /**
  * Compose `size` minions for `leader`. Returns `{ minions, roles, placement, notes }`: the new
- * warden actors, `{ id, role }` per minion (the role stays in the report, never on the actor),
+ * warden actors, `{ id, role }` per minion (never on the actor: it stays in the report, and
+ * `minionRolesOf` reads it from there for the level's presentation, #977),
  * a near-the-leader constraint per minion, and any notes for the report row.
  */
 export function composeRetinue({ leader, size, roles: named = null, kind: theme = null, category = "warden", takenIds = new Set() }) {
@@ -138,6 +140,13 @@ export function composeRetinue({ leader, size, roles: named = null, kind: theme 
       near: { target: { kind: category, ref: leader.id }, distance: RETINUE_DISTANCE } });
   }
   return { minions, roles, placement, notes };
+}
+
+/** #977: `{ [minionId]: role }` over every retinue row of a tactic report. */
+export function minionRolesOf(report) {
+  return Object.fromEntries((Array.isArray(report) ? report : [])
+    .filter((row) => row?.tactic === "retinue" && Array.isArray(row.minions))
+    .flatMap((row) => row.minions.map(({ id, role }) => [id, role])));
 }
 
 /**

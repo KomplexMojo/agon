@@ -35,7 +35,7 @@ const spriteOf = (entity) => normalizeEntitySpriteState(entity, { role: entity.r
  *   `cells[y][x]` is `{ tile, sight }` (`tile` is "fog" where the cell was never seen; floor, spawn and
  *   exit cells also carry `floorVariant`, 0..FLOOR_VARIANT_COUNT-1, #854, and `decor`, null or
  *   0..FLOOR_DECOR_COUNT-1, #884); `entities` are
- *   `{ id, x, y, sprite: { role, affinity }, facing?, moved?, fixture?, tokenCost? }` for everything the view shows standing in sight;
+ *   `{ id, x, y, sprite: { role, affinity }, facing?, moved?, fixture?, tokenCost?, pickup?, minionRole? }` for everything the view shows standing in sight;
  *   `facing` ("north" | "east" | "south" | "west", `FACINGS`) and `moved` come from the view's player and actors.
  */
 export function buildBoardDrawModel(view) {
@@ -70,7 +70,10 @@ export function buildBoardDrawModel(view) {
       // #915: a torch's mount, "wall" or "standing", copied from the view so a client does not derive it.
       ...(entity.fixture ? { fixture: entity.fixture } : {}),
       // #976: tokens spent on it, copied from the view so a client can pick an image by power.
-      ...(entity.tokenCost !== undefined ? { tokenCost: entity.tokenCost } : {}) }));
+      ...(entity.tokenCost !== undefined ? { tokenCost: entity.tokenCost } : {}),
+      // #977: what a pickup holds, and a minion's role, beside the sprite's two channels.
+      ...(entity.pickup ? { pickup: { ...entity.pickup } } : {}),
+      ...(entity.minionRole ? { minionRole: entity.minionRole } : {}) }));
   return {
     width: cells[0]?.length ?? 0,
     height: cells.length,
