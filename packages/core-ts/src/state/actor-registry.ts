@@ -7,7 +7,7 @@ import type { ActorCastPrices } from '../rules/actor-cast.ts';
 import { wakeDormantActors } from '../rules/actor-dormancy.ts';
 import { chargeMinionUpkeep, restoreMinionBonds } from '../rules/minion-upkeep.ts';
 
-import { validateActorInventory, equipActorAffinity, unequipActorAffinity } from './actor-inventory.ts';
+import { validateActorInventory, equipActorAffinity, unequipActorAffinity, spendAffinityCharge, regenerateAffinityCharges } from './actor-inventory.ts';
 
 import { validateActorHoldings, exposeDefeatHoldings, takeActorHolding } from './actor-holdings.ts';
 
@@ -213,6 +213,10 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
       return equipActorAffinity(actors.get(id), key, replaceKey, stacks, intensity);
     },
     unequipAffinity(id: string, key: ActorAffinityKey): boolean { return unequipActorAffinity(actors.get(id), key); },
+    /** #971: pay one use from the entry's own charge; false when it has none (pay from vitals). */
+    spendAffinityCharge(id: string, key: ActorAffinityKey, cost: number): boolean {
+      return spendAffinityCharge(actors.get(id), key, cost);
+    },
     changeVital(id: string, key: ActorVitalKind, delta: number): number {
       const actor = actors.get(id);
       const actual = changeActorVital(actor, key, delta);
@@ -378,6 +382,7 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
         const scale = { ...(scaleByActor[actor.id] ?? {}) };
         for (const vital of Object.keys(paused) as ActorVitalKind[]) scale[vital] = 0;
         regenerateActor(actor, scale);
+        regenerateAffinityCharges(actor);
         recoverActorAffinity(actor, prices);
         if (!actor.regenPaused) continue;
         const left = Object.fromEntries(Object.entries(paused).filter(([, turns]) => turns! > 1)

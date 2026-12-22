@@ -252,6 +252,11 @@ export function mapResources(resources = []) {
         ? [{ id: authored.id, kind: "vital", permanenceMode: authored.permanenceMode, claimedBy: null, vitals: grants }]
         : []),
     ];
+    // #970: an authored resource affinity is offered on the floor with its stacks.
+    if (affinity) authoredHoldings.push({
+      id: `affinity:${affinity.kind}:${affinity.expression}`, kind: "affinity", affinity: affinity.kind,
+      expression: affinity.expression, stacks: affinity.stacks, mana: affinity.mana, manaRegen: affinity.manaRegen, claimedBy: null,
+    });
     const holdings = Array.isArray(authored.holdings)
       ? authored.holdings
       : (authoredHoldings.length > 0 ? authoredHoldings : undefined);

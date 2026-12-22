@@ -1414,7 +1414,10 @@ function canAffordCast(actorRecord, entry, castManaBase) {
   const stacks = Number.isInteger(entry.stacks) && entry.stacks > 0 ? entry.stacks : 1;
   // #344: the price scales with intensity too; an entry without one reads as 1.
   const intensity = Number.isInteger(entry.intensity) && entry.intensity > 0 ? entry.intensity : 1;
-  return (actorRecord?.vitals?.mana?.current ?? 0) >= actorCastManaPrice(base, stacks, intensity);
+  // #971: a grant with its own charge pays from it.
+  const held = (actorRecord?.affinities ?? []).find((pair) => `${pair.kind}:${pair.expression}` === key);
+  const available = Number.isFinite(held?.mana) ? held.mana : (actorRecord?.vitals?.mana?.current ?? 0);
+  return available >= actorCastManaPrice(base, stacks, intensity);
 }
 
 function buildAffinityCastProposal({ actor, actorRecord, hostile, castManaBase, skip = [], prefer = [] }) {

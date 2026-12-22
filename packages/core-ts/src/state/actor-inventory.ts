@@ -5,7 +5,7 @@ export function affinityKey(entry: ActorAffinityEntry): ActorAffinityKey {
   return `${entry.kind}:${entry.expression}`;
 }
 
-const AFFINITY_ENTRY_FIELDS = new Set(['kind', 'expression', 'stacks', 'intensity']);
+const AFFINITY_ENTRY_FIELDS = new Set(['kind', 'expression', 'stacks', 'intensity', 'mana', 'manaMax', 'manaRegen']);
 
 /** An entry's strength (#340): its `intensity`, or 1 when absent, which is how older entries load. */
 export function affinityIntensity(entry: Pick<ActorAffinityEntry, 'intensity'>): number {
@@ -23,6 +23,10 @@ export function validateActorInventory(actor: ActorRecord): void {
       || Object.keys(entry).some(field => !AFFINITY_ENTRY_FIELDS.has(field))
       || (entry.intensity !== undefined && (!Number.isSafeInteger(entry.intensity) || entry.intensity < 1))) {
       throw new Error('invalid affinity entry');
+    }
+    if (entry.mana !== undefined || entry.manaMax !== undefined || entry.manaRegen !== undefined) {
+      if (![entry.mana, entry.manaMax, entry.manaRegen].every(value => Number.isFinite(value) && value! >= 0)
+        || entry.mana! > entry.manaMax!) throw new Error('invalid affinity charge');
     }
     getActorAffinityEffect(entry.kind, entry.expression);
     const key = affinityKey(entry);
@@ -215,4 +219,45 @@ export function unequipActorAffinity(actor: ActorRecord | undefined, key: ActorA
   if (explainUnequipActorAffinity(actor, key) !== null) return false;
   setEquippedActorAffinityKeys(actor!, equippedActorAffinityKeys(actor!).filter(other => other !== key));
   return true;
+}
+
+/** #971: whether this entry carries its own charge. */
+export function isChargedAffinity(entry: ActorAffinityEntry | undefined): entry is ActorAffinityEntry & { mana: number; manaMax: number; manaRegen: number } {
+  return entry?.mana !== undefined && entry.manaMax !== undefined && entry.manaRegen !== undefined;
+}
+
+/** #971: the mana that pays for `key`: its own charge when it has one, else the actor's pool. */
+export function affinityPayableMana(actor: ActorRecord, key: ActorAffinityKey): number {
+  const entry = actor.affinities.find(pair => affinityKey(pair) === key);
+  return isChargedAffinity(entry) ? entry.mana : actor.vitals.mana?.current ?? 0;
+}
+
+/** Remove one entry, unequipping it first; the others keep their slots. */
+export function dropActorAffinity(actor: ActorRecord, key: ActorAffinityKey): void {
+  if (equippedActorAffinityKeys(actor).includes(key)) {
+    setEquippedActorAffinityKeys(actor, equippedActorAffinityKeys(actor).filter(other => other !== key));
+  }
+  actor.affinities = actor.affinities.filter(pair => affinityKey(pair) !== key);
+  if (actor.activeAffinityKey === key) actor.activeAffinityKey = null;
+}
+
+/**
+ * #971: pay `cost` from `key`'s own charge. False, and nothing paid, when the entry has none (the
+ * caller pays from vitals). A charge with no regen that cannot pay for the same use again is spent:
+ * only that entry is removed, the actor's other grants stay.
+ */
+export function spendAffinityCharge(actor: ActorRecord | undefined, key: ActorAffinityKey, cost: number): boolean {
+  const entry = actor?.affinities.find(pair => affinityKey(pair) === key);
+  if (!actor || !isChargedAffinity(entry)) return false;
+  entry.mana = Math.max(0, entry.mana - cost);
+  if (entry.manaRegen === 0 && entry.mana < cost) dropActorAffinity(actor, key);
+  return true;
+}
+
+/** #971: after regeneration, every charge refills by its regen, up to its max. */
+export function regenerateAffinityCharges(actor: ActorRecord): void {
+  if (actor.lifecycle !== 'alive') return;
+  for (const entry of actor.affinities) {
+    if (isChargedAffinity(entry)) entry.mana = Math.min(entry.manaMax, entry.mana + entry.manaRegen);
+  }
 }

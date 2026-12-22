@@ -1,6 +1,6 @@
 import type { ActorRecord, ActorAffinityEntry } from '../state/actor-types.ts';
 import { actorCastManaPrice, type ActorCastPrices } from './actor-cast.ts';
-import { affinityIntensity, affinityKey, equippedActorAffinities, exhaustedActorAffinityKeys, setExhaustedActorAffinityKeys } from '../state/actor-inventory.ts';
+import { affinityIntensity, affinityKey, dropActorAffinity, equippedActorAffinities, exhaustedActorAffinityKeys, isChargedAffinity, setExhaustedActorAffinityKeys, spendAffinityCharge } from '../state/actor-inventory.ts';
 
 /**
  * Every affinity has a mana cost (maintainer, 2026-10-11). Push and pull pay per
@@ -52,6 +52,15 @@ export function chargeActorAffinityUpkeep(actor: ActorRecord, prices: Pick<Actor
   for (const pair of litActorAffinities(actor)) {
     const cost = affinityUpkeepMana(prices, pair);
     if (cost <= 0) continue;
+    const held = actor.affinities.find(entry => affinityKey(entry) === affinityKey(pair));
+    // #971: a grant with its own charge pays from it; one with no regen that cannot sustain its
+    // upkeep burns out alone (spendAffinityCharge drops it), one that regenerates goes off and recovers.
+    if (isChargedAffinity(held)) {
+      if (held.mana >= cost) spendAffinityCharge(actor, affinityKey(pair), cost);
+      else if (held.manaRegen === 0) dropActorAffinity(actor, affinityKey(pair));
+      else { off.push(affinityKey(pair)); changed = true; }
+      continue;
+    }
     const mana = actor.vitals.mana;
     if (mana && mana.current >= cost) mana.current -= cost;
     else { off.push(affinityKey(pair)); changed = true; }
