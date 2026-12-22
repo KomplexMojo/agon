@@ -79,7 +79,7 @@ test("a run's correction takes the place of its own build, on the level the run 
   const call = (args) => ({ message: { content: "", toolCalls: [{ id: "c", name: "agon_create", arguments: JSON.stringify(args) }] }, usage: { totalTokens: 1 } });
   const provider = createRecordedHarnessProvider({ replies: [call({ room: ["size=small;count=3"] }), call(MORE)], model: "m" });
   let clock = 0;
-  const result = await runHarnessAgent({ provider, session, tools: defaultHarnessTools(), request: "Add a guarded room.", now: () => (clock += 1) });
+  const result = await runHarnessAgent({ provider, session, tools: defaultHarnessTools(), request: "Add a guarded room.", policy: { finalCheck: true }, now: () => (clock += 1) });
   assert.equal(result.turns.length, 2);
   assert.equal(rooms(levels[1]), 5);
   assert.equal(rooms(levels[2]), 3);

@@ -1,8 +1,6 @@
 {
-  "note": "#931: a recorded model for `agon harness run --fixture`: validate, build, confirm.",
+  "note": "#931: a recorded model for `agon harness run --fixture`: one build.",
   "replies": [
-    { "message": { "content": "", "toolCalls": [{ "id": "c1", "name": "agon_validate", "arguments": "{\"room\":[{\"size\":\"small\",\"count\":1}],\"delver\":[{\"count\":1,\"id\":\"hero\",\"motivation\":\"user_controlled\"}],\"budgetTokens\":600}" }] }, "usage": { "totalTokens": 120 } },
-    { "message": { "content": "", "toolCalls": [{ "id": "c2", "name": "agon_create", "arguments": "{\"room\":[{\"size\":\"small\",\"count\":1}],\"delver\":[{\"count\":1,\"id\":\"hero\",\"motivation\":\"user_controlled\"}],\"budgetTokens\":600}" }] }, "usage": { "totalTokens": 130 } },
-    { "message": { "content": "DONE", "toolCalls": [] }, "usage": { "totalTokens": 140 } }
+    { "message": { "content": "", "toolCalls": [{ "id": "c2", "name": "agon_create", "arguments": "{\"room\":[{\"size\":\"small\",\"count\":1}],\"delver\":[{\"count\":1,\"id\":\"hero\",\"motivation\":\"user_controlled\"}],\"budgetTokens\":600}" }] }, "usage": { "totalTokens": 130 } }
   ]
 }

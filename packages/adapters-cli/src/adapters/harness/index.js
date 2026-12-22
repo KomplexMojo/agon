@@ -5,20 +5,23 @@
 import { authorLevel } from "../../../../runtime/src/commands/author-level.js";
 import { authoringProperties, authoringSpec } from "../../mcp/tools/authoring.mjs";
 import { buildArgv } from "../../mcp/tools/shared.mjs";
+import { createClaudeCodeHarnessProvider } from "./claude-code-provider.js";
 import { createClaudeHarnessProvider } from "./claude-provider.js";
 import { createOllamaHarnessProvider } from "./ollama-provider.js";
 
 export { createClaudeHarnessProvider, claudeCapabilityProfile, DEFAULT_CLAUDE_HARNESS_MODEL } from "./claude-provider.js";
+export { createClaudeCodeHarnessProvider, claudeCodeCapabilityProfile, DEFAULT_CLAUDE_CODE_HARNESS_MODEL } from "./claude-code-provider.js";
 export { createOllamaHarnessProvider, ollamaCapabilityProfile } from "./ollama-provider.js";
 export { createRecordedHarnessProvider } from "./recorded-provider.js";
 export { LIVE_HARNESS_MODES, liveHarnessTools } from "./live-tools.js";
 
-export const HARNESS_PROVIDERS = Object.freeze(["ollama", "claude"]);
+export const HARNESS_PROVIDERS = Object.freeze(["ollama", "claude", "claude-code"]);
 
 /** The person's chosen provider and model. */
 export function createHarnessProvider({ provider, ...options } = {}) {
   if (provider === "ollama") return createOllamaHarnessProvider(options);
   if (provider === "claude") return createClaudeHarnessProvider(options);
+  if (provider === "claude-code") return createClaudeCodeHarnessProvider(options);
   throw new Error(`Unknown harness provider ${provider}; choose one of: ${HARNESS_PROVIDERS.join(", ")}.`);
 }
 
@@ -31,19 +34,16 @@ export const HARNESS_AUTHOR_PARAMETERS = Object.freeze({
   properties: Object.fromEntries(Object.entries(authoringProperties).filter(([key]) => !HOST_OWNED.has(key))),
 });
 
-/** The default design-time tools: build (commit), check (validate) and look (observe). */
+/**
+ * The default design-time tools: build (commit) and look (observe). There is no check tool (#940):
+ * every build is dry run first and a refusal comes back free, so checking separately only costs rounds.
+ */
 export function defaultHarnessTools() {
   return [
     {
       name: "agon_create",
       verb: "commit",
       description: "Build the level from structured specs (rooms, hazards, resources, delvers, wardens). The engine checks and prices it; a refusal names what to fix.",
-      parameters: HARNESS_AUTHOR_PARAMETERS,
-    },
-    {
-      name: "agon_validate",
-      verb: "validate",
-      description: "Check agon_create arguments WITHOUT building anything: whether the engine would accept them, what they cost and what budget is left. Does not use up an agon_create attempt.",
       parameters: HARNESS_AUTHOR_PARAMETERS,
     },
     {

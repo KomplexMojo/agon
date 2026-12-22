@@ -80,17 +80,23 @@ test("the loop asks for a completion as an effect, with the tools and the prompt
   assert.equal(request.effect.request.toolChoice, "required");
 });
 
-test("defaults are today's agent mode", () => {
+// The counting before #940, asked for by the tests that are about it.
+const CHECKED = { finalCheck: true };
+const COUNTED = { finalCheck: true, invalidCommitUsesTurn: true };
+
+test("defaults: no final check, refusals are free, two checks then a build (#940)", () => {
   assert.equal(DEFAULT_HARNESS_POLICY.maxTurns, 3);
   assert.equal(DEFAULT_HARNESS_POLICY.maxRounds, 10);
   assert.equal(DEFAULT_HARNESS_POLICY.maxTokens, 100000);
-  assert.equal(DEFAULT_HARNESS_POLICY.finalCheck, true);
+  assert.equal(DEFAULT_HARNESS_POLICY.finalCheck, false);
+  assert.equal(DEFAULT_HARNESS_POLICY.maxValidateOnlyRounds, 2);
   assert.equal(DEFAULT_HARNESS_POLICY.schemaCheck, "enforce");
-  assert.equal(DEFAULT_HARNESS_POLICY.invalidCommitUsesTurn, true);
+  assert.equal(DEFAULT_HARNESS_POLICY.invalidCommitUsesTurn, false);
 });
 
 test("happy path: validate, commit, final check DONE", () => {
   const { result, requests } = drive({
+    policy: CHECKED,
     replies: [call("agon_validate", { room: ["size=small"] }), call("agon_create", { room: ["size=small"] }), words("DONE")],
   });
   assert.equal(result.stopReason, "success");
@@ -113,6 +119,7 @@ test("happy path: validate, commit, final check DONE", () => {
 test("a refused commit uses a turn and returns the engine's words; the next one builds", () => {
   let attempt = 0;
   const { result, requests } = drive({
+    policy: COUNTED,
     engine: () => { attempt += 1; return attempt > 1; },
     replies: [call("agon_create", { room: ["size=huge"] }), call("agon_create", { room: ["size=small"] }), words("DONE")],
   });
@@ -126,15 +133,20 @@ test("a refused commit uses a turn and returns the engine's words; the next one 
   assert.match(second.at(-1).content, /^Build failed:\nroom size must be small, medium or large/);
 });
 
-test("invalidCommitUsesTurn false: a refused commit is feedback, not a turn (#940)", () => {
+test("a refused commit is free feedback: on the record, not counted against the turn cap (#940)", () => {
   let attempt = 0;
-  const { result } = drive({
-    policy: { invalidCommitUsesTurn: false, finalCheck: false },
+  const { result, requests } = drive({
+    policy: { maxTurns: 1 },
     engine: () => { attempt += 1; return attempt > 1; },
     replies: [call("agon_create", { room: ["size=huge"] }), call("agon_create", { room: ["size=small"] })],
   });
+  assert.equal(result.stopReason, "success");
   assert.equal(result.turnsUsed, 1);
-  assert.equal(result.firstSuccessTurn, 1);
+  assert.deepEqual(result.turns.map((turn) => [turn.outcome, turn.free === true]), [["refused", true], ["committed", false]]);
+  // pass@1 still says whether the first call built.
+  assert.equal(result.firstSuccessTurn, 2);
+  const second = requests.filter((r) => r.type === "complete")[1].effect.request.messages;
+  assert.match(second.at(-1).content, /^Not built \(this did not use one of your attempts\):\nroom size/);
 });
 
 test("schema-invalid commit is caught before the engine and uses a turn", () => {
@@ -165,14 +177,14 @@ test("unparseable arguments use a turn without asking the session", () => {
 });
 
 test("turn cap stops after maxTurns refused commits", () => {
-  const { result } = drive({ engine: () => false, replies: [1, 2, 3].map(() => call("agon_create", { room: ["x"] })) });
+  const { result } = drive({ policy: COUNTED, engine: () => false, replies: [1, 2, 3].map(() => call("agon_create", { room: ["x"] })) });
   assert.equal(result.stopReason, "turn_cap");
   assert.equal(result.turnsUsed, 3);
   assert.equal(result.best, null);
 });
 
 test("a capability's maxTurns lowers the turn cap", () => {
-  const { result } = drive({ capability: { maxTurns: 1 }, engine: () => false, replies: [call("agon_create", { room: ["x"] })] });
+  const { result } = drive({ capability: { maxTurns: 1 }, policy: COUNTED, engine: () => false, replies: [call("agon_create", { room: ["x"] })] });
   assert.equal(result.maxTurns, 1);
   assert.equal(result.stopReason, "turn_cap");
 });
@@ -239,7 +251,7 @@ test("a stale commit refusal is a refused turn, not a build", () => {
 });
 
 test("a revision after the final check replaces the build", () => {
-  const { result } = drive({ replies: [call("agon_create", { room: ["x"] }), call("agon_create", { room: ["x", "y"] })] });
+  const { result } = drive({ policy: CHECKED, replies: [call("agon_create", { room: ["x"] }), call("agon_create", { room: ["x", "y"] })] });
   assert.equal(result.stopReason, "success");
   assert.equal(result.revisions, 1);
   assert.equal(result.best, 1);

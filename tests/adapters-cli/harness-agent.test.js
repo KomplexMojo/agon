@@ -20,8 +20,8 @@ function setup(replies, extra = {}) {
   return { provider, session, now: () => (clock += 1) };
 }
 
-test("a model that validates, builds and confirms leaves one committed level", async () => {
-  const { provider, session, now } = setup([call("agon_validate", LEVEL), call("agon_create", LEVEL), words("DONE")]);
+test("a model that builds leaves one committed level in one round", async () => {
+  const { provider, session, now } = setup([call("agon_create", LEVEL)]);
   const result = await runHarnessAgent({ provider, session, tools: defaultHarnessTools(), request: "One small room with a hero, 600 tokens.", now });
   assert.equal(result.stopReason, "success");
   assert.equal(result.firstSuccessTurn, 1);
@@ -37,22 +37,22 @@ test("a model that validates, builds and confirms leaves one committed level", a
   assert.match(result.log.policyId, /^sha256:/);
   // The default prompt names the build tool and its attempts.
   assert.match(provider.requests[0].messages[0].content, /agon_create attempts/);
-  // The validate answer the model saw was the engine's.
-  assert.equal(provider.requests[1].messages.at(-1).content, "Valid: the engine would accept these arguments.");
+  assert.equal(result.rounds, 1);
 });
 
 test("an over-budget build is refused with the engine's words, and the corrected one builds", async () => {
-  const { provider, session, now } = setup([call("agon_create", { ...LEVEL, budgetTokens: 10 }), call("agon_create", LEVEL), words("DONE")]);
+  const { provider, session, now } = setup([call("agon_create", { ...LEVEL, budgetTokens: 10 }), call("agon_create", LEVEL)]);
   const result = await runHarnessAgent({ provider, session, tools: defaultHarnessTools(), request: "One small room.", now });
   assert.equal(result.turns[0].outcome, "refused");
-  assert.match(provider.requests[1].messages.at(-1).content, /^Build failed:\n.*insufficient_budget/);
+  assert.match(provider.requests[1].messages.at(-1).content, /^Not built \(this did not use one of your attempts\):\n.*insufficient_budget/);
   assert.equal(result.turns[0].verdict.ask.length, 1);
   assert.equal(result.firstSuccessTurn, 2);
+  assert.equal(result.turnsUsed, 1);
 });
 
 test("the model cannot set what the host owns: output paths and ids are dropped", async () => {
   const { provider, session, now } = setup([call("agon_create", { ...LEVEL, outDir: "/etc", runId: "pwned" })], {});
-  const result = await runHarnessAgent({ provider, session, tools: defaultHarnessTools(), request: "x", policy: { finalCheck: false }, now });
+  const result = await runHarnessAgent({ provider, session, tools: defaultHarnessTools(), request: "x", now });
   assert.equal(result.turns[0].outcome, "committed");
   assert.equal(result.turns[0].detail.runId, "agent-1-level-3");
 });

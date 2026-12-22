@@ -18,7 +18,7 @@
  * The harness reads true state only to score; a brain never sees it.
  *
  *   node scripts/testing/play-sim-harness.mjs --level <agon create out-dir> --mode director|narrative|strategist
- *     [--provider ollama|claude|fake] [--model id] [--grade C] [--lore passages.json] [--cadence 5]
+ *     [--provider ollama|claude|claude-code|fake] [--model id] [--grade C] [--lore passages.json] [--cadence 5]
  *     [--rounds 12] [--ticks 60] [--seed 1] [--out file.json]
  */
 import { readFileSync, writeFileSync } from "node:fs";
