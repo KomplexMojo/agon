@@ -4,6 +4,29 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+## 0.13.0
+
+### Changed
+
+- Harness (#953): a proposal now adds to the committed level. `replaces` (`"level"` or a committed `changeId`; `propose --replace`, MCP `replace`) starts over. `HARNESS_REPLACES_LEVEL` is exported from `@agon-engine/engine/harness`.
+- `agon harness commit` and `run`, and the MCP tools, answer with `receipt.budget` (totals by category) in place of `receipt.budgetReceipt`; `--full-receipt` / `fullReceipt` returns every priced line (#955).
+- Harness loop (#940): a build the dry run refuses uses none of the build attempts and is marked `free` in `turns`; the final check is off by default (`--final-check`); the `agon_validate` loop tool is gone; after two check-only rounds the next must build.
+- Sight (#937): walls are as lit or as dark as the floor they face, so lit spaces show their walls and dark fogs and forgets them. In the overlay model and the terminal, light adds no tint: a cell only light reaches has `alpha` 0.
+
+### Added
+
+- Harness provider `claude-code`: the signed-in `claude` CLI, for a Claude plan without an API key (#940).
+- Tactics take a room by role (`entry`, `exit`, `between`) as well as by id, and `kind=` themes ambush, retinue, minefield and shrine (#949, #956).
+- `agon recipes --kind tactic` and the MCP catalogue list each tactic with its price per affinity kind (#956).
+
+### Fixed
+
+- `vitalsReport` names only vitals the author wrote (#939).
+- The default player seat is never a barrier, hazard or resource (#951).
+- The authoring tool docs list the fields the parsers accept (#950, #952, #954).
+- The harness summary counts hazards and resources (#955).
+- The harness author host hosts the solver adapter (#948).
+
 ## 0.12.0
 
 ### Added
