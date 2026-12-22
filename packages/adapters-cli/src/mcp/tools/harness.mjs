@@ -53,7 +53,7 @@ export const harnessTools = [
       properties: {
         session: sessionProperty,
         request: stringSchema("What to build, in words.", { minLength: 1 }),
-        provider: stringSchema("The model provider.", { enum: ["ollama", "claude"] }),
+        provider: stringSchema("The model provider.", { enum: ["ollama", "claude", "claude-code"] }),
         model: stringSchema("The model to use, e.g. qwen3.5:9b or claude-haiku-5-5."),
         baseUrl: stringSchema("Ollama only: the server's URL."),
         fixture: pathSchema("Recorded model replies (.json) to use instead of a live model."),

@@ -44,7 +44,7 @@ test("run with a recorded model builds one level and logs the model", () => {
   assert.equal(out.stopReason, "success");
   assert.equal(out.firstSuccessTurn, 1);
   assert.equal(out.log.provider, "recorded");
-  assert.equal(out.roundLog.length, 3);
+  assert.equal(out.roundLog.length, 1);
   assert.ok(out.levelRunId);
 });
 

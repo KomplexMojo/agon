@@ -15,7 +15,7 @@ export function buildHarnessDesignPrompt({ tools, maxTurns = 3, addsToLevel = fa
     "You design levels for Agon, a turn-based dungeon game, by calling tools. The engine prices and checks every request;",
     " you cannot set prices or rules, only ask for rooms, hazards, resources, delvers and wardens.",
     ` Build the level the user asks for with ${commit}. You have ${maxTurns} ${commit} attempts;`,
-    " if one is refused, read the engine's errors, correct the arguments and try again.",
+    " the engine checks each one first: if it refuses, read its errors, correct the arguments and call again.",
   ];
   // #953: said only when it applies, so a fresh design keeps its prompt.
   if (addsToLevel) lines.push(` A level is already built. What you ask for is added to it, so name only what is new; the budget covers the whole level.`);

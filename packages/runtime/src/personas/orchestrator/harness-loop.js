@@ -13,20 +13,21 @@
  *                 └──────────────────────────────────────────────────────────────┘
  *                                       ─▶ completed
  *
- * The rules, unchanged from agent mode:
- *   - A commit tool call is one TURN; turns are capped. pass@k reads `firstSuccessTurn`.
+ * The rules:
+ *   - A commit tool call is one TURN. Turns are capped, except that one the engine's dry run refuses
+ *     is feedback that uses none of the cap (#940): it stays on the record marked `free`, so
+ *     `firstSuccessTurn` (pass@k) still says whether the first call built.
  *   - Every call is checked against its tool's schema BEFORE the engine is spent on it (policy
  *     `schemaCheck`: enforce, record, off). An invalid commit call is a model error and uses a turn.
  *   - Commit only what a verdict approved: a commit tool call is validated first, then committed.
- *   - After a build the model gets one look at what was built beside what was asked (final check),
- *     and may answer in words.
+ *   - A build ends the loop. With `finalCheck` on, the model first gets one look at what was built
+ *     beside what was asked, and may answer in words.
  *   - Caps stop one loop from consuming a run: turns, model rounds, tokens, wall-clock time.
  *   - A transport error with a status is a bad sample worth one more roll; no response at all is
  *     the provider being down and is not retried.
  *
- * Added for #940, off unless the policy turns them on: a refused commit as feedback that uses no
- * turn (`invalidCommitUsesTurn: false`), and a forced commit after N validate-only rounds
- * (`maxValidateOnlyRounds`). Every model round is logged with its time, tokens and tool.
+ * After `maxValidateOnlyRounds` validate-only rounds in a row the next round must commit, where the
+ * provider can be forced. Every model round is logged with its time, tokens and tool (#940).
  *
  * States gate real behaviour: `fulfill()` before `begin()` throws, `begin()` twice throws, and an
  * answer of the wrong kind for the request outstanding throws. Context is plain data; the injected
@@ -61,14 +62,15 @@ export const DEFAULT_HARNESS_POLICY = Object.freeze({
   maxTokens: 100000,
   // Wall-clock limit for the loop; checked before each model call.
   loopTimeoutMs: 1200000,
-  finalCheck: true,
+  // Off since #940: it changed no result in 33 of 34 measured attempts and costs a round.
+  finalCheck: false,
   finalCheckTemplate: FINAL_CHECK_TEMPLATE,
   // enforce: an invalid call never reaches the engine. record: noted, the engine decides. off.
   schemaCheck: "enforce",
-  // false (#940): a commit the engine refuses is feedback and uses no turn.
-  invalidCommitUsesTurn: true,
-  // A number (#940): after that many validate-only rounds in a row, the next round must commit.
-  maxValidateOnlyRounds: null,
+  // false (#940): a commit the engine refuses is feedback and uses no turn. true restores the old count.
+  invalidCommitUsesTurn: false,
+  // #940: after that many validate-only rounds in a row, the next round must commit. null: no cap.
+  maxValidateOnlyRounds: 2,
   // Retries of a model call that failed with a transport status.
   transportRetries: 1,
   // false (#934): a live round may pass: the model is asked for a tool by choice, not by force, and
@@ -199,7 +201,7 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
     pending: null,
   };
 
-  const commitTurns = () => ctx.turns.filter((turn) => !turn.revision).length;
+  const commitTurns = () => ctx.turns.filter((turn) => !turn.revision && !turn.free).length;
 
   function stop(reason) {
     ctx.stopReason = reason;
@@ -214,7 +216,7 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
     return {
       stopReason: ctx.stopReason,
       maxTurns,
-      turnsUsed: used.length,
+      turnsUsed: commitTurns(),
       revisions: ctx.turns.length - used.length,
       firstSuccessTurn: succeededAt === -1 ? null : succeededAt + 1,
       best: ctx.best,
@@ -413,12 +415,9 @@ export function createHarnessLoop({ prompt, tools, policy: overrides = {}, capab
       return requestModel();
     }
     if (!verdict.valid) {
-      if (!policy.invalidCommitUsesTurn) {
-        reply(`Not built (engine errors; this did not use one of your attempts):\n${bullet(errors)}`);
-        return requestModel();
-      }
-      pushTurn({ outcome: "refused", changeId: ctx.pending.change.changeId, verdict, schemaErrors: ctx.pending.schemaErrors, error: errors.join("\n"), detail: answer.detail ?? null });
-      reply(`Build failed:\n${errors.join("\n")}`);
+      const free = !policy.invalidCommitUsesTurn;
+      pushTurn({ outcome: "refused", changeId: ctx.pending.change.changeId, verdict, schemaErrors: ctx.pending.schemaErrors, error: errors.join("\n"), detail: answer.detail ?? null, ...(free ? { free } : {}) });
+      reply(`${free ? "Not built (this did not use one of your attempts)" : "Build failed"}:\n${errors.join("\n")}`);
       return afterFailedTurn();
     }
     ctx.pending.verdict = verdict;

@@ -7,8 +7,8 @@
  *   agon harness validate --session <name> --change-id <id>
  *   agon harness commit   --session <name> --change-id <id> --verdict-id <id> [--full-receipt]
  *                         totals by category; --full-receipt returns every priced line (#955)
- *   agon harness run      --session <name> --request '<what to build>' --provider ollama|claude --model <m>
- *                         [--base-url <url>] [--fixture <recorded replies .json>] [--max-turns n] [--no-final-check]
+ *   agon harness run      --session <name> --request '<what to build>' --provider ollama|claude|claude-code --model <m>
+ *                         [--base-url <url>] [--fixture <recorded replies .json>] [--max-turns n] [--final-check] [--effort low]
  *                         [--export <scenario.json>]   a failed or denied run is saved as a regression scenario (#935)
  *   agon harness replay   --scenario <scenario.json> [--session <name>]   replay it with no model; says whether the failure still happens
  *   agon harness end      --session <name>
@@ -35,7 +35,7 @@ import { createSolverAdapter, defaultRunCommandOutDir, emitJsonStdout, isLlmLive
 export const HARNESS_SESSIONS_DIR = "artifacts/harness-sessions";
 const ACTIONS = new Set(["observe", "propose", "validate", "commit", "run", "replay", "end"]);
 const ALLOWED = new Set(["_", "session", "args", "replace", "full-receipt", "change-id", "verdict-id", "request", "provider", "model", "base-url", "fixture",
-  "max-turns", "no-final-check", "export", "scenario", "created-at", "help"]);
+  "max-turns", "final-check", "no-final-check", "effort", "export", "scenario", "created-at", "help"]);
 
 function sessionPathFor(name) {
   if (!/^[\w.-]+$/.test(name) || name.startsWith(".")) {
@@ -94,7 +94,8 @@ async function providerFor(args) {
   }
   if (!HARNESS_PROVIDERS.includes(provider)) throw new Error(`harness run needs --provider (${HARNESS_PROVIDERS.join(", ")}) and --model, or --fixture.`);
   if (!isLlmLiveEnabled()) throw new Error("harness run calls a live model only with AGON_LLM_LIVE=1; or pass --fixture with recorded replies.");
-  return createHarnessProvider({ provider, model: args.model, ...(args["base-url"] ? { baseUrl: String(args["base-url"]) } : {}) });
+  return createHarnessProvider({ provider, model: args.model, ...(args["base-url"] ? { baseUrl: String(args["base-url"]) } : {}),
+    ...(args.effort ? { effort: String(args.effort) } : {}) });
 }
 
 export async function harnessCommand(argv) {
@@ -163,6 +164,8 @@ export async function harnessCommand(argv) {
       if (!args.request) throw new Error("harness run needs --request '<what to build>'.");
       const policy = {};
       if (args["max-turns"] !== undefined) policy.maxTurns = Number(args["max-turns"]);
+      // #940: off unless asked for; --no-final-check stays accepted.
+      if (args["final-check"]) policy.finalCheck = true;
       if (args["no-final-check"]) policy.finalCheck = false;
       const tools = defaultHarnessTools();
       const result = await runHarnessAgent({
@@ -194,7 +197,7 @@ export async function harnessCommand(argv) {
         firstSuccessTurn: result.firstSuccessTurn,
         rounds: result.rounds,
         tokens: result.tokens,
-        turns: result.turns.map((turn) => ({ n: turn.n, outcome: turn.outcome, error: turn.error, ask: turn.verdict?.ask ?? [] })),
+        turns: result.turns.map((turn) => ({ n: turn.n, outcome: turn.outcome, ...(turn.free ? { free: true } : {}), error: turn.error, ask: turn.verdict?.ask ?? [] })),
         receipt: best?.receipt ? shown(best.receipt) : null,
         levelRunId: best?.detail?.runId ?? null,
         roundLog: result.roundLog,

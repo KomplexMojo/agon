@@ -593,6 +593,8 @@ State and change ids are `contentIdOf` (#921). The agent loop is an Orchestrator
 (`harness-loop.js`) that returns requests and performs none: the model call is a
 `harness_completion` effect routed through `ports/effects.js` to a provider adapter
 (`adapters-cli/src/adapters/harness/`), and verbs are performed by `commands/harness-host.js`.
+A build the dry run refuses is feedback that uses none of the loop's build attempts, and a build ends the
+loop unless a final check is asked for (#940).
 Runtime names no model vendor; the person chooses the provider and model, recorded in the run's log.
 A failed or denied run is exported as `agon/HarnessScenario` (#935, built by the Orchestrator from the
 loop's record): the model's replies in order, with what the run did. A replay (`commands/harness-scenario.js`)

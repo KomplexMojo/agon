@@ -41,7 +41,9 @@ async function run(replies, { refuseAll = false } = {}) {
   const tools = defaultHarnessTools();
   const session = createHarnessSession({ author: author(refuseAll), runId: "h5", createdAt: CREATED_AT });
   const provider = createRecordedHarnessProvider({ replies, model: "fake-model" });
-  const result = await runHarnessAgent({ provider, session, tools, request: "a small room with one hero", now: () => 0 });
+  const result = await runHarnessAgent({ provider, session, tools, request: "a small room with one hero", now: () => 0,
+    // The counted turns and final check these scenarios are recorded under.
+    policy: { finalCheck: true, invalidCommitUsesTurn: true } });
   return { result, tools };
 }
 
