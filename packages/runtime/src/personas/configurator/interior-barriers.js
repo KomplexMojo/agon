@@ -96,13 +96,14 @@ export function planResourceEnclosureCells(layout, resources = [], { occupied = 
  * cages come later and, in a narrow room, their ring can span it wall to wall.
  *
  * A least-cost walk (king moves) where a cage cell costs 1 and open floor 0: the cage cells on the
- * cheapest route are the fewest that must open. Dividers and the resources themselves are solid.
+ * cheapest route are the fewest that must open. The caller names what is solid: always the dividers,
+ * and the resources too on its first try.
  * Returns nothing when the route is already open, when the layout names no approach tiles, or
  * when no route exists even with every cage open (then the cages are not what seals it).
  *
  * @param {object} layout `{ width, height, terrain, spawnApproach, exitApproach }`
  * @param {Set<string>} cageKeys planned cage cells, as "x,y"
- * @param {Set<string>} solidKeys cells nobody walks through (dividers, resources), as "x,y"
+ * @param {Set<string>} solidKeys cells the route may not use, as "x,y"
  * @returns {Set<string>} cage cells to drop
  */
 export function cageCellsToOpenForPassage(layout, cageKeys, solidKeys = new Set()) {
@@ -231,7 +232,11 @@ export function buildResourceEnclosureBarrierActorsForResources(layout, resource
     const at = resourcePosition(resource);
     if (at) solid.add(cellKey(at.x, at.y));
   }
-  const mustOpen = cageCellsToOpenForPassage(layout, new Set(cages.flatMap((cage) => cage.keys)), solid);
+  const cageKeys = new Set(cages.flatMap((cage) => cage.keys));
+  let mustOpen = cageCellsToOpenForPassage(layout, cageKeys, solid);
+  // #982: a route that keeps off the pickups is preferred, but a pickup in a one-tile doorway leaves
+  // none. Pickups do not block movement, so look again with a way over them.
+  if (mustOpen.size === 0) mustOpen = cageCellsToOpenForPassage(layout, cageKeys, skip);
   keepOpen.forEach(({ x, y }) => mustOpen.add(cellKey(x, y)));
   const durabilityByCell = new Map();
   for (const cage of cages) {

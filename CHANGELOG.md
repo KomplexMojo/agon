@@ -13,6 +13,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - `--tactic llm` (#983) tells the model each warden's id, affinity and token cost, and accepts `true`/`false` in a tactic's params. `--tactic auto` adds a boss room to about two thirds of its mixes that have no retinue and a warden to spare, so those seeds build a different level.
 
+### Fixed
+
+- A pickup in a one-tile doorway no longer keeps a cage that seals the exit (#982). Those levels lose that cage when rebuilt; every other level is unchanged.
+
 ## 0.14.0
 
 ### Changed
