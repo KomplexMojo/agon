@@ -461,7 +461,8 @@ Enforced by `tests/architecture/framework-game-boundary.test.js` against `tests/
 - Affinity system: 10-kind codebook, spatial formulas, interaction matrix, static hazard and actor field computation.
 - Visibility system: unlit levels (one-tile baseline, extended only by the observer's own emitted
   light), lit cells (any emitted light makes the cells it reaches visible in line of sight unless dark
-  wins there; every light source is powered by its mana pool), affinity-derived sight radius, deterministic wall/barrier supercover occlusion, target-dark
+  wins there; every light source is powered by its mana pool), walls as lit or as dark as the floor they face, so light
+  shows a space with its walls and dark fogs both, seen and remembered (#937), affinity-derived sight radius, deterministic wall/barrier supercover occlusion, target-dark
   concealment, pure per-observer scoping of actors and hazards, and the per-tile visible set a fog-of-war
   view draws from. Runtime sequences the live tile/field inputs; it does not reimplement perception policy.
 - Motivation system: 12-kind codebook, behavior flags, and profile derivation. (Motivation

@@ -50,6 +50,21 @@ test("the field layer carries the tint, mark and per-contributor numbers the ter
   assert.equal(model.cells[1][0].field, null, "no field, no layer");
 });
 
+test("light is not a floor wash (#937): no fill of its own, and none added to another field's", async () => {
+  const lit = (await session([PLAYER(), hazard("ta", "light", 5)])).view();
+  const x = 6;
+  const cell = buildAffinityBoardOverlayModel(lit).cells[1][x];
+  assert.deepEqual(cell.field.tint, { mix: AFFINITY_COLOR_HEX.light, alpha: 0, valence: "helps" });
+  assert.equal(cell.field.contributors[0].weight, 1, "a client can still paint a faint overlay from it");
+  const floor = { fg: "#8a8588", bg: "#241f22" };
+  assert.equal(asciiFieldCellStyle(floor, lit.field[1][x]).bg, floor.bg);
+  const fire = { kind: "fire", falloff: 0.5, restores: false };
+  const both = affinityFieldTint([fire, { kind: "light", falloff: 1, restores: true }]);
+  const alone = affinityFieldTint([fire]);
+  assert.deepEqual([both.mix, both.alpha], [alone.mix, alone.alpha]);
+  assert.ok(affinityFieldTint([{ kind: "dark", falloff: 1, restores: false }]).alpha > 0, "dark still shades");
+});
+
 test("a player emit is carried too, and the terminal's marks fall on the same cells", async () => {
   const play = await session([PLAYER([{ kind: "dark", expression: "emit", stacks: 3 }]), hazard("ta", "fire", 6)]);
   await play.act({ kind: "equip_affinity", params: { affinityKey: "dark:emit" } });

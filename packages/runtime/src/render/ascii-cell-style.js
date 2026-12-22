@@ -38,6 +38,7 @@ import { GAME_COLOR_PALETTE } from "../contracts/game-elements.js";
 import { AFFINITY_COLOR_HEX } from "./affinity-palette.js";
 import { outlineForFill, resolveEquippedAffinity } from "./entity-sprite-composer.js";
 import { ASCII_ENTITY_GLYPHS } from "./visualization-snapshot.js";
+import { affinityTableRow } from "../../../core-ts/src/state/affinity-table.ts";
 
 const { tiles, tileBorders, actors, items, types, motivations } = GAME_COLOR_PALETTE;
 
@@ -174,12 +175,22 @@ export function asciiFieldCellStyle(style, fields) {
   return { fg: mixHex(fg, tint.valence === "helps" ? items.resource : items.hazard, 0.75), bg };
 }
 
+/** A field whose kind lights cells and harms no one (the affinity table's columns); a draw lights nothing. */
+const isLightingField = (entry) => {
+  const row = affinityTableRow(entry.kind);
+  return entry.expression !== "draw" && row?.illuminates === true && row.outward !== "damage";
+};
+
 /**
  * The one reading of the fields on a cell that every client paints from (#814): the
  * falloff-weighted mix of each field's affinity colour, how far a fill moves toward it
  * (`alpha`, the tint above), and whether the fields help or harm whoever stands there.
  * `asciiFieldCellStyle` and the graphical overlay model both read it, so the numbers live here
  * only. Null when no field has a colour and a falloff.
+ *
+ * Light is not a wash (#937): a lighting field's cue is that its cells are in sight, so it adds
+ * nothing to `mix` or `alpha`. A cell only light reaches has `alpha` 0 and keeps light's own colour
+ * in `mix`, its weight and its `valence`, for a client that wants a faint overlay of its own.
  *
  * @param {Array<{kind: string, falloff: number, restores?: boolean}> | null} fields
  * @returns {{mix: string, alpha: number, weights: Array<{kind: string, weight: number}>, valence: "helps"|"harms"|null} | null}
@@ -189,13 +200,16 @@ export function affinityFieldTint(fields) {
   const coloured = fields.filter((entry) => AFFINITY_COLOR_HEX[entry?.kind] && entry.falloff > 0);
   if (coloured.length === 0) return null;
   const total = coloured.reduce((sum, entry) => sum + entry.falloff, 0);
-  let mix = AFFINITY_COLOR_HEX[coloured[0].kind];
-  let weight = coloured[0].falloff;
-  for (const entry of coloured.slice(1)) {
+  const washes = coloured.filter((entry) => !isLightingField(entry));
+  const mixed = washes.length > 0 ? washes : coloured;
+  let mix = AFFINITY_COLOR_HEX[mixed[0].kind];
+  let weight = mixed[0].falloff;
+  for (const entry of mixed.slice(1)) {
     weight += entry.falloff;
     mix = mixHex(mix, AFFINITY_COLOR_HEX[entry.kind], entry.falloff / weight);
   }
-  const alpha = Math.min(ASCII_FIELD_TINT_MAX, ASCII_FIELD_TINT_BASE + ASCII_FIELD_TINT_PER_INTENSITY * total);
+  const alpha = washes.length === 0 ? 0 : Math.min(ASCII_FIELD_TINT_MAX,
+    ASCII_FIELD_TINT_BASE + ASCII_FIELD_TINT_PER_INTENSITY * washes.reduce((sum, entry) => sum + entry.falloff, 0));
   const helps = coloured.every((entry) => entry.restores === true);
   const harms = coloured.some((entry) => entry.restores === false);
   return { mix, alpha, weights: coloured.map((entry) => ({ kind: entry.kind, weight: entry.falloff / total })),
