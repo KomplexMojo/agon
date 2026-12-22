@@ -1,12 +1,12 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-22T08-49-40-330Z-3f558fbefbbf-543277ea1ff2",
-    "key": "543277ea1ff2a73ef823e32968ad8b5f9b7519ddf51483b863cd8ae8c4bb2baf",
+    "id": "2026-12-22T15-09-48-654Z-3f558fbefbbf-47795ed27d2e",
+    "key": "47795ed27d2e1679ee13e1c45e20354fcbc50a947043fea0e69c44d00c5054a0",
     "status": "completed",
-    "startedAt": "2026-12-22T08:49:40.330Z",
-    "completedAt": "2026-12-22T08:55:34.410Z",
-    "durationMs": 354080,
+    "startedAt": "2026-12-22T15:09:48.654Z",
+    "completedAt": "2026-12-22T17:29:34.134Z",
+    "durationMs": 8385480,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
@@ -18,8 +18,8 @@
   "harness": {
     "repository": "agon-ops",
     "ref": "main",
-    "commit": "d1411a041ab8b0986e7c0ce6677a1aef9cc4d4d0",
-    "tree": "c776f6297f427a3b42b150a1f05bea91904ca577"
+    "commit": "8377079f6a5143e383254dc79d27adea0ab31e47",
+    "tree": "f0819944e1fc9863935ea0e118473753ccd735e4"
   },
   "runner": {
     "id": "871bf244fdb6d05d",
@@ -28,103 +28,18 @@
     "label": null
   },
   "trigger": {
-    "previousEvaluatedCommit": "53f085160e4eb0ee94f5560191c24907653614c6",
+    "previousEvaluatedCommit": "3f558fbefbbf0576c9317726869f6f0dec155d76",
     "reasons": [
-      "matrix_hash",
-      "relevant_source",
       "relevant_harness"
     ],
     "relevantPaths": [
-      "packages/adapters-cli/src/cli/agon-impl.mjs",
-      "packages/adapters-cli/src/cli/commands/authoring.mjs",
-      "packages/adapters-cli/src/cli/commands/harness.mjs",
-      "packages/adapters-cli/src/cli/commands/shared.mjs",
-      "packages/adapters-cli/src/mcp/README.md",
-      "packages/adapters-cli/src/mcp/server.mjs",
-      "packages/adapters-cli/src/mcp/tools/authoring.mjs",
-      "packages/adapters-cli/src/mcp/tools/harness.mjs",
-      "packages/core-ts/src/rules/actor-cast.ts",
-      "packages/core-ts/src/rules/actor-exposure.ts",
-      "packages/core-ts/src/rules/actor-fields.ts",
-      "packages/core-ts/src/rules/actor-observation.ts",
-      "packages/core-ts/src/rules/actor-receiver.ts",
-      "packages/core-ts/src/state/actor-registry.ts",
-      "packages/core-ts/src/state/affinity-table.ts",
-      "packages/core-ts/src/state/visibility.ts",
-      "packages/runtime/src/build/orchestrate-build.js",
-      "packages/runtime/src/commands/authoring-specs.js",
-      "packages/runtime/src/commands/harness-host.js",
-      "packages/runtime/src/commands/harness-scenario.js",
-      "packages/runtime/src/commands/recipe-catalogue.js",
-      "packages/runtime/src/contracts/artifacts.ts",
-      "packages/runtime/src/contracts/content-id.js",
-      "packages/runtime/src/contracts/engine-version.js",
-      "packages/runtime/src/contracts/harness.js",
-      "packages/runtime/src/contracts/persona-stamps.js",
-      "packages/runtime/src/contracts/play-view.js",
-      "packages/runtime/src/contracts/schema-catalog.js",
-      "packages/runtime/src/contracts/sha256.js",
-      "packages/runtime/src/contracts/tool-arguments.js",
-      "packages/runtime/src/contracts/turn-events.js",
-      "packages/runtime/src/personas/allocator/README.md",
-      "packages/runtime/src/personas/allocator/allocator-services.js",
-      "packages/runtime/src/personas/allocator/base-costs.json",
-      "packages/runtime/src/personas/allocator/controller.js",
-      "packages/runtime/src/personas/allocator/harness-injection.js",
-      "packages/runtime/src/personas/allocator/harness-receipt.js",
-      "packages/runtime/src/personas/allocator/validate-spend.js",
-      "packages/runtime/src/personas/annotator/README.md",
-      "packages/runtime/src/personas/annotator/battle-log.js",
-      "packages/runtime/src/personas/annotator/controller.js",
-      "packages/runtime/src/personas/annotator/harness-observation.js",
-      "packages/runtime/src/personas/configurator/README.md",
-      "packages/runtime/src/personas/configurator/candidate-authoring.js",
-      "packages/runtime/src/personas/configurator/configurator-services.js",
-      "packages/runtime/src/personas/configurator/controller.js",
-      "packages/runtime/src/personas/configurator/harness-injection.js",
-      "packages/runtime/src/personas/configurator/harness-live.js",
-      "packages/runtime/src/personas/configurator/harness-verdict.js",
-      "packages/runtime/src/personas/configurator/logical-validation.js",
-      "packages/runtime/src/personas/configurator/minefield.js",
-      "packages/runtime/src/personas/configurator/object-placement.js",
-      "packages/runtime/src/personas/configurator/placement-constraints.js",
-      "packages/runtime/src/personas/configurator/retinue.js",
-      "packages/runtime/src/personas/configurator/shrine.js",
-      "packages/runtime/src/personas/configurator/tactic-params.js",
-      "packages/runtime/src/personas/configurator/tactic-report.js",
-      "packages/runtime/src/personas/configurator/terrain-layout.js",
-      "packages/runtime/src/personas/configurator/torch.js",
-      "packages/runtime/src/personas/director/README.md",
-      "packages/runtime/src/personas/director/controller.js",
-      "packages/runtime/src/personas/director/harness-injection.js",
-      "packages/runtime/src/personas/moderator/README.md",
-      "packages/runtime/src/personas/moderator/controller.js",
-      "packages/runtime/src/personas/moderator/injection-arrivals.js",
-      "packages/runtime/src/personas/orchestrator/README.md",
-      "packages/runtime/src/personas/orchestrator/controller.js",
-      "packages/runtime/src/personas/orchestrator/harness-change.js",
-      "packages/runtime/src/personas/orchestrator/harness-loop.js",
-      "packages/runtime/src/personas/orchestrator/harness-prompt.js",
-      "packages/runtime/src/personas/orchestrator/harness-scenario.js",
-      "packages/runtime/src/personas/orchestrator/tactic-prompt.js",
-      "packages/runtime/src/ports/effects.js",
-      "packages/runtime/src/render/ascii-cell-style.js",
-      "packages/runtime/src/render/battle-log-lines.js",
-      "packages/runtime/src/runner/harness-session.js",
-      "packages/runtime/src/runner/play-session.js",
-      "packages/runtime/src/runner/runtime-fsm.mjs",
-      "tools/remote-ollama-control/benchmarks/content-gen/result.schema.json",
-      "tools/remote-ollama-control/config/llm-profiles.json",
-      "tools/remote-ollama-control/config/models.json",
-      "tools/remote-ollama-control/scripts/lib/agon-agent-loop.js",
-      "tools/remote-ollama-control/scripts/lib/agon-compare.js",
-      "tools/remote-ollama-control/scripts/lib/agon-matrix.js",
-      "tools/remote-ollama-control/scripts/lib/agon-runner.js",
+      "tools/remote-ollama-control/scripts/lib/execution-evaluator.js",
       "tools/remote-ollama-control/scripts/remote-ollama-mac.js"
     ],
     "pathClasses": [
       "authoring",
-      "runtimeExecution"
+      "runtimeExecution",
+      "generatedExecution"
     ],
     "modes": {
       "authoring": true,
@@ -132,7 +47,7 @@
       "generatedExecution": true
     },
     "scenarioHashChanged": false,
-    "matrixHashChanged": true,
+    "matrixHashChanged": false,
     "executionSuiteHashChanged": false
   },
   "scenarioSet": {
@@ -201,16 +116,16 @@
         "contract": "agon-content-gen-aggregate/v1",
         "scorerVersion": "agon-compare-v1",
         "execOk": {
-          "pass": 59,
+          "pass": 58,
           "total": 100,
-          "rate": 0.59
+          "rate": 0.58
         },
         "toolCallOk": {
           "pass": 100,
           "total": 100,
           "rate": 1
         },
-        "avgScore": 69.4,
+        "avgScore": 68.6,
         "scoreScale": {
           "min": 0,
           "max": 100
@@ -220,30 +135,30 @@
         "incomparabilityReasons": []
       },
       "scenarioVerdict": {
-        "pass": 63,
+        "pass": 60,
         "total": 100,
-        "rate": 0.63
+        "rate": 0.6
       },
       "perTier": {
         "simple": {
           "attempts": 25,
-          "scenarioVerdictRate": 0.84,
-          "averageScore": 75.5
+          "scenarioVerdictRate": 0.88,
+          "averageScore": 77.2
         },
         "affinity": {
           "attempts": 25,
-          "scenarioVerdictRate": 0.64,
-          "averageScore": 74.8
+          "scenarioVerdictRate": 0.68,
+          "averageScore": 74.1
         },
         "complex": {
           "attempts": 25,
           "scenarioVerdictRate": 0.52,
-          "averageScore": 60
+          "averageScore": 57.9
         },
         "constrained": {
           "attempts": 25,
-          "scenarioVerdictRate": 0.52,
-          "averageScore": 67.3
+          "scenarioVerdictRate": 0.32,
+          "averageScore": 65.4
         }
       },
       "perScenario": [
@@ -261,7 +176,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 100
         },
         {
           "i": 3,
@@ -277,7 +192,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 70
         },
         {
           "i": 5,
@@ -299,17 +214,17 @@
           "i": 7,
           "tier": "simple",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 37
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
         },
         {
           "i": 8,
           "tier": "simple",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 80
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 47
         },
         {
           "i": 9,
@@ -317,7 +232,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 100
         },
         {
           "i": 10,
@@ -331,9 +246,9 @@
           "i": 11,
           "tier": "affinity",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 47
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
         },
         {
           "i": 12,
@@ -341,7 +256,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 90
         },
         {
           "i": 13,
@@ -373,7 +288,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 45
+          "avgScore": 49
         },
         {
           "i": 17,
@@ -387,9 +302,9 @@
           "i": 18,
           "tier": "affinity",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 100
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 47
         },
         {
           "i": 19,
@@ -405,7 +320,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 93
+          "avgScore": 90
         },
         {
           "i": 21,
@@ -421,7 +336,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 70
+          "avgScore": 60
         },
         {
           "i": 23,
@@ -429,7 +344,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 24,
@@ -437,7 +352,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 31
+          "avgScore": 32
         },
         {
           "i": 25,
@@ -445,7 +360,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 31
+          "avgScore": 37
         },
         {
           "i": 26,
@@ -453,7 +368,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 76
         },
         {
           "i": 27,
@@ -461,15 +376,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 28,
           "tier": "affinity",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 45
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
         },
         {
           "i": 29,
@@ -477,7 +392,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 32
+          "avgScore": 42
         },
         {
           "i": 30,
@@ -485,7 +400,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 47
+          "avgScore": 44
         },
         {
           "i": 31,
@@ -499,9 +414,9 @@
           "i": 32,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 41
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
         },
         {
           "i": 33,
@@ -509,15 +424,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 83
         },
         {
           "i": 34,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 41
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
         },
         {
           "i": 35,
@@ -525,7 +440,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 70
+          "avgScore": 64
         },
         {
           "i": 36,
@@ -533,23 +448,23 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 34
+          "avgScore": 33
         },
         {
           "i": 37,
           "tier": "complex",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 60
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 32
         },
         {
           "i": 38,
           "tier": "complex",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 100
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 37
         },
         {
           "i": 39,
@@ -573,7 +488,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 40
         },
         {
           "i": 42,
@@ -587,17 +502,17 @@
           "i": 43,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 36
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
         },
         {
           "i": 44,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 32
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
         },
         {
           "i": 45,
@@ -619,9 +534,9 @@
           "i": 47,
           "tier": "complex",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 100
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 45
         },
         {
           "i": 48,
@@ -629,7 +544,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 32
+          "avgScore": 31
         },
         {
           "i": 49,
@@ -637,7 +552,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 32
+          "avgScore": 25
         },
         {
           "i": 50,
@@ -645,7 +560,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 33
+          "avgScore": 32
         },
         {
           "i": 51,
@@ -653,7 +568,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 42
+          "avgScore": 44
         },
         {
           "i": 52,
@@ -661,7 +576,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 45
+          "avgScore": 41
         },
         {
           "i": 53,
@@ -669,7 +584,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 49
+          "avgScore": 37
         },
         {
           "i": 54,
@@ -677,7 +592,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 52
+          "avgScore": 41
         },
         {
           "i": 55,
@@ -685,15 +600,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 70
+          "avgScore": 94
         },
         {
           "i": 56,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 71
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
         },
         {
           "i": 57,
@@ -701,7 +616,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 50
+          "avgScore": 70
         },
         {
           "i": 58,
@@ -715,17 +630,17 @@
           "i": 59,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 93
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 80
         },
         {
           "i": 60,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 75
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
         },
         {
           "i": 61,
@@ -733,7 +648,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 70
+          "avgScore": 72
         },
         {
           "i": 62,
@@ -747,9 +662,9 @@
           "i": 63,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 70
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 50
         },
         {
           "i": 64,
@@ -763,9 +678,9 @@
           "i": 65,
           "tier": "simple",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 40
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
         },
         {
           "i": 66,
@@ -773,15 +688,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 60
+          "avgScore": 80
         },
         {
           "i": 67,
           "tier": "simple",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 80
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 40
         },
         {
           "i": 68,
@@ -789,7 +704,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 65
+          "avgScore": 60
         },
         {
           "i": 69,
@@ -797,15 +712,15 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 40
+          "avgScore": 47
         },
         {
           "i": 70,
           "tier": "simple",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 40
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
         },
         {
           "i": 71,
@@ -853,7 +768,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 77,
@@ -861,7 +776,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 78,
@@ -869,7 +784,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 79,
@@ -909,7 +824,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 93
+          "avgScore": 100
         },
         {
           "i": 84,
@@ -923,9 +838,9 @@
           "i": 85,
           "tier": "complex",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 73
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 45
         },
         {
           "i": 86,
@@ -949,7 +864,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 42
+          "avgScore": 34
         },
         {
           "i": 89,
@@ -957,7 +872,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 44
+          "avgScore": 35
         },
         {
           "i": 90,
@@ -979,17 +894,17 @@
           "i": 92,
           "tier": "constrained",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 80
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 91
         },
         {
           "i": 93,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 100
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 80
         },
         {
           "i": 94,
@@ -997,7 +912,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 60
+          "avgScore": 70
         },
         {
           "i": 95,
@@ -1035,9 +950,9 @@
           "i": 99,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 90
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 80
         },
         {
           "i": 100,
@@ -1116,16 +1031,16 @@
         "contract": "agon-content-gen-aggregate/v1",
         "scorerVersion": "agon-compare-v1",
         "execOk": {
-          "pass": 76,
+          "pass": 79,
           "total": 100,
-          "rate": 0.76
+          "rate": 0.79
         },
         "toolCallOk": {
           "pass": 100,
           "total": 100,
           "rate": 1
         },
-        "avgScore": 75.8,
+        "avgScore": 77.1,
         "scoreScale": {
           "min": 0,
           "max": 100
@@ -1135,30 +1050,30 @@
         "incomparabilityReasons": []
       },
       "scenarioVerdict": {
-        "pass": 82,
+        "pass": 85,
         "total": 100,
-        "rate": 0.82
+        "rate": 0.85
       },
       "perTier": {
         "simple": {
           "attempts": 25,
           "scenarioVerdictRate": 1,
-          "averageScore": 81.7
+          "averageScore": 83.7
         },
         "affinity": {
           "attempts": 25,
-          "scenarioVerdictRate": 0.88,
-          "averageScore": 82.8
+          "scenarioVerdictRate": 0.84,
+          "averageScore": 80
         },
         "complex": {
           "attempts": 25,
-          "scenarioVerdictRate": 0.64,
-          "averageScore": 64.7
+          "scenarioVerdictRate": 0.8,
+          "averageScore": 70.9
         },
         "constrained": {
           "attempts": 25,
           "scenarioVerdictRate": 0.76,
-          "averageScore": 74
+          "averageScore": 73.9
         }
       },
       "perScenario": [
@@ -1200,7 +1115,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 60
+          "avgScore": 80
         },
         {
           "i": 6,
@@ -1224,7 +1139,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 70
         },
         {
           "i": 9,
@@ -1232,7 +1147,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 90
         },
         {
           "i": 10,
@@ -1246,9 +1161,9 @@
           "i": 11,
           "tier": "affinity",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 70
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 34
         },
         {
           "i": 12,
@@ -1256,7 +1171,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 90
         },
         {
           "i": 13,
@@ -1272,7 +1187,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 76
+          "avgScore": 100
         },
         {
           "i": 15,
@@ -1288,7 +1203,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 73
         },
         {
           "i": 17,
@@ -1304,7 +1219,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 19,
@@ -1326,9 +1241,9 @@
           "i": 21,
           "tier": "affinity",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 32
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 56
         },
         {
           "i": 22,
@@ -1344,7 +1259,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 73
+          "avgScore": 90
         },
         {
           "i": 24,
@@ -1352,7 +1267,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 36
+          "avgScore": 38
         },
         {
           "i": 25,
@@ -1368,7 +1283,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 93
         },
         {
           "i": 27,
@@ -1376,7 +1291,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 73
         },
         {
           "i": 28,
@@ -1390,9 +1305,9 @@
           "i": 29,
           "tier": "affinity",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 87
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 41
         },
         {
           "i": 30,
@@ -1400,7 +1315,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 85
         },
         {
           "i": 31,
@@ -1408,7 +1323,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 32,
@@ -1440,7 +1355,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 27
+          "avgScore": 39
         },
         {
           "i": 36,
@@ -1448,7 +1363,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 33
+          "avgScore": 45
         },
         {
           "i": 37,
@@ -1456,15 +1371,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 60
+          "avgScore": 70
         },
         {
           "i": 38,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 32
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 90
         },
         {
           "i": 39,
@@ -1486,17 +1401,17 @@
           "i": 41,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 23
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 47
         },
         {
           "i": 42,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 23
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 50
         },
         {
           "i": 43,
@@ -1512,7 +1427,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 70
+          "avgScore": 60
         },
         {
           "i": 45,
@@ -1520,7 +1435,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 83
         },
         {
           "i": 46,
@@ -1544,7 +1459,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 34
+          "avgScore": 33
         },
         {
           "i": 49,
@@ -1552,7 +1467,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 31
+          "avgScore": 34
         },
         {
           "i": 50,
@@ -1568,7 +1483,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 57
+          "avgScore": 52
         },
         {
           "i": 52,
@@ -1584,7 +1499,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 73
+          "avgScore": 74
         },
         {
           "i": 54,
@@ -1592,15 +1507,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 68
+          "avgScore": 58
         },
         {
           "i": 55,
           "tier": "constrained",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 60
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
         },
         {
           "i": 56,
@@ -1608,23 +1523,23 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 71
+          "avgScore": 75
         },
         {
           "i": 57,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 80
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 57
         },
         {
           "i": 58,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 70
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
         },
         {
           "i": 59,
@@ -1640,7 +1555,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 50
+          "avgScore": 57
         },
         {
           "i": 61,
@@ -1654,9 +1569,9 @@
           "i": 62,
           "tier": "constrained",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 40
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 92
         },
         {
           "i": 63,
@@ -1664,7 +1579,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 81
+          "avgScore": 70
         },
         {
           "i": 64,
@@ -1696,7 +1611,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 100
         },
         {
           "i": 68,
@@ -1712,7 +1627,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 70
+          "avgScore": 80
         },
         {
           "i": 70,
@@ -1870,9 +1785,9 @@
           "i": 89,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 47
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 95
         },
         {
           "i": 90,
@@ -1912,7 +1827,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 72
+          "avgScore": 82
         },
         {
           "i": 95,
@@ -1944,7 +1859,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 95
+          "avgScore": 92
         },
         {
           "i": 99,
@@ -1952,7 +1867,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 66
         },
         {
           "i": 100,
@@ -2030,16 +1945,16 @@
         "contract": "agon-content-gen-aggregate/v1",
         "scorerVersion": "agon-compare-v1",
         "execOk": {
-          "pass": 78,
+          "pass": 80,
           "total": 100,
-          "rate": 0.78
+          "rate": 0.8
         },
         "toolCallOk": {
-          "pass": 99,
+          "pass": 100,
           "total": 100,
-          "rate": 0.99
+          "rate": 1
         },
-        "avgScore": 74.4,
+        "avgScore": 75.9,
         "scoreScale": {
           "min": 0,
           "max": 100
@@ -2049,30 +1964,30 @@
         "incomparabilityReasons": []
       },
       "scenarioVerdict": {
-        "pass": 84,
+        "pass": 86,
         "total": 100,
-        "rate": 0.84
+        "rate": 0.86
       },
       "perTier": {
         "simple": {
           "attempts": 25,
           "scenarioVerdictRate": 0.96,
-          "averageScore": 82.1
+          "averageScore": 80.5
         },
         "affinity": {
           "attempts": 25,
-          "scenarioVerdictRate": 0.8,
-          "averageScore": 76.3
+          "scenarioVerdictRate": 0.84,
+          "averageScore": 78
         },
         "complex": {
           "attempts": 25,
-          "scenarioVerdictRate": 0.76,
-          "averageScore": 68.5
+          "scenarioVerdictRate": 0.8,
+          "averageScore": 70
         },
         "constrained": {
           "attempts": 25,
           "scenarioVerdictRate": 0.84,
-          "averageScore": 70.6
+          "averageScore": 74.9
         }
       },
       "perScenario": [
@@ -2088,9 +2003,9 @@
           "i": 2,
           "tier": "simple",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 80
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 20
         },
         {
           "i": 3,
@@ -2128,9 +2043,9 @@
           "i": 7,
           "tier": "simple",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 33
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 80
         },
         {
           "i": 8,
@@ -2162,7 +2077,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 70
         },
         {
           "i": 12,
@@ -2170,15 +2085,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 80
         },
         {
           "i": 13,
           "tier": "affinity",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 50
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 100
         },
         {
           "i": 14,
@@ -2218,7 +2133,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 70
+          "avgScore": 80
         },
         {
           "i": 19,
@@ -2258,15 +2173,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 80
         },
         {
           "i": 24,
           "tier": "affinity",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 63
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 34
         },
         {
           "i": 25,
@@ -2280,25 +2195,25 @@
           "i": 26,
           "tier": "affinity",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 93
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 54
         },
         {
           "i": 27,
           "tier": "affinity",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 43
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 73
         },
         {
           "i": 28,
           "tier": "affinity",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 41
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 83
         },
         {
           "i": 29,
@@ -2306,7 +2221,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 38
+          "avgScore": 50
         },
         {
           "i": 30,
@@ -2346,7 +2261,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 83
+          "avgScore": 90
         },
         {
           "i": 35,
@@ -2360,9 +2275,9 @@
           "i": 36,
           "tier": "complex",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 36
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 83
         },
         {
           "i": 37,
@@ -2378,7 +2293,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 80
         },
         {
           "i": 39,
@@ -2394,7 +2309,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 41,
@@ -2434,7 +2349,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 77
+          "avgScore": 90
         },
         {
           "i": 46,
@@ -2442,7 +2357,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 39
+          "avgScore": 45
         },
         {
           "i": 47,
@@ -2458,7 +2373,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 31
+          "avgScore": 38
         },
         {
           "i": 49,
@@ -2466,7 +2381,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 31
+          "avgScore": 36
         },
         {
           "i": 50,
@@ -2474,7 +2389,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 33
+          "avgScore": 35
         },
         {
           "i": 51,
@@ -2482,7 +2397,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 57
+          "avgScore": 49
         },
         {
           "i": 52,
@@ -2490,7 +2405,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 40
+          "avgScore": 27
         },
         {
           "i": 53,
@@ -2498,7 +2413,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 73
+          "avgScore": 76
         },
         {
           "i": 54,
@@ -2506,15 +2421,15 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 68
+          "avgScore": 58
         },
         {
           "i": 55,
           "tier": "constrained",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 60
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 70
         },
         {
           "i": 56,
@@ -2536,9 +2451,9 @@
           "i": 58,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 70
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 60
         },
         {
           "i": 59,
@@ -2552,9 +2467,9 @@
           "i": 60,
           "tier": "constrained",
           "n": 1,
-          "pass": 1,
-          "rate": 1,
-          "avgScore": 70
+          "pass": 0,
+          "rate": 0,
+          "avgScore": 57
         },
         {
           "i": 61,
@@ -2578,7 +2493,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 71
+          "avgScore": 70
         },
         {
           "i": 64,
@@ -2586,7 +2501,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 74
+          "avgScore": 94
         },
         {
           "i": 65,
@@ -2594,7 +2509,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 66,
@@ -2610,7 +2525,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 100
         },
         {
           "i": 68,
@@ -2618,7 +2533,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 73
         },
         {
           "i": 69,
@@ -2690,7 +2605,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 100
+          "avgScore": 80
         },
         {
           "i": 78,
@@ -2722,7 +2637,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 85
+          "avgScore": 80
         },
         {
           "i": 82,
@@ -2746,7 +2661,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 80
+          "avgScore": 90
         },
         {
           "i": 85,
@@ -2778,7 +2693,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 90
+          "avgScore": 70
         },
         {
           "i": 89,
@@ -2786,7 +2701,7 @@
           "n": 1,
           "pass": 0,
           "rate": 0,
-          "avgScore": 47
+          "avgScore": 49
         },
         {
           "i": 90,
@@ -2834,7 +2749,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 67
+          "avgScore": 80
         },
         {
           "i": 96,
@@ -2856,9 +2771,9 @@
           "i": 98,
           "tier": "constrained",
           "n": 1,
-          "pass": 0,
-          "rate": 0,
-          "avgScore": 0
+          "pass": 1,
+          "rate": 1,
+          "avgScore": 92
         },
         {
           "i": 99,
@@ -2866,7 +2781,7 @@
           "n": 1,
           "pass": 1,
           "rate": 1,
-          "avgScore": 66
+          "avgScore": 90
         },
         {
           "i": 100,
@@ -2889,9 +2804,7 @@
         "qualifies": false,
         "failedGates": [
           "matrix_incomplete",
-          "scenario_verdict_rate",
-          "average_score",
-          "infrastructure_error"
+          "scenario_verdict_rate"
         ]
       },
       "runtimeExecution": {
@@ -2926,7 +2839,7 @@
         "seedSetHash": "ddab1b7ea22018c95c88d171c48e100afb89da5d8360fc7556323a83f4c0d842",
         "tickProfileHash": "c0a89e5b5811314697eb985a06df917d10f30eea1d72ee9865afaf67f17cb847"
       },
-      "attempts": 26,
+      "attempts": 69,
       "scenarios": [
         {
           "scenarioId": "EX-TR-01",
@@ -2945,8 +2858,8 @@
         },
         {
           "scenarioId": "EX-TR-04",
-          "status": "failed",
-          "aggregateQualifies": false
+          "status": "completed",
+          "aggregateQualifies": true
         },
         {
           "scenarioId": "EX-TR-05",
@@ -3025,7 +2938,7 @@
         },
         {
           "scenarioId": "EX-RS-05",
-          "status": "failed",
+          "status": "evidence_unavailable",
           "aggregateQualifies": false
         },
         {
@@ -3035,18 +2948,18 @@
         },
         {
           "scenarioId": "EX-ST-02",
-          "status": "failed",
+          "status": "evidence_unavailable",
           "aggregateQualifies": false
         },
         {
           "scenarioId": "EX-ST-03",
-          "status": "failed",
+          "status": "evidence_unavailable",
           "aggregateQualifies": false
         },
         {
           "scenarioId": "EX-ST-04",
-          "status": "failed",
-          "aggregateQualifies": false
+          "status": "completed",
+          "aggregateQualifies": true
         },
         {
           "scenarioId": "EX-ST-05",
@@ -3074,7 +2987,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "runs/543277ea1ff2a73ef823e32968ad8b5f9b7519ddf51483b863cd8ae8c4bb2baf"
+    "retentionId": "runs/47795ed27d2e1679ee13e1c45e20354fcbc50a947043fea0e69c44d00c5054a0"
   },
   "qualifies": false
 }
