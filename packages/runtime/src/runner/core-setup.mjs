@@ -42,9 +42,16 @@ export function initializeCoreFromArtifacts({ simConfig, initialState } = {}) {
   const presentation = initialState.presentation;
   if (!plain(presentation) || Object.keys(presentation).length !== actors.length
     || actors.some(actor => !Object.hasOwn(presentation, actor.id)
-      || !plain(presentation[actor.id]) || Object.keys(presentation[actor.id]).length !== 1
+      || !plain(presentation[actor.id])
+      || Object.keys(presentation[actor.id]).some(key => key !== 'category' && key !== 'tokenCost')
       || !ACTOR_PRESENTATION_CATEGORIES.includes(presentation[actor.id].category))) {
     throw new Error('presentation must contain exactly one valid category per actor ID');
+  }
+  // #976: what the level paid for an actor, when it is known. Display only; core never reads it.
+  for (const [id, entry] of Object.entries(presentation)) {
+    if (Object.hasOwn(entry, 'tokenCost') && (!Number.isSafeInteger(entry.tokenCost) || entry.tokenCost < 0)) {
+      throw new Error(`presentation of ${id}: tokenCost must be a whole number, 0 or more`);
+    }
   }
   // Strategies (Phase 2b) are the Actor's to read; the loader only checks whose they are.
   // What a strategy means, and its shape, are checked by the Actor (normalizeActorStrategy).

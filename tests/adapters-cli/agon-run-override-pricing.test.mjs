@@ -57,6 +57,25 @@ test("an override that overspends the budget still runs, and the overspend is re
   assert.equal(payload.pricingReport[0].code, "overrides_over_budget");
 });
 
+// #976: what each element cost follows the new receipt, for the added actor and the level's own.
+test("an overridden level's token costs come from its new receipt", () => {
+  for (const [name, overrides] of [["cost-added", ["--actor", "extra_1,2,2,delver"]],
+    ["cost-vital", ["--vital", "card_delver_1-1,health,40,40,1"]]]) {
+    const { result, outDir } = run(name, overrides);
+    assert.equal(result.status, 0, result.stderr);
+    const { lineItems } = readJson(join(outDir, "budget-receipt.json"));
+    const total = (id) => lineItems.filter((line) => line.subjectRef?.id === id).reduce((sum, line) => sum + line.totalCost, 0);
+    const { presentation } = readJson(join(outDir, "resolved-initial-state.json"));
+    for (const [id, entry] of Object.entries(presentation).filter(([, { category }]) => category === "delver")) {
+      assert.ok(total(id) > 0, id);
+      assert.equal(entry.tokenCost, total(id), `${name}: ${id}`);
+    }
+  }
+  const before = readJson(join(level, "initial-state.json")).presentation["card_delver_1-1"].tokenCost;
+  const after = readJson(join(dir, "cost-vital", "resolved-initial-state.json")).presentation["card_delver_1-1"].tokenCost;
+  assert.notEqual(after, before, "a changed vital changed the price");
+});
+
 test("a run with no overrides writes no new receipt", () => {
   const { result, outDir } = run("plain", []);
   assert.equal(result.status, 0, result.stderr);

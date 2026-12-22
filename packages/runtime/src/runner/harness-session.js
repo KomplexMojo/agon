@@ -437,7 +437,7 @@ export function createHarnessSession({ author, runId, createdAt, from, knowledge
     } else {
       const { actor } = judged.detail;
       const { category, movementStamina } = judged.detail.element;
-      play.inject({ op: "add", injectionId, actor, category, ...(movementStamina !== undefined ? { movementStamina } : {}) });
+      play.inject({ op: "add", injectionId, actor, category, tokenCost: verdict.price, ...(movementStamina !== undefined ? { movementStamina } : {}) });
       pool.injected.push({ injectionId, changeId: change.changeId, actorId: actor.id, at: { ...args.at }, price: verdict.price,
         status: "queued", appliedAtTick });
       pool.spent += verdict.price;

@@ -138,6 +138,12 @@ export const AI_MOTIVATION = "ai_controlled";
 function categoryOf(actor, presentation) {
   return presentation[actor.id]?.category ?? (actor.raisedBy !== undefined ? BARRIER_CATEGORY : null);
 }
+
+// #976: absent when the level does not say (a raised barrier, a level built without a receipt).
+function tokenCostOf(actor, presentation) {
+  const tokenCost = presentation[actor.id]?.tokenCost;
+  return tokenCost === undefined ? {} : { tokenCost };
+}
 /** The motivation that makes an actor on your side a companion you may order (Darren, #311). */
 export const COMPANION_MOTIVATION = "friendly";
 
@@ -337,7 +343,7 @@ export async function createPlaySession({
     const outcomes = typeof runtime.readInjections === "function" ? runtime.readInjections() : [];
     for (const outcome of outcomes.slice(injectionsSeen)) {
       if (outcome.op !== "add" || outcome.status !== "applied" || configuredIds.includes(outcome.actorId)) continue;
-      presentation[outcome.actorId] = { category: outcome.category };
+      presentation[outcome.actorId] = { category: outcome.category, ...(outcome.tokenCost !== undefined ? { tokenCost: outcome.tokenCost } : {}) };
       const letter = LABEL_LETTERS[outcome.category] ?? "A";
       const taken = [...labels.values()].filter((label) => label.replace(/\d+$/, "") === letter).length;
       labels.set(outcome.actorId, `${letter}${taken + 1}`);
@@ -1294,6 +1300,8 @@ export function toViewActor(actor, presentation, labels, revealLevel, upkeepPric
     ...(actor.soaked ? { soaked: actor.soaked } : {}),
     // Light fixture mount (#915): "wall" | "standing", so a client paints a sconce or a brazier without guessing from walls.
     ...(actor.fixture === "wall" || actor.fixture === "standing" ? { fixture: actor.fixture } : {}),
+    // #976: the tokens spent on it, for anything in sight: its image shows its power before it is inspected.
+    ...tokenCostOf(actor, presentation),
   };
   if (revealLevel === 0) return { ...shown, revealed: 0 };
   const capped = (value) => (revealLevel === undefined ? value : revealedValue(value, revealLevel));
@@ -1404,6 +1412,7 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
     player: player
       ? {
         ...buildActorHudModel({ ...toViewActor(player, presentation, labels, undefined, castPrices), role: categoryOf(player, presentation) }),
+        ...tokenCostOf(player, presentation),
         ...(labels.has(player.id) ? { label: labels.get(player.id) } : {}),
         affinities: player.affinities.map((pair) => ({ ...pair })),
         activeAffinityKey: player.activeAffinityKey,

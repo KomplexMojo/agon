@@ -376,10 +376,12 @@
       "category": "barrier"
     },
     "resource_1": {
-      "category": "resource"
+      "category": "resource",
+      "tokenCost": 124
     },
     "resource_2": {
-      "category": "resource"
+      "category": "resource",
+      "tokenCost": 64
     }
   }
 }

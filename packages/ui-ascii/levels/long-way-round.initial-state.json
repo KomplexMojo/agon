@@ -1285,7 +1285,8 @@
       "category": "barrier"
     },
     "card_delver_1-1": {
-      "category": "delver"
+      "category": "delver",
+      "tokenCost": 123
     }
   }
 }

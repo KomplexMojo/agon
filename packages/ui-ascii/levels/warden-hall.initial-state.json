@@ -993,13 +993,16 @@
       "category": "barrier"
     },
     "card_delver_1-1": {
-      "category": "delver"
+      "category": "delver",
+      "tokenCost": 123
     },
     "card_warden_1-1": {
-      "category": "warden"
+      "category": "warden",
+      "tokenCost": 104
     },
     "card_warden_2-1": {
-      "category": "warden"
+      "category": "warden",
+      "tokenCost": 106
     }
   }
 }

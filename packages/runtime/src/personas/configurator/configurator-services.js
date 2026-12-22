@@ -89,7 +89,7 @@ import {
   enclosureDurabilityForTokenValue,
   planResourceEnclosureCells,
 } from "./interior-barriers.js";
-import { buildSimConfigArtifact, buildInitialStateArtifact } from "./artifact-builders.js";
+import { buildSimConfigArtifact, buildInitialStateArtifact, withTokenCosts } from "./artifact-builders.js";
 import { resolveAffinityEffects } from "./affinity-effects.js";
 import { normalizeAffinityRulesArtifact, resolveAffinityRules, resolveAffinityManaCost, resolveAffinityUpkeep, resolveActorTurnCosts } from "./affinity-rules.js";
 import { buildAmbientAffinityPressure } from "./affinity-pressure.js";
@@ -474,6 +474,7 @@ export function attachConfiguratorServices({ fsm } = {}) {
     planResourceEnclosureCells,
     buildSimConfigArtifact,
     buildInitialStateArtifact,
+    withTokenCosts,
     resolveAffinityEffects,
     normalizeAffinityRulesArtifact,
     resolveAffinityRules,

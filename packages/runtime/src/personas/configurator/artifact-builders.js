@@ -175,8 +175,23 @@ function collectTemperaments(actors, temperaments) {
   return collected;
 }
 
+/**
+ * #976: a presentation map with each actor's token cost from `tokenCosts` (`{ [id]: tokens }`, the
+ * Allocator's `elementTokenCosts`). It replaces every cost, so a level priced again keeps none of its
+ * old ones; an actor the map does not name has no `tokenCost`.
+ */
+function presentationWithTokenCosts(presentation, tokenCosts = {}) {
+  return Object.fromEntries(Object.entries(presentation).map(([id, { tokenCost: _replaced, ...entry }]) => [id,
+    Object.hasOwn(tokenCosts, id) ? { ...entry, tokenCost: tokenCosts[id] } : entry]));
+}
+
+/** #976: `initialState` with its presentation's token costs replaced; the input is not mutated. */
+export function withTokenCosts({ initialState, tokenCosts } = {}) {
+  return { ...initialState, presentation: presentationWithTokenCosts(initialState.presentation, tokenCosts) };
+}
+
 export function buildInitialStateArtifact({
-  meta, simConfigRef, actors, dimensions, terrain, strategies, escorts, leaders, temperaments, ...unsupported
+  meta, simConfigRef, actors, dimensions, terrain, strategies, escorts, leaders, temperaments, tokenCosts, ...unsupported
 } = {}) {
   const keys = Object.keys(unsupported);
   if (keys.length) throw new Error(`unsupported initial-state inputs: ${keys.join(', ')}`);
@@ -188,7 +203,7 @@ export function buildInitialStateArtifact({
   const tempers = collectTemperaments(actors, temperaments);
   const stampedActors = escortedActors.map(actor => bonds[actor.id] ? { ...actor, minionOf: bonds[actor.id] } : actor);
   return structuredClone({ schema: INITIAL_STATE_SCHEMA, schemaVersion: 1,
-    meta: stampPersona(meta, PERSONA_IDS.configurator), simConfigRef, actors: stampedActors, presentation: roster.presentation,
+    meta: stampPersona(meta, PERSONA_IDS.configurator), simConfigRef, actors: stampedActors, presentation: presentationWithTokenCosts(roster.presentation, tokenCosts),
     ...(Object.keys(authored).length > 0 ? { strategies: authored } : {}),
     ...(Object.keys(escorting).length > 0 ? { escorts: escorting } : {}),
     ...(Object.keys(bonds).length > 0 ? { leaders: bonds } : {}),

@@ -761,16 +761,20 @@
       "category": "barrier"
     },
     "card_delver_1-1": {
-      "category": "delver"
+      "category": "delver",
+      "tokenCost": 123
     },
     "hazard_1": {
-      "category": "hazard"
+      "category": "hazard",
+      "tokenCost": 163
     },
     "hazard_2": {
-      "category": "hazard"
+      "category": "hazard",
+      "tokenCost": 163
     },
     "hazard_3": {
-      "category": "hazard"
+      "category": "hazard",
+      "tokenCost": 149
     }
   }
 }

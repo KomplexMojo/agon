@@ -156,6 +156,11 @@ export function createRunCommands(ctx) {
         normalizeMotivations: createConfiguratorPersona({ clock: UNUSED_CLOCK }).normalizeMotivations,
       });
       simConfig.budgetReceiptRef = toRef(overridePricing.receipt);
+      // #976: the level was priced again, so what each element cost is read from the new receipt.
+      initialState.presentation = createConfiguratorPersona({ clock: UNUSED_CLOCK }).withTokenCosts({
+        initialState,
+        tokenCosts: createAllocatorPersona({ clock: UNUSED_CLOCK }).elementTokenCosts(overridePricing.receipt),
+      }).presentation;
       overridePricing.report.forEach(({ message }) => commandLog(`run: ${message}`));
     }
 

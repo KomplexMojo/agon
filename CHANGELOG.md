@@ -4,6 +4,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Added
+
+- `tokenCost` (#976): the tokens spent on an element, on `view().player`, `view().actors`, `view().hazards` and every `buildBoardFrame()` entity, so a client can pick an image by power. It is the total of the element's receipt lines, fixed when the level was priced; a minion's is its own. It is absent when unknown (a level built before this release, a raised barrier). `InitialStateArtifact.presentation[id]` carries it, optional.
+
 ## 0.13.0
 
 ### Changed
