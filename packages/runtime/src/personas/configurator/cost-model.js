@@ -33,15 +33,6 @@ import { VITAL_KEYS } from "../../contracts/domain-constants.js";
 
 const REGEN_KEYS = Object.freeze([...VITAL_KEYS]);
 
-/**
- * Internal expression upkeep per turn for stack s (design §9.2).
- * Formula: 2 + s
- */
-export function computeInternalManaUpkeep(s) {
-  if (!Number.isInteger(s) || s < 1) return 0;
-  return 2 + s;
-}
-
 function addError(errors, field, code, detail) {
   const entry = { field, code };
   if (detail !== undefined) entry.detail = detail;

@@ -69,7 +69,7 @@ const delver = (id, position, motivations, extra = {}) => ({ id, category: "delv
 // Levels are unlit and bare sight is one tile, so the ally carries a light: lit cells are
 // seen from afar. The kind is data (light is what lights); the escort's own kind varies.
 const LIT = {
-  vitals: { ...VITALS, mana: { current: 200, max: 200, regen: 20 } },
+  vitals: { ...VITALS, mana: { current: 5000, max: 5000, regen: 500 } },
   affinities: [{ kind: "light", expression: "emit", stacks: 6 }],
   activeAffinityKey: "light:emit",
 };

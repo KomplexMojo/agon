@@ -34,7 +34,7 @@ function actor(id, position, affinity, motivation = "stationary") {
     activeAffinityKey: `${affinity.kind}:${affinity.expression}`,
     vitals: {
       health: { current: 20, max: 20, regen: 0 },
-      mana: { current: 20, max: 20, regen: 0 },
+      mana: { current: 500, max: 500, regen: 0 },
       stamina: { current: 8, max: 8, regen: 4 },
     },
   };

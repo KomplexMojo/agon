@@ -18,7 +18,7 @@ import { createConfiguratorPersona } from "../personas/configurator/persona.js";
 import { UNUSED_CLOCK } from "../personas/_shared/require-clock.js";
 import { MAX_AFFINITY_SLOTS } from "../../../core-ts/src/state/actor-inventory.ts";
 import { affinityRole, hasAttackOption } from "../../../core-ts/src/state/affinity-table.ts";
-import { affinityUpkeepIndex, isLastingAffinityExpression } from "../../../core-ts/src/rules/actor-upkeep.ts";
+import { isLastingAffinityExpression } from "../../../core-ts/src/rules/actor-upkeep.ts";
 
 export const SHEET_INTENT = Object.freeze({
   UP: "up", DOWN: "down", LEFT: "left", RIGHT: "right",
@@ -130,12 +130,12 @@ export function createCharacterSheet({ spec = "", budgetTokens: requested, id = 
   const rows = () => [...slotRows(), ...GAME_VITAL_KEYS.map((key) => ({ kind: "vital", key })), ...minionRows()];
   const fieldsOf = (row) => (row.kind === "slot" ? SLOT_FIELDS : row.kind === "minion" ? MINION_FIELDS : VITAL_FIELDS);
 
-  // What a held slot spends in mana, as core charges it: an emit or draw pays the Configurator's
-  // upkeep at range + intensity² every tick it is on; a push or pull pays its cast price
+  // What a held slot spends in mana, as core charges it: an emit or draw pays twice its matching
+  // cast (#901) every tick it is on; a push or pull pays its cast price
   // (base × intensity² × r(r+1)/2) each time it is cast.
   function manaCost(slot) {
     if (isLastingAffinityExpression(slot.expression)) {
-      return { amount: configurator.computeInternalManaUpkeep(affinityUpkeepIndex(slot.range, slot.intensity)), per: "tick" };
+      return { amount: configurator.resolveAffinityUpkeep({ kind: slot.kind, expression: slot.expression, stacks: slot.range, intensity: slot.intensity }), per: "tick" };
     }
     const amount = configurator.resolveAffinityManaCost({ kind: slot.kind, expression: slot.expression, stacks: slot.range, intensity: slot.intensity });
     return Number.isFinite(amount) ? { amount, per: "cast" } : null;

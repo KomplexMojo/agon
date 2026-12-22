@@ -14,14 +14,22 @@ const { buildUnifiedLevel, viableVitals } = require("../fixtures/ui-ascii/unifie
 const HALL = ["###########", "S.........E", "###########"];
 const PLAYER = { category: "delver", id: "hero", position: { x: 1, y: 1 }, vitals: viableVitals(), motivations: ["user_controlled"] };
 
-// Mana for one turn of upkeep (2 + range 2 + intensity 1) and no regen, so the field runs out
-// and, with the pool never full again, stays off.
+// Too little mana for one turn of upkeep (twice a cast, 12 at range 2 intensity 1, 18 for decay: #901)
+// and no regen, so the field is off and, with the pool never full again, stays off.
 function trap(kind, manaRegen = 0) {
   return {
     category: "hazard", id: "t", position: { x: 6, y: 1 },
-    vitals: { durability: { current: 10, max: 10, regen: 1 }, mana: { current: 5, max: 10, regen: manaRegen } },
+    vitals: { durability: { current: 10, max: 10, regen: 1 }, mana: { current: 5, max: 40, regen: manaRegen } },
     affinities: [{ kind, expression: "emit", stacks: 2 }], activeAffinityKey: `${kind}:emit`,
   };
+}
+
+// What a range 2, intensity 1 emit of `kind` pays a turn: twice its push (#901).
+async function upkeepOf(kind) {
+  const { affinityUpkeepMana } = await import("../../packages/core-ts/src/rules/actor-upkeep.ts");
+  const { createConfiguratorPersona } = await import("../../packages/runtime/src/personas/configurator/persona.js");
+  const costs = createConfiguratorPersona({ clock: () => "2026-12-22T00:00:00.000Z" }).resolveActorTurnCosts({ movementStamina: {} });
+  return affinityUpkeepMana(costs, { kind, expression: "emit", stacks: 2 });
 }
 
 async function drained(kind) {
@@ -63,8 +71,9 @@ test("a source whose upkeep is above its max mana is named off for good, with th
     const session = await createPlaySession(buildUnifiedLevel({ id: "poor", tiles: HALL, actors: [PLAYER, poor] }));
     for (let i = 0; i < 3; i += 1) await session.act({ kind: "wait" });
     const view = session.view();
-    assert.deepEqual(view.hazards[0].affinityUnpayable, { upkeep: 5, maxMana: 4 }, kind);
-    assert.match(inSightLine(view), /t \(off: upkeep 5 > max mana 4\)/, kind);
+    const upkeep = await upkeepOf(kind);
+    assert.deepEqual(view.hazards[0].affinityUnpayable, { upkeep, maxMana: 4 }, kind);
+    assert.match(inSightLine(view), new RegExp(`t \\(off: upkeep ${upkeep} > max mana 4\\)`), kind);
   }
 });
 
@@ -74,10 +83,10 @@ test("the player's own slot that full mana can't pay says so", async () => {
   const session = await createPlaySession(buildUnifiedLevel({ id: "poor-hero", tiles: HALL, actors: [hero] }));
   for (let i = 0; i < 3; i += 1) await session.act({ kind: "wait" });
   const { player } = session.view();
-  assert.deepEqual(player.unpayableAffinities, [{ key: "light:emit", upkeep: 5, maxMana: 4 }]);
+  assert.deepEqual(player.unpayableAffinities, [{ key: "light:emit", upkeep: await upkeepOf("light"), maxMana: 4 }]);
   assert.ok(player.exhaustedAffinityKeys.includes("light:emit"));
   const { renderScreen } = await import("../../packages/ui-ascii/src/screen.js");
-  assert.match(renderScreen({ view: session.view(), title: "poor" }), /light emit .*\(off: upkeep 5 > max mana 4\)/);
+  assert.match(renderScreen({ view: session.view(), title: "poor" }), /light emit .*\(off: upkeep 12 > max mana 4\)/);
 });
 
 // ## TODO: Test Permutations

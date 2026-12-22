@@ -36,7 +36,8 @@ const ACTORS = [
 // Under fog an unlit actor shows only its glyph and role (#416); a guard carrying a revealing
 // emit lights its own cell, so what it is about can be read.
 const REVEALING_KIND = AFFINITY_TABLE.find((row) => row.reveals).kind;
-const LIT_GUARD = { ...ACTORS[2], affinitySlots: 1, affinities: [{ kind: REVEALING_KIND, expression: "emit", stacks: 1, intensity: 2 }],
+// The emit pays twice a push a turn (#901), 16 here, so the guard carries mana for it.
+const LIT_GUARD = { ...ACTORS[2], vitals: viableVitals({ mana: 40 }), affinitySlots: 1, affinities: [{ kind: REVEALING_KIND, expression: "emit", stacks: 1, intensity: 2 }],
   activeAffinityKey: `${REVEALING_KIND}:emit` };
 const LIT_ACTORS = [ACTORS[0], ACTORS[1], LIT_GUARD];
 

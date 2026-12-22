@@ -165,13 +165,18 @@ test("a tap steps range and intensity and loops at the largest value max mana an
   // Push at mana 10: 2 × i² × r(r+1)/2 fits up to range 2 or intensity 2.
   assert.deepEqual([field(0, "range").limit, field(0, "intensity").limit], [2, 2]);
   assert.deepEqual(taps(0, 2, 3), [2, 1, 2]);
-  // Emit at mana 10: 2 + r + i² a tick fits up to range 7 at intensity 1.
-  assert.equal(field(1, "range").limit, 7);
-  assert.deepEqual(taps(1, 2, 8), [2, 3, 4, 5, 6, 7, 1, 2]);
+  // Emit at mana 10: twice a cast a tick (#901), 2 × r(r+1) at intensity 1, fits only range 1.
+  assert.equal(field(1, "range").limit, 1);
+  assert.deepEqual(taps(1, 2, 2), [1, 1]);
   for (const row of [0, 1]) {
     const mana = sheet.view().rows[row].mana;
     assert.equal(mana.overMax, false, "every value a tap reaches can be paid");
   }
+  // At mana 30 an emit fits up to range 3 (24 a tick; range 4 costs 40) and loops after it.
+  const wide = createCharacterSheet({ spec: "affinities=fire:emit:1;vitals=health:10:1,mana:30:1,stamina:10:1,durability:10:1", budgetTokens: 5000 });
+  assert.equal(wide.view().rows[0].fields.find((entry) => entry.name === "range").limit, 3);
+  assert.deepEqual(Array.from({ length: 4 }, () => { wide.tap(0, 2); return wide.view().rows[0].fields[2].value; }), [2, 3, 1, 2]);
+  assert.equal(wide.view().rows[0].mana.overMax, false, "every value a tap reaches can be paid");
   // The allowance caps it too: with tokens for only the slots as they are, a tap loops at once.
   const tight = createCharacterSheet({ spec, budgetTokens: createCharacterSheet({ spec, budgetTokens: 5000 }).view().total });
   assert.equal(tight.view().rows[1].fields.find((entry) => entry.name === "range").limit, 1);
@@ -213,15 +218,18 @@ test("each held slot shows its mana: an emit or draw per tick, a push or pull pe
   for (const kind of AFFINITY_KINDS) {
     const sheet = createCharacterSheet({ spec: `count=1;affinities=${kind}:emit:3:2,${kind}:draw:1,${kind}:push:3:2,${kind}:pull:2;vitals=health:10:1,mana:20:2,stamina:5:1,durability:10:1`, budgetTokens: 9000 });
     const [emit, draw, push, pull] = sheet.view().rows.slice(0, 4).map((row) => row.mana);
-    assert.deepEqual(emit, { amount: 2 + 3 + 4, per: "tick", overMax: false }, `${kind}: 2 + range + intensity²`);
-    assert.deepEqual(draw, { amount: 2 + 1 + 1, per: "tick", overMax: false });
+    // #901: twice the matching cast (emit: push, draw: pull) at the same range and intensity.
+    const emitPrice = 2 * actorCastManaPrice(castManaBase[`${kind}:push`], 3, 2);
+    const drawPrice = 2 * actorCastManaPrice(castManaBase[`${kind}:pull`], 1, 1);
+    assert.deepEqual(emit, { amount: emitPrice, per: "tick", overMax: emitPrice > 20 }, `${kind}: twice the push`);
+    assert.deepEqual(draw, { amount: drawPrice, per: "tick", overMax: false });
     const pushPrice = actorCastManaPrice(castManaBase[`${kind}:push`], 3, 2);
     assert.deepEqual(push, { amount: pushPrice, per: "cast", overMax: pushPrice > 20 });
     assert.equal(pull.amount, actorCastManaPrice(castManaBase[`${kind}:pull`], 2, 1));
-    assert.equal(sheet.view().manaPerTick, 9 + 4, "emits and draws together");
+    assert.equal(sheet.view().manaPerTick, emitPrice + drawPrice, "emits and draws together");
   }
   const strong = createCharacterSheet({ spec: "count=1;affinities=dark:emit:3:12;vitals=health:10:1,mana:40:4,stamina:5:1,durability:10:1", budgetTokens: 9000 });
-  assert.deepEqual(strong.view().rows[0].mana, { amount: 149, per: "tick", overMax: true }, "above max mana it can never run");
+  assert.deepEqual(strong.view().rows[0].mana, { amount: 2 * actorCastManaPrice(castManaBase["dark:push"], 3, 12), per: "tick", overMax: true }, "above max mana it can never run");
 });
 
 test("reset returns to the opening character", async () => {
@@ -257,9 +265,9 @@ test("a recipe loads into the sheet, prices as the recipe, and writes a spec ago
   sheet.apply(SHEET_INTENT.NEXT_RECIPE);
   const loaded = sheet.view();
   assert.deepEqual({ name: loaded.recipe.name, edited: loaded.recipe.edited }, { name: "shadowblade", edited: false });
-  assert.equal(loaded.total, 436, "the catalogue's delver price for the shadowblade");
-  assert.match(sheet.spec(), /affinities=fire:push:3:2,dark:emit:3,light:emit:1;equip=fire:push,dark:emit,light:emit;/);
-  assert.match(sheet.spec(), /vitals=health:20:1,mana:48:6,stamina:30:3,durability:10:1/);
+  assert.equal(loaded.total, 425, "the catalogue's delver price for the shadowblade");
+  assert.match(sheet.spec(), /affinities=fire:push:3:2,dark:emit:2,light:emit:1;equip=fire:push,dark:emit,light:emit;/);
+  assert.match(sheet.spec(), /vitals=health:20:1,mana:48:9,stamina:30:3,durability:10:1/);
   sheet.apply(SHEET_INTENT.INC); // slot 1 kind steps on: an edit
   assert.equal(sheet.view().recipe.edited, true);
   sheet.apply(SHEET_INTENT.PREV_RECIPE);

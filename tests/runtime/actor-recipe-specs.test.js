@@ -15,8 +15,8 @@ async function specs() {
   return createAuthoringSpecs({ makeId: () => "t" });
 }
 
-const TYPED_SHADOWBLADE = "affinity=fire;affinities=fire:push:3:2,dark:emit:3:1,light:emit:1:1;equip=fire:push,dark:emit,light:emit;"
-  + "vitals=health:20:1,mana:48:6,stamina:30:3,durability:10:1";
+const TYPED_SHADOWBLADE = "affinity=fire;affinities=fire:push:3:2,dark:emit:2:1,light:emit:1:1;equip=fire:push,dark:emit,light:emit;"
+  + "vitals=health:20:1,mana:48:9,stamina:30:3,durability:10:1";
 
 test("a recipe expands to exactly the spec a person would type", async () => {
   const { parseDelverSpecs } = await specs();
@@ -27,8 +27,8 @@ test("a recipe expands to exactly the spec a person would type", async () => {
 
 test("fields the spec writes override the recipe: vitals one by one, affinities with their equip", async () => {
   const { parseDelverSpecs } = await specs();
-  const [mana] = parseDelverSpecs(["recipe=shadowblade;vitals=mana:60:6"]);
-  assert.deepEqual(mana.value.vitals.mana, { current: 60, max: 60, regen: 6 });
+  const [mana] = parseDelverSpecs(["recipe=shadowblade;vitals=mana:60:9"]);
+  assert.deepEqual(mana.value.vitals.mana, { current: 60, max: 60, regen: 9 });
   assert.deepEqual(mana.value.vitals.health, { current: 20, max: 20, regen: 1 }, "the recipe's other vitals stay");
   const [own] = parseDelverSpecs(["recipe=shadowblade;affinities=decay:push:2:1"]);
   assert.deepEqual(own.value.affinities.map((entry) => `${entry.kind}:${entry.expression}`), ["decay:push"]);
@@ -40,7 +40,7 @@ test("a warden keeps the recipe's first two slots and the parse reports what it 
   const { parseWardenSpecs } = await specs();
   const [warden] = parseWardenSpecs(["recipe=lantern-bearer;count=2"]);
   assert.deepEqual(warden.affinities.map((entry) => `${entry.kind}:${entry.expression}:${entry.stacks}:${entry.intensity}`),
-    ["light:emit:3:2", "light:pull:2:1"]);
+    ["light:emit:3:1", "light:pull:2:1"]);
   assert.deepEqual(warden.equippedAffinityKeys, ["light:emit", "light:pull"]);
   assert.equal(warden.count, 2);
 });

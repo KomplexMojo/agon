@@ -82,10 +82,10 @@ test("a shrine sits in a room off the route when there is one, clear of other ha
 });
 
 test("shrine hazards keep their field lit and meet the viability floor", async () => {
-  const { computeInternalManaUpkeep } = await import("../../../packages/runtime/src/personas/configurator/cost-model.js");
+  const { resolveAffinityUpkeep } = await import("../../../packages/runtime/src/personas/configurator/affinity-rules.js");
   const [hazard] = (await compile({ params: { range: 2, kinds: "light" } })).hazards;
   assert.deepEqual(hazard.affinityStacks[0], { kind: "light", expression: "emit", stacks: 2, intensity: 1, targetType: "floor" });
-  assert.ok(hazard.vitals.mana.regen >= computeInternalManaUpkeep(3), JSON.stringify(hazard.vitals.mana));
+  assert.ok(hazard.vitals.mana.regen >= resolveAffinityUpkeep({ kind: "light", expression: "emit", stacks: 2, intensity: 1 }), JSON.stringify(hazard.vitals.mana));
   assert.ok(hazard.vitals.mana.max >= 10 && hazard.vitals.durability.max >= 10 && hazard.vitals.durability.regen >= 1);
 });
 

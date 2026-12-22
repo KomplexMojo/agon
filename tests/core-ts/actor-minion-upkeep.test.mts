@@ -81,8 +81,8 @@ test('affinity upkeep is paid first; the minions get what is left', () => {
   const registry = createActorRegistry({ dimensions: { width: 6, height: 1 }, terrain: Array(6).fill('floor'),
     actors: [actor('lead', 0, { affinities: [emit], activeAffinityKey: 'fire:emit' }, { current: 4, max: 4, regen: 0 }),
       actor('m1', 1, { minionOf: 'lead' })] });
-  // Upkeep table: index 2 (range 1 + intensity 1²) costs 4, all of the leader's mana.
-  turn(registry, 0, { ...costs, persistentUpkeep: [0, 3, 4] });
+  // Fire push base 2: the emit at range 1, intensity 1 costs twice a cast, 4: all of the leader's mana.
+  turn(registry, 0, { ...costs, castManaBase: { 'fire:push': 2 } });
   expect(mana(registry)).toBe(0);
   expect(registry.getActor('lead')!.affinityExhausted).toBeUndefined();
   expect(registry.getActor('m1')!.bondLapsed).toBe(true);

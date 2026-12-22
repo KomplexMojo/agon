@@ -20,7 +20,7 @@ import { AFFINITY_TABLE } from "../../../../core-ts/src/state/affinity-table.ts"
 import { getOppositeAffinityKind } from "../../../../core-ts/src/state/affinity.ts";
 import { computeAffinityFalloff } from "../../../../core-ts/src/state/affinity-spatial.ts";
 import { ACTOR_VIABILITY_FLOOR } from "../../contracts/domain-constants.js";
-import { computeInternalManaUpkeep } from "./cost-model.js";
+import { resolveAffinityUpkeep } from "./affinity-rules.js";
 import { roomDoorways } from "./doorway-sight.js";
 import { readTacticKinds } from "./tactic-params.js";
 import { routeCells, shortestPath } from "./terrain-layout.js";
@@ -116,7 +116,7 @@ function drawKinds(count, seed) {
  * regen that covers its field's upkeep so the field stays lit. Minefields and shrines (#486) alike.
  */
 export function composeFieldHazard(id, kind, range) {
-  const upkeep = computeInternalManaUpkeep(range + INTENSITY);
+  const upkeep = resolveAffinityUpkeep({ kind, expression: EXPRESSION, stacks: range, intensity: INTENSITY });
   const mana = Math.max(ACTOR_VIABILITY_FLOOR.mana.max, upkeep);
   const { max: durability, regen: durabilityRegen } = ACTOR_VIABILITY_FLOOR.durability;
   return {

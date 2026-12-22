@@ -15,12 +15,12 @@ async function personas() {
 // Tokens, from the Allocator's quote: delver with user_controlled, warden with defending.
 // #841: after #834 repriced mana regen, every delver recipe was retuned into one band, 420 to 460.
 const PRICES = {
-  delver: { shadowblade: 436, pyromancer: 424, "glass-cannon": 432, archer: 423, leech: 430, sapper: 430, hexer: 430, kiter: 455,
+  delver: { shadowblade: 425, pyromancer: 424, "glass-cannon": 432, archer: 423, leech: 430, sapper: 430, hexer: 430, kiter: 455,
     duelist: 455, geomancer: 430, tank: 430, paladin: 430, cleric: 440, spellward: 451, gatekeeper: 430, wellspring: 430,
-    "retinue-leader": 430, scout: 430, sneak: 420, "lantern-bearer": 430, watcher: 430 },
-  warden: { shadowblade: 310, pyromancer: 351, "glass-cannon": 416, archer: 407, leech: 357, sapper: 367, hexer: 357, kiter: 439,
+    "retinue-leader": 430, scout: 424, sneak: 420, "lantern-bearer": 430, watcher: 430 },
+  warden: { shadowblade: 309, pyromancer: 351, "glass-cannon": 416, archer: 407, leech: 357, sapper: 367, hexer: 357, kiter: 439,
     duelist: 439, geomancer: 357, tank: 414, paladin: 351, cleric: 351, spellward: 372, gatekeeper: 357, wellspring: 414,
-    "retinue-leader": 414, scout: 414, sneak: 404, "lantern-bearer": 351, watcher: 414 },
+    "retinue-leader": 414, scout: 408, sneak: 404, "lantern-bearer": 351, watcher: 414 },
 };
 
 test("every delver recipe costs 420 to 460 tokens (#841)", () => {
@@ -55,7 +55,7 @@ test("every held affinity is equipped; a warden keeps the first two and reports 
   assert.deepEqual(delver.dropped, []);
   const warden = configurator.expandConfigurationRecipe({ name: "lantern-bearer", role: "warden" });
   assert.deepEqual(warden.affinities.map(({ kind, expression, stacks, intensity }) => `${kind}:${expression}:${stacks}:${intensity}`),
-    ["light:emit:3:2", "light:pull:2:1"]);
+    ["light:emit:3:1", "light:pull:2:1"]);
   assert.deepEqual(warden.dropped, [{ kind: "light", expression: "push" }]);
 });
 

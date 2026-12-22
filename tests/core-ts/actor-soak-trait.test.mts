@@ -23,14 +23,13 @@ function actor(id: string, x: number, pairs: ActorAffinityEntry[] = [], extra: P
     activeAffinityKey: pairs.length ? `${pairs[0].kind}:${pairs[0].expression}` : null, holdings: [], ...extra } as ActorRecord;
 }
 
-const UPKEEP = Array.from({ length: 11 }, (_, stacks) => (stacks === 0 ? 0 : 2 + stacks));
 const board = (actors: ActorRecord[]) =>
   createActorRegistry({ dimensions: { width: 12, height: 1 }, terrain: Array(12).fill('floor'), actors });
 
 function tick(registry: ReturnType<typeof board>, n: number, actions: Array<{ actorId: string; kind: string; params?: object }>,
   castKind?: AffinityKind) {
   const turn = createActorTurn(registry, n, { castManaBase: castKind ? { [`${castKind}:push`]: 1 } : {},
-    movementStamina: { target: 2, caster: 2 }, persistentUpkeep: UPKEEP });
+    movementStamina: { target: 2, caster: 2 } });
   const accepted = actions.map(action => turn.apply({ tick: n, ...action } as never));
   turn.closeActions(); turn.resolveFields(); turn.regenerate(); turn.resolveExits();
   return accepted;

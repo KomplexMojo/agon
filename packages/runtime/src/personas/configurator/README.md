@@ -367,7 +367,7 @@ The Configurator is therefore a **bridge between planning and execution**, respo
 
 - Room cards expand in authored card/count order, then a seed-shuffled room order receives the
   profiles cyclically. Each emitted affinity gets one deterministic unoccupied cell in its assigned
-  room. Generated hazard ids include affinity plus room index; mana upkeep is `2 + range + intensity²` (#340, 2026-10-29; range is `stacks`, intensity defaults to 1), the pool
+  room. Generated hazard ids include affinity plus room index; mana upkeep is twice the matching cast, `2 × base × intensity² × range(range + 1)/2` with the kind's push base for an emit and pull base for a draw (#901, 2026-11-21; `resolveAffinityUpkeep`; range is `stacks`, intensity defaults to 1), the pool
   is three upkeep ticks, regen equals upkeep, and durability is `5 * stacks`. A push or pull hazard's
   pool is exactly two casts at the price core charges for that kind and stack count, with no regen
   and durability `3 * stacks`. The price comes from the build's authored affinity rules when it has

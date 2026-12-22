@@ -106,7 +106,7 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     resolveAffinityManaCost: services.resolveAffinityManaCost,
     resolveActorTurnCosts: services.resolveActorTurnCosts,
     buildAmbientAffinityPressure: services.buildAmbientAffinityPressure,
-    computeInternalManaUpkeep: services.computeInternalManaUpkeep,
+    resolveAffinityUpkeep: services.resolveAffinityUpkeep,
     // RB2.1 — room-profile assignment and affinity-hazard synthesis are Configurator policy.
     composeMixedRooms: services.composeMixedRooms,
     // RB2.2 — actor grouping, role inference, and placement are Configurator policy.

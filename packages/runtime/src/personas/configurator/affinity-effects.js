@@ -9,9 +9,7 @@ import {
   normalizeAffinityTargetType,
   resolveAffinityTargetEffectsForEntry,
 } from "../moderator/persona.js";
-import { computeInternalManaUpkeep } from "./cost-model.js";
-import { affinityUpkeepIndex } from "../../../../core-ts/src/rules/actor-upkeep.ts";
-import { resolveAffinityManaCost } from "./affinity-rules.js";
+import { resolveAffinityManaCost, resolveAffinityUpkeep } from "./affinity-rules.js";
 
 function isNumber(value) {
   return typeof value === "number" && !Number.isNaN(value);
@@ -119,7 +117,7 @@ function resolveActorEffects(loadout, presetIndex, baseVitals) {
  * Compute default hazard vitals based on affinity expression and stacks.
  *
  * For persistent expressions (emit/draw):
- *   - Mana pool: 3x per-tick upkeep (allows running 3 ticks without regen)
+ *   - Mana pool: 3x per-tick upkeep (twice the matching cast, #901) (allows running 3 ticks without regen)
  *   - Mana regen: equals per-tick upkeep (sustains indefinitely)
  *   - Durability: 5 per stack (structural integrity)
  *
@@ -131,7 +129,7 @@ function resolveActorEffects(loadout, presetIndex, baseVitals) {
  *
  * @param {string} expression - "push"|"pull"|"emit"|"draw"
  * @param {number} stacks - stack count >= 1
- * @param {string} [kind] - the affinity kind; required for push/pull, whose price is per kind
+ * @param {string} [kind] - the affinity kind; required, as every price is per kind (an emit or draw pays twice its matching cast, #901)
  * @param {object} [rules] - an authored affinity rules artifact; the default rules otherwise
  * @returns {{ mana: { current: number, max: number, regen: number }, durability: { current: number, max: number, regen: number } }}
  */
@@ -140,8 +138,9 @@ export function computeHazardVitals(expression, stacks, kind, rules, intensity =
   const i = Number.isInteger(intensity) && intensity >= 1 ? intensity : 1;
 
   if (expression === "emit" || expression === "draw") {
-    // Persistent expressions: core charges the upkeep at range + intensity² (2 + r + i², 2026-10-29).
-    const upkeep = computeInternalManaUpkeep(affinityUpkeepIndex(s, i));
+    // Persistent expressions: core charges twice the matching cast, at this range and intensity (#901).
+    const upkeep = resolveAffinityUpkeep({ rules, kind, expression, stacks: s, intensity: i });
+    if (upkeep === null) throw new Error(`no upkeep price for hazard affinity ${kind}:${expression}`);
     const manaPool = upkeep * 3; // 3 ticks worth
     const manaRegen = upkeep; // Sustain indefinitely
     const durability = s * 5; // Structural integrity
