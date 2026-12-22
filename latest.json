@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-21T20-13-36-849Z-933161852b46-1e2a127e5d2c",
-    "key": "1e2a127e5d2cb57670111a2a6b4cc450d311cb5b5ce64139604a021fdaebd4ef",
+    "id": "2026-12-22T00-01-30-069Z-77d8f277c090-3f10c1fba461",
+    "key": "3f10c1fba4618b1a45e64dd1d2f6a859a88147f056817f39cc5c3d37890c9a2e",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-21T20:13:36.849Z",
-    "completedAt": "2026-12-21T23:22:03.965Z",
-    "durationMs": 11307116,
+    "startedAt": "2026-12-22T00:01:30.069Z",
+    "completedAt": "2026-12-22T02:15:46.294Z",
+    "durationMs": 8056225,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "933161852b46a4dc3f4b59b2e8c45b4da8b13207",
-    "tree": "6b1ad0e5ee983aa65326d9fef7652b21b625c5fa"
+    "commit": "77d8f277c090b0cd535e4dc54ae1678f9b000e97",
+    "tree": "49a093d5e6ff447a7400e1912a3dd9032d19308a"
   },
   "harness": {
     "repository": "agon-ops",
@@ -72,6 +72,7 @@
       "packages/runtime/src/personas/annotator/controller.js",
       "packages/runtime/src/personas/annotator/harness-observation.js",
       "packages/runtime/src/personas/configurator/README.md",
+      "packages/runtime/src/personas/configurator/candidate-authoring.js",
       "packages/runtime/src/personas/configurator/controller.js",
       "packages/runtime/src/personas/configurator/harness-injection.js",
       "packages/runtime/src/personas/configurator/harness-live.js",
@@ -148,7 +149,7 @@
     "infrastructure": {
       "count": 1,
       "reasons": [
-        "content generation failed: [route] auto-detected: internal\nERROR: Content-gen infrastructure failure: unknown infrastructure error\n"
+        "authoring evidence identity mismatch"
       ]
     }
   },
