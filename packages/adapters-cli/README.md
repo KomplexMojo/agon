@@ -1202,7 +1202,7 @@ Expected outputs (defaults when `--out-dir` is set):
 - LLM (Ollama-style): `--base-url` (default: `http://localhost:11434`), `--model` (default: `phi4`), `--prompt`.
 - LLM format hint: set `AGON_LLM_FORMAT=json` to request JSON-only output from Ollama-compatible endpoints.
 - Fixture mode: `--fixture`, `--fixture-chain-id`, `--fixture-balance` (no network).
-- Run action log: `--actions` path to an ActionSequence artifact (emitted to `action-log.json`).
+- Run action log: `--actions` path to an ActionSequence artifact, copied to `action-log.json`. The run does not play it.
 - Configurator budget inputs: `--budget`, `--price-list`, optional `--receipt-out` to write the receipt elsewhere.
 - Agent authoring contract discovery: run `schemas` and inspect the `agon/AgentCommandRequestArtifact` entry for the canonical taxonomy and field list.
 - Room authoring (`room-plan`): repeat `--room` with `size=<small|medium|large>;count=<n>;affinities=<kind>:<expression>:<stacks>,...`.
@@ -1230,7 +1230,7 @@ Expected outputs (defaults when `--out-dir` is set):
 - Actor overrides (run):
   - `--actor id,x,y,category` (category: delver/warden/hazard/resource/barrier)
   - `--vital actorId,vital,current,max,regen`
-  - `--vital-default vital,current,max,regen`
+  - `--vital-default vital,current,max,regen` (repeatable): sets that one vital on every actor that has it; the others, and actors without it, are left alone. `--vital` for one actor wins over it.
   - `--tile-wall x,y`, `--tile-floor x,y` (repeatable terrain cells)
   - `--tile-barrier x,y` (repeatable barrier actors)
 
