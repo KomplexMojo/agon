@@ -19,6 +19,8 @@ export {
   projectDirectorView,
   projectSeatView,
 } from "./harness-observation.js";
+/** #1012 — what each actor lost to others, from a run's battle log. Pure, so ungated. */
+export { damageFromBattleLog } from "./battle-log.js";
 import { TickPhases } from "../_shared/tick-state-machine.mts";
 import { buildTelemetry } from "../_shared/persona-helpers.mts";
 import { attachAnnotatorServices } from "./annotator-services.js";

@@ -6,7 +6,7 @@ import { readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, dirname, join, sep } from "node:path";
 import { summarizeSolverDecisions } from "../../../../runtime/src/commands/solver-host.js";
-import { summarizeFrame } from "../../../../runtime/src/commands/run-helpers.js";
+import { compareRunFrames, damageFromFrames } from "../../../../runtime/src/commands/run-helpers.js";
 import { contentIdentityOf, contentRefOf, levelRefsOf } from "../../../../runtime/src/contracts/content-refs.js";
 import { parseArgs } from "../../../../runtime/src/commands/authoring-specs.js";
 import { DEFAULT_ARTIFACTS_DIR, DEFAULT_RUNS_DIR, SCHEMAS, assertSchema, defaultRunDir, deriveActorIds, deriveRoomIds, emitJsonStdout, isNonEmptyString, readJson, readJsonIfExists, resolvePath, usage } from "./shared.mjs";
@@ -309,115 +309,26 @@ function buildActorRecordMap(initialState) {
   );
 }
 
-function addActorDamage(damageByActorId, actorId, amount) {
-  if (!isNonEmptyString(actorId) || !Number.isFinite(amount)) {
-    return;
-  }
-  damageByActorId.set(actorId, (damageByActorId.get(actorId) || 0) + amount);
-}
-
-function recordEventDamage(damageByActorId, event) {
-  if (!event || typeof event !== "object") {
-    return;
-  }
-  const data = event.data && typeof event.data === "object" ? event.data : {};
-  const targetActorId = data.targetActorId || data.targetId || event.targetActorId || event.targetId || event.actorId;
-  const damage = Number.isFinite(data.damage)
-    ? data.damage
-    : Number.isFinite(data.amount) && String(event.kind || "").toLowerCase().includes("damage")
-      ? data.amount
-      : null;
-  if (Number.isFinite(damage)) {
-    addActorDamage(damageByActorId, targetActorId, damage);
-  }
-}
-
-function recordEffectDamage(damageByActorId, effect, result) {
-  if ((!effect || typeof effect !== "object") && (!result || typeof result !== "object")) {
-    return;
-  }
-  const effectData = effect?.data && typeof effect.data === "object" ? effect.data : {};
-  const resultData = result && typeof result === "object" ? result : {};
-  const kind = String(effect?.kind || resultData.kind || "").toLowerCase();
-  const targetActorId = (
-    effectData.targetActorId
-    || effectData.targetId
-    || resultData.targetActorId
-    || resultData.targetId
-    || effect?.actorId
-    || resultData.actorId
-  );
-  const damage = Number.isFinite(effectData.damage)
-    ? effectData.damage
-    : Number.isFinite(effectData.amount) && kind.includes("damage")
-      ? effectData.amount
-      : Number.isFinite(resultData.damage)
-        ? resultData.damage
-        : Number.isFinite(resultData.amount) && kind.includes("damage")
-          ? resultData.amount
-          : null;
-  if (Number.isFinite(damage)) {
-    addActorDamage(damageByActorId, targetActorId, damage);
-  }
-}
-
-function deriveDamageSummary(tickFrames) {
-  const damageByActorId = new Map();
-  if (!Array.isArray(tickFrames)) {
-    return { total: 0, byActorId: damageByActorId };
-  }
-  tickFrames.forEach((frame) => {
-    (Array.isArray(frame?.emittedEvents) ? frame.emittedEvents : []).forEach((event) => {
-      recordEventDamage(damageByActorId, event);
-    });
-    (Array.isArray(frame?.emittedEffects) ? frame.emittedEffects : []).forEach((effect) => {
-      recordEffectDamage(damageByActorId, effect, effect?.data);
-    });
-    (Array.isArray(frame?.fulfilledEffects) ? frame.fulfilledEffects : []).forEach((record) => {
-      recordEffectDamage(damageByActorId, record?.effect, record?.result);
-      (Array.isArray(record?.result?.events) ? record.result.events : []).forEach((event) => {
-        recordEventDamage(damageByActorId, event);
-      });
-    });
-  });
-  const total = Array.from(damageByActorId.values()).reduce((sum, value) => sum + value, 0);
-  return { total, byActorId: damageByActorId };
-}
-
-function normalizeDiffFrameSummary(frame) {
-  if (!frame || typeof frame !== "object") {
-    return null;
-  }
-  return summarizeFrame(frame);
-}
+const DIVERGENCE_REASONS = Object.freeze({ missing_expected_frame: "missing_run_a_frame", missing_actual_frame: "missing_run_b_frame" });
 
 function findFirstFrameDivergence(tickFramesA, tickFramesB) {
-  const normalizedA = Array.isArray(tickFramesA) ? tickFramesA.map(normalizeDiffFrameSummary) : [];
-  const normalizedB = Array.isArray(tickFramesB) ? tickFramesB.map(normalizeDiffFrameSummary) : [];
-  const max = Math.max(normalizedA.length, normalizedB.length);
-  for (let index = 0; index < max; index += 1) {
-    const frameA = normalizedA[index] || null;
-    const frameB = normalizedB[index] || null;
-    if (!frameA || !frameB) {
-      return {
-        index,
-        reason: !frameA ? "missing_run_a_frame" : "missing_run_b_frame",
-        tick: frameA?.tick ?? frameB?.tick ?? null,
-        frameA,
-        frameB,
-      };
-    }
-    if (JSON.stringify(frameA) !== JSON.stringify(frameB)) {
-      return {
-        index,
-        reason: "frame_mismatch",
-        tick: frameA.tick ?? frameB.tick ?? null,
-        frameA,
-        frameB,
-      };
-    }
-  }
-  return null;
+  const { firstMismatch } = compareRunFrames(tickFramesA, tickFramesB);
+  if (!firstMismatch) return null;
+  const { index, tick, reason, difference, expected: frameA, actual: frameB } = firstMismatch;
+  return {
+    index,
+    reason: DIVERGENCE_REASONS[reason] ?? reason,
+    tick,
+    ...(difference ? { difference: { path: difference.path, a: difference.expected, b: difference.actual } } : {}),
+    frameA,
+    frameB,
+  };
+}
+
+/** Each actor's vitals after the last recorded tick; empty for a run that recorded no board. */
+function finalVitalsByActorId(tickFrames) {
+  const registry = tickFrames.findLast((frame) => frame?.emittedSnapshot?.view?.registry)?.emittedSnapshot.view.registry;
+  return new Map((registry?.actors ?? []).map((actor) => [actor.id, actor.vitals]));
 }
 
 // Resolves a run's directories either from disk (artifacts/runs/<runId>/<command>) or, when
@@ -513,24 +424,29 @@ async function resolveDiffRunArtifacts(runId, commandOutDirs = null) {
     tickFrames: Array.isArray(tickFrames) ? tickFrames : [],
     ticks: deriveTickCount(runSummary, tickFrames),
     effects: deriveEffectCount(runSummary, tickFrames),
-    damage: deriveDamageSummary(tickFrames),
+    damage: damageFromFrames(tickFrames ?? []),
+    finalVitals: finalVitalsByActorId(tickFrames ?? []),
     actorRecords: buildActorRecordMap(initialState),
   };
 }
+
+/** What the actor lost to others, or null when the run recorded no battle log to read it from. */
+const damageOf = (run, actorId) => (run.damage ? run.damage.byActorId.get(actorId) ?? 0 : null);
+const deltaOf = (a, b) => (a === null || b === null ? null : b - a);
 
 function buildActorDiffRecords(runA, runB) {
   const actorIds = Array.from(new Set([
     ...runA.actorRecords.keys(),
     ...runB.actorRecords.keys(),
-    ...runA.damage.byActorId.keys(),
-    ...runB.damage.byActorId.keys(),
+    ...(runA.damage?.byActorId.keys() ?? []),
+    ...(runB.damage?.byActorId.keys() ?? []),
   ])).sort((left, right) => left.localeCompare(right));
 
   return actorIds.map((actorId) => {
     const actorA = runA.actorRecords.get(actorId) || null;
     const actorB = runB.actorRecords.get(actorId) || null;
-    const damageA = runA.damage.byActorId.get(actorId) || 0;
-    const damageB = runB.damage.byActorId.get(actorId) || 0;
+    const damageA = damageOf(runA, actorId);
+    const damageB = damageOf(runB, actorId);
     return {
       id: actorId,
       presentInA: Boolean(actorA),
@@ -539,9 +455,11 @@ function buildActorDiffRecords(runA, runB) {
       kindB: actorB?.kind,
       vitalsA: actorA?.vitals || null,
       vitalsB: actorB?.vitals || null,
+      finalVitalsA: runA.finalVitals.get(actorId) ?? null,
+      finalVitalsB: runB.finalVitals.get(actorId) ?? null,
       damageReceivedA: damageA,
       damageReceivedB: damageB,
-      damageDelta: damageB - damageA,
+      damageDelta: deltaOf(damageA, damageB),
     };
   });
 }
@@ -582,9 +500,9 @@ export async function summarizeRunDiff({ runA, runB, commandOutDirsA = null, com
       delta: resolvedB.effects - resolvedA.effects,
     },
     damage: {
-      a: resolvedA.damage.total,
-      b: resolvedB.damage.total,
-      delta: resolvedB.damage.total - resolvedA.damage.total,
+      a: resolvedA.damage?.total ?? null,
+      b: resolvedB.damage?.total ?? null,
+      delta: deltaOf(resolvedA.damage?.total ?? null, resolvedB.damage?.total ?? null),
     },
     actors: buildActorDiffRecords(resolvedA, resolvedB),
     divergesAtTick: divergence?.tick ?? null,
