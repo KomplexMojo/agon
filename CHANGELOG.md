@@ -27,6 +27,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.
+- `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 
 ## 0.15.0

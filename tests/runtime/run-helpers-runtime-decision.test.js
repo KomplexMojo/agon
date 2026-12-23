@@ -4,7 +4,6 @@ const assert = require("node:assert/strict");
 test("run helpers summarize and compare runtime decisions from tick frames", async () => {const {
   collectRuntimeDecisionCaptureRecords,
   collectRuntimeDecisionRecords,
-  compareFrameSummaries,
   compareRuntimeDecisionCaptureSummaries,
   compareRuntimeDecisionSummaries,
   summarizeFrame,
@@ -119,9 +118,6 @@ assert.equal(captureSummary.byAdapter.llm, 1);
 assert.equal(captureSummary.byActor.boss_1, 1);
 assert.equal(captureSummary.withSelectedActionId, 1);
 assert.equal(collectRuntimeDecisionCaptureRecords(expectedFrames)[0].selectedActionId, "move_east");
-
-const matchingFrameComparison = compareFrameSummaries([expectedSummary], [summarizeFrame(expectedFrames[0])]);
-assert.equal(matchingFrameComparison.match, true);
 
 const decisionComparison = compareRuntimeDecisionSummaries(expectedFrames, actualFrames);
 assert.equal(decisionComparison.match, false);

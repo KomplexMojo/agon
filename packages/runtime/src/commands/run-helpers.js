@@ -1,5 +1,6 @@
 import { DEFAULT_VITALS, VITAL_KEYS } from "../contracts/domain-constants.js";
 import { CAPTURED_INPUT_SCHEMA } from "../contracts/artifacts.ts";
+import { damageFromBattleLog } from "../personas/annotator/controller.js";
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
 
 export function normalizeArgList(value) {
@@ -553,40 +554,72 @@ export function compareRuntimeDecisionCaptureSummaries(expectedFrames = [], actu
   };
 }
 
-export function compareFrameSummaries(expectedSummaries = [], actualSummaries = []) {
-  const maxFrames = Math.max(expectedSummaries.length, actualSummaries.length);
-  let mismatchCount = 0;
-  let firstMismatch = null;
-  for (let i = 0; i < maxFrames; i += 1) {
-    const expected = expectedSummaries[i];
-    const actual = actualSummaries[i];
-    if (!expected || !actual) {
-      mismatchCount += 1;
-      if (!firstMismatch) {
-        firstMismatch = {
-          index: i,
-          reason: !expected ? "missing_expected_frame" : "missing_actual_frame",
-          expected: expected || null,
-          actual: actual || null,
-        };
-      }
-      continue;
-    }
-    const matches = JSON.stringify(expected) === JSON.stringify(actual);
-    if (!matches) {
-      mismatchCount += 1;
-      if (!firstMismatch) {
-        firstMismatch = { index: i, reason: "frame_mismatch", expected, actual };
-      }
-    }
+const isPlainValue = (value) => value === null || typeof value !== "object";
+
+/**
+ * Where two values first differ, as `{ path, expected, actual }`, or null when they are equal. A
+ * property that is absent and one set to undefined are the same, as they are once written to disk.
+ */
+export function firstDifference(expected, actual, path = "") {
+  if (isPlainValue(expected) || isPlainValue(actual) || Array.isArray(expected) !== Array.isArray(actual)) {
+    return Object.is(expected, actual) || expected === actual ? null : { path, expected, actual };
   }
+  for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
+    const step = Array.isArray(expected) ? `${path}[${key}]` : `${path}${path ? "." : ""}${key}`;
+    const difference = firstDifference(expected[key], actual[key], step);
+    if (difference) return difference;
+  }
+  return null;
+}
+
+/** What a frame says the simulation did, without what only names the run or the time it was written. */
+function frameOutcome(frame) {
+  const view = frame?.emittedSnapshot?.view;
   return {
-    match: mismatchCount === 0,
-    expectedFrames: expectedSummaries.length,
-    actualFrames: actualSummaries.length,
-    mismatches: mismatchCount,
-    firstMismatch,
+    tick: frame?.tick,
+    phase: frame?.phase,
+    phaseDetail: frame?.phaseDetail,
+    acceptedActions: frame?.acceptedActions ?? [],
+    preCoreRejections: frame?.preCoreRejections ?? [],
+    emittedEffects: frame?.emittedEffects ?? [],
+    fulfilledEffects: frame?.fulfilledEffects ?? [],
+    ...(view ? { registry: view.registry, turn: view.turn, fields: view.fields, exitedActorIds: view.exitedActorIds } : {}),
   };
+}
+
+/**
+ * Whether two runs did the same thing, frame by frame (#1010, #1012): actions, refusals, effects and
+ * the board after each tick. `firstMismatch` names the tick, and `difference` the first field.
+ */
+export function compareRunFrames(expectedFrames = [], actualFrames = []) {
+  let mismatches = 0;
+  let firstMismatch = null;
+  for (let index = 0; index < Math.max(expectedFrames.length, actualFrames.length); index += 1) {
+    const expected = expectedFrames[index];
+    const actual = actualFrames[index];
+    const difference = expected && actual ? firstDifference(frameOutcome(expected), frameOutcome(actual)) : null;
+    if (expected && actual && !difference) continue;
+    mismatches += 1;
+    firstMismatch ??= {
+      index,
+      tick: (expected ?? actual).tick ?? null,
+      reason: difference ? "frame_mismatch" : expected ? "missing_actual_frame" : "missing_expected_frame",
+      difference,
+      expected: expected ? summarizeFrame(expected) : null,
+      actual: actual ? summarizeFrame(actual) : null,
+    };
+  }
+  return { match: mismatches === 0, expectedFrames: expectedFrames.length, actualFrames: actualFrames.length, mismatches, firstMismatch };
+}
+
+/**
+ * What each actor lost to others over a run, as the Annotator reads its battle log (#1012); null when
+ * the run recorded no battle log. A run recorded before #1006 holds a tick's log twice, and only the
+ * first copy is whole.
+ */
+export function damageFromFrames(frames = []) {
+  const logs = frames.map((frame) => [frame?.telemetry].flat()[0]?.battleLog).filter(Array.isArray);
+  return logs.length > 0 ? damageFromBattleLog(logs.flat()) : null;
 }
 
 export function summarizeFrame(frame) {
