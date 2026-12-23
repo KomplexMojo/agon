@@ -45,7 +45,7 @@
  */
 import { PERSONA_IDS, stampPersona } from "../_shared/persona-stamp.js";
 import { UNUSED_CLOCK } from "../_shared/require-clock.js";
-import { buildPriceMap, normalizePriceItems, validateSpendProposal, calculatePriceTotal } from "./validate-spend.js";
+import { buildPriceMap, lastingSlotRanks, normalizePriceItems, validateSpendProposal, calculatePriceTotal } from "./validate-spend.js";
 // CR.9 M4: this module used to `import { createAllocatorPersona } from "./persona.js"`
 // and construct a whole Allocator just to reach the default price map. That closed a
 // real import CYCLE — persona → controller → allocator-services → budget-fulfillment →
@@ -101,6 +101,8 @@ const AFFINITY_EXPRESSION_IDS = Object.freeze({
   emit: "affinity_expression_localized",
   draw: "affinity_expression_sustain",
 });
+/** The expressions that stay on every turn while equipped (#650). */
+const LASTING_EXPRESSIONS = new Set(["emit", "draw"]);
 const VITAL_POINT_IDS = Object.freeze({
   health: "vital_health_point",
   mana: "vital_mana_point",
@@ -666,14 +668,21 @@ function buildSpendItems({ layoutData, actors, hazards, resources, normalizeMoti
         // Range and intensity (#340) are keyed by affinity, so a multi-affinity
         // actor pays each entry's square, exactly as
         // calculateActorConfigurationUnitCost does, never the square of the sum.
+        // #1051: an actor with several lasting affinities marks their lines, base and expression
+        // included, so the receipt can charge the k-th k times. A hazard is priced as its card is (#281).
+        const severalLasting = category !== "hazards" && category !== "resources"
+          && affinities.filter((entry) => LASTING_EXPRESSIONS.has(entry.expression)).length > 1;
         affinities.forEach((entry) => {
-          const detail = { affinity: `${entry.kind || "affinity"}:${entry.expression}` };
-          accumulateItem(counts, "affinity_base", "affinity", 1, { category, subjectRef });
+          const key = `${entry.kind || "affinity"}:${entry.expression}`;
+          const lasting = severalLasting && LASTING_EXPRESSIONS.has(entry.expression);
+          const detail = lasting ? { affinity: key, lasting: true } : { affinity: key };
+          const attribution = lasting ? { category, subjectRef, detail } : { category, subjectRef };
+          accumulateItem(counts, "affinity_base", "affinity", 1, attribution);
           accumulateItem(counts, "affinity_range", "affinity", entry.stacks, { category, subjectRef, detail });
           accumulateItem(counts, "affinity_intensity", "affinity", entry.intensity, { category, subjectRef, detail });
           const expressionId = AFFINITY_EXPRESSION_IDS[entry.expression];
           if (!expressionId) return;
-          accumulateItem(counts, expressionId, "affinity", 1, { category, subjectRef });
+          accumulateItem(counts, expressionId, "affinity", 1, attribution);
         });
       }
 
@@ -906,8 +915,6 @@ function actorTemperament(actor) {
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
 
-const LASTING_EXPRESSIONS = new Set(["emit", "draw"]);
-
 export function calculateActorConfigurationUnitCost({
   entry,
   priceMap,
@@ -1006,11 +1013,10 @@ export function calculateActorConfigurationUnitCost({
     if (LASTING_EXPRESSIONS.has(affinity.expression)) lastingLines.push(affinityLine);
   });
 
-  // #650: a lasting slot (emit, draw) stays on every turn, so keeping several on is what makes a kit
-  // strong. The k-th lasting slot, cheapest first, costs k times its price; one slot is unchanged.
-  [...lastingLines].sort((a, b) => a.spendTokens - b.spendTokens).forEach((line, index) => {
-    const extra = line.spendTokens * index;
-    if (extra <= 0) return;
+  // #650: the k-th lasting slot, cheapest first, costs k times its price.
+  lastingSlotRanks(lastingLines.map((line) => line.spendTokens)).forEach((rank, index) => {
+    const line = lastingLines[index];
+    const extra = line.spendTokens * (rank - 1);
     line.unitCostTokens += extra;
     line.spendTokens += extra;
     affinityCost += extra;
