@@ -82,6 +82,9 @@ The same for fields and casts:
 - Any opposite slot multiplies damage and drain by 2.
 - A breach kind multiplies damage and drain by 2 against a receiver whose defeat vital is durability.
 - A harmful kind's steal gives its caster the amount taken from the primary vital divided by 2, rounded down. A restoring kind's steal credits in full.
+- A restoring kind does nothing to a receiver without its primary vital, and never turns to another vital: growth without health, fortify without durability, light without mana. Hazards, resources and barriers have no health, and resources have no mana.
+- A pull of any kind takes a barrier down whole and steals nothing (#413), whatever the Inward column says.
+- A draw steals as a pull does. A restoring kind's draw or pull takes at most what the source lacks of the vital, so it takes nothing when the source is already full (#537).
 
 ## Formulas
 

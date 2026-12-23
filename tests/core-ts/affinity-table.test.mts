@@ -131,6 +131,16 @@ test('no inward use is left without an effect: the suppression mechanic is retir
   }
 });
 
+test('the generated doc states every deliberate no-effect cell the played matrix pins (#992)', () => {
+  const doc = renderAffinityTableDoc();
+  // A restoring kind moves nothing on a receiver without its vital; each such kind is named with its vital.
+  for (const row of AFFINITY_TABLE.filter(entry => entry.outward === 'restore')) {
+    expect(doc).toMatch(new RegExp(`does nothing to a receiver without its primary vital.*${row.kind} without ${row.primaryVital}`));
+  }
+  expect(doc).toMatch(/A pull of any kind takes a barrier down whole.*steals nothing/);
+  expect(doc).toMatch(/A draw steals as a pull does.*takes nothing when the source is already full/);
+});
+
 test('docs/affinity-table.md is generated from the table', () => {
   expect(readFileSync(AFFINITY_TABLE_DOC_PATH, 'utf8'),
     'docs/affinity-table.md drifted: run node scripts/affinity/generate-affinity-table-doc.mjs').toBe(renderAffinityTableDoc());

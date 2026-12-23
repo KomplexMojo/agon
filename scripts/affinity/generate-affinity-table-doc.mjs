@@ -12,6 +12,7 @@ import {
 export const AFFINITY_TABLE_DOC_PATH = fileURLToPath(new URL("../../docs/affinity-table.md", import.meta.url));
 
 const INWARD = { drain: "steal into the source" };
+const RESTORING = AFFINITY_TABLE.filter((row) => row.outward === "restore");
 
 export function renderAffinityTableDoc() {
   const lines = [
@@ -72,6 +73,9 @@ export function renderAffinityTableDoc() {
     `- Any opposite slot multiplies ${AFFINITY_RECEIVER_RULES.amplifies.join(" and ")} by ${AFFINITY_RECEIVER_RULES.oppositeAmplification}.`,
     `- A breach kind multiplies ${AFFINITY_RECEIVER_RULES.amplifies.join(" and ")} by ${AFFINITY_RECEIVER_RULES.breachAmplification} against a receiver whose defeat vital is ${AFFINITY_RECEIVER_RULES.breachesDefeatVital}.`,
     `- A harmful kind's steal gives its caster the amount taken from the primary vital divided by ${AFFINITY_RECEIVER_RULES.harmfulStealCreditDivisor}, rounded down. A restoring kind's steal credits in full.`,
+    `- A restoring kind does nothing to a receiver without its primary vital, and never turns to another vital: ${RESTORING.map((row) => `${row.kind} without ${row.primaryVital}`).join(", ")}. Hazards, resources and barriers have no health, and resources have no mana.`,
+    "- A pull of any kind takes a barrier down whole and steals nothing (#413), whatever the Inward column says.",
+    "- A draw steals as a pull does. A restoring kind's draw or pull takes at most what the source lacks of the vital, so it takes nothing when the source is already full (#537).",
     "",
     "## Formulas",
     "",

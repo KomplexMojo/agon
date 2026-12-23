@@ -116,7 +116,7 @@ one cell per point of intensity, each step only into a free cell; the result lis
 its intensity in turns (`soaked` on the result and the actor); so does standing in that kind's
 emit field, which keeps the actor soaked while it stays. Each move costs one more stamina while
 soaked. A run's
-`actionCosts` carries `castManaBase` (per-kind base; a cast costs `base * intensity * r(r+1)/2`
+`actionCosts` carries `castManaBase` (per-kind base; a cast costs `base * intensity² * r(r+1)/2`
 of its range, uncapped, #232, #340); core has no other cast price model. An artifact written before #232
 with five-tier `castMana` tables loads on the same curve: `runner/core-setup.mjs` takes
 each table's tier-1 price as the base.
