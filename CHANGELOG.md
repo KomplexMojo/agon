@@ -47,6 +47,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - Tactics that ask for more things than a small level has tiles for are shortened, and `placementReport` says so (#1041). The whole level was refused, `--tactic auto` included.
 - `agon create` lists a vital regen written as 0 in `vitalsReport` when it raises it to 1 (#1018). It raised it without saying so.
+- `agon create` with the `retinue`, `boss_room` or `auto` tactic builds large levels in seconds (#1004). One four-room level took over five minutes. Levels come out the same.
 - `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
 - The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
 - `agon run --actor` and `--tile-barrier` change only the actors they name (#1039). They raised the vitals of every trap and pickup in the level, up to ten times. An actor moved with `--actor` keeps its vitals too.

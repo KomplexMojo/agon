@@ -458,9 +458,10 @@ The problem is sized by the objects, not the grid (#331). An object that cannot 
 gets variables for only its first `(2R + 1)² × others + 1` candidate cells (in row-major order, R the
 widest field reach, at least 1): each other object rules out at most that neighbourhood, so one of
 them touches nothing and sits in no field, and the answer never lies beyond them (#370 widened this
-from `pending`, #403 from 3x3). When nothing seals the route and no relational constraint applies,
-seating each object on its first candidate that touches nothing and sits in no field is the answer
-itself, so each object stops at that cell. The solver lands on the same cells as with the whole grid. Only a route-sealing object
+from `pending`, #403 from 3x3). When nothing seals the route, `first-seating.js` first looks for the
+answer itself: each object in turn takes its earliest cell that touches nothing, sits in no field,
+holds every `near` and `far` (#1004) and leaves the rest somewhere to go. If it finds one, each object
+stops at that cell. It gives up on a level too full to keep everything apart, or after a set number of looks. The solver lands on the same cells as with the whole grid. Only a route-sealing object
 keeps every candidate cell, and only then is the path-flow network posed. A 5,700-cell level with
 21 objects poses a few hundred variables rather than over a hundred thousand.
 
@@ -562,8 +563,9 @@ A constraint whose other side is already in place narrows the subject's candidat
 relating two things still to be placed is linear on their coordinates (each object's X and Y are
 linear in its own cell variables), and `far`, a count against an unplaced target and `spread` use
 a binary per alternative with a big-M row. `spread` (maximise the closest pair) and `clump`
-(minimise the farthest pair) come before the default cell-order objectives. An object a relational
-constraint names keeps every candidate cell (the #331 trim does not apply to it).
+(minimise the farthest pair) come before the default cell-order objectives. An object a `count`,
+`spread` or `clump` constraint names keeps every candidate cell (the #331 trim does not apply to it), and so does
+one named by any relation when `first-seating.js` finds no answer; a large level is then slow to solve.
 
 A delver or warden a constraint names is placed by this search: its cell comes back in
 `actorPositions`, and `placeActors({ pinnedPositions })` keeps it while seating the rest as usual.

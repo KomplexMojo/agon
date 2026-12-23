@@ -14,6 +14,7 @@ import {
 } from "../../contracts/constraint-problem.js";
 import { UNUSED_CLOCK } from "../_shared/require-clock.js";
 import { leftoverCategory } from "./unified-actors.js";
+import { firstSeating } from "./first-seating.js";
 import { resolveRoomRef } from "./tactic-params.js";
 import { cellsSeenFromDoorways } from "./doorway-sight.js";
 import {
@@ -435,6 +436,7 @@ export function buildObjectPlacementProblem(args = {}) {
   // it depends on the route, not only on who else is placed.
   // #301: an object a relational constraint names keeps every candidate too, since its
   // worth depends on where the others go.
+  // #1004: none of that is needed when the answer can be read off first (firstApartCells).
   // #370: hazards and resources are kept from touching (below), so a free cell for an object
   // must also be clear of every other one's 3x3 neighbourhood: each other object rules out at
   // most 9 cells, so 9 x (others) + 1 candidates always hold one that touches nothing.
@@ -445,10 +447,13 @@ export function buildObjectPlacementProblem(args = {}) {
     ...context.pending.map((object) => (object.kind === "actor" ? 0 : fieldReach(object.value))));
   const reach = Math.max(context.pending.length, others > 0 ? (2 * widest + 1) ** 2 * others + 1 : 0);
   const apart = firstApartCells(context, spacedFixed);
+  const usefulCandidates = (object, pendingIndex) => {
+    const list = context.candidates[pendingIndex];
+    if (apart) return list.filter((cellIndex) => cellIndex <= apart[pendingIndex]);
+    return object.sealsRoute || context.involved.has(`obj:${object.index}`) ? list : list.slice(0, reach);
+  };
   const placementVariableIds = context.pending.map((object, pendingIndex) => (
-    (object.sealsRoute || context.involved.has(`obj:${object.index}`)
-      ? context.candidates[pendingIndex]
-      : context.candidates[pendingIndex].slice(0, apart ? apart[pendingIndex] + 1 : reach)).map((cellIndex) => {
+    usefulCandidates(object, pendingIndex).map((cellIndex) => {
       const id = `object_${object.index}_cell_${cellIndex}`;
       variables.push({ id, kind: "integer", min: 0, max: 1 });
       return { id, cellIndex };
@@ -556,30 +561,31 @@ export function buildObjectPlacementProblem(args = {}) {
 }
 
 /**
- * #370: when nothing seals the route and no relational constraint applies, seat the objects in
- * order, each on its first candidate touching nothing already seated. If every one finds such a
- * cell, that is the answer the objective picks (nothing touches, and no object can sit earlier
- * without touching one seated before it), so no object needs candidates past its own. Returns
- * the position in each object's candidate list, or null when the bound does not apply.
+ * #370, #1004: the cells the answer uses, when they can be read off without the solver
+ * (first-seating.js): nothing pending seals the route, and every relation is a plain `near` or `far`
+ * between two things. No object then needs a candidate past its own. Null when that does not apply.
  */
 function firstApartCells(context, spacedFixed) {
-  if (context.pending.some((object) => object.sealsRoute || object.kind === "actor"
-    || context.involved.has(`obj:${object.index}`))) return null;
-  const seated = [...spacedFixed];
-  const used = new Set();
-  const positions = [];
-  for (const [pendingIndex, object] of context.pending.entries()) {
-    const list = context.candidates[pendingIndex];
-    const own = fieldReach(object.value);
-    const at = list.findIndex((cellIndex) => !used.has(cellIndex)
-      && seated.every((point) => Math.max(Math.abs(point.x - context.cells[cellIndex].x),
-        Math.abs(point.y - context.cells[cellIndex].y)) > Math.max(1, own, point.reach)));
-    if (at < 0) return null;
-    used.add(list[at]);
-    seated.push({ ...context.cells[list[at]], reach: own });
-    positions.push(at);
-  }
-  return positions;
+  if (context.pending.some((object) => object.sealsRoute)) return null;
+  if (context.relational.some(({ entry }) => entry.constraint.count !== undefined || entry.constraint.arrange)) return null;
+  const pendingIndexOf = new Map(context.pending.map((object, index) => [`obj:${object.index}`, index]));
+  const relations = context.relational.flatMap(({ entry, binaryFields }) => binaryFields.flatMap((field) => {
+    const { target, distance } = entry[field];
+    return entry.subjects.filter((subject) => subject !== target.key)
+      .map((subject) => ({ left: subject, right: target.key, [field]: distance }));
+  }));
+  // A thing already in place whose relation is to one still pending: leave it to the solver.
+  if (relations.some(({ left, right }) => !pendingIndexOf.has(left) || !pendingIndexOf.has(right))) return null;
+  return firstSeating({
+    cells: context.cells,
+    things: context.pending.map((object, index) => ({
+      actor: object.kind === "actor", reach: fieldReach(object.value), candidates: context.candidates[index],
+    })),
+    relations: relations.map((relation) => ({
+      ...relation, left: pendingIndexOf.get(relation.left), right: pendingIndexOf.get(relation.right),
+    })),
+    fixedPoints: spacedFixed,
+  });
 }
 
 /**
