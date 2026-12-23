@@ -24,9 +24,9 @@ import { playWindowBounds } from "../../runtime/src/render/window-size.js";
 import { GAME_COLOR_PALETTE } from "../../runtime/src/contracts/game-elements.js";
 import { HUD_VITAL_LABELS } from "../../runtime/src/render/actor-hud-model.js";
 import { conditionNote } from "../../runtime/src/render/battle-log-lines.js";
-import { slotLevelLabel } from "../../runtime/src/controls/messages.js";
+import { motivationNote, revealNote, slotLevelLabel } from "../../runtime/src/controls/messages.js";
 
-export { slotLevelLabel };
+export { motivationNote, revealNote, slotLevelLabel };
 
 const BAR_WIDTH = 10;
 const RESET = "\u001b[0m";
@@ -309,19 +309,6 @@ export function affinityLines(player, { hints = true } = {}) {
     const cost = price === undefined ? "" : ` · ${price} MP`;
     return `Slot ${i + 1}: ${pair.kind} ${pair.expression} ${slotLevelLabel(player, pair)}${cost}${note}`;
   });
-}
-
-/** An actor's motivation stack, in brackets after its name (#310); nothing when it has none. */
-export function motivationNote(motivations) {
-  return Array.isArray(motivations) && motivations.length > 0 ? ` (${motivations.join(", ")})` : "";
-}
-
-/**
- * What you can read of an actor you see (#416): its motivations once light reveals it, `(?)`
- * while nothing does (the view leaves its properties out).
- */
-export function revealNote(actor) {
-  return actor?.revealed === 0 ? " (?)" : motivationNote(actor?.motivations);
 }
 
 /**

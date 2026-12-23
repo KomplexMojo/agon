@@ -207,6 +207,11 @@ test("mcp server lists required tools and schemas round-trips over stdio", async
     assert.equal(schemas.command, "schemas");
     assert.equal(schemas.stdout, `schemas: wrote ${outDir}`);
 
+    const artifact = join(process.cwd(), "tests/fixtures/artifacts/sim-config-artifact-v1-basic.json");
+    const identity = await harness.callTool("agon_content_id", { file: artifact });
+    assert.match(identity.contentId, /^sha256:[0-9a-f]{64}$/);
+    assert.equal(identity.schema, "agon/SimConfigArtifact");
+
     const catalog = readJson(join(outDir, "schemas.json"));
     assert.equal(catalog.generatedAt, "2000-01-01T00:00:00.000Z");
     const names = catalog.schemas.map((entry) => entry.schema);

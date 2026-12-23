@@ -49,6 +49,7 @@ import {
   RESOURCE_BUNDLE_SCHEMA,
   ROOM_TILE_CONFIG_SCHEMA,
   BATTLE_LOG_ENTRY_SCHEMA,
+  RUN_PROOF_SCHEMA,
   RUN_SUMMARY_SCHEMA,
   WORLD_STATE_SCHEMA,
   ACTOR_INTENTION_SCHEMA,
@@ -135,6 +136,7 @@ export const SCHEMA_KIND_BY_SCHEMA = Object.freeze({
   [RESOURCE_BUNDLE_SCHEMA]: SCHEMA_KINDS.PERSISTED_ARTIFACT,
   [ROOM_TILE_CONFIG_SCHEMA]: SCHEMA_KINDS.PERSISTED_ARTIFACT,
   [BATTLE_LOG_ENTRY_SCHEMA]: SCHEMA_KINDS.PERSISTED_ARTIFACT,
+  [RUN_PROOF_SCHEMA]: SCHEMA_KINDS.PERSISTED_ARTIFACT,
   [RUN_SUMMARY_SCHEMA]: SCHEMA_KINDS.PERSISTED_ARTIFACT,
   [WORLD_STATE_SCHEMA]: SCHEMA_KINDS.PERSISTED_ARTIFACT,
   [CONSTRAINT_PROBLEM_SCHEMA]: SCHEMA_KINDS.PERSISTED_ARTIFACT,
@@ -377,6 +379,16 @@ const CATALOG = [
     category: SCHEMA_CATEGORIES.OBSERVABILITY,
     description: "Annotator battle-log entry (#554).",
     fields: ["meta", "tick", "event", "sourceId", "targetId", "kind", "expression", "struck"],
+  },
+  {
+    schema: RUN_PROOF_SCHEMA,
+    schemaVersion: 1,
+    category: SCHEMA_CATEGORIES.OBSERVABILITY,
+    description: "What an attester needs to replay a run and check its result (#924).",
+    fields: [
+      "meta", "engineVersion", "seed", "simConfig", "initialState", "priceList", "budgetReceipt",
+      "executionPolicy", "ticks", "actionLogHash", "finalStateHash", "outcome",
+    ],
   },
   {
     schema: RUN_SUMMARY_SCHEMA,

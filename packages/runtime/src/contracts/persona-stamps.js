@@ -15,6 +15,7 @@ import {
   INITIAL_STATE_SCHEMA,
   PLAN_ARTIFACT_SCHEMA,
   PRICE_LIST_SCHEMA,
+  RUN_PROOF_SCHEMA,
   SIM_CONFIG_SCHEMA,
   SPEND_PROPOSAL_SCHEMA,
 } from "./artifacts.ts";
@@ -37,6 +38,7 @@ export const REQUIRED_PERSONA_STAMPS = Object.freeze({
   [PRICE_LIST_SCHEMA]: PERSONA_IDS.allocator,
   [SPEND_PROPOSAL_SCHEMA]: PERSONA_IDS.allocator,
   [BUDGET_RECEIPT_ARTIFACT_SCHEMA]: PERSONA_IDS.allocator,
+  [RUN_PROOF_SCHEMA]: PERSONA_IDS.annotator,
   // #931: the harness session's three artifacts.
   [HARNESS_CHANGE_SCHEMA]: PERSONA_IDS.orchestrator,
   [HARNESS_VERDICT_SCHEMA]: PERSONA_IDS.configurator,

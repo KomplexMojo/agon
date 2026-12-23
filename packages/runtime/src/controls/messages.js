@@ -81,6 +81,19 @@ export function keyLabel(affinityKey) {
   return String(affinityKey || "").replace(":", " ");
 }
 
+/** An actor's motivation stack, in brackets after its name (#310); nothing when it has none. */
+export function motivationNote(motivations) {
+  return Array.isArray(motivations) && motivations.length > 0 ? ` (${motivations.join(", ")})` : "";
+}
+
+/**
+ * What you can read of an actor you see (#416): its motivations once light reveals it, `(?)`
+ * while nothing does (the view leaves its properties out).
+ */
+export function revealNote(actor) {
+  return actor?.revealed === 0 ? " (?)" : motivationNote(actor?.motivations);
+}
+
 /** A vital change as the HUD names it: `HP −8`, `MP +3` (#463). */
 export function changeLabel({ vital, delta }) {
   return `${HUD_VITAL_LABELS[vital] ?? vital} ${delta < 0 ? "\u2212" : "+"}${Math.abs(delta)}`;
@@ -229,17 +242,23 @@ export const HOLD_ORDER_TICKS = 10;
  * The orders the terminal offers (#272), as strategies the play session takes. Each is
  * built from what the screen knows: who is seated, where the ordered actor stands, and
  * the nearest hostile in sight. A choice with nothing to aim at is left out. What a
- * goal means is the Actor's; this only names it.
+ * goal means is the Actor's; this only names it: `message` is the name as `{ id, params }` (#822),
+ * `label` its default words.
  */
 export function orderChoices({ playerId, actor, hostile }) {
+  const choice = (goal, strategy, params) => {
+    const message = msg(`panel.orderGoal.${goal}`, params);
+    return { label: formatMessage(message), message, strategy };
+  };
   return [
-    { label: `follow you`, strategy: { goals: [{ kind: "follow", target: playerId }] } },
-    { label: `guard you`, strategy: { goals: [{ kind: "guard", target: playerId }] } },
-    { label: `lead you to the exit`, strategy: { goals: [{ kind: "lead", target: playerId, place: "exit" }] } },
-    { label: `go to the exit`, strategy: { goals: [{ kind: "reach", place: "exit" }] } },
-    ...(hostile ? [{ label: `defeat ${hostile.label ?? hostile.id}`, strategy: { goals: [{ kind: "defeat", target: hostile.id }] } }] : []),
-    ...(actor?.position ? [{ label: `hold where it stands for ${HOLD_ORDER_TICKS} turns`,
-      strategy: { goals: [{ kind: "hold", place: { ...actor.position }, ticks: HOLD_ORDER_TICKS }] } }] : []),
-    { label: `keep away from hostiles`, strategy: { goals: [{ kind: "survive" }] } },
+    choice("follow", { goals: [{ kind: "follow", target: playerId }] }),
+    choice("guard", { goals: [{ kind: "guard", target: playerId }] }),
+    choice("lead", { goals: [{ kind: "lead", target: playerId, place: "exit" }] }),
+    choice("reachExit", { goals: [{ kind: "reach", place: "exit" }] }),
+    ...(hostile ? [choice("defeat", { goals: [{ kind: "defeat", target: hostile.id }] },
+      { targetId: hostile.id, ...(hostile.label ? { targetLabel: hostile.label } : {}) })] : []),
+    ...(actor?.position ? [choice("hold", { goals: [{ kind: "hold", place: { ...actor.position }, ticks: HOLD_ORDER_TICKS }] },
+      { ticks: HOLD_ORDER_TICKS })] : []),
+    choice("survive", { goals: [{ kind: "survive" }] }),
   ];
 }

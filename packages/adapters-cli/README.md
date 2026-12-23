@@ -23,7 +23,7 @@ Start with the workflow map below, then jump to the command family you need. The
 | Author a room, delver, warden, hazard, or resource | `create`, `configure`, `room-plan`, `delver-plan`, `warden-plan` | `spec.json`, `bundle.json`, `sim-config.json`, `initial-state.json` |
 | Build from an existing BuildSpec | `build` | Canonical persisted handoff artifacts |
 | Run or replay deterministic simulation artifacts | `run`, `replay` | TickFrames, effects log, run summary, final world state |
-| Inspect prior outputs | `show`, `diff`, `runs list`, `inspect`, `narrate` | Structured summaries and narrative artifacts |
+| Inspect prior outputs | `show`, `content-id`, `diff`, `runs list`, `inspect`, `narrate` | Structured summaries and narrative artifacts |
 | Use LLM planning with captured inputs | `llm-plan`, `scenario`, `llm` | Captured LLM artifacts plus build/run outputs |
 | Exercise external adapters directly | `ipfs`, `blockchain`, `llm`, publish/load variants | Adapter response artifacts |
 
@@ -123,7 +123,7 @@ by passing `--out-dir`.
 
 ### Structured stdout contract
 The automation-facing authoring and execution commands emit exactly one JSON object line to stdout on success:
-`build`, `create`, `configure`, `room-plan`, `hazard-plan`, `resource-plan`, `delver-plan`, `warden-plan`, `run`, `inspect`, `narrate`, `llm-plan`, `scenario`, `show`, `diff`, and `runs list`.
+`build`, `create`, `configure`, `room-plan`, `hazard-plan`, `resource-plan`, `delver-plan`, `warden-plan`, `run`, `inspect`, `narrate`, `llm-plan`, `scenario`, `show`, `content-id`, `diff`, and `runs list`.
 
 Success shape:
 ```json
@@ -238,6 +238,17 @@ Inputs/outputs:
   its actors and rooms are read from the level embedded in its `bundle.json`.
 - Error: structured JSON error when the requested run directory does not exist under the selected
   output root.
+
+### `content-id`
+Prints local content ids (#923): `sha256:<64 hex>` of an artifact's canonical JSON, the same whatever
+its key order. Read-only; nothing is uploaded.
+
+- `--file <path>`: any artifact JSON. Stdout: `{ ok, command, contentId, schema, schemaVersion }`.
+- `--run-id <id>`: a stored run. Stdout: `level` with a `ContentRef` each for `sim-config.json` and
+  `initial-state.json`, and `receipt` with one for the `budget-receipt.json` beside them, or null. For
+  a run played from another run's level (`run --from-run`), which has no level files of its own, the
+  refs come from its `run-proof.json`.
+- `meta` is part of the id: two builds of one level are equal only with the same `--run-id` and `--created-at`.
 
 ### `diff`
 Compares two previously recorded runs without rerunning the pipeline. It reuses the same
@@ -1151,7 +1162,9 @@ Expected outputs (defaults when `--out-dir` is set):
 - blockchain-load: `blockchain-load.json`
 - llm: `llm.json`
 - solve: `solver-request.json`, `solver-result.json`; with `--question`, `solve-answer.json` (and the solver pair only when the adapter was asked)
-- run: `tick-frames.json`, `effects-log.json`, `runtime-decision-captures.json`, `run-summary.json`, `action-log.json`, and `deferred-coordination.json` **only when the run deferred something** (P5.5)
+- run: `tick-frames.json`, `effects-log.json`, `runtime-decision-captures.json`, `run-summary.json`, `run-proof.json`, `action-log.json`, and `deferred-coordination.json` **only when the run deferred something** (P5.5)
+- replay: `replay-summary.json`, `replay-tick-frames.json`, `run-proof.json`
+- `run-proof.json` (`agon/RunProof`, #925) is what a third party needs to check a run: content ids of the level it played and of the actions and final state it reached, with the seed, engine version and outcome. `replay` proves the run again, and the two proofs are equal except for `meta` timestamps when it is given the run's own inputs: the same level files with their `budget-receipt.json` and `price-list.json` beside them (for a run with overrides, its `resolved-sim-config.json` and `resolved-initial-state.json`), the same ticks and the same `--execution-policy`. When `run-proof.json` lies beside `--tick-frames`, `replay` takes the seed from it unless `--seed` is given, and `replay-summary.json` reports `runProof: { match, differences }`, naming each field that differs; without one `runProof` is null.
 - room-plan / hazard-plan / resource-plan / delver-plan / warden-plan: build handoff artifacts plus command-specific sidecars such as `hazard-<n>.json` and `resource-artifact-<n>.json`
 - configurator: `sim-config.json`, `initial-state.json` (plus `budget-receipt.json` when `--budget` + `--price-list` are provided)
 

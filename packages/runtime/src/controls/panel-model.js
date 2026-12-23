@@ -1,0 +1,95 @@
+/**
+ * #822: what an open panel says, as fields any interface lays out its own way: `title`, `lines`
+ * (facts to read), `choices` (what can be picked, by position) and `hint` (what doing it means).
+ * No key names and no layout: a terminal adds its keys on top, a phone draws buttons, and neither
+ * has to take wording apart. The words come from the message catalogue, so a game re-words them
+ * the same way as every other sentence. Pure: the controller's open panel and the session's
+ * view in, fields out.
+ */
+import { DEFAULT_MESSAGES, formatMessage, msg } from "./message-catalogue.js";
+import { castable, chebyshev, equippedKeys } from "./messages.js";
+
+/**
+ * @typedef {object} PanelModel
+ * @property {string} type the panel's type, as `frame().panel.type`
+ * @property {string} [action] on `aim` and `target`, what confirming does: `cast`, `raise`, `inspect`,
+ *   `watch` or `unwatch`
+ * @property {string} title what the panel is for
+ * @property {string[]} lines facts to read, one per line; empty when there are none
+ * @property {{index: number, label: string}[]} choices what can be picked, in order; the item behind
+ *   a choice is `frame().panel.items[index]`
+ * @property {number|null} selected in a picker, the highlighted choice: `next_target` steps it, `pointAt`
+ *   sets it and `cast` confirms it. Null in a list, where `select` with a choice's `index` picks at once
+ * @property {string} hint what picking or confirming does, with no key named; "" when nothing needs saying
+ */
+
+/** The affinity a cast from this panel would use, and how far it reaches (each left out when there is none). */
+function castWith(panel, player) {
+  const affinityKey = panel.affinityKey ?? equippedKeys(player).find((key) => castable(player)[key]);
+  const reach = affinityKey ? castable(player)[affinityKey]?.range : undefined;
+  return { ...(affinityKey ? { affinityKey } : {}), ...(reach !== undefined ? { reach } : {}) };
+}
+
+function aim(panel, say, player) {
+  const from = player?.position ?? panel.cursor;
+  const kind = panel.raise ? "raise" : "aim";
+  return {
+    action: panel.raise ? "raise" : "cast",
+    title: say(`panel.${kind}.title`),
+    lines: [say("panel.aim.tile", { from: { ...from }, to: { ...panel.cursor }, distance: chebyshev(panel.cursor, from), ...castWith(panel, player) })],
+    hint: say(`panel.${kind}.hint`),
+  };
+}
+
+// #497: looking costs a turn, so a picker says what is plainly in view, never the target's state.
+const whoIs = ({ id, motivations, revealed }) => ({ targetId: id, motivations: motivations ?? [], ...(revealed !== undefined ? { revealed } : {}) });
+
+function target(panel, say, player) {
+  const { items, index } = panel;
+  const picked = items[index];
+  const kind = panel.inspect ? "inspect" : panel.watch ? (picked.watched ? "unwatch" : "watch") : "target";
+  // Only a cast has an affinity and a reach; the affinity is named when the player chose its slot.
+  const { reach } = kind === "target" ? castWith(panel, player) : {};
+  return {
+    action: kind === "target" ? "cast" : kind,
+    title: say(`panel.${kind}.title`),
+    lines: [say("panel.target.detail", { ...whoIs(picked), distance: picked.distance,
+      ...(kind === "target" && panel.affinityKey ? { affinityKey: panel.affinityKey } : {}), ...(reach !== undefined ? { reach } : {}) })],
+    choices: items.map((item) => ({ label: say("panel.target.choice", whoIs(item)) })),
+    selected: index,
+    hint: say(`panel.${kind}.hint`),
+  };
+}
+
+const PANELS = {
+  aim,
+  target,
+  loot: (panel, say) => ({
+    title: say("panel.loot.title"),
+    choices: panel.items.map((item) => ({ label: say("panel.loot.choice", { targetId: item.targetId, item }) })),
+    hint: say("panel.loot.hint"),
+  }),
+  order_actor: (panel, say) => ({
+    title: say("panel.orderActor.title"),
+    choices: panel.items.map(({ id, label }) => ({ label: say("panel.orderActor.choice", { actorId: id, ...(label ? { label } : {}) }) })),
+    hint: say("panel.orderActor.hint"),
+  }),
+  order_goal: ({ target, items }, say) => ({
+    title: say("panel.orderGoal.title", { actorId: target.id, ...(target.label ? { label: target.label } : {}) }),
+    choices: items.map(({ message }) => ({ label: say(message.id, message.params) })),
+    hint: say("panel.orderGoal.hint"),
+  }),
+};
+
+/**
+ * The model of an open panel, or null when none is open or its type has no model yet (read
+ * `frame().panel` for those).
+ * @param {{ panel: object|null, view?: object, catalogue?: object }} args `panel` and `view` as `frame()` gives them
+ * @returns {PanelModel|null}
+ */
+export function buildPanelModel({ panel, view = null, catalogue = DEFAULT_MESSAGES } = {}) {
+  if (!panel || !Object.hasOwn(PANELS, panel.type)) return null;
+  const say = (id, params) => formatMessage(msg(id, params), catalogue);
+  const { action, title, lines = [], choices = [], selected = null, hint = "" } = PANELS[panel.type](panel, say, view?.player);
+  return { type: panel.type, ...(action ? { action } : {}), title, lines, choices: choices.map((choice, index) => ({ index, ...choice })), selected, hint };
+}

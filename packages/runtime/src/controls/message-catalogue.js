@@ -14,7 +14,7 @@
  * #554), which this catalogue does not own.
  */
 import { HUD_VITAL_LABELS } from "../render/actor-hud-model.js";
-import { aimLabel, grantLabel, keyLabel, LEVELS, signed } from "./messages.js";
+import { aimLabel, keyLabel, LEVELS, lootLabel, revealNote, signed } from "./messages.js";
 
 /** Friendlier words for core's rejection codes; the raw name is the fallback. */
 export const REJECTION_MESSAGES = Object.freeze({
@@ -46,8 +46,10 @@ export const REJECTION_MESSAGES = Object.freeze({
 const vitalName = (vital) => HUD_VITAL_LABELS[vital] ?? vital;
 const changeWords = ({ vital, delta }) => `${vitalName(vital)} ${delta < 0 ? "−" : "+"}${Math.abs(delta)}`;
 const castWords = ({ affinityKey, changes = [] }) => `${keyLabel(affinityKey)}: ${changes.length ? changes.map(changeWords).join(", ") : "no effect"}`;
-const lootWords = (item = {}) => (item.kind === "affinity" ? `${item.affinity} ${item.expression}`
-  : item.vitals?.length ? grantLabel(item) : "a vital boost");
+const lootWords = (item = {}) => lootLabel(item);
+const tiles = (count) => `${count} ${count === 1 ? "tile" : "tiles"}`;
+const awayWords = ({ distance, reach }) => ` (${tiles(distance)} away${reach !== undefined ? `, reaches ${tiles(reach)}` : ""})`;
+const withWords = ({ affinityKey }) => (affinityKey ? ` with ${keyLabel(affinityKey)}` : "");
 const levelName = (field) => LEVELS[field]?.name ?? field;
 const pairLevel = ({ stacks, intensity }) => `r${stacks} ×${intensity ?? 1}`;
 
@@ -110,6 +112,38 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "move.sprint": () => "You sprint.",
   "sprint.armed": () => "Sprint armed.",
   "sprint.off": () => "Sprint off.",
+
+  // #822: an open panel's words (`panel-model.js`). No key is named: which key does it is the client's.
+  "panel.loot.title": () => "Take",
+  "panel.loot.choice": ({ targetId, item }) => `${lootWords(item)} from ${targetId}`,
+  "panel.loot.hint": () => "Taking one costs a turn.",
+  "panel.aim.title": () => "Aim",
+  "panel.aim.tile": (p) => `the tile ${aimLabel(p.from, p.to)}${withWords(p)}${awayWords(p)}`,
+  "panel.aim.hint": () => "The cast runs along the line and hits the first actor or wall. It costs a turn.",
+  "panel.raise.title": () => "Raise",
+  "panel.raise.hint": () => "Raising a barrier line there costs a turn.",
+  "panel.target.title": () => "Target",
+  "panel.target.choice": ({ targetId, ...seen }) => `${targetId}${revealNote(seen)}`,
+  "panel.target.detail": ({ targetId, ...p }) => `${targetId}${revealNote(p)}${withWords(p)}${awayWords(p)}`,
+  "panel.target.hint": () => "Casting costs a turn.",
+  "panel.inspect.title": () => "Inspect",
+  "panel.inspect.hint": () => "Looking costs a turn.",
+  "panel.watch.title": () => "Watch",
+  "panel.watch.hint": () => "Starting costs a turn, and watching costs 1 mana a turn.",
+  "panel.unwatch.title": () => "Stop watching",
+  "panel.unwatch.hint": () => "Stopping costs a turn.",
+  "panel.orderActor.title": () => "Order who?",
+  "panel.orderActor.choice": ({ actorId, label }) => `${label ? `${label} ` : ""}${actorId}`,
+  "panel.orderActor.hint": () => "Choosing who is free; giving the order costs a turn.",
+  "panel.orderGoal.title": ({ actorId, label }) => `Order ${label ?? actorId} to`,
+  "panel.orderGoal.hint": () => "Giving the order costs a turn.",
+  "panel.orderGoal.follow": () => "follow you",
+  "panel.orderGoal.guard": () => "guard you",
+  "panel.orderGoal.lead": () => "lead you to the exit",
+  "panel.orderGoal.reachExit": () => "go to the exit",
+  "panel.orderGoal.defeat": ({ targetId, targetLabel }) => `defeat ${targetLabel ?? targetId}`,
+  "panel.orderGoal.hold": ({ ticks }) => `hold where it stands for ${ticks} turns`,
+  "panel.orderGoal.survive": () => "keep away from hostiles",
 });
 
 /** Every message id, as `MESSAGE_IDS[id] === id`. */
