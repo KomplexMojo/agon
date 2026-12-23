@@ -1228,7 +1228,7 @@ Expected outputs (defaults when `--out-dir` is set):
   `vitals=<vital>:<max>:<regen>,...` or `<vital>:<current>:<max>:<regen>,...`.
   Use `--budget` + `--price-list` together to emit `budget-receipt.json` from the same run.
 - Actor overrides (run):
-  - `--actor id,x,y,category` (category: delver/warden/hazard/resource/barrier)
+  - `--actor id,x,y,category` (category: delver/warden/hazard/resource/barrier): adds an actor, or moves the one with that id, which keeps the vitals it was built with. No other actor changes.
   - `--vital actorId,vital,current,max,regen`
   - `--vital-default vital,current,max,regen` (repeatable): sets that one vital on every actor that has it; the others, and actors without it, are left alone. `--vital` for one actor wins over it.
   - `--tile-wall x,y`, `--tile-floor x,y` (repeatable terrain cells)
