@@ -596,6 +596,11 @@ Inputs/outputs:
   plus the kind's params, `role=<role>` or `actorIds=<a>,<b>` (defeat), `ticks=<n>` (survive, within), `count=<n>`
   and optional `holdingKind=vital|affinity` (collect), `actorId=<id>` (escort). The Configurator refuses an objective
   the built level cannot satisfy, naming it; the SimConfig carries the list and the play session reports it.
+  `--favour "room=<id|entry|exit|between|centre>;kind=<affinity>;by=<k>"` (repeatable, `favour` on `agon_create`; #302)
+  seats the cheapest emitters that make every open cell of a room favour a kind: its strongest emit there beats the
+  opposite kind's by `k` in intensity. They are ordinary hazards paid from the hazard share. The result's `fieldReport`
+  has a row per room: `applied`, `emitters`, `tokens`, and `holds`, judged on the finished level, with the `short` cells
+  when it does not. A condition that cannot be met or paid for adds nothing and is warned about, not refused.
   `--check-winnable` (`checkWinnable`; #304) reports under `winnable` whether the delver can reach the exit alive:
   `winnable` with a `plan` of play commands, `not_winnable` with `binding` (`health`, `mana`, `stamina`, `blockers`,
   `turns`, `walls`), or `deferred` with a reason, most often `other_actors_act`: a level with wardens or companions is

@@ -159,6 +159,9 @@ export async function writeBuildOutputs({
   }
   const winnable = buildResult.winnable;
   if (winnable && winnable.status !== "winnable") console.error(`warning: ${configurator.describeWinnable(winnable)}`);
+  // #302: each room asked to favour a kind, and whether the finished level holds it.
+  const fieldReport = buildResult.fieldReport;
+  for (const row of fieldReport ?? []) if (!row.holds) console.error(`warning: ${configurator.describeFieldCondition(row)}`);
   const placedObjects = buildPlacedObjectsNote(spec);
   // #301: how each `--place` constraint came out, from the Configurator's placement decision.
   const constraintReport = (Array.isArray(buildResult.solverDecisions) ? buildResult.solverDecisions : [])
@@ -199,6 +202,7 @@ export async function writeBuildOutputs({
       ...(buildResult.unaffordableCasts?.length > 0 ? { unaffordableCasts: buildResult.unaffordableCasts } : {}),
       // #304: whether the level can be won, when asked.
       ...(winnable ? { winnable } : {}),
+      ...(fieldReport ? { fieldReport } : {}),
     },
   });
 }

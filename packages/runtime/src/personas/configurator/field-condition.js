@@ -20,7 +20,10 @@ import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.t
 import { getOppositeAffinityKind } from "../../../../core-ts/src/state/affinity.ts";
 import { AFFINITY_KIND_BY_CODE } from "../../../../core-ts/src/affinity-readers.ts";
 import { resolveAffinityUpkeep } from "./affinity-rules.js";
+import { mapHazards } from "./input-preparation.js";
 import { composeFieldHazard } from "./minefield.js";
+import { resolveRoomRef, ROOM_ROLES } from "./tactic-params.js";
+import { terrainPositions } from "./terrain-layout.js";
 
 /** Branch-and-bound steps before the best cover found so far stands. */
 export const FIELD_CONDITION_MAX_STEPS = 20_000;
@@ -47,6 +50,19 @@ function asPlannedFor(actor, kind) {
   return lit.affinities.some((pair) => own(pair) && !lasts(pair)) ? { ...lit, ownFieldFails: true } : lit;
 }
 
+/** The region's cells that do not favour the kind by enough yet, and the intensity an emitter needs on each. */
+function shortCells({ dimensions, terrain, actors, kind, by, cells }) {
+  const snapshot = createActorRegistry({ dimensions, terrain, actors }).snapshot();
+  const planned = snapshot.actors.map((actor) => asPlannedFor(actor, kind));
+  const failing = new Set(planned.filter(({ ownFieldFails }) => ownFieldFails).map(({ id }) => id));
+  const { contributions } = projectActorFieldsFromSnapshot({ ...snapshot, actors: planned });
+  const own = strongestByCell(contributions.filter(({ sourceId }) => !failing.has(sourceId)), kind);
+  const against = strongestByCell(contributions, oppositeOf(kind));
+  const intensityFor = (cell) => by + (against.get(key(cell)) ?? 0);
+  return { needed: cells.filter((cell) => (own.get(key(cell)) ?? 0) < intensityFor(cell)), intensityFor,
+    alive: snapshot.actors.filter((actor) => actor.lifecycle === "alive") };
+}
+
 /** The cells an emit of `range` seated at `seat` reaches, by core's projection past walls and sight-blockers. */
 function reach({ dimensions, terrain, blockers, seat, kind, range }) {
   const probe = { id: "field_condition_probe", position: seat, alignment: "dungeon", lifecycle: "alive", defeatVital: "durability",
@@ -67,15 +83,7 @@ export function fieldConditionOptions({ layout, actors = [], condition: { kind, 
   const data = layout?.data ?? layout;
   const dimensions = { width: data.width, height: data.height };
   const { terrain } = data;
-  const snapshot = createActorRegistry({ dimensions, terrain, actors }).snapshot();
-  const alive = snapshot.actors.filter((actor) => actor.lifecycle === "alive");
-  const planned = snapshot.actors.map((actor) => asPlannedFor(actor, kind));
-  const failing = new Set(planned.filter(({ ownFieldFails }) => ownFieldFails).map(({ id }) => id));
-  const { contributions } = projectActorFieldsFromSnapshot({ ...snapshot, actors: planned });
-  const own = strongestByCell(contributions.filter(({ sourceId }) => !failing.has(sourceId)), kind);
-  const against = strongestByCell(contributions, oppositeOf(kind));
-  const intensityFor = (cell) => by + (against.get(key(cell)) ?? 0);
-  const needed = cells.filter((cell) => (own.get(key(cell)) ?? 0) < intensityFor(cell));
+  const { needed, intensityFor, alive } = shortCells({ dimensions, terrain, actors, kind, by, cells });
   const intensities = [...new Set(needed.map(intensityFor))].sort((left, right) => left - right);
   const taken = new Set([...alive.map(({ position }) => position), data.spawnApproach, data.exitApproach].filter(Boolean).map(key));
   const seats = terrain.flatMap((tile, index) => {
@@ -226,4 +234,85 @@ export function planFieldCondition({ maxSteps = FIELD_CONDITION_MAX_STEPS, ...ar
   const emitters = chosen.map(({ covers: _covers, ...emitter }) => emitter)
     .sort((left, right) => left.y - right.y || left.x - right.x);
   return { status: "planned", emitters, tokens: sumTokens(emitters), exact };
+}
+
+/** One `--favour` spec, "room=<id|role>;kind=<affinity>;by=<k>", as `{ room, kind, by }`. */
+export function parseFieldConditionSpec(text, index = 0) {
+  const field = `favour[${index + 1}]`;
+  const params = Object.fromEntries(String(text ?? "").split(";").map((part) => part.trim()).filter(Boolean).map((clause) => {
+    const at = clause.indexOf("=");
+    if (at < 1) throw new Error(`${field} clause "${clause}" must be key=value.`);
+    return [clause.slice(0, at).trim(), clause.slice(at + 1).trim()];
+  }));
+  const unknown = Object.keys(params).filter((name) => !["room", "kind", "by"].includes(name));
+  if (unknown.length > 0) throw new Error(`${field} takes room=, kind= and by=, not ${unknown.join(", ")}.`);
+  if (!params.room) throw new Error(`${field} needs room=<id>, or ${ROOM_ROLES.join(", ")}.`);
+  if (!affinityTableRow(params.kind)) throw new Error(`${field} needs kind= one of ${Object.values(AFFINITY_KIND_BY_CODE).join(", ")}.`);
+  const by = Number(params.by ?? 1);
+  if (!Number.isSafeInteger(by) || by < 1) throw new Error(`${field} by must be a whole number of at least 1.`);
+  return { room: params.room, kind: params.kind, by };
+}
+
+const favourLabel = ({ room, kind, by }) => `room ${room} favouring ${kind} by ${by}`;
+
+/** The room's open floor: a cell holding something that blocks sight takes no field, and nobody stands there. */
+function roomCells(layout, room, actors) {
+  const shut = new Set(actors.filter((actor) => actor.lifecycle === "alive" && actor.capabilities.blocksSight).map(({ position }) => key(position)));
+  return terrainPositions(layout).filter((cell) => !shut.has(key(cell))).filter(({ x, y }) => x >= room.x && y >= room.y && x < room.x + room.width && y < room.y + room.height);
+}
+
+/**
+ * Seat the emitters each condition asks for, in the order asked, each planned against the ones before it.
+ * @param {object} args
+ * @param {object[]} args.conditions   `{ room, kind, by }`
+ * @param {object} args.layout
+ * @param {object[]} args.actors       what already stands: hazards and resources, placed
+ * @param {(actor: object) => number} args.quoteHazard  the Allocator's tokens for one hazard, spawn included
+ * @param {(actors: object[]) => boolean} args.affordable  whether the hazard share still holds with these added
+ * @returns {{ actors: object[], report: object[] }} a condition that cannot be met or paid for adds nothing and says why
+ */
+export function seatFieldConditions({ conditions, layout, actors, quoteHazard, affordable, affinityRules }) {
+  const added = [];
+  // The level's interior barriers stand up after pricing; plan as if they already block sight.
+  const barriers = (layout.interiorBarriers ?? []).map(({ x, y }, index) => ({ id: `field_condition_barrier_${index}`, position: { x, y },
+    alignment: "dungeon", lifecycle: "alive", defeatVital: "durability", vitals: { durability: { current: 1, max: 1, regen: 0 } },
+    capabilities: { canMove: false, canCast: false, canEquip: false, canTake: false, canExit: false, blocksMovement: true, blocksSight: true },
+    motivations: [], affinities: [], activeAffinityKey: null, holdings: [] }));
+  const toActor = (hazard, position) => mapHazards([{ ...hazard, position }], { affinityRules })[0];
+  const quote = (hazard) => quoteHazard(toActor(hazard, { x: 0, y: 0 }));
+  const report = conditions.map((condition) => {
+    const room = resolveRoomRef(layout, condition.room);
+    if (!room) throw new Error(`favour: no room "${condition.room}" in this level (a room id, or ${ROOM_ROLES.join(", ")}).`);
+    const row = { room: room.id, kind: condition.kind, by: condition.by, applied: false, emitters: [], tokens: 0 };
+    const standing = [...actors, ...added].map(({ category: _category, ...record }) => record);
+    const taken = new Set(standing.map(({ position }) => key(position)));
+    const around = [...standing, ...barriers.filter(({ position }) => !taken.has(key(position)))];
+    const plan = planFieldCondition({ layout, actors: around, condition: { ...condition, cells: roomCells(layout, room, around) }, quote });
+    if (plan.status === "met") return { ...row, applied: true };
+    if (plan.status !== "planned") {
+      return { ...row, note: plan.status === "stopped" ? "no set of emitters found within the search's bound"
+        : `no emitter can serve ${plan.unreachable.length > 0 ? plan.unreachable.map(key).join(" ") : "every cell at once"}` };
+    }
+    const emitters = plan.emitters.map(({ x, y, kind, range, intensity }) => (
+      toActor(composeFieldHazard(`favour_${room.id}_${kind}_${x}_${y}`, kind, range, intensity), { x, y })));
+    if (!affordable([...added, ...emitters])) return { ...row, note: `the hazard share cannot pay ${plan.tokens} tokens for it` };
+    added.push(...emitters);
+    return { ...row, applied: true, emitters: emitters.map(({ id }) => id), tokens: plan.tokens };
+  });
+  return { actors: added, report };
+}
+
+/** The report once the level stands (`actors` as its initial state holds them): whether each condition holds on it, and the cells left short when not. */
+export function finishFieldConditions({ report, layout, actors }) {
+  return report.map((row) => {
+    const cells = roomCells(layout, resolveRoomRef(layout, row.room), actors);
+    const { needed } = shortCells({ dimensions: { width: layout.width, height: layout.height }, terrain: layout.terrain, actors,
+      kind: row.kind, by: row.by, cells });
+    return { ...row, holds: needed.length === 0, ...(needed.length > 0 ? { short: needed.map(({ x, y }) => ({ x, y })) } : {}) };
+  });
+}
+
+/** One sentence on a report row that does not hold. */
+export function describeFieldCondition(row) {
+  return `${favourLabel(row)} does not hold: ${row.note ?? `${row.short.length} cells fall short in the finished level`}`;
 }

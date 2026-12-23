@@ -512,6 +512,12 @@ upkeep. The bound counts steps, not time: a whole open room took about 2.5 s at 
 should ask about a room, not a level. Z3 was measured and not adopted: `docs/design/field-condition-solver-ledger.md`.
 Pinned by `tests/personas/configurator/configurator-field-condition.test.mjs`.
 
+`agon create --favour` uses it. `seatFieldConditions` runs once the level's own hazards are placed, plans each room in
+the order asked round what stands and the barriers to come, and leaves out a condition the hazard share cannot pay for;
+the Allocator quotes each candidate and judges the share. `finishFieldConditions` judges each room again on the initial
+state, wardens and resource cages included, so `holds` is about the finished level. The region is the room's open floor:
+a cell under something that blocks sight takes no field. Pinned by `tests/adapters-cli/agon-create-favour.test.mjs`.
+
 ### Is this level winnable? (#304, 2026-12-23)
 
 `checkLevelWinnable({ simConfig, initialState, delverId?, withinTurns?, maxCoreTurns? })` answers whether the
