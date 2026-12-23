@@ -300,7 +300,7 @@ export function createRunCommands(ctx) {
       runtime, simConfig, initialState, runId, createdAt: clock(), executionPolicy, pricing: levelPricing,
     });
 
-    await writeJson(join(outDir, "tick-frames.json"), tickFrames);
+    await writeJson(join(outDir, "tick-frames.json"), tickFrames, { compact: true });
     await writeJson(join(outDir, "effects-log.json"), effectLog);
     await writeJson(join(outDir, "runtime-budget-receipt.json"), runtimeBudgetReceipt);
     await writeJson(join(outDir, "runtime-decision-captures.json"), runtimeDecisionCaptures);
