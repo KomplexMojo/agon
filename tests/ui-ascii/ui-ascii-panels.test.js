@@ -85,5 +85,33 @@ describe("terminal panels", () => {
   });
 });
 
+describe("terminal messages that name a key (#1001)", () => {
+  const say = async (intents, options) => {
+    const g = await game([actor("hero", 1, ["user_controlled"], { affinities: [{ kind: "water", expression: "push", stacks: 3 }] })], options);
+    for (const type of intents) await g.handle({ type });
+    return g.frame().message;
+  };
+
+  test("the terminal still names its keys", async () => {
+    expect(await say(["affinities", "level_up"])).toBe("Equip it first (press its number).");
+    const { TERMINAL_MESSAGES } = await import("../../packages/ui-ascii/src/game.js");
+    expect(TERMINAL_MESSAGES["rejection.NoActiveAffinity"]()).toBe("Nothing is equipped. Press i to equip an affinity.");
+    expect(TERMINAL_MESSAGES["level.last"]()).toBe("That was the last level. Press r to replay it or q to quit.");
+    expect(TERMINAL_MESSAGES["take.stillStanding"]({ targetId: "W1", targetLabel: "Old Warden" })).toBe("Old Warden is still standing: defeat it first, then g takes what it held.");
+  });
+
+  test("a game's own words win over the terminal's", async () => {
+    expect(await say(["affinities", "level_up"], { messages: { "relevel.equipFirst": () => "Equip it first." } })).toBe("Equip it first.");
+  });
+
+  test("a client with no keys passes DEFAULT_MESSAGES and sees none", async () => {
+    const { DEFAULT_MESSAGES } = await import("../../packages/runtime/src/controls/message-catalogue.js");
+    const messages = DEFAULT_MESSAGES;
+    expect(await say(["affinities", "level_up"], { messages })).toBe("Equip it first.");
+    expect(await say(["cast", "cast"], { messages })).toBe("Nothing is equipped. Equip an affinity first.");
+    expect(await say(["cast", "cast"])).toBe("Nothing is equipped. Press i to equip an affinity.");
+  });
+});
+
 // ## TODO: Test Permutations
 // - a re-worded title keeps the terminal's key hint after it
