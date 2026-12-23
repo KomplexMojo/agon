@@ -158,6 +158,7 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     // #302 — the cheapest emitters that make a region favour a kind by k; the caller brings the Allocator's quote.
     fieldConditionOptions: services.fieldConditionOptions,
     planFieldCondition: services.planFieldCondition,
+    greedyFieldCover: services.greedyFieldCover,
     // #263 — a hazard authored with no affinity gets one picked from the run seed.
     nameUnnamedHazardAffinities: services.nameUnnamedHazardAffinities,
     normalizeMotivationRulesArtifact: services.normalizeMotivationRulesArtifact,
