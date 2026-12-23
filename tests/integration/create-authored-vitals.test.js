@@ -110,6 +110,18 @@ test("a delver pool too small for one step is refused with the reason", () => {
   }
 });
 
+test("an authored regen of 0 is raised in the open, one row for each vital (#1018)", () => {
+  const { vitals, summary } = create(["--budget-tokens", "20000",
+    "--delver", "count=1;id=hero;affinity=fire;motivation=stationary;vitals=health:20:0,mana:30:0,durability:12:0,stamina:9:0",
+  ]);
+  assert.deepEqual(["health", "mana", "durability", "stamina"].map((key) => vitals["hero-1"][key].regen), [1, 1, 1, 0]);
+  assert.deepEqual(summary.vitalsReport.map(({ actorId, vital, field, set, built }) => [actorId, vital, field, set, built]).sort(), [
+    ["hero-1", "durability", "regen", 0, 1], ["hero-1", "health", "regen", 0, 1], ["hero-1", "mana", "regen", 0, 1],
+  ]);
+  const unwritten = create(["--budget-tokens", "20000", "--delver", "count=1;id=hero;affinity=fire;motivation=attacking"]);
+  assert.equal(unwritten.summary.vitalsReport, undefined, "an actor authored with no vitals reports nothing (#939)");
+});
+
 test("a set value the viability floor raises is reported, never changed silently", () => {
   const { vitals, summary } = create([
     "--warden", "count=1;id=w;affinity=wind;motivation=patrolling;vitals=health:5:1,mana:30:3,stamina:10:1,durability:10:1",

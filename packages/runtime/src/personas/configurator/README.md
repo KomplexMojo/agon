@@ -239,8 +239,9 @@ Authored vitals stand (#371). The stamina regen floor and the cast floor (`apply
 mana max raised to one cast) fill only a value left unset at 0; a regen of 1 means more rest turns, and a pool
 smaller than one cast keeps that affinity off, both as the author wrote. `applyAuthoredActorVitalFloors` applies
 the movement, cast and viability floors to each authored actor in `agon create` and returns every max or regen
-someone set (anything other than `DEFAULT_VITALS`) that a floor still raised, such as a pool below one step or
-health below the viability floor; the create result lists them under `vitalsReport`.
+someone set that a floor still raised, such as a pool below one step, health below the viability floor or a
+regen written as 0 (#1018: raised, and reported). A delver's or warden's vital counts as set, in every field, when
+any field differs from `DEFAULT_VITALS`; the create result lists them under `vitalsReport`.
 `reportUnaffordableCasts` (#732) names each push or pull an actor with a motivation holds whose cast price
 is above its mana max: core never pays more than the pool holds, so that cast is never made and the Actor
 falls through to a weaker slot. It reports and changes nothing; `agon create` lists the rows under
