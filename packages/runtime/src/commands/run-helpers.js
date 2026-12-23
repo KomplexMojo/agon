@@ -197,6 +197,11 @@ export function applyActorOverrides(initialState, simConfig, { actorSpecs = [], 
       dimensions: bounds,
       terrain: simConfig.layout?.data?.terrain,
       actors: authored,
+      // #979: the rebuild stamps these on the records, so a minion keeps its leader and its role.
+      escorts: initialState.escorts,
+      leaders: initialState.leaders,
+      minionRoles: Object.fromEntries(Object.entries(presentation)
+        .flatMap(([id, { minionRole }]) => (minionRole ? [[id, minionRole]] : []))),
     });
     initialState.actors = rebuilt.actors;
     initialState.presentation = rebuilt.presentation;
