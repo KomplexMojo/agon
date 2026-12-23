@@ -95,7 +95,8 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   // `actorId` commands a party member other than the seated one (a label works too).
   async function act(command, describe = () => null, { actorId } = {}) {
     const before = session.status();
-    if (actorId === undefined && (before.exited || before.defeated)) return null;
+    // #893: a level won where the player stands is over for everyone, not only for the seat.
+    if (before.endedBy === "won" || (actorId === undefined && before.endedBy)) return null;
     const playerBefore = actorId === undefined ? session.view().player : null;
     const result = await session.act(command, actorId === undefined ? {} : { actorId });
     cues = result.cues ?? [];
@@ -113,6 +114,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
       const lead = battle.own && result.accepted.length > 0 ? [battle.own] : messageData;
       say(...lead, ...battle.others, ...allyWarningData(session.view()), vitalChangeData(session.view()));
     }
+    if (result.status.endedBy === "won") say(...messageData, msg("level.won"));
     return result;
   }
 
@@ -120,11 +122,12 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   async function tickAll(actorCommands) {
     panel = null;
     const before = session.status();
+    if (before.endedBy === "won") return { tick: before.tick, accepted: [], rejected: Object.keys(actorCommands ?? {}).map((actorId) => ({ actorId, reason: "won" })), status: before };
     const result = await session.actTick(actorCommands);
     cues = result.cues ?? [];
     events = result.events ?? [];
     if (result.tick !== before.tick) turns += 1;
-    say();
+    say(result.status.endedBy === "won" ? msg("level.won") : null);
     return result;
   }
 
@@ -155,6 +158,10 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   /** Give a party member or companion a new strategy (Phase 2b). Costs a turn when it lands. */
   async function order(actorId, strategy) {
     panel = null;
+    if (session.status().endedBy === "won") {
+      say(rejectionMessageData("won"));
+      return { ok: false, reason: "won", actorId, status: session.status() };
+    }
     const result = await session.order(actorId, strategy);
     cues = result.cues ?? [];
     events = result.events ?? [];
@@ -164,7 +171,8 @@ export async function createGameController({ levels, startIndex = 0, createSessi
     }
     turns += 1;
     const member = (session.view().orders || []).find((entry) => entry.id === result.actorId);
-    say(msg("order.taken", { actorId: result.actorId, ...(member?.label ? { label: member.label } : {}) }));
+    say(msg("order.taken", { actorId: result.actorId, ...(member?.label ? { label: member.label } : {}) }),
+      result.status.endedBy === "won" ? msg("level.won") : null);
     return result;
   }
 
@@ -175,7 +183,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
     cues = result.cues ?? [];
     events = result.events ?? [];
     turns += result.ticks;
-    say(result.stoppedBy === "contact" ? msg("advance.contact")
+    say(result.stoppedBy === "won" ? msg("level.won") : result.stoppedBy === "contact" ? msg("advance.contact")
       : result.stoppedBy === "orders_done" ? msg("advance.ordersDone") : null);
     return result;
   }
@@ -198,7 +206,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
     if (entry.kind === "tick") return tickAll(entry.actorCommands);
     const { actorId, ...rest } = entry;
     const result = await act(rest, () => "", { actorId });
-    return result ?? { accepted: [], rejected: [{ kind: rest.kind, reason: session.status().defeated ? "defeated" : "exited" }] };
+    return result ?? { accepted: [], rejected: [{ kind: rest.kind, reason: session.status().endedBy }] };
   }
 
   // o: who to order. Party members and companions on your side, as the session says.
@@ -518,7 +526,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
         await startLevel(levelIndex);
         break;
       case INTENT.NEXT_LEVEL:
-        if (!session.status().exited) break;
+        if (!["exited", "won"].includes(session.status().endedBy)) break;
         if (levelIndex + 1 < levels.length) {
           // #868: with carry on, the character that left this level arrives in the next.
           if (carry) arriving = carriedCharacter();

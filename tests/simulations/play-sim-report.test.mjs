@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } fr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { buildCard, buildCohort, loadRuns, report } from "../../scripts/testing/play-sim-report.mjs";
+import { anomaliesOf, buildCard, buildCohort, loadRuns, report } from "../../scripts/testing/play-sim-report.mjs";
 
 const FIXTURES = join(import.meta.dirname, "../fixtures/play-sim");
 
@@ -44,3 +44,8 @@ test("buildCard keeps the run's key metrics", () => {
 
 // ## TODO: Test Permutations
 // - a run dir with only one arm; no runs at all; a create_failed record; the CLI entry with --json
+
+test("leaving and winning in place are both good ends; any other outcome is an anomaly (#893)", () => {
+  const ended = (outcome) => anomaliesOf({ ruleHits: [], outcome });
+  expect([ended("exited"), ended("won"), ended("timeout")]).toEqual([[], [], ["outcome_timeout"]]);
+});

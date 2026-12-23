@@ -12,9 +12,12 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `view().notes` and `help()` on the character sheet (#822): its rule notes by the row or label each explains (`motivation`, `affinities`, `pack`, `minions`, `mana` (for `manaPerTick`), `attack`, `defence`, `support`, `prices`), and its help as topics like `helpModel()`. `createCharacterSheet({ messages })` re-words both.
 - `motivationNote` and `revealNote` on `@agon-engine/engine/client` (#822). They stay on `/terminal` too.
 - `agon run` and `agon replay` write `run-proof.json` (`agon/RunProof`, #924, #925): content ids of the level, the actions and the final state, with the seed, engine version and outcome, so someone else can replay a run and check its result. `replay-summary.json` reports `runProof: { match, differences }`.
+- `--favour "room=<id|entry|exit|between|centre>;kind=<affinity>;by=<k>"` on `agon create` and `agon configure`, and `favour` on `agon_create` and `agon_configure` (#302): seats the cheapest emitters that make a room favour a kind, paid from the hazard share. `fieldReport` says what was seated, its tokens, and whether the finished level holds it.
+- `--check-winnable` and `--require-winnable` on `agon create` and `agon configure`, and `checkWinnable` and `requireWinnable` on the MCP tools (#304): report under `winnable` whether the delver can reach the exit alive, or refuse a level unless it can.
 - `agon content-id --file <path>` and `--run-id <id>`, and the `agon_content_id` MCP tool (#923): local content ids of an artifact, or of a stored run's level and receipt.
 - TypeScript declarations for every module a game imports (#822). They name every export; an option or value the source does not describe is `any`. JavaScript games are not affected.
 - `blocksMovement` on `view().actors` and `view().hazards`, and `sprintDiagonal` on `view().player.moveStamina` (#1007).
+- `endedBy` on `status()` and `view().status` (#893): `"exited"`, `"defeated"`, `"won"` or null.
 
 ### Changed
 
@@ -23,6 +26,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
 - Four default messages no longer name a terminal key (#1001): `rejection.NoActiveAffinity`, `take.stillStanding`, `level.last` and `relevel.equipFirst`. `REJECTION_MESSAGES`, `rejectionMessage()` and `takeRefusal()` follow. `createGame()` keeps the old words through `TERMINAL_MESSAGES` (new on `/terminal`), since it is the terminal's; a client with no keys that runs it passes `messages: DEFAULT_MESSAGES`.
 - The `agon_create` schema, the harness author schema (`HARNESS_AUTHOR_PARAMETERS`) and `buildHarnessDesignPrompt` say that a delver the player moves needs `user_controlled`, and that a warden an AI is to control during play needs `ai_controlled` (#969).
+- A level won without leaving it, such as by a `survive` objective, now ends there (#893). `advance` stops with `stoppedBy: "won"`; the game controller refuses further turns (`reason: "won"`), says `level.won`, and `next_level` goes on; with `carry`, the character as it stands arrives in the next level. Before, play went on and the next level could not be reached without the exit. A client that waits for `status.exited` to offer the next level should test `endedBy`. Older saves still resume.
 
 ### Deprecated
 

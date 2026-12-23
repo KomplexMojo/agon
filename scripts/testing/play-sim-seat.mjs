@@ -114,8 +114,7 @@ export async function runSeat({ transport, levelDir, picker, maxTurns = DEFAULT_
   };
   track();
   for (let turn = 0; turn < maxTurns; turn += 1) {
-    if (result.status?.exited) { log.outcome = "exited"; break; }
-    if (result.status?.defeated) { log.outcome = "defeated"; break; }
+    if (result.status?.endedBy) { log.outcome = result.status.endedBy; break; }
     const actions = result.legal ?? [];
     if (!actions.length) { log.outcome = "no_actions"; break; }
     let chosen = null;
@@ -144,10 +143,7 @@ export async function runSeat({ transport, levelDir, picker, maxTurns = DEFAULT_
     result = next;
     track();
   }
-  if (log.outcome === "timeout") {
-    if (result.status?.exited) log.outcome = "exited";
-    else if (result.status?.defeated) log.outcome = "defeated";
-  }
+  if (log.outcome === "timeout" && result.status?.endedBy) log.outcome = result.status.endedBy;
   log.turns = log.picks;
   return log;
 }

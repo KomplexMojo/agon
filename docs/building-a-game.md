@@ -98,6 +98,10 @@ Under fog only what your party saw or took part in is listed. `session.eventsSin
 going: `outcome` is `playing`, `won` or `lost`, and `objectives` lists the level's objectives (#867), each
 `{ id, kind, required, state }` with `state` `open`, `met` or `failed` and, where something is counted, `progress`
 `{ done, of }`. A level with no `objectives` has one, `reach_exit`, so it is won on leaving and lost on defeat.
+`endedBy` says the seat has nothing left to play, and why: `"exited"`, `"defeated"`, `"won"` (a level won without leaving it,
+such as `survive`) or null. Test that rather than `exited` to show an end screen: once it is `"won"`, `advance` runs no more
+ticks (`stoppedBy: "won"`), and the game controller takes no more turns and lets `next_level` go on. In a party, a win by the
+exit ends the level only for who left.
 `view().status` carries the same report for a HUD. `captureInput()` records the commands, and `replayPlaySession` re-simulates them, which is how a run is
 verified or shared.
 
@@ -125,7 +129,7 @@ By default every level starts with the character it was authored with. To keep t
 level to the next, take it as it leaves and hand it to the next session:
 
 ```js
-const character = session.characterState({ meta });   // once status().exited
+const character = session.characterState({ meta });   // once status().endedBy is "exited" or "won"
 const next = await createPlaySession({ simConfig, initialState, arrivingCharacter: character });
 ```
 

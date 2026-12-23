@@ -16,7 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { actorCastManaPrice, actorCastableAffinities, isCastableExpression } from "../../packages/core-ts/src/rules/actor-cast.ts";
 import { readActorRegistryObservation, readActorRegistryVisibleCells } from "../../packages/core-ts/src/rules/actor-observation.ts";
-import { affinityIntensity, affinityKey, equippedActorAffinities } from "../../packages/core-ts/src/state/actor-inventory.ts";
+import { affinityIntensity, affinityKey, equippedActorAffinities, isChargedAffinity } from "../../packages/core-ts/src/state/actor-inventory.ts";
 import { createActorRegistry } from "../../packages/core-ts/src/state/actor-registry.ts";
 import { affinityTableRow } from "../../packages/core-ts/src/state/affinity-table.ts";
 
@@ -32,15 +32,13 @@ export const SILENT_STREAK_LIMIT = 20;
 export const IDLE_ATTACKER_LIMIT = 10;
 /** #621 (a metric, not a rule): consecutive safe turns spent resting while a vital refills that count as a grind. */
 export const WAIT_REGEN_LIMIT = 10;
-/** Accepted casts after which an actor must have spent some mana. */
-export const FREE_CAST_LIMIT = 10;
 
 export const RULES = Object.freeze({
   create_failed: "agon create refused the level",
   run_failed: "agon run failed",
   refused_streak: `an actor proposed only refused actions for ${REFUSED_STREAK_LIMIT}+ turns in a row`,
   silent_actor: `a mobile or fighting actor proposed nothing for ${SILENT_STREAK_LIMIT}+ turns in a row`,
-  cast_without_cost: `an actor cast ${FREE_CAST_LIMIT}+ times without its mana ever dropping below max`,
+  cast_without_cost: "an accepted push or pull took no mana from its caster, and no charge of its own paid for it",
   tick_one_defeat: "an actor was defeated on the first tick",
   adjacent_objects: "two hazards or resources were seated touching each other",
   authored_vitals: "an actor's vitals differ from the ones its spec authored",
@@ -120,6 +118,19 @@ function unaffordableCasts(actor, castManaBase) {
   });
 }
 
+/**
+ * #1005: whether a cast was paid for, by core's own record of what it changed. The pool after the turn
+ * says nothing: regeneration may already have refilled it. A pickup's own charge (#971) pays with no
+ * mana change; one that never refills must have fallen, or be spent and gone.
+ */
+function isPaidCast(cast, before, after) {
+  if (cast.changes.some((change) => change.actorId === cast.sourceId && change.vital === "mana" && change.delta < 0)) return true;
+  const ofCast = (affinities) => (affinities ?? []).find((entry) => affinityKey(entry) === affinityKey(cast));
+  const charge = ofCast(before);
+  if (!isChargedAffinity(charge)) return false;
+  return charge.manaRegen > 0 || !(ofCast(after)?.mana >= charge.mana);
+}
+
 /** Per-actor timelines and run metrics, read from the initial state and the tick frames. */
 export function analyzeRun({ initialState, frames, castManaBase = null }) {
   const actors = {};
@@ -131,7 +142,7 @@ export function analyzeRun({ initialState, frames, castManaBase = null }) {
       motivations: actor.motivations ?? [],
       position: actor.position,
       vitals: actor.vitals,
-      proposed: 0, accepted: 0, casts: 0, moves: 0,
+      proposed: 0, accepted: 0, casts: 0, moves: 0, freeCasts: [],
       refusedStreak: 0, maxRefusedStreak: 0, silentStreak: 0, maxSilentStreak: 0, idleStreak: 0, maxIdleStreak: 0, idleNote: null,
       minVitals: {}, lifecycle: actor.lifecycle, exitedAt: null, defeatedAt: null, sawHostile: false, unseenDefeat: false, waitRegenStreak: 0, maxWaitRegenStreak: 0,
       unaffordable: isObjectActor(actor) ? [] : unaffordableCasts(actor, castManaBase),
@@ -146,6 +157,8 @@ export function analyzeRun({ initialState, frames, castManaBase = null }) {
     }
   }
   let ticks = 0;
+  // What each actor held before the turn: a charge that pays its last cast is gone afterwards.
+  const held = new Map((initialState.actors ?? []).map((actor) => [actor.id, actor.affinities]));
   for (const frame of frames) {
     if (frame.phaseDetail !== "apply") continue;
     ticks = Math.max(ticks, frame.tick);
@@ -159,6 +172,15 @@ export function analyzeRun({ initialState, frames, castManaBase = null }) {
       if (action.kind === "move") record.moves += 1;
     }
     const registry = frame.emittedSnapshot?.view?.registry?.actors ?? [];
+    // An accepted cast that core's turn does not record cannot be shown to be paid, so it is reported too.
+    const unrecorded = (frame.acceptedActions ?? []).filter((action) => action.kind === "cast_affinity").map((action) => action.actorId);
+    for (const cast of frame.emittedSnapshot?.view?.turn?.casts ?? []) {
+      if (unrecorded.includes(cast.sourceId)) unrecorded.splice(unrecorded.indexOf(cast.sourceId), 1);
+      const after = registry.find((entry) => entry.id === cast.sourceId)?.affinities;
+      if (!isPaidCast(cast, held.get(cast.sourceId), after)) actors[cast.sourceId]?.freeCasts.push(`${affinityKey(cast)} on tick ${frame.tick}`);
+    }
+    unrecorded.forEach((id) => actors[id]?.freeCasts.push(`unrecorded on tick ${frame.tick}`));
+    for (const entry of registry) held.set(entry.id, entry.affinities);
     const lifecycleBefore = new Map(Object.values(actors).map((record) => [record.id, record.lifecycle]));
     for (const entry of registry) {
       const record = actors[entry.id];
@@ -319,9 +341,8 @@ export function checkRules(scenario, analysis) {
     if (!record.object && mobile && record.maxSilentStreak >= SILENT_STREAK_LIMIT) {
       violations.push({ rule: "silent_actor", actor: record.id, detail: `${record.maxSilentStreak} turns` });
     }
-    const mana = record.vitals?.mana;
-    if (record.casts >= FREE_CAST_LIMIT && mana && record.minVitals.mana >= mana.max) {
-      violations.push({ rule: "cast_without_cost", actor: record.id, detail: `${record.casts} casts` });
+    if (record.freeCasts.length > 0) {
+      violations.push({ rule: "cast_without_cost", actor: record.id, detail: `${record.freeCasts.length} of ${record.casts} casts; first ${record.freeCasts[0]}` });
     }
     if (record.maxIdleStreak >= IDLE_ATTACKER_LIMIT) {
       violations.push({ rule: "idle_attacker", actor: record.id, detail: `${record.maxIdleStreak} turns; ${record.idleNote}` });

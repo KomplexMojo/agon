@@ -130,15 +130,14 @@ export async function playArm(dir, { strategy = "dash", maxTicks = DEFAULT_MAX_T
       t1.bursts += 1; t1.picks += log.picks.length; t1.illegal += log.illegal; t1.refusedByCore += log.refusedByCore;
       status = session.status();
       // T0 resumes: the standing order carries on until the next contact.
-      if (!status.exited && !status.defeated) status = (await session.advance({ ticks: CHUNK })).status;
+      if (!status.endedBy) status = (await session.advance({ ticks: CHUNK })).status;
     }
     const now = vitalsOf(session.view());
     if (Object.keys(now).length) {
       lastVitals = now;
       for (const [key, value] of Object.entries(now)) minVitals[key] = Math.min(minVitals[key] ?? value, value);
     }
-    if (status.exited) { outcome = "exited"; break; }
-    if (status.defeated) { outcome = "defeated"; break; }
+    if (status.endedBy) { outcome = status.endedBy; break; }
   }
   return { outcome, ticks: status.tick, seat, finalVitals: lastVitals, minVitals, ...(picker ? { t1 } : {}) };
 }

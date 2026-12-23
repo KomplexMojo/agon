@@ -9,7 +9,7 @@ import { buildActorPlanPrompt, buildTacticPlanPrompt, readActorPlanResponse, rea
 import { DEFAULT_LLM_BASE_URL, DEFAULT_LLM_MODEL } from "../../../../runtime/src/contracts/domain-constants.js";
 import { parseArgs } from "../../../../runtime/src/commands/authoring-specs.js";
 import { createRecipeCatalogue } from "../../../../runtime/src/commands/recipe-catalogue.js";
-import { allowNetworkRequests, buildDryRunBudgetEstimate, buildDryRunFailure, buildDryRunSuccess, commandKernel, configurator, defaultRunCommandOutDir, deriveActorIds, deriveRoomIds, emitJsonStdout, isLlmLiveEnabled, isLocalBaseUrl, prepareAuthoringBuild, readJson, readText, resolvePath, tacticDirector, usage } from "./shared.mjs";
+import { allowNetworkRequests, buildDryRunBudgetEstimate, buildDryRunFailure, buildDryRunSuccess, commandKernel, configurator, defaultRunCommandOutDir, deriveActorIds, deriveRoomIds, emitJsonStdout, isLlmLiveEnabled, isLocalBaseUrl, prepareAuthoringBuild, readJson, readText, resolvePath, tacticDirector, usage, warnFieldReport } from "./shared.mjs";
 import { writeBuildOutputs, writeHazardArtifactFiles, writeResourceArtifactFiles } from "./authoring-shared.mjs";
 
 export async function configuratorCommand(argv) {
@@ -134,6 +134,7 @@ async function agentAuthoringCommand(argv, { commandName, action, allowDryRun = 
   const { buildResult } = await commandKernel.authoringBuild(buildInput);
 
   if (args["dry-run"]) {
+    warnFieldReport(buildResult.fieldReport);
     emitJsonStdout(buildDryRunSuccess({
       command: commandName,
       runId,
@@ -145,7 +146,7 @@ async function agentAuthoringCommand(argv, { commandName, action, allowDryRun = 
         spendProposal: buildResult.spendProposal,
         budgetTokens: resolvedBudgetTokens,
       }),
-      extra: { winnable: buildResult.winnable },
+      extra: { winnable: buildResult.winnable, fieldReport: buildResult.fieldReport },
     }));
     return;
   }

@@ -117,6 +117,43 @@ test("actors a tactic adds beside an authored one are not held to its authored v
   expect(checkRules(scenario, analysis).filter((v) => v.rule === "authored_vitals")).toEqual([]);
 });
 
+test("a cast is free when neither its caster's mana nor a charge of its own paid for it (#1005)", () => {
+  const push = { kind: "water", expression: "push", stacks: 1 };
+  // Full mana after every turn: regeneration refilled whatever a cast took.
+  const caster = (affinity = push) => ({ ...delver("a-1"), affinities: affinity ? [affinity] : [] });
+  const mana = (actorId, delta) => ({ actorId, vital: "mana", delta });
+  const run = (before, after, changes) => {
+    const [decide, apply] = frames([{ accepted: [{ actorId: "a-1", kind: "cast_affinity" }], actors: [after] }]);
+    apply.emittedSnapshot.view.turn = { casts: [{ sourceId: "a-1", kind: "water", expression: "push", path: [], changes }] };
+    return checkRules({ args: [] }, analyzeRun({ initialState: { actors: [before] }, frames: [decide, apply] }))
+      .filter((v) => v.rule === "cast_without_cost");
+  };
+  expect(run(caster(), caster(), [mana("a-1", -2)])).toEqual([]);
+  expect(run(caster(), caster(), [])).toEqual([{ rule: "cast_without_cost", actor: "a-1", detail: "1 of 1 casts; first water:push on tick 1" }]);
+  // Mana the target lost, or the caster gained, is not a price.
+  expect(run(caster(), caster(), [mana("b-1", -2), mana("a-1", 2)])).toHaveLength(1);
+  // #971: a pickup's charge pays, and one that is spent is gone once the turn ends.
+  expect(run(caster({ ...push, mana: 2, manaMax: 6, manaRegen: 0 }), caster(null), [])).toEqual([]);
+  // A charge with no regen that did not fall paid nothing.
+  const full = { ...push, mana: 6, manaMax: 6, manaRegen: 0 };
+  expect(run(caster(full), caster({ ...full, mana: 4 }), [])).toEqual([]);
+  expect(run(caster(full), caster(full), [])).toHaveLength(1);
+  // Another affinity's charge does not pay for this one.
+  expect(run(caster({ ...push, kind: "fire", mana: 2, manaMax: 6, manaRegen: 0 }), caster(), [])).toHaveLength(1);
+});
+
+test("a charge picked up during the run pays, and a cast the turn does not record is reported (#1005)", () => {
+  const holding = (affinities) => ({ ...delver("a-1"), affinities });
+  const charged = (mana) => holding([{ kind: "water", expression: "push", stacks: 1, mana, manaMax: 6, manaRegen: 0 }]);
+  const cast = [{ actorId: "a-1", kind: "cast_affinity" }];
+  const ticks = frames([{ accepted: [{ actorId: "a-1", kind: "take" }], actors: [charged(6)] }, { accepted: cast, actors: [charged(4)] }]);
+  const free = () => checkRules({ args: [] }, analyzeRun({ initialState: { actors: [holding([])] }, frames: ticks }))
+    .filter((v) => v.rule === "cast_without_cost").map((v) => v.detail);
+  expect(free()).toEqual(["1 of 1 casts; first unrecorded on tick 2"]);
+  ticks.at(-1).emittedSnapshot.view.turn = { casts: [{ sourceId: "a-1", kind: "water", expression: "push", path: [], changes: [] }] };
+  expect(free()).toEqual([]);
+});
+
 test("an equipped push or pull that costs more than max mana can never be cast, so it is a violation (#478)", () => {
   // Price is base × intensity² × range(range + 1)/2: fire:push 3:2 at base 2 costs 48, against max mana 30.
   const caster = (id, intensity) => ({ ...delver(id), vitals: { mana: { current: 30, max: 30, regen: 3 } },
