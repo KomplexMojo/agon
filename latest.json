@@ -1,25 +1,25 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-23T06-09-01-158Z-281a171b845f-a7d058ae670c",
-    "key": "a7d058ae670cb815f0b60fa0c9e7fd976fe41008d97b5792bdeae13174cbf385",
+    "id": "2026-12-23T06-49-04-597Z-80ebbea70e87-4c1b873e29e2",
+    "key": "4c1b873e29e2214df94ee7ec8815e52bad8b40f6962e4a1f62369400222d62ff",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-23T06:09:01.158Z",
-    "completedAt": "2026-12-23T06:09:27.970Z",
-    "durationMs": 26812,
+    "startedAt": "2026-12-23T06:49:04.597Z",
+    "completedAt": "2026-12-23T06:49:32.051Z",
+    "durationMs": 27454,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "281a171b845f63e3a05171227294cd6648d617e1",
-    "tree": "c2ebaa616bf2e1cd482156c7f4b94e6181195d30"
+    "commit": "80ebbea70e87f2c621dfde134aa9ecabc917e782",
+    "tree": "c6c90955b0bc761c02261c9535b7d84ea8a7c772"
   },
   "harness": {
     "repository": "agon-ops",
     "ref": "main",
-    "commit": "f647985d5afd9acfb15e7bf9d094e863406af42a",
-    "tree": "de540cf86adaf0682d7ed5f2170347f1f5ebc7b7"
+    "commit": "688331a11d7674157781daf8430b3358acc08aa2",
+    "tree": "a068436a6b2e6fa6391bb397be482cf97f9755de"
   },
   "runner": {
     "id": "871bf244fdb6d05d",
@@ -52,8 +52,13 @@
       "packages/runtime/src/commands/kernel/configurator.js",
       "packages/runtime/src/commands/kernel/run.js",
       "packages/runtime/src/commands/recipe-catalogue.js",
+      "packages/runtime/src/contracts/README.md",
       "packages/runtime/src/contracts/artifacts.ts",
+      "packages/runtime/src/contracts/content-id.js",
+      "packages/runtime/src/contracts/content-refs.js",
       "packages/runtime/src/contracts/engine-version.js",
+      "packages/runtime/src/contracts/persona-stamps.js",
+      "packages/runtime/src/contracts/schema-catalog.js",
       "packages/runtime/src/personas/actor/controller.js",
       "packages/runtime/src/personas/allocator/README.md",
       "packages/runtime/src/personas/allocator/allocator-services.js",
@@ -152,7 +157,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/a7d058ae670cb815f0b60fa0c9e7fd976fe41008d97b5792bdeae13174cbf385"
+    "retentionId": "preflights/4c1b873e29e2214df94ee7ec8815e52bad8b40f6962e4a1f62369400222d62ff"
   },
   "qualifies": false
 }
