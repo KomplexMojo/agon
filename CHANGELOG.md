@@ -29,7 +29,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 ### Fixed
 
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
-- The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about moves beside a trap, a pickup, a barrier or an actor (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost.
+- The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.
 
 ## 0.15.0
 

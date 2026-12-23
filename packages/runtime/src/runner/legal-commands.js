@@ -2,7 +2,7 @@
  * The commands a seat could try now, as `{ id, label, command }` ordered by id (moved here from the
  * play-sim T1 script, #653, so every front end shares one list). Read from the play view only, so
  * fog hides what it hides. It is a candidate list: wall, barrier, actor and stamina checks keep
- * obvious refusals out; core still decides, and a listed command can still be refused. A step into
+ * obvious refusals out; core still decides, and a listed command can still be refused. A move through
  * a cell the seat cannot see right now (fog on: typically a diagonal past a corner, where sight
  * never peeks) is listed but marked `unseen` in its label and entry, because a barrier or actor
  * may stand there; core refuses such a step with ActorCollision, as it should (#672). A trap or a
@@ -49,7 +49,7 @@ export function listLegalPlayCommands(view) {
         command: { kind: "move", params: { direction } }, ...(hidden ? { unseen: true } : {}) });
     }
     const far = { x: to.x + dx, y: to.y + dy };
-    const sprint = costs ? (diagonal ? costs.sprintDiagonal ?? costs.sprint : costs.sprint) : 0;
+    const sprint = costs ? (diagonal ? costs.sprintDiagonal : costs.sprint) : 0;
     if (free(far.x, far.y) && sprint <= stamina) {
       const hidden = unseen(to.x, to.y) || unseen(far.x, far.y);
       actions.push({ id: `sprint:${direction}`, label: `sprint ${direction}${underfoot("across", to, far)}${hiddenNote(hidden)}`,
