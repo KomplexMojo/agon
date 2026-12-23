@@ -10,11 +10,15 @@
  * without, it hands the terminal to the UI until the player quits.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const UI_ASCII_CLI = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ui-ascii/src/cli.mjs");
-const AGON_CLI = resolve(dirname(fileURLToPath(import.meta.url)), "agon.mjs");
+const HERE = dirname(fileURLToPath(import.meta.url));
+const UI_ASCII_SOURCE = resolve(HERE, "../../../ui-ascii/src/cli.mjs");
+/** The terminal client: its source file in this repo, or the program built beside `agon` in the published package (#994). */
+export const UI_ASCII_CLI = existsSync(UI_ASCII_SOURCE) ? UI_ASCII_SOURCE : resolve(HERE, "../../ui-ascii/cli.mjs");
+const AGON_CLI = resolve(HERE, "agon.mjs");
 /** ui-ascii arguments naming the level; `source` is exactly one of its keys. */
 export function levelArgs(source = {}) {
   if (source.dir) return ["--run", source.dir];
