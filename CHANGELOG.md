@@ -25,6 +25,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - A name importable from two entries now has one home, and the other is a deprecated alias (#822): the control names on `/terminal` (home `/client`), `HELP_LINES` and `WATCH_HELP_LINES` on `/client` (home `/terminal`), the resource bundle and sprite names on `/client` (home `/skin`), and the vocabulary on `/skin` (home `/vocabulary`). Nothing is removed. The list is in `docs/engine-api.md` under "One home per name".
 
+### Fixed
+
+- A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
+
 ## 0.15.0
 
 ### Added
