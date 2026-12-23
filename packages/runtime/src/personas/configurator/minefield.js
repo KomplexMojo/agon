@@ -231,6 +231,11 @@ export function composeMinefield({ layout, room, params, seed = 0, reward = null
   };
 }
 
+/** The cells furniture must leave open (#1027): the safe line of each minefield in a tactic report. */
+export function minefieldOpenCells(report = []) {
+  return report.filter((row) => row?.tactic === "minefield").flatMap((row) => row.safeLine?.cells ?? []);
+}
+
 /** Every room the spawn-to-exit route passes through, the entry and exit rooms included. */
 export function roomsOnRoute(layout, rooms) {
   const { route } = routeCells(layout);

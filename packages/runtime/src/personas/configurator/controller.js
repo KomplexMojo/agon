@@ -147,6 +147,8 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     composeRetinue: services.composeRetinue,
     retinueRoles: services.retinueRoles,
     fitTacticHazards: services.fitTacticHazards,
+    // #1027 — a minefield's safe line, which dividers and cages leave open.
+    minefieldOpenCells: services.minefieldOpenCells,
     // #983 — the boss room: picked and sized before the level is carved, checked once it stands.
     planBossRoom: services.planBossRoom,
     fitBossRoom: services.fitBossRoom,

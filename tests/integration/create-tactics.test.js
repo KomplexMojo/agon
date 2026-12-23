@@ -58,6 +58,30 @@ test("agon_create tactics reach the BuildSpec and each one is reported", async (
   assert.ok(result.initialState.actors.some((actor) => actor.id === tacticRows[1].minions[0].id), "the minion is in the level");
 });
 
+test("no barrier is built on a minefield's safe line (#1027)", async () => {
+  // Seed 910170 caged a pickup across the line's first two cells; its neighbours are the control.
+  // Seeds 4 and 13 of the small level put a divider on it.
+  let barriers = 0;
+  const caged = { room: ["size=medium;count=3"], budgetTokens: 20000, tactics: ["minefield;hazards=6;range=2"],
+    delver: ["count=1;id=hero;affinity=fire;motivation=user_controlled"],
+    warden: ["count=2;id=foe;affinity=water;motivation=stationary"],
+    resource: ["id=l1;permanenceMode=consumable;vital=health;delta=5", "id=l2;permanenceMode=consumable;vital=mana;delta=5"] };
+  const divided = { room: ["size=small;count=4"], budgetTokens: 20000, tactics: ["minefield;hazards=3"],
+    delver: ["count=1;id=hero;affinity=fire;motivation=user_controlled"] };
+  const levels = [...[910170, 910171, 910172].map((seed) => ({ ...caged, seed })), ...[4, 5, 13].map((seed) => ({ ...divided, seed }))];
+  for (const { seed, ...rest } of levels) {
+    const result = await create({ ...rest, seed });
+    assert.equal(result.status, 0, result.output);
+    const row = result.summary.placementReport.find((entry) => entry.tactic === "minefield");
+    assert.equal(row.applied, true, row.note);
+    const line = new Set(row.safeLine.cells.map(({ x, y }) => `${x},${y}`));
+    const built = result.initialState.actors.filter((actor) => actor.id.startsWith("barrier_"));
+    barriers += built.length;
+    assert.deepEqual(built.filter(({ position }) => line.has(`${position.x},${position.y}`)).map(({ id }) => id), [], `seed ${seed}`);
+  }
+  assert.ok(barriers > 0, "the levels have barriers to keep off the line");
+});
+
 test("a minefield needs no authored hazard: the tactic brings its own hazard share (#418)", async () => {
   const result = await create({ room: ["size=medium;count=3"], resource: ["permanenceMode=consumable;vital=health;delta=5"],
     delver: ["count=1;affinity=wind;motivation=exploring"], tactics: ["minefield;hazards=3"], seed: 4 });

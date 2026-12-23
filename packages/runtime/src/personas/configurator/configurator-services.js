@@ -102,7 +102,7 @@ import { checkLevelWinnable, describeWinnable, requireLevelWinnable } from "./wi
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
 import { reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
 import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
-import { fitTacticHazards, composeFieldHazard } from "./minefield.js";
+import { fitTacticHazards, composeFieldHazard, minefieldOpenCells } from "./minefield.js";
 import { describeFieldCondition, fieldConditionOptions, finishFieldConditions, parseFieldConditionSpec, planFieldCondition, seatFieldConditions } from "./field-condition.js";
 import { bossRoomBypassCells, finishBossRoom, fitBossRoom, planBossRoom } from "./boss-room.js";
 import { finishMaze, fitMaze, mazeOpenCells, planMaze } from "./maze.js";
@@ -514,6 +514,7 @@ export function attachConfiguratorServices({ fsm } = {}) {
     composeRetinue,
     retinueRoles: () => [...RETINUE_ROLES],
     fitTacticHazards,
+    minefieldOpenCells,
     planBossRoom,
     fitBossRoom,
     bossRoomBypassCells,

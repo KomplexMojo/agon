@@ -629,7 +629,9 @@ one picked from the seed, inner rooms first, with at least two doorways) gets `h
 (default 4) new emit hazards of range `range=<n>` (default 1). The safe line runs from the doorway
 the route enters by to the one it leaves by, along the room's edge: the long way round first, so
 the short way through is left for the minefield, then the short way, then the short route itself,
-whichever seats everything first. Each hazard is seated on a chosen cell (a `cells` near-target,
+whichever seats everything first. No divider, cage or sealing hazard is built on it (`minefieldOpenCells`,
+#1027); an actor may still stand there, and a hazard authored
+with coordinates keeps them. Each hazard is seated on a chosen cell (a `cells` near-target,
 #301's internal form) at least the *clearance* from every line cell: the Chebyshev distance at which
 core's `computeAffinityFalloff` reaches zero, so the line carries no field for any kind. The seats
 cluster around the cell nearest the short route and never touch (#370), so neighbouring fields
