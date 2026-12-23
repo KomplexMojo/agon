@@ -1,4 +1,4 @@
-// #922: agon/ContentRef, the one way an artifact points at another across a boundary.
+// #922: agon/ContentRef, a pointer from one artifact to another by content id.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFixture } from "../helpers/fixtures.js";
@@ -37,11 +37,12 @@ for (const [name, message] of [
 test("the target is named by an agon schema and a positive whole version, and meta is required", () => {
   for (const [change, message] of [
     [{ targetSchema: "SimConfig" }, /targetSchema/],
+    [{ targetSchema: "agon/" }, /targetSchema/],
     [{ targetSchema: undefined }, /targetSchema/],
     [{ targetSchemaVersion: 0 }, /targetSchemaVersion/],
     [{ targetSchemaVersion: "1" }, /targetSchemaVersion/],
     [{ meta: undefined }, /meta/],
-    [{ meta: { ...valid().meta, runId: "" } }, /meta\.runId/],
+    [{ meta: { ...valid().meta, runId: " " } }, /meta\.runId/],
   ]) {
     const result = validateContentRef({ ...valid(), ...change });
     assert.equal(result.ok, false);

@@ -12,8 +12,8 @@ artifact must carry (`REQUIRED_PERSONA_STAMPS`) and reports artifacts stamped ot
 `personas/_shared/persona-stamp.js`.
 
 `content-id.js` (#921) gives an artifact its local content id (`contentIdOf`, `sha256:<64 hex>`), and
-`content-refs.js` (#922) checks an `agon/ContentRef` (`validateContentRef`): the one way an artifact
-points at another across a boundary.
+`content-refs.js` (#922) checks an `agon/ContentRef` (`validateContentRef`): a pointer to another
+artifact by content id, for new references that cross a boundary. `ArtifactRef` still names artifacts by `meta.id` within a run.
 
 ## Unified actor rewrite — declaration milestone
 
