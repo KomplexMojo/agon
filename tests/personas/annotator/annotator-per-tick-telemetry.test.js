@@ -175,14 +175,31 @@ test("each frame records its own tick only, so a run's frames do not grow with i
   const frames = await runTicks(createAnnotatorPersona({ clock: CLOCK }), 8);
 
   for (const frame of frames.filter((entry) => entry.tick > 0 && telemetryIn([entry]).length > 0)) {
-    const ticks = new Set(telemetryIn([frame]).map((record) => record.tick));
-    assert.deepEqual([...ticks], [frame.tick], `${frame.phaseDetail} at tick ${frame.tick}`);
+    assert.deepEqual(telemetryIn([frame]).map((record) => record.tick), [frame.tick], `${frame.phaseDetail} at tick ${frame.tick}`);
   }
   // Every tick is still recorded, and the run-so-far totals still cover all of them.
   const summarized = frames.filter((frame) => frame.phaseDetail === "summarize");
   assert.deepEqual(telemetryIn(summarized).map((record) => record.tick), [1, 2, 3, 4, 5, 6, 7, 8]);
   const totals = summarized.map((frame) => [frame.telemetry].flat().at(-1).summary.metrics.ticksObserved);
   assert.deepEqual(totals, [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test("starting a new tick records it once, against the tick before (#1006)", async () => {
+  const { createAnnotatorPersona } = await import(`${PERSONAS}annotator/persona.js`);
+  const annotator = createAnnotatorPersona({ clock: CLOCK });
+  const battle = (tick, foe) => ({ tick, casts: [], takes: [], moves: [], vitalChanges: [], exitedActorIds: [], injections: [], struck: [], fieldHits: [],
+    defeated: foe === "defeated" ? [{ actorId: "foe", vital: "health" }] : [], lifecycles: { hero: "alive", foe } });
+  const advance = (phase, event, tick, foe) => annotator.advance({ phase, event, tick,
+    payload: { runId: "r", observations: [{ tick, effects: [], battle: battle(tick, foe) }] } });
+
+  advance("emit", "observe", 1, "alive");
+  advance("summarize", "summarize", 1, "alive");
+  // The runtime opens tick 2 with both events; the foe fell during it.
+  const reset = advance("emit", "reset", 2, "defeated");
+  const observed = advance("emit", "observe", 2, "defeated");
+  assert.equal(reset.telemetry, null, "leaving the last tick records nothing");
+  assert.equal(observed.telemetry.records.length, 1);
+  assert.deepEqual(observed.telemetry.battleLog.filter((entry) => entry.event === "defeat").map((entry) => entry.targetId), ["foe"]);
 });
 
 // ## TODO: Test Permutations
