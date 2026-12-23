@@ -19,7 +19,9 @@ const EXPRESSION_CODES = Object.fromEntries(Object.entries(AFFINITY_EXPRESSION_B
  * `intensity` its strength (after any opposite cancellation); `falloff` is the
  * distance shape, 1 at the source easing to 0 at the edge.
  */
-export interface ActorFieldCell extends ActorAffinityEntry { sourceId: string; position: ActorPosition; intensity: number; falloff: number }
+export interface ActorFieldCell extends ActorAffinityEntry { sourceId: string; position: ActorPosition; intensity: number; falloff: number;
+  /** The field arrives from elsewhere at a sight-blocking actor (#991): it acts on that actor, and no sight rule reads it. */
+  atSightBlocker?: true }
 type Registry = ReturnType<typeof createActorRegistry>;
 
 /** One field per lit slot: exposures are keyed by source and affinity. */
@@ -261,6 +263,7 @@ export function projectActorFieldsFromSnapshot(snapshot: ActorRegistrySnapshot):
         if (falloff > 0) {
           addContribution({
             ...pair, sourceId: actor.id, position, intensity: affinityIntensity(pair), falloff,
+            ...((dx !== 0 || dy !== 0) && occlusion.opaque(position) ? { atSightBlocker: true as const } : {}),
           });
         }
       }

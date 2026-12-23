@@ -4,6 +4,7 @@ import type { ActorRecord } from '../../packages/core-ts/src/state/actor-types.t
 import {
   readActorRegistryDarkCells,
   readActorRegistryObservation,
+  readActorRegistryRevealLevels,
   readActorRegistryVisibleCells,
 } from '../../packages/core-ts/src/rules/actor-observation.ts';
 
@@ -77,6 +78,14 @@ test('light behind a barrier does not show it from the unlit side; light in fron
   for (const kind of ['light', 'fire'] as const) {
     expect(sees([barrier(5), actor('lamp', 7, 1, { kind, stacks: 3, intensity: 3 })], 5), `${kind} behind`).toBe(0);
     expect(sees([barrier(5), actor('lamp', 3, 1, { kind, stacks: 3, intensity: 3 })], 5), `${kind} in front`).toBe(1);
+  }
+});
+
+test('light that reaches a barrier does not reveal its properties', () => {
+  for (const x of [3, 7]) {
+    const observation = observe(HALL, [actor('self', 1, 1), barrier(5), actor('lamp', x, 1, { kind: 'light', stacks: 3, intensity: 3 })]);
+    expect(observation.affinityFields.some(cell => cell.position.x === 5), 'the field reaches it').toBe(true);
+    expect(readActorRegistryRevealLevels(observation, 'self').barrier).toBe(0);
   }
 });
 
