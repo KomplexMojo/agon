@@ -149,10 +149,13 @@ const game = await createGameController({ levels, messages: {
 } });
 ```
 
-An open panel comes as fields. `game.panelModel()` is `{ type, title, lines, choices, hint }`: `lines` are facts to read,
-each of `choices` has a `label` and the `index` the `select` intent takes (its item is `frame().panel.items[index]`), and `hint` says what picking or confirming
+An open panel comes as fields. `game.panelModel()` is `{ type, title, lines, choices, selected, hint }`: `lines` are facts to read,
+each of `choices` has an `index` and a `label` (its item is `frame().panel.items[index]`), and `hint` says what picking or confirming
 does. No key is named in any of them, so draw your own buttons or add your own key hints. It is null when no panel is
-open, and for a panel that has no model yet: today the loot and order lists have one, and the rest read `frame().panel`.
+open, and for a panel that has no model yet: today the affinity list and the notebook have none and read `frame().panel`.
+In a list (loot, orders) `selected` is null and the `select` intent with an `index` picks at once. In a target picker
+`selected` is the highlighted choice: `next_target` steps it, `pointAt` sets it and `cast` confirms;
+`action` says what that does: `cast`, `raise`, `inspect`, `watch` or `unwatch`. Aiming has an `action` too.
 Its words are the `panel.*` ids of the same catalogue.
 
 Ids you leave out keep `DEFAULT_MESSAGES`; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
