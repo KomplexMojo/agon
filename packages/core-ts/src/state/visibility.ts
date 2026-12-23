@@ -341,9 +341,9 @@ export function lineOfSightSteps(origin: GridCell, target: GridCell): LineOfSigh
 }
 
 /**
- * Light and dark on walls and other sight blockers (#937). An affinity field stops at an opaque
- * cell, so a wall never holds a field of its own; for sight it is as lit or as dark as the open
- * cells it faces. It is lit when any face is lit, and dark when every face is dark. With an
+ * Light and dark on walls and other sight blockers (#937). No field enters a wall, and one that
+ * reaches a sight-blocking actor (#991) is not counted for sight (`washesOpaqueCell`); for sight an
+ * opaque cell is as lit or as dark as the open cells it faces. It is lit when any face is lit, and dark when every face is dark. With an
  * `origin` only the faces that observer has line of sight to count, so light in the next room
  * never shows through a wall; without one (a map reading) every face does. An opaque cell that
  * already holds light or dark (a wall torch) keeps its own. Pure: returns new maps.

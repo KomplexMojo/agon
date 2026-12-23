@@ -22,6 +22,11 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
 - Four default messages no longer name a terminal key (#1001): `rejection.NoActiveAffinity`, `take.stillStanding`, `level.last` and `relevel.equipFirst`. `REJECTION_MESSAGES`, `rejectionMessage()` and `takeRefusal()` follow. `createGame()` keeps the old words through `TERMINAL_MESSAGES` (new on `/terminal`), since it is the terminal's; a client with no keys that runs it passes `messages: DEFAULT_MESSAGES`.
 
+### Changed (rules)
+
+- An emit or draw field doubles against an opposite slot, and corrode's against a structure, at every distance, as a cast does (#990). Before, a field's harm was capped at its own strength, so within about half its reach the doubling was partly or wholly lost.
+- An emit or draw field reaches a barrier that blocks sight, and stops there (#991). Harmful fields wear a barrier down, fortify's emit repairs it, and draws steal from it. Before, no field touched one. What a barrier hides, and what can be seen of it, is unchanged.
+
 ### Deprecated
 
 - A name importable from two entries now has one home, and the other is a deprecated alias (#822): the control names on `/terminal` (home `/client`), `HELP_LINES` and `WATCH_HELP_LINES` on `/client` (home `/terminal`), the resource bundle and sprite names on `/client` (home `/skin`), and the vocabulary on `/skin` (home `/vocabulary`). Nothing is removed. The list is in `docs/engine-api.md` under "One home per name".

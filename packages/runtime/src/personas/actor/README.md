@@ -37,8 +37,8 @@ to the solver request path.
 
 Field scoring now consumes unified projected cells through core's receiver forecast.
 It uses the active pair, common vital routing, actual vital capacity, and terminal
-defeat. The forecast is local to this receiver and uses residual source stacks as
-a conservative budget; it does not predict competing receivers. Observations retain
+defeat. The forecast is local to this receiver, which is all the tick reads too (#347),
+and doubles for an opposite slot or a breach as the tick does (#990). Observations retain
 pre-cancellation contributions for visible cells, including unseen emitters.
 Field-driven equip candidates replace the actor's contribution and reuse core's
 opposition projection. Equipment comparison uses focused-cast readiness, then field
@@ -267,9 +267,8 @@ Owned inactive alternatives confer neither. Matching draw credits mana up to its
 capacity; it never heals health. Missing vitals produce no changes, and terminal
 defeat stops subsequent changes. Field inputs no longer carry legacy `vitalEffects`.
 
-The forecast follows stable source-ID order, bounds each source by its observed
-residual stacks, and prevents repeated source credit. This is a receiver-local
-estimate before other receivers compete for exposure, not a full future tick.
+The forecast follows stable source-ID order and counts each source's slot once. It is
+receiver-local: other receivers change nothing (#347), but it is not a full future tick.
 Equipment candidates reproject from observed contributions, replacing only the
 actor's own source. This preserves unseen emitters and reveals contributions that
 the previous equipment canceled. Harm and benefit remain tuple members after

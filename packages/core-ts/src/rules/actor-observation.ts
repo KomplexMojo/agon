@@ -80,12 +80,37 @@ function litLightRange(actor: ActorRecord): number {
     && pair.expression === AFFINITY_EXPRESSION_BY_CODE[SIGHT_LIGHT_EXPRESSION]).map(pair => pair.stacks));
 }
 
-/** Per-cell light against dark as the field leaves them. */
+type Contribution = RegistryObservation['affinityContributions'][number];
+
+/**
+ * Whether a lasting field only washes against a sight-blocker's cell from elsewhere. It acts on the
+ * actor there (#991), but for sight an opaque cell is as lit or dark as the floor it faces
+ * (`shadeOpaqueCells`, #937), so light behind a barrier never shows it from the unlit side. A field
+ * whose own source stands there (a wall torch) still counts.
+ */
+function washesOpaqueCell(observation: RegistryObservation): (cell: Contribution) => boolean {
+  return ({ expression, position: { x, y }, sourceId }) => expression === 'emit' && observation.sightKinds[y]?.[x] === 1
+    && !observation.actors.some(actor => actor.id === sourceId && actor.position.x === x && actor.position.y === y);
+}
+
+/** The field without the contributions `dropped` names; only the cells that lose one are resolved again. */
+function fieldsWithout(observation: RegistryObservation, dropped: (cell: Contribution) => boolean) {
+  const keyOf = ({ position }: Contribution) => `${position.x},${position.y}`;
+  const left = new Map<string, Contribution[]>();
+  for (const cell of observation.affinityContributions) if (dropped(cell)) left.set(keyOf(cell), []);
+  if (left.size === 0) return observation.affinityFields;
+  for (const cell of observation.affinityContributions) if (!dropped(cell)) left.get(keyOf(cell))?.push(cell);
+  return [...observation.affinityFields.filter(cell => !left.has(keyOf(cell))),
+    ...[...left.values()].flatMap(cells => resolveActorFieldOverlap(cells))];
+}
+
+/** Per-cell light against dark as the field leaves them, for sight. */
 function resolveRegistryLightDark(observation: RegistryObservation) {
   const { width, height } = observation.sightKinds.length
     ? { width: observation.sightKinds[0].length, height: observation.sightKinds.length } : { width: 0, height: 0 };
-  const darkByCell = fieldIntensityByCell(observation.affinityFields, 'conceals');
-  return { width, height, darkByCell, ...resolveNetLightDark(fieldIntensityByCell(observation.affinityFields, 'illuminates'), darkByCell) };
+  const fields = fieldsWithout(observation, washesOpaqueCell(observation));
+  const darkByCell = fieldIntensityByCell(fields, 'conceals');
+  return { width, height, darkByCell, ...resolveNetLightDark(fieldIntensityByCell(fields, 'illuminates'), darkByCell) };
 }
 
 /**
@@ -158,14 +183,8 @@ function cloakEmittersInOwnDark(
 function resolveLightDarkWithoutOwnDark(observation: RegistryObservation, selfId: string) {
   const ownDark = isOwnDark(selfId);
   if (!observation.affinityContributions.some(ownDark)) return resolveRegistryLightDark(observation);
-  // The overlap resolves one cell's contributions at a time.
-  const byCell = new Map<string, typeof observation.affinityContributions>();
-  for (const cell of observation.affinityContributions) {
-    if (ownDark(cell)) continue;
-    const key = `${cell.position.x},${cell.position.y}`;
-    byCell.set(key, [...(byCell.get(key) ?? []), cell]);
-  }
-  const others = [...byCell.values()].flatMap(cells => resolveActorFieldOverlap(cells));
+  const washes = washesOpaqueCell(observation);
+  const others = fieldsWithout(observation, cell => ownDark(cell) || washes(cell));
   return resolveNetLightDark(fieldIntensityByCell(others, 'illuminates'), fieldIntensityByCell(others, 'conceals'));
 }
 /** Reuse the established radius/occlusion policy with independent sight capabilities. */

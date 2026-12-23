@@ -22,7 +22,7 @@ const EXPRESSION_CODES = Object.fromEntries(Object.entries(AFFINITY_EXPRESSION_B
 export interface ActorFieldCell extends ActorAffinityEntry { sourceId: string; position: ActorPosition; intensity: number; falloff: number }
 type Registry = ReturnType<typeof createActorRegistry>;
 
-/** One field per lit slot: exposure budgets are keyed by source and affinity. */
+/** One field per lit slot: exposures are keyed by source and affinity. */
 export function fieldSlotKey(sourceId: string, pair: Pick<ActorAffinityEntry, 'kind' | 'expression'>): string {
   return `${sourceId}|${pair.kind}:${pair.expression}`;
 }
@@ -322,9 +322,12 @@ export function resolveActorFields(registry: Registry) {
   const projection = projectActorFields(registry);
   const pending = new Map(projection.sources.map(source => [`${source.sourceId}|${source.affinityKey}`, source]));
   const result = resolveActorExposures(registry, projection.sources);
-  // Re-observe after immediate defeats; this projects state without applying a second pulse.
-  return { ...result,
-    fields: projectActorFields(registry).fields.filter(field => (pending.get(fieldSlotKey(field.sourceId, field))?.budget ?? 0) > 0) };
+  // Re-observe after immediate defeats; this projects state without applying a second pulse. A cell
+  // opened by a barrier that fell in this pass (#991) was not reached by it, so it reports nothing yet.
+  const cellKey = (field: ActorFieldCell) => `${fieldSlotKey(field.sourceId, field)}@${field.position.x},${field.position.y}`;
+  const reached = new Set(projection.fields.map(cellKey));
+  return { ...result, fields: projectActorFields(registry).fields.filter(field => reached.has(cellKey(field))
+    && (pending.get(fieldSlotKey(field.sourceId, field))?.budget ?? 0) > 0) };
 }
 
 /** Net intensity one side of an opposed pair must win by on an actor's tile to overwhelm it (#289, #340). */

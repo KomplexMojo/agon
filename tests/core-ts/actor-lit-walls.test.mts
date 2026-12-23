@@ -10,7 +10,7 @@ import {
 // #937 (Darren): light makes the space it lights visible, walls included; dark puts the fog back
 // on the space it covers, walls included. No field enters a wall, so a wall reads the floor it faces.
 
-function actor(id: string, x: number, y: number, field?: { kind: 'light' | 'dark'; stacks: number; intensity?: number }): ActorRecord {
+function actor(id: string, x: number, y: number, field?: { kind: 'light' | 'fire' | 'dark'; stacks: number; intensity?: number }): ActorRecord {
   return { id, position: { x, y }, alignment: 'dungeon', lifecycle: 'alive', defeatVital: 'health',
     vitals: { health: { current: 10, max: 10, regen: 0 }, mana: { current: 90, max: 90, regen: 0 } },
     capabilities: { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: true,
@@ -65,6 +65,26 @@ test('equal light and dark cancel for walls as for floor', () => {
 test('a dark map reading covers a wall only when every open neighbour is dark', () => {
   const observation = observe(HALL, [actor('self', 1, 1), actor('shade', 7, 1, { kind: 'dark', stacks: 1 })]);
   expect(rows(readActorRegistryDarkCells(observation))).toEqual(['000000010000', '000000111000', '000000010000']);
+});
+
+// #991: a field reaches a sight-blocking barrier, but for sight the barrier is still a wall: as lit as the floor it faces.
+const barrier = (x: number): ActorRecord => ({ ...actor('barrier', x, 1), defeatVital: 'durability',
+  vitals: { durability: { current: 50, max: 50, regen: 0 } },
+  capabilities: { ...actor('barrier', x, 1).capabilities, canMove: false, blocksMovement: true, blocksSight: true } });
+const sees = (actors: ActorRecord[], x: number) => readActorRegistryVisibleCells(observe(HALL, [actor('self', 1, 1), ...actors]), 'self')[1][x];
+
+test('light behind a barrier does not show it from the unlit side; light in front does', () => {
+  for (const kind of ['light', 'fire'] as const) {
+    expect(sees([barrier(5), actor('lamp', 7, 1, { kind, stacks: 3, intensity: 3 })], 5), `${kind} behind`).toBe(0);
+    expect(sees([barrier(5), actor('lamp', 3, 1, { kind, stacks: 3, intensity: 3 })], 5), `${kind} in front`).toBe(1);
+  }
+});
+
+test('dark behind a barrier does not hide its lit face', () => {
+  const lamp = actor('lamp', 3, 1, { kind: 'light', stacks: 3, intensity: 2 });
+  for (const intensity of [3, 4]) {
+    expect(sees([lamp, barrier(5), actor('shade', 7, 1, { kind: 'dark', stacks: 3, intensity })], 5)).toBe(1);
+  }
 });
 
 // ## TODO: Test Permutations

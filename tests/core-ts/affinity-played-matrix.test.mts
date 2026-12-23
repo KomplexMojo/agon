@@ -207,6 +207,33 @@ test('a field reaches a sight-blocking barrier, and nothing behind it or in a wa
   }
 });
 
+test("corrode's breach doubles a field's harm on a structure at every distance (#990)", () => {
+  for (const type of ['hazard', 'resource'] as const) {
+    for (const distance of [0, 1, 2, 3]) {
+      for (const expression of ['emit', 'draw'] as const) {
+        const { target } = play('corrode', expression, type, 4, { distance });
+        expect(100 - target.durability, `${expression} on a ${type} at ${distance}`).toBe(2 * 16 * falloffAt(RANGE, distance));
+      }
+    }
+  }
+});
+
+test('a barrier that falls to a field still shields whoever stands behind it that turn (#991)', () => {
+  for (const kind of (Object.keys(KINDS) as AffinityKind[]).filter(name => KINDS[name].harms)) {
+    const registry = createActorRegistry({ dimensions: { width: 5, height: 1 }, terrain: Array(5).fill('floor'), actors: [
+      record('source', 0, 'external', 'health', SOURCE_POOLS, {}, [{ kind, expression: 'emit', stacks: 4, intensity: 3 }]),
+      record('barrier', 1, 'dungeon', 'durability', { durability: 1 }, TARGETS.barrier.capabilities),
+      record('behind', 2, 'dungeon', 'health', TARGETS.warden.pools, {}),
+    ] });
+    const turn = createActorTurn(registry, 0, { castManaBase: { [`${kind}:push`]: 0 }, movementStamina: {} });
+    turn.closeActions(); turn.resolveFields();
+    expect(registry.getActor('barrier')!.lifecycle, kind).toBe('defeated');
+    const behind = registry.getActor('behind')!;
+    expect(Object.fromEntries(Object.entries(behind.vitals).map(([vital, pool]) => [vital, pool!.current])), kind).toEqual(TARGETS.warden.pools);
+    expect(behind.soaked, `${kind} soaks nobody it did not reach`).toBeUndefined();
+  }
+});
+
 test('the forecast of a field on an opposite slot is what the tick does, at every distance (#990)', () => {
   for (const kind of Object.keys(KINDS) as AffinityKind[]) {
     for (const distance of [0, 1, 2, 3]) {

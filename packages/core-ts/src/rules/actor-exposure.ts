@@ -9,7 +9,7 @@ export interface ActorExposureSource {
   sourceId: string;
   /** The equipped slot this field comes from; omitted means the active (first) one. */
   affinityKey?: ActorAffinityKey;
-  /** The slot's strength this turn; a slot with none exposes nobody. */
+  /** The slot's strength this turn. Only whether it has any matters here: a slot with none exposes nobody. */
   budget: number;
   /** What each receiver takes, its receiver rules already applied. */
   targets: { targetId: string; amount: number }[];
@@ -38,8 +38,8 @@ export interface ActorExposureResult {
  * A slot's `budget` is its strength this turn, not a pool its receivers share (#347):
  * each receiver takes its own exposure, so who else stands in range (and how their ids
  * sort) changes nothing. The strength does not cap that exposure either (#990, Darren,
- * 2026-12-23): it bounds what the field delivers, and an opposite slot or a breach then
- * doubles what arrives, as it does for a cast. Every field is a direct effect (#354):
+ * 2026-12-23): falloff has already shaped what the field delivers, and an opposite slot or
+ * a breach doubles what arrives, as it does for a cast. Every field is a direct effect (#354):
  * a draw steals like any other inward use and suppresses nothing.
  */
 export function resolveActorExposures(
