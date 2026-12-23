@@ -42,7 +42,7 @@
  *
  * `actor_strategy_plan` (#303) was MEASURED AND NOT ADOPTED (2026-12-23): roles dealt to a party by
  * Z3 ended 39 of 140 encounters better than the companions' own greedy Strategy and 36 worse, and
- * a plain loop over the same assignments matched Z3 every time. Rule and numbers:
+ * a plain loop over the same assignments matched Z3's objective every time. Rule and numbers:
  * `docs/design/strategy-plan-ledger.md`.
  *
  * Four sites were REFUSED and must not acquire a separate domain here: Configurator
