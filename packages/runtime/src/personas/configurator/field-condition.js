@@ -133,30 +133,34 @@ const sumTokens = (options) => options.reduce((sum, { tokens }) => sum + tokens,
 /**
  * Improve on the greedy cover. Each step settles the uncovered cell with the fewest candidates; a branch is left
  * once its tokens plus the least any cover of the rest could cost (each cell's cheapest share of a candidate) reach the best known.
+ * Candidates sharing a seat are searched together and refused only as a finished cover: `withoutDominated` compares
+ * across seats, so a cheaper cover seen with a shared seat leaves the best one standing but not proven cheapest.
  */
 function searchCover({ needed, options }, maxSteps) {
   let best = greedyCover({ needed, options });
   let bestTokens = best ? sumTokens(best) : Infinity;
   const byCell = needed.map((_cell, index) => options.filter(({ covers }) => covers.includes(index)));
   const covered = new Array(needed.length).fill(0);
-  const used = new Set();
   const chosen = [];
   let steps = 0;
   let stopped = false;
+  let sharedSeat = false;
   const walk = (tokens) => {
     if (steps >= maxSteps) { stopped = true; return; }
     steps += 1;
     const open = covered.flatMap((count, index) => (count === 0 ? [index] : []));
     if (open.length === 0) {
-      if (tokens < bestTokens) { best = [...chosen]; bestTokens = tokens; }
+      if (tokens >= bestTokens) return;
+      if (new Set(chosen.map(key)).size < chosen.length) { sharedSeat = true; return; }
+      best = [...chosen];
+      bestTokens = tokens;
       return;
     }
     const fresh = new Map();
     let least = 0;
     let pivot = null;
     for (const cell of open) {
-      const usable = byCell[cell].filter((option) => !used.has(key(option)));
-      if (usable.length === 0) return;
+      const usable = byCell[cell];
       let share = Infinity;
       for (const option of usable) {
         if (!fresh.has(option)) fresh.set(option, option.covers.filter((index) => covered[index] === 0).length);
@@ -169,17 +173,15 @@ function searchCover({ needed, options }, maxSteps) {
     if (tokens + Math.ceil(least - 1e-6) >= bestTokens) return;
     for (const option of [...pivot].sort((left, right) => left.tokens / fresh.get(left) - right.tokens / fresh.get(right))) {
       chosen.push(option);
-      used.add(key(option));
       option.covers.forEach((cell) => { covered[cell] += 1; });
       walk(tokens + option.tokens);
       option.covers.forEach((cell) => { covered[cell] -= 1; });
-      used.delete(key(option));
       chosen.pop();
       if (stopped) return;
     }
   };
   walk(0);
-  return { chosen: best, exact: !stopped };
+  return { chosen: best, exact: !stopped && !sharedSeat };
 }
 
 /**
