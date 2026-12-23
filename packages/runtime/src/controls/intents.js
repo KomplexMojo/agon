@@ -96,6 +96,10 @@ export function intentForLogicalKey(key) {
   return type ? { type } : null;
 }
 
+/**
+ * The terminal's key help. It names keys and terminal characters, so another client draws
+ * `buildHelpModel()` (`help-model.js`, #822) instead.
+ */
 export const HELP_LINES = Object.freeze([
   "Move: arrows / WASD / hjkl   Diagonals: y u b n   Sprint 2 tiles: shift+move, or toggle x (stays on)",
   "Wait: . or space   Restart: r   Next level: Enter   Quit: q",
