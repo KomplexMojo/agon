@@ -25,7 +25,12 @@ export { REJECTION_MESSAGES };
 /** Current mana of a view's seated player, or 0. */
 export const currentMana = (player) => (player?.vitals || []).find((vital) => vital.key === "mana")?.current ?? 0;
 
-/** #865: a refusal as `{ id, params }`; `rejectionMessage` is its words. */
+/**
+ * #865: a refusal as `{ id, params }`; `rejectionMessage` is its words.
+ * @param {string} reason
+ * @param {any} [player]
+ * @param {any} [params]
+ */
 export function rejectionMessageData(reason, player, params) {
   // #588: a refused cast says what it costs and what you have.
   if (reason === "InsufficientMana" && player) {
@@ -46,6 +51,12 @@ export function rejectionMessageData(reason, player, params) {
   return REJECTION_MESSAGES[reason] ? msg(`rejection.${reason}`) : msg("rejection.unknown", { reason });
 }
 
+/**
+ * A refusal in words.
+ * @param {string} reason
+ * @param {any} [player]
+ * @param {any} [params]
+ */
 export function rejectionMessage(reason, player, params) {
   return formatMessage(rejectionMessageData(reason, player, params));
 }
@@ -79,6 +90,19 @@ export function aimLabel(from, to) {
 
 export function keyLabel(affinityKey) {
   return String(affinityKey || "").replace(":", " ");
+}
+
+/** An actor's motivation stack, in brackets after its name (#310); nothing when it has none. */
+export function motivationNote(motivations) {
+  return Array.isArray(motivations) && motivations.length > 0 ? ` (${motivations.join(", ")})` : "";
+}
+
+/**
+ * What you can read of an actor you see (#416): its motivations once light reveals it, `(?)`
+ * while nothing does (the view leaves its properties out).
+ */
+export function revealNote(actor) {
+  return actor?.revealed === 0 ? " (?)" : motivationNote(actor?.motivations);
 }
 
 /** A vital change as the HUD names it: `HP −8`, `MP +3` (#463). */

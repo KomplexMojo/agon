@@ -9,6 +9,8 @@ export { CONTENT_REF_SCHEMA };
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isText = (value) => typeof value === "string" && value.trim().length > 0;
+const isSchemaName = (value) => typeof value === "string" && /^agon\/\w+$/.test(value);
+const isVersion = (value) => Number.isInteger(value) && value >= 1;
 
 /** What is wrong with an `ArtifactMeta`; empty when it has all it must. */
 export function artifactMetaErrors(meta) {
@@ -24,11 +26,19 @@ export function validateContentRef(ref) {
   if (ref.schemaVersion !== 1) errors.push("schemaVersion must be 1");
   errors.push(...artifactMetaErrors(ref.meta));
   if (!isContentId(ref.contentId)) errors.push("contentId must be sha256:<64 lowercase hex>");
-  if (typeof ref.targetSchema !== "string" || !/^agon\/\w+$/.test(ref.targetSchema)) errors.push("targetSchema must name an agon/* schema");
-  if (!Number.isInteger(ref.targetSchemaVersion) || ref.targetSchemaVersion < 1) {
+  if (!isSchemaName(ref.targetSchema)) errors.push("targetSchema must name an agon/* schema");
+  if (!isVersion(ref.targetSchemaVersion)) {
     errors.push("targetSchemaVersion must be a whole number of at least 1");
   }
   return { ok: errors.length === 0, errors };
+}
+
+/** What names an artifact: its content id, with the `schema` and `schemaVersion` it carries. */
+export function contentIdentityOf(artifact) {
+  if (!isSchemaName(artifact?.schema) || !isVersion(artifact.schemaVersion)) {
+    throw new Error("Only an artifact has a content identity: an object with an agon/* schema and a schemaVersion.");
+  }
+  return { contentId: contentIdOf(artifact), schema: artifact.schema, schemaVersion: artifact.schemaVersion };
 }
 
 /**
@@ -52,4 +62,35 @@ export function contentRefOf(artifact, meta = {}) {
   const { ok, errors } = validateContentRef(ref);
   if (!ok) throw new Error(`Cannot reference this artifact by content: ${errors.join("; ")}.`);
   return ref;
+}
+
+/**
+ * A level is the pair a build writes, `sim-config.json` and `initial-state.json`: both refs name it
+ * (#923). A receipt is `budget-receipt.json` alone, so its ref is `contentRefOf(budgetReceipt)`.
+ */
+export function levelRefsOf({ simConfig, initialState }) {
+  return { simConfig: contentRefOf(simConfig), initialState: contentRefOf(initialState) };
+}
+
+/**
+ * What of an authored actor record is the character: who it is, its vitals (and which one ends it),
+ * affinities, equip and motivations. Not its place in the level, nor what the level's rules give it.
+ */
+const CHARACTER_FIELDS = Object.freeze([
+  "id", "vitals", "defeatVital", "affinities", "affinitySlots", "activeAffinityKey", "equippedAffinityKeys",
+  "equippedAffinityStacks", "equippedAffinityIntensity", "motivations",
+]);
+
+/**
+ * The content id of one delver as authored in a level's initial state (#923). An id and not a
+ * ContentRef, because an authored delver has no artifact of its own for a ref to target until phase 1
+ * (`agon/CharacterState` is a character that has left a level). Its position is left out, so the same
+ * delver, actor id included, has one id wherever it stands.
+ */
+export function characterContentIdOf(initialState, actorId) {
+  const actor = initialState?.actors?.find((entry) => entry.id === actorId);
+  if (!actor || initialState.presentation?.[actorId]?.category !== "delver") {
+    throw new Error(`"${actorId}" is not a delver in this initial state.`);
+  }
+  return contentIdOf(Object.fromEntries(CHARACTER_FIELDS.filter((key) => actor[key] !== undefined).map((key) => [key, actor[key]])));
 }

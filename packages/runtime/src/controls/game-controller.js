@@ -12,6 +12,7 @@ import { WINDOW_DEFAULT } from "../render/window-size.js";
 import { LEVELS, affinityLabel, allyWarningData, battleLinesData, castable, currentMana, equippedKeys, orderChoices, rejectionMessageData, runningLevel, takeRefusalData, targetsInSight, vitalChangeData } from "./messages.js";
 import { DEFAULT_MESSAGES, formatMessage, msg } from "./message-catalogue.js";
 import { buildPanelModel } from "./panel-model.js";
+import { buildHelpModel } from "./help-model.js";
 
 /**
  * @param {object} args
@@ -697,17 +698,17 @@ export async function createGameController({ levels, startIndex = 0, createSessi
     panel = null;
   }
 
-  /** #822: the open panel as `{ type, title, lines, choices, hint }`, with no key named; null when it has no model. */
-  const panelModel = () => buildPanelModel({ panel, catalogue });
+  /** #822: the open panel as `{ type, title, lines, choices, selected, hint }` (the notebook adds `map`), with no key named; null when none is open. */
+  const panelModel = () => buildPanelModel({ panel, view: panel ? session.view() : null, catalogue });
+
+  /** #822: the help as `{ id, title, text, intents }` topics, with no key named, in the game's own words. */
+  const helpModel = () => buildHelpModel({ catalogue });
 
   /** What a list panel offers as buttons (loot, orders, the affinity list): one label each, picked by its number. */
   function panelChoices() {
     if (!panel || !Array.isArray(panel.items) || !["loot", "order_actor", "order_goal", "affinities"].includes(panel.type)) return null;
-    const model = panelModel();
-    if (model) return { type: model.type, items: model.choices.map(({ label }) => label) };
-    const player = session.view().player;
-    return { type: panel.type, items: panel.items.map((pair) => (
-      affinityLabel(pair) + (equippedKeys(player).includes(`${pair.kind}:${pair.expression}`) ? " (equipped)" : ""))) };
+    const { type, choices } = panelModel();
+    return { type, items: choices.map(({ label, slot }) => (slot ? `${label} (equipped)` : label)) };
   }
 
   /**
@@ -748,8 +749,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   /**
    * What a client needs to draw the current frame: the session's view, the level, the turn count,
    * the message, whether help shows, the window, the aim cursor and the open panel (raw:
-   * layout is the client's; `panelModel()` has the words of the panels that have a model, and
-   * `panelChoices()` is the button form of a list).
+   * layout is the client's; `panelModel()` has its words, `panelChoices()` is the button form of a list).
    */
   function frame() {
     return {
@@ -771,5 +771,5 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   }
   // #868: `arrivingCharacter()` is the character the current level was entered with (null: as authored),
   // for a client to keep beside a save so `resume.arrivingCharacter` can bring it back.
-  return { handle, command, switchTo, frame, state, view, debugView, captureInput, save, replay, arrivingCharacter: () => arriving, slots, toggleSlotAffinity, tuneSlot, panelModel, panelChoices, setWindow, pointAt };
+  return { handle, command, switchTo, frame, state, view, debugView, captureInput, save, replay, arrivingCharacter: () => arriving, slots, toggleSlotAffinity, tuneSlot, panelModel, helpModel, panelChoices, setWindow, pointAt };
 }

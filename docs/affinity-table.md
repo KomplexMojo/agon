@@ -6,7 +6,7 @@
 Every affinity kind's effect on a receiver, as core holds it (#352). Outward is push and emit;
 inward is pull and draw. Spill is where damage and a harmful steal go once the primary vital is empty (#354):
 the receiver's defeat vital (health for delvers and wardens, durability for hazards, resources
-and barriers). A receiver without the primary vital takes the whole hit there (#353). A kind with no spill
+and barriers). A harmful kind's whole hit lands there when the receiver has no primary vital (#353). A kind with no spill
 (a restoring kind) takes at most what the source lacks of the vital: a top-up, not a weapon (#537).
 
 | Kind | Primary vital | Outward (emit / push) | Inward (draw / pull) | Spill |
@@ -82,6 +82,9 @@ The same for fields and casts:
 - Any opposite slot multiplies damage and drain by 2.
 - A breach kind multiplies damage and drain by 2 against a receiver whose defeat vital is durability.
 - A harmful kind's steal gives its caster the amount taken from the primary vital divided by 2, rounded down. A restoring kind's steal credits in full.
+- A restoring kind changes no vital of a receiver without its primary vital: growth without health, fortify without durability, light without mana. Hazards, resources and barriers are authored without health; a resource with no affinity and a barrier built with the level have no mana. A cast that lands still moves its target.
+- A pull of any kind takes a barrier down whole and steals nothing (#413), whatever the Inward column says. An emit or draw does nothing to a barrier that blocks sight: no field reaches its cell (#991).
+- Elsewhere a draw steals as a pull does. A restoring kind's draw or pull takes at most what the source lacks of the vital, so it takes nothing when the source is already full (#537).
 
 ## Formulas
 

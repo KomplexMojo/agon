@@ -6,14 +6,20 @@
  */
 import { createGameController } from "../../runtime/src/controls/game-controller.js";
 import { createPlaySession } from "../../runtime/src/runner/play-session.js";
-import { ROLE_TAG, affinityRole } from "../../runtime/src/render/affinity-role.js";
-import { renderScreen, paintBoardRow, revealNote } from "./screen.js";
+import { ROLE_TAG } from "../../runtime/src/render/affinity-role.js";
+import { renderScreen, paintBoardRow } from "./screen.js";
 import { buildAsciiCellStyles } from "../../runtime/src/render/ascii-cell-style.js";
-import { buildNotebook, pieQuarters } from "../../runtime/src/render/notebook.js";
-import { LEVELS, affinityLabel, aimLabel, castable, equippedKeys, keyLabel, runningLevel } from "../../runtime/src/controls/messages.js";
 
 // The message helpers moved to runtime (#505); this module keeps exporting the ones it always did.
 export { affinityLabel, battleLines, allyWarningLines, vitalChangeLine, HOLD_ORDER_TICKS } from "../../runtime/src/controls/messages.js";
+
+/** #1001: the messages where the terminal names its key; the shared catalogue names none. */
+export const TERMINAL_MESSAGES = Object.freeze({
+  "rejection.NoActiveAffinity": () => "Nothing is equipped. Press i to equip an affinity.",
+  "take.stillStanding": ({ targetId, targetLabel }) => `${targetLabel ?? targetId} is still standing: defeat it first, then g takes what it held.`,
+  "level.last": () => "That was the last level. Press r to replay it or q to quit.",
+  "relevel.equipFirst": () => "Equip it first (press its number).",
+});
 
 /** The key hint of each list panel, after its title. */
 const LIST_PANEL_KEYS = Object.freeze({
@@ -22,68 +28,55 @@ const LIST_PANEL_KEYS = Object.freeze({
   order_goal: "a number gives the order, a turn; Esc closes",
 });
 
+const AFFINITY_KEYS = "a number equips or unequips; Tab picks, + / - range, ] / [ intensity; Esc closes";
+const NOTEBOOK_KEYS = "what you remember; m or Esc closes";
+const AIM_KEYS = "Move keys aim, Enter casts along the line: it hits the first actor or wall, Tab targets, Esc cancels";
+const RAISE_KEYS = "Move keys aim, Enter raises a barrier line there, Esc cancels";
+
+/** #593: a start or exit mark in the board's own S and E colours (the `\u001b` codes also reach the phone page). */
+function paintMark(glyph, mark, legend, color) {
+  if (!color) return glyph;
+  const style = buildAsciiCellStyles(legend)[{ start: legend?.spawn, exit: legend?.exit }[mark]];
+  return paintBoardRow(glyph, { [glyph]: style }, null, null, color === "256" ? "256" : "truecolor");
+}
+
+/** What Enter does in a target picker, by the model's action. */
+const PICKER_ENTER = Object.freeze({
+  cast: "cast", inspect: "spend a turn looking", watch: "to begin, 1 mana a turn", unwatch: "to stop",
+});
+
 /**
- * @param {object} args
- * @param {Array<{name: string, simConfig: object, initialState: object}>} args.levels
- * @param {number} [args.startIndex]
- * @param {Function} [args.createSession] injectable for tests
- * @param {boolean} [args.fog] fog of war: you see only what is in sight (default on)
- * @param {boolean} [args.showHelp] start with the key help shown (default)
+ * The shared controller plus this client's `screen()`. Takes the controller's options; `messages` goes over
+ * `TERMINAL_MESSAGES`, so a client with no keys passes `DEFAULT_MESSAGES`.
+ * @param {Parameters<typeof createGameController>[0]} [options]
  */
 export async function createGame(options = {}) {
-  const controller = await createGameController({ createSession: createPlaySession, ...options });
+  const controller = await createGameController({ createSession: createPlaySession, ...options, messages: { ...TERMINAL_MESSAGES, ...options.messages } });
   function panelLines(color = false) {
     const { panel, view } = controller.frame();
     if (!panel) return null;
-    if (panel.type === "affinities") {
-      const player = view.player;
-      const equipped = equippedKeys(player);
-      return ["Affinities (a number equips or unequips; Tab picks, + / - range, ] / [ intensity; Esc closes):",
-        ...panel.items.map((pair, i) => {
-          const slot = equipped.indexOf(`${pair.kind}:${pair.expression}`);
-          const lowered = ["stacks", "intensity"].some((field) => runningLevel(player, pair, field) < LEVELS[field].held(pair));
-          const at = slot >= 0 && lowered
-            ? `, running r${runningLevel(player, pair, "stacks")} ×${runningLevel(player, pair, "intensity")}` : "";
-          return `${i === panel.index ? ">" : " "} ${i + 1}) ${affinityLabel(pair)}${slot >= 0 ? `  [slot ${slot + 1}${at}]` : ""} ${ROLE_TAG[affinityRole(pair.kind, pair.expression)] ?? ""}`;
-        })];
-    }
-    if (panel.type === "map") {
-      // the frame's view
-      // #593: the start and exit marks take the board's S and E colours (the `\u001b` codes also reach the phone page).
-      const styles = color ? buildAsciiCellStyles(view.legend) : null;
-      const markGlyph = { start: view.legend?.spawn, exit: view.legend?.exit };
-      const paint = styles ? (glyph, mark) => paintBoardRow(glyph, { [glyph]: styles[markGlyph[mark]] }, null, null, color === "256" ? "256" : "truecolor") : null;
-      const { lines, here } = buildNotebook({ rows: view.rows, legend: view.legend, rooms: view.rooms, player: view.player?.position, paint });
-      const pie = here ? `   You are in a room ${["0", "1/4", "1/2", "3/4", "all"][pieQuarters(here)]} cleared` : "";
-      return [`Notebook (what you remember; m or Esc closes):${pie}`,
-        ...(lines.length ? lines.map((line) => `  ${line}`) : ["  nothing noted yet"]),
-        "  \u25cc none  \u25d4 1/4  \u25d2 1/2  \u25d5 3/4  \u25c9 cleared (of what you have seen)"];
-    }
     // #822: the words are the shared panel model's; which keys do it is this client's to add.
     const model = controller.panelModel();
-    if (model) {
-      return [`${model.title} (${LIST_PANEL_KEYS[model.type]}):`,
-        ...model.lines.map((line) => `  ${line}`), ...model.choices.map(({ index, label }) => `  ${index + 1}) ${label}`)];
+    const { title, lines, choices } = model;
+    if (panel.type === "aim") return [`${title}: ${lines.join(" ")}`, `  ${model.action === "raise" ? RAISE_KEYS : AIM_KEYS}`];
+    if (panel.type === "target") return [`${title}: ${lines.join(" ")}   Tab next, Enter ${PICKER_ENTER[model.action]}, Esc cancel`];
+    if (panel.type === "affinities") {
+      return [`${title} (${AFFINITY_KEYS}):`, ...choices.map(({ index, label, note, role }) => (
+        `${index === model.selected ? ">" : " "} ${index + 1}) ${label}${note ? `  [${note}]` : ""} ${ROLE_TAG[role] ?? ""}`))];
     }
-    const player = view.player;
-    const key = panel.affinityKey ?? equippedKeys(player).find((k) => castable(player)[k]);
-    const reach = key ? castable(player)[key]?.range : undefined;
-    const tiles = (n) => `${n} ${n === 1 ? "tile" : "tiles"}`;
-    if (panel.type === "aim") {
-      const at = player?.position ?? panel.cursor;
-      const away = Math.max(Math.abs(panel.cursor.x - at.x), Math.abs(panel.cursor.y - at.y));
-      return [`${panel.raise ? "Raise" : "Aim"}: the tile ${aimLabel(at, panel.cursor)}${key ? ` with ${keyLabel(key)}` : ""} (${tiles(away)} away${reach !== undefined ? `, reaches ${tiles(reach)}` : ""})`,
-        panel.raise ? "  Move keys aim, Enter raises a barrier line there, Esc cancels"
-          : "  Move keys aim, Enter casts along the line: it hits the first actor or wall, Tab targets, Esc cancels"];
+    if (panel.type === "map") {
+      const { rows, legend } = model.map;
+      const drawn = rows.map((row) => `  ${row.map(({ glyph, mark }) => (mark ? paintMark(glyph, mark, view.legend, color) : glyph)).join("")}`);
+      return [`${title} (${NOTEBOOK_KEYS}):${rows.length && lines.length ? `   ${lines.join(" ")}` : ""}`,
+        ...(rows.length ? drawn : lines.map((line) => `  ${line}`)),
+        `  ${legend.map(({ glyph, label }) => `${glyph} ${label}`).join("  ")} (of what you have seen)`];
     }
-    const target = panel.items[panel.index];
-    // #497: looking costs a turn, so the picker shows what is plainly in view, never the target's state.
-    if (panel.inspect) return [`Inspect: ${target.id}${revealNote(target)} (${tiles(target.distance)} away)   Tab next, Enter spend a turn looking, Esc cancel`];
-    if (panel.watch) return [`${target.watched ? "Stop watching" : "Watch"}: ${target.id}${revealNote(target)} (${tiles(target.distance)} away)   Tab next, Enter ${target.watched ? "to stop" : "to begin, 1 mana a turn"}, Esc cancel`];
-    return [`Target: ${target.id}${revealNote(target)}${panel.affinityKey ? ` with ${keyLabel(panel.affinityKey)}` : ""} (${tiles(target.distance)} away${reach !== undefined ? `, reaches ${tiles(reach)}` : ""})   Tab next, Enter cast, Esc cancel`];
+    return [`${title} (${LIST_PANEL_KEYS[model.type]}):`,
+      ...lines.map((line) => `  ${line}`), ...choices.map(({ index, label }) => `  ${index + 1}) ${label}`)];
   }
 
 
+  /** @param {{ color?: boolean|string, parts?: boolean }} [options] `color` and `parts` as `renderScreen` takes them */
   function screen({ color = false, parts = false } = {}) {
     const frame = controller.frame();
     return renderScreen({

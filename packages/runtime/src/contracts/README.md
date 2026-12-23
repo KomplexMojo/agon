@@ -12,8 +12,10 @@ artifact must carry (`REQUIRED_PERSONA_STAMPS`) and reports artifacts stamped ot
 `personas/_shared/persona-stamp.js`.
 
 `content-id.js` (#921) gives an artifact its local content id (`contentIdOf`, `sha256:<64 hex>`), and
-`content-refs.js` (#922) checks an `agon/ContentRef` (`validateContentRef`): a pointer to another
-artifact by content id, for new references that cross a boundary. `ArtifactRef` still names artifacts by `meta.id` within a run.
+`content-refs.js` (#922, #923) makes and checks an `agon/ContentRef` (`contentRefOf`, `levelRefsOf`,
+`validateContentRef`): a pointer to another artifact by content id, for new references that cross a
+boundary. `ArtifactRef` still names artifacts by `meta.id` within a run. `characterContentIdOf` gives
+one authored delver its id.
 
 `run-proof.js` (#924) checks an `agon/RunProof` (`validateRunProof`) and compares two (`runProofDifferences`): what an attester needs to replay a
 run and check its result. The Annotator README lists its fields.
@@ -96,7 +98,8 @@ direct vital effects and
 actual-amount transfers. `actor-exposure.ts` applies
 preprojected effects with a per-slot strength that caps what each receiver takes
 (every receiver in range takes its own exposure, never a share consumed in id order,
-#347) and capped mana absorption. Every pull and draw steals its kind's primary vital (a harmful kind credits its caster half of it, #832), and a
+#347) and capped mana absorption. Every pull and draw steals its kind's primary vital (a harmful kind credits its caster half of it, #832; a
+restoring kind takes at most what its source lacks, #537; a pull takes a barrier down instead, #413), and a
 harmful kind spills the rest into the target's defeat vital; nothing is suppressed (#354). `actor-fields.ts` uses existing radius, intensity and
 local opposition arithmetic to project active living equipment. It retains
 light/dark field observations and re-observes defeat without another pulse.
@@ -114,7 +117,7 @@ one cell per point of intensity, each step only into a free cell; the result lis
 its intensity in turns (`soaked` on the result and the actor); so does standing in that kind's
 emit field, which keeps the actor soaked while it stays. Each move costs one more stamina while
 soaked. A run's
-`actionCosts` carries `castManaBase` (per-kind base; a cast costs `base * intensity * r(r+1)/2`
+`actionCosts` carries `castManaBase` (per-kind base; a cast costs `base * intensity² * r(r+1)/2`
 of its range, uncapped, #232, #340); core has no other cast price model. An artifact written before #232
 with five-tier `castMana` tables loads on the same curve: `runner/core-setup.mjs` takes
 each table's tier-1 price as the base.

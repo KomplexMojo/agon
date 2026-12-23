@@ -1,14 +1,15 @@
 /**
- * `agon show`, `diff`, `runs`.
- * Moved verbatim from agon-impl.mjs (#862); the COMMANDS table there routes to these.
+ * `agon show`, `content-id`, `diff`, `runs`.
+ * Moved from agon-impl.mjs (#862), except `content-id` (#923); the COMMANDS table there routes to these.
  */
 import { readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, dirname, join, sep } from "node:path";
 import { summarizeSolverDecisions } from "../../../../runtime/src/commands/solver-host.js";
 import { summarizeFrame } from "../../../../runtime/src/commands/run-helpers.js";
+import { contentIdentityOf, contentRefOf, levelRefsOf } from "../../../../runtime/src/contracts/content-refs.js";
 import { parseArgs } from "../../../../runtime/src/commands/authoring-specs.js";
-import { DEFAULT_ARTIFACTS_DIR, DEFAULT_RUNS_DIR, SCHEMAS, assertSchema, defaultRunDir, deriveActorIds, deriveRoomIds, emitJsonStdout, isNonEmptyString, readJson, readJsonIfExists, usage } from "./shared.mjs";
+import { DEFAULT_ARTIFACTS_DIR, DEFAULT_RUNS_DIR, SCHEMAS, assertSchema, defaultRunDir, deriveActorIds, deriveRoomIds, emitJsonStdout, isNonEmptyString, readJson, readJsonIfExists, resolvePath, usage } from "./shared.mjs";
 import { compareFromRunStagePriority, resolveFromRunArtifactPaths } from "./run-shared.mjs";
 
 function normalizeCommandOutDirEntries(commandOutDirs) {
@@ -791,6 +792,43 @@ export async function showCommand(argv) {
     throw new Error(`show only accepts --run-id. Unknown: ${unknown.join(", ")}`);
   }
   emitJsonStdout(await summarizeRunShow({ runId: args["run-id"] }));
+}
+
+// A run played from another run's level (`run --from-run`) holds no level files; its proof names what it played.
+async function readStoredRunRefs(runId) {
+  let files;
+  try {
+    files = await resolveFromRunArtifactPaths(runId, { flag: "--run-id" });
+  } catch (error) {
+    const proof = await readJsonIfExists(join(defaultRunDir(runId), "run", "run-proof.json"));
+    if (!proof) throw error;
+    return { level: { simConfig: proof.simConfig, initialState: proof.initialState }, receipt: proof.budgetReceipt ?? null };
+  }
+  const receipt = await readJsonIfExists(join(files.sourceDir, "budget-receipt.json"));
+  return {
+    level: levelRefsOf({ simConfig: await readJson(files.simConfigPath), initialState: await readJson(files.initialStatePath) }),
+    receipt: receipt ? contentRefOf(receipt) : null,
+  };
+}
+
+/** `content-id` (#923): the content id of one artifact file, or the level and receipt refs of a stored run. */
+export async function contentIdCommand(argv) {
+  const args = parseArgs(argv);
+  if (args.help) {
+    console.log(usage());
+    return;
+  }
+  const { _: positional, ...options } = args;
+  const [flag, ...extra] = Object.keys(options);
+  if (positional.length > 0 || extra.length > 0 || !["file", "run-id"].includes(flag) || !isNonEmptyString(options[flag])) {
+    throw new Error("content-id takes exactly one of --file <path> or --run-id <id>.");
+  }
+  if (flag === "file") {
+    emitJsonStdout({ ok: true, command: "content-id", ...contentIdentityOf(await readJson(resolvePath(options.file))) });
+    return;
+  }
+  const runId = options["run-id"];
+  emitJsonStdout({ ok: true, command: "content-id", runId, ...(await readStoredRunRefs(runId)) });
 }
 
 export async function diffCommand(argv) {
