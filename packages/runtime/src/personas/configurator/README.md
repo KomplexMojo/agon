@@ -416,6 +416,8 @@ total. Actor role/group/placement policy remains outside this capability until R
 power fallback, legacy leader/support grouping and distant anchors, alignment-aware room
 placement, affinity-room preference, and occupancy. It is stateless and pure: it never mutates the
 caller-owned actor list or layout and returns `{ actors, changed }` in authored actor order.
+The build also passes its own barriers as `dividers` and `cages` (#1041): when a full level cannot seat every actor
+around them, the cages are left out, then the dividers, before it is refused; `barriers` lists those still standing.
 
 The strategic path reserves spawn/exit **wall portals**, hazards, and resources. Delvers seat on
 the spawn approach (entry doorway floor), then prefer the entry room. No dungeon-aligned actor seats
@@ -577,6 +579,10 @@ compiles each it knows into #301 placement constraints over the level's own ward
 placement search seats them. Every tactic gets a report row, which the build returns as
 `tacticReport` and `agon create` appends to its `placementReport`; one not compiled yet is
 `{ tactic, params?, applied: false, note }`, so an asked-for tactic is never silently dropped.
+What the tactics add together must fit the level (#1041, `tactic-fit.js`): while the placement could not give
+every thing and every actor a tile (`levelSeats`, which counts by the rules of `placeActors`), the tactic adding the most gives one up, and its row says
+`the level has tiles for k of n minions` (or `hazards`). When giving things up does not help, nothing is, and the
+placement refuses the level.
 `validateTactics(tactics, { wardens, resources })` (#402) checks a plan the Configurator didn't author (the
 model's, under `--tactic llm`) before the build: params through the same readers the compile uses, and the
 wardens and resources it claims against the level's; it returns the reasons, `[]` when valid.

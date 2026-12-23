@@ -194,6 +194,26 @@ function assertSeededMix(actual, picked) {
     assert.ok(entry.params[name] >= size, `${entry.tactic} ${name} ${entry.params[name]} grew from ${size}`)));
 }
 
+test("auto shares the tiles of a small level instead of refusing it, and says what it left out (#1041)", async () => {
+  const full = { room: ["size=small;count=1"], delver: ["count=1;affinity=fire;motivation=user_controlled"],
+    warden: ["count=2;affinity=water;motivation=defending"], budgetTokens: 60000, tactics: ["auto"],
+    resource: ["id=r1;affinity=growth;expression=emit;stacks=2;mana=40", "id=r2;affinity=growth;expression=emit;stacks=2;mana=40"] };
+  let shortened = 0;
+  // The last two leave wardens no tactic names to seat, one of them beside a pickup the build would cage.
+  const crowd = { ...full, warden: ["count=5;affinity=water;motivation=defending"], seed: 0 };
+  const levels = [...[0, 1, 2, 3, 4].map((seed) => ({ ...full, seed })), { ...crowd, resource: [] }, { ...crowd, resource: full.resource.slice(0, 1) }];
+  for (const { seed, ...level } of levels) {
+    const result = await create({ ...level, seed });
+    assert.equal(result.status, 0, `seed ${seed}: ${result.output}`);
+    const short = result.summary.placementReport.filter((row) => /the level has tiles for \d+ of \d+/.test(row.note ?? ""));
+    shortened += short.length;
+    const inLevel = new Set(result.initialState.actors.map(({ id }) => id));
+    const claimed = result.summary.placementReport.flatMap((row) => [...(row.minions ?? []), ...(row.hazards ?? [])]);
+    assert.deepEqual(claimed.filter(({ id }) => !inLevel.has(id)), [], "a row names only what was built");
+  }
+  assert.ok(shortened > 0, "some seed asks for more than the level holds");
+});
+
 test("tactics [\"auto\"]: the Director picks the mix from the seed, recorded and rebuilt by --seed (#401)", async () => {
   const payload = { room: ["size=medium;count=3"], resource: ["permanenceMode=consumable;vital=health;delta=5"],
     warden: ["count=3;motivation=defending"], tactics: ["auto"], seed: 11 };

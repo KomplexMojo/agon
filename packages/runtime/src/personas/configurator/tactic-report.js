@@ -44,7 +44,8 @@ import { hiddenRoomCells } from "./doorway-sight.js";
 import { composeRetinue, leaderKind, readRetinueParams } from "./retinue.js";
 import { readTacticKind, readTacticRoom } from "./tactic-params.js";
 import { composeFieldHazard, composeMinefield, pickMinefieldRoom, readMinefieldParams } from "./minefield.js";
-import { heldPlacementCells } from "./object-placement.js";
+import { heldPlacementCells, levelSeats } from "./object-placement.js";
+import { fitTacticsToTiles } from "./tactic-fit.js";
 import { composeShrines, pickShrineRoom, readShrineParams } from "./shrine.js";
 import { composeTorches, readTorchParams } from "./torch.js";
 import { leftoverCategory } from "./unified-actors.js";
@@ -311,7 +312,12 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
       ...(notes.length > 0 ? { note: notes.join("; ") } : {}),
     };
   });
-  return { placement: [...placement, ...compiled], report, actors: added, hazards: addedHazards };
+  // #1041: a level seats what the author asked for first; the tactics share the tiles left.
+  const unplaced = hazards.filter((hazard) => !Number.isFinite(hazard?.x) && !Number.isFinite(hazard?.position?.x));
+  const fitted = fitTacticsToTiles({ report, actors: added, hazards: addedHazards, placement: compiled }, (made) => levelSeats({
+    layout, resources, hazards: [...unplaced, ...made.hazards], actors: [...actors, ...made.actors], placement: [...placement, ...made.placement],
+  }));
+  return { ...fitted, placement: [...placement, ...fitted.placement] };
 }
 
 // The sizes a tactic takes when its spec gives none, for quoting what it adds.
