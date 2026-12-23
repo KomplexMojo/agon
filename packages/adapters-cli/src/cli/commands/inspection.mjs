@@ -1,5 +1,5 @@
 /**
- * `agon show`, `diff`, `runs`.
+ * `agon show`, `content-id`, `diff`, `runs`.
  * Moved verbatim from agon-impl.mjs (#862); the COMMANDS table there routes to these.
  */
 import { readdir } from "node:fs/promises";
@@ -7,8 +7,9 @@ import { existsSync } from "node:fs";
 import { resolve, dirname, join, sep } from "node:path";
 import { summarizeSolverDecisions } from "../../../../runtime/src/commands/solver-host.js";
 import { summarizeFrame } from "../../../../runtime/src/commands/run-helpers.js";
+import { contentIdentityOf, contentRefOf, levelRefsOf } from "../../../../runtime/src/contracts/content-refs.js";
 import { parseArgs } from "../../../../runtime/src/commands/authoring-specs.js";
-import { DEFAULT_ARTIFACTS_DIR, DEFAULT_RUNS_DIR, SCHEMAS, assertSchema, defaultRunDir, deriveActorIds, deriveRoomIds, emitJsonStdout, isNonEmptyString, readJson, readJsonIfExists, usage } from "./shared.mjs";
+import { DEFAULT_ARTIFACTS_DIR, DEFAULT_RUNS_DIR, SCHEMAS, assertSchema, defaultRunDir, deriveActorIds, deriveRoomIds, emitJsonStdout, isNonEmptyString, readJson, readJsonIfExists, resolvePath, usage } from "./shared.mjs";
 import { compareFromRunStagePriority, resolveFromRunArtifactPaths } from "./run-shared.mjs";
 
 function normalizeCommandOutDirEntries(commandOutDirs) {
@@ -791,6 +792,34 @@ export async function showCommand(argv) {
     throw new Error(`show only accepts --run-id. Unknown: ${unknown.join(", ")}`);
   }
   emitJsonStdout(await summarizeRunShow({ runId: args["run-id"] }));
+}
+
+/** `content-id` (#923): the content id of one artifact file, or the level and receipt refs of a stored run. */
+export async function contentIdCommand(argv) {
+  const args = parseArgs(argv);
+  if (args.help) {
+    console.log(usage());
+    return;
+  }
+  const { _: positional, ...options } = args;
+  const [flag, ...extra] = Object.keys(options);
+  if (positional.length > 0 || extra.length > 0 || !["file", "run-id"].includes(flag) || !isNonEmptyString(options[flag])) {
+    throw new Error("content-id takes exactly one of --file <path> or --run-id <id>.");
+  }
+  if (flag === "file") {
+    emitJsonStdout(contentIdentityOf(await readJson(resolvePath(options.file))));
+    return;
+  }
+  const runId = options["run-id"];
+  const { sourceDir, simConfigPath, initialStatePath } = await resolveFromRunArtifactPaths(runId, { flag: "--run-id" });
+  const receipt = await readJsonIfExists(join(sourceDir, "budget-receipt.json"));
+  emitJsonStdout({
+    ok: true,
+    command: "content-id",
+    runId,
+    level: levelRefsOf({ simConfig: await readJson(simConfigPath), initialState: await readJson(initialStatePath) }),
+    receipt: receipt ? contentRefOf(receipt) : null,
+  });
 }
 
 export async function diffCommand(argv) {

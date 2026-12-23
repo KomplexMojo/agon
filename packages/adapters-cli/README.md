@@ -239,6 +239,17 @@ Inputs/outputs:
 - Error: structured JSON error when the requested run directory does not exist under the selected
   output root.
 
+### `content-id`
+Prints local content ids (#923): `sha256:<64 hex>` of an artifact's canonical JSON, the same whatever
+its key order. Read-only; nothing is uploaded.
+
+- `--file <path>`: any artifact JSON. Stdout: `{ contentId, schema, schemaVersion }`.
+- `--run-id <id>`: a stored run that holds its level (`create`, `build`). Stdout: `level` with a
+  `ContentRef` each for `sim-config.json` and `initial-state.json`, and `receipt` with one for the
+  `budget-receipt.json` beside them, or null. A run played from another run's level has no level files
+  of its own; its `run-proof.json` holds the refs of what it played.
+- `meta` is part of the id: two builds of one level are equal only with the same `--run-id` and `--created-at`.
+
 ### `diff`
 Compares two previously recorded runs without rerunning the pipeline. It reuses the same
 artifact discovery rules as `run --from-run`: source `sim-config.json` / `initial-state.json`
