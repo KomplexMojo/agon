@@ -44,8 +44,7 @@ const SHEET_HELP_TOPICS = helpTopics({
 const SHEET_NOTES = Object.freeze(["motivation", "affinities", "pack", "minions", "mana", "attack", "defence", "support", "prices"]);
 
 const BIG_STEP = 5;
-// Every slot you hold starts equipped (Darren, 2026-10-29): emits are on, casts are ready.
-/** Affinity rows on the sheet: the equipped slots, then the pack. */
+/** Affinity rows on the sheet: the equipped slots, then the pack (more when a spec packs more than fit). */
 export const SHEET_AFFINITY_ROWS = 6;
 export const SLOT_FIELDS = Object.freeze(["kind", "expression", "range", "intensity"]);
 export const VITAL_FIELDS = Object.freeze(["max", "regen"]);
@@ -75,16 +74,18 @@ export function sheetChoicesFromSpec(spec) {
   });
   const held = [];
   String(fields.get("affinities") || "").split(",").filter(Boolean).forEach((entry) => {
-    const [kind, expression, range, intensity] = entry.split(":");
+    const [kind, expression, range, intensity] = entry.trim().toLowerCase().split(":");
     held.push({ kind, expression, range: Number(range) || 1, intensity: Number(intensity) || 1 });
   });
-  // Held affinities fill the equipped slots, the `equip=` ones first; any past the slots are the pack.
-  const equipKeys = String(fields.get("equip") || "").split(",").map((entry) => entry.split(":").slice(0, 2).join(":")).filter(Boolean);
+  // Every slot you hold starts equipped (Darren, 2026-10-29), unless the spec's `equip=` says which are:
+  // then the rest stay in the pack, as `agon create` reads it (#1052, Darren, 2026-12-23).
+  const equipKeys = String(fields.get("equip") || "").split(",").map((entry) => entry.trim().toLowerCase().split(":").slice(0, 2).join(":"));
   const listed = (slot) => equipKeys.includes(`${slot.kind}:${slot.expression}`);
   const at = (slot) => equipKeys.indexOf(`${slot.kind}:${slot.expression}`);
-  const ordered = [...held.filter(listed).sort((a, b) => at(a) - at(b)), ...held.filter((slot) => !listed(slot))];
-  const equipped = ordered.slice(0, MAX_AFFINITY_SLOTS);
-  const pack = ordered.slice(MAX_AFFINITY_SLOTS);
+  const named = held.filter(listed).sort((a, b) => at(a) - at(b));
+  const ready = named.length > 0 ? named : held;
+  const equipped = ready.slice(0, MAX_AFFINITY_SLOTS);
+  const pack = held.filter((slot) => !equipped.includes(slot));
   const slots = [...equipped, ...Array.from({ length: MAX_AFFINITY_SLOTS - equipped.length }, () => null), ...pack];
   const vitals = {};
   GAME_VITAL_KEYS.forEach((key) => { vitals[key] = { max: ACTOR_VIABILITY_FLOOR[key]?.max ?? 10, regen: ACTOR_VIABILITY_FLOOR[key]?.regen ?? 1 }; });
@@ -138,7 +139,7 @@ export function createCharacterSheet({ spec = "", budgetTokens: requested, id = 
 
   // Darren, 2026-10-30: the first MAX_AFFINITY_SLOTS rows are the equipped slots, ready at once;
   // the rest are the pack, carried and swapped in for a turn in play. A row set to none is not bought.
-  const slotRows = () => Array.from({ length: SHEET_AFFINITY_ROWS }, (_, index) => ({ kind: "slot", index }));
+  const slotRows = () => Array.from({ length: Math.max(SHEET_AFFINITY_ROWS, choices.slots.length) }, (_, index) => ({ kind: "slot", index }));
   const slotsBought = () => PRESET_AFFINITY_SLOTS.delver;
   const isPacked = (index) => index >= MAX_AFFINITY_SLOTS;
   const equippedSlots = () => choices.slots.slice(0, MAX_AFFINITY_SLOTS).filter(held);
