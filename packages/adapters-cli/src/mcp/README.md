@@ -773,7 +773,7 @@ Schema:
 | seed | integer | no | Minimum 0 |
 | actor | string[] | no | Actor override specs |
 | vital | string[] | no | Vital override specs |
-| vitalDefault | string[] | no | Default vital specs |
+| vitalDefault | string[] | no | `vital,current,max,regen` specs; each sets that one vital on every actor that has it |
 | tileWall | string[] | no | Wall tile coordinates |
 | tileBarrier | string[] | no | Barrier tile coordinates |
 | tileFloor | string[] | no | Floor tile overrides |

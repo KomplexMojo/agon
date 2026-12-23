@@ -1,4 +1,4 @@
-import { DEFAULT_VITALS, VITAL_KEYS } from "../contracts/domain-constants.js";
+import { VITAL_KEYS } from "../contracts/domain-constants.js";
 import { CAPTURED_INPUT_SCHEMA } from "../contracts/artifacts.ts";
 import { damageFromBattleLog } from "../personas/annotator/controller.js";
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
@@ -8,18 +8,6 @@ export function normalizeArgList(value) {
     return [];
   }
   return Array.isArray(value) ? value : [value];
-}
-
-function cloneVitalRecords(source = DEFAULT_VITALS) {
-  return VITAL_KEYS.reduce((acc, key) => {
-    const record = source[key] || { current: 0, max: 0, regen: 0 };
-    acc[key] = {
-      current: Number.isFinite(record.current) ? record.current : 0,
-      max: Number.isFinite(record.max) ? record.max : 0,
-      regen: Number.isFinite(record.regen) ? record.regen : 0,
-    };
-    return acc;
-  }, {});
 }
 
 function parseCoordinate(value, label) {
@@ -78,11 +66,12 @@ function parseVitalSpec(value, withActorId) {
   return { actorId, vital, current, max, regen };
 }
 
+/** The vitals `--vital-default` names, and only those (#1026); null when it names none. */
 export function resolveVitalDefaults(rawSpecs = []) {
   if (!Array.isArray(rawSpecs) || rawSpecs.length === 0) {
     return null;
   }
-  const vitalDefaults = cloneVitalRecords();
+  const vitalDefaults = {};
   rawSpecs.forEach((spec) => {
     const vital = parseVitalSpec(spec, false);
     vitalDefaults[vital.vital] = {
@@ -235,7 +224,8 @@ export function applyActorOverrides(initialState, simConfig, { actorSpecs = [], 
       actor.vitals = actor.vitals && typeof actor.vitals === "object" ? { ...actor.vitals } : {};
       VITAL_KEYS.forEach((key) => {
         const record = vitalDefaults[key];
-        if (!record) return;
+        // Sets a vital, never gives one: a trap has no health to set.
+        if (!record || !actor.vitals[key]) return;
         actor.vitals[key] = {
           current: Number.isFinite(record.current) ? record.current : 0,
           max: Number.isFinite(record.max) ? record.max : 0,

@@ -40,6 +40,40 @@ test("a barrier added by override needs no move cost", async () => {
   assert.equal(Object.hasOwn(simConfig.actionCosts.movementStamina, "barrier_1_3"), false);
 });
 
+test("--vital-default sets the vitals it names on actors that have them, and nothing else (#1026)", async () => {
+  const { applyActorOverrides, resolveVitalDefaults } = await import("../../packages/runtime/src/commands/run-helpers.js");
+  const vital = (value) => ({ current: value, max: value, regen: 1 });
+  const level = () => {
+    const initialState = read("initial-state-artifact-v1-unified-run.json");
+    const [first] = initialState.actors;
+    initialState.actors = [
+      { ...first, id: "foe", position: { x: 1, y: 2 }, vitals: { health: vital(9), mana: vital(8), stamina: vital(7), durability: vital(6) } },
+      { ...first, id: "hero", vitals: { health: vital(5), mana: vital(4), stamina: vital(3), durability: vital(2) } },
+      { ...first, id: "trap", position: { x: 1, y: 3 }, defeatVital: "durability", vitals: { mana: vital(20), durability: vital(30) } },
+    ];
+    return initialState;
+  };
+  const played = (defaults, vitalSpecs = []) => {
+    const initialState = level();
+    applyActorOverrides(initialState, read("sim-config-artifact-v1-unified-run.json"), { vitalSpecs, vitalDefaults: resolveVitalDefaults(defaults) });
+    return Object.fromEntries(initialState.actors.map(({ id, vitals }) => [id, vitals]));
+  };
+  const before = Object.fromEntries(level().actors.map(({ id, vitals }) => [id, vitals]));
+  const seven = { current: 7, max: 7, regen: 0 };
+
+  const one = played(["health,7,7,0"]);
+  assert.deepEqual(one, { hero: { ...before.hero, health: seven }, foe: { ...before.foe, health: seven }, trap: before.trap });
+
+  const two = played(["health,7,7,0", "mana,3,4,1"]);
+  assert.deepEqual(two.hero, { ...before.hero, health: seven, mana: { current: 3, max: 4, regen: 1 } });
+  assert.deepEqual(two.trap, { ...before.trap, mana: { current: 3, max: 4, regen: 1 } });
+
+  const wins = played(["health,7,7,0", "mana,3,4,1"], ["hero,health,2,2,0"]);
+  assert.deepEqual(wins.hero.health, { current: 2, max: 2, regen: 0 });
+  assert.deepEqual(wins.foe.health, seven);
+  assert.equal(resolveVitalDefaults([]), null);
+});
+
 // ## TODO: Test Permutations
 // - overriding an existing actor's position keeps its move cost unchanged
 // - a warden added by override gets the default cost
