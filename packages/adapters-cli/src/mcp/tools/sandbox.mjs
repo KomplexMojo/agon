@@ -989,6 +989,7 @@ export const sandboxTools = [
       "Supports directions: north (dy=-1), east (dx=+1), south (dy=+1), west (dx=-1). " +
       "The produced ActionSequence is a valid input for the run --actions flag, which copies it to the run's files and does not play it. " +
       "Returns ok: false with blockedByWall: true when the target tile is a wall, " +
+      "blockedByActor: true when an actor or a barrier stands there, " +
       "actorNotFound: true when the actorId is not in InitialState, " +
       "outOfBounds: true when the target position exceeds room dimensions. " +
       "Supports all 8 directions: north, northeast, east, southeast, south, southwest, west, northwest.",
