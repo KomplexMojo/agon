@@ -8,6 +8,9 @@
  * `formatMessage`, so a catalogue passed to `createGameController({ messages })` changes the
  * words and nothing else.
  *
+ * No message names a key, since only the client knows its keys (#1001); the terminal words its own
+ * (`TERMINAL_MESSAGES` in `ui-ascii/src/game.js`).
+ *
  * Params are data, not text: numbers, ids, affinity keys (`fire:push`), vital keys, positions,
  * grants. The exceptions are names an author gave (`label`, `targetLabel`, `sourceLabel`), an
  * Actor validation error (`error`), and a battle-log line (`battleLine`, render's wording,
@@ -23,7 +26,7 @@ export const REJECTION_MESSAGES = Object.freeze({
   OutOfBounds: "You cannot leave the map that way.",
   InsufficientStamina: "Too tired to move.",
   InsufficientMana: "Not enough mana.",
-  NoActiveAffinity: "Nothing is equipped. Press i to equip an affinity.",
+  NoActiveAffinity: "Nothing is equipped. Equip an affinity first.",
   AffinityNotCastable: "Emit and draw work on their own while equipped. Only push and pull are cast.",
   TargetOutOfRange: "Out of range. The target panel shows how far each cast reaches.",
   InvalidTarget: "That cannot be targeted.",
@@ -77,12 +80,12 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "take.sealedAlly": ({ targetId, targetLabel }) => `${targetLabel ?? targetId}'s gear stays with them — allies do not strip fallen allies.`,
   "take.nothingHere": () => "Nothing here to take.",
   "take.spent": ({ targetId }) => `${targetId} has nothing left to take.`,
-  "take.stillStanding": ({ targetId, targetLabel }) => `${targetLabel ?? targetId} is still standing: defeat it first, then g takes what it held.`,
+  "take.stillStanding": ({ targetId, targetLabel }) => `${targetLabel ?? targetId} is still standing: defeat it first, then take what it held.`,
   "take.vital": ({ targetId, item, intact, spent }) => `You take ${targetId}: ${lootWords(item)}.${intact ? ` It stays on the floor${spent ? ", spent" : ""}.` : ""}`,
   "take.from": ({ targetId, item }) => `You take ${lootWords(item)} from ${targetId}.`,
 
   "level.resumeStale": () => "The saved run could not be resumed on this version, so the level starts fresh.",
-  "level.last": () => "That was the last level. Press r to replay it or q to quit.",
+  "level.last": () => "That was the last level.",
   "seat.switched": ({ actorId, label }) => `You now play ${actorId}${label ? ` (${label})` : ""}.`,
   "seat.noOtherMember": () => "No one else in your party to play.",
   "order.invalid": ({ error }) => `That order does not make sense: ${error}`,
@@ -91,7 +94,7 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "advance.contact": () => "Someone hostile comes into sight.",
   "advance.ordersDone": () => "Every order has run its course.",
   "affinities.noneKnown": () => "You know no affinities yet.",
-  "relevel.equipFirst": () => "Equip it first (press its number).",
+  "relevel.equipFirst": () => "Equip it first.",
   "relevel.atLowest": ({ field }) => `It already runs at its lowest ${levelName(field)}, 1.`,
   "relevel.atHeld": ({ field, held }) => `It already runs at all the ${levelName(field)} you hold, ${held}.`,
   "relevel.done": ({ affinityKey, field, value, held }) => `${keyLabel(affinityKey)} now runs at ${levelName(field)} ${value} of ${held}.`,

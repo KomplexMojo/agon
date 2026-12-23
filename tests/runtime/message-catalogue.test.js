@@ -84,6 +84,16 @@ test("a controller given a catalogue shows the override, and frame() carries mes
   for (const item of game.frame().messageData) assert.deepEqual(stringParamsWithSpaces(item.params), []);
 });
 
+test("no default message names a key, so a phone never shows one it does not have (#1001)", async () => {
+  const { DEFAULT_MESSAGES } = await import("../../packages/runtime/src/controls/message-catalogue.js");
+  const at = { x: 0, y: 0 };
+  const params = { reason: "Weird", affinityKey: "fire:push", targetId: "W1", sourceId: "W2", actorId: "D1", from: at, to: at, field: "stacks", item: {}, battleLine: "x",
+    slot: 1, held: 2, value: 1, count: 1, cost: 1, have: 0, stacks: 1, intensity: 1, distance: 1, quarters: 1, ticks: 10, error: "x" };
+  for (const [id, words] of Object.entries(DEFAULT_MESSAGES)) {
+    assert.doesNotMatch(words(params), /\b(Esc|Enter|Tab|Ctrl|Shift|keys?|press|digit)\b|\bthen g\b/i, id);
+  }
+});
+
 // ## TODO: Test Permutations
 // - every controller branch that sets a message produces an id in MESSAGE_IDS
 // - battle.allyWarning with and without a change suffix matches allyWarningLines

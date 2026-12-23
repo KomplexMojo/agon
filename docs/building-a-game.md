@@ -55,7 +55,7 @@ A game can also spawn the command line from code. `playtest-scenarios.js` export
 
 ## 3. Play a level
 
-`@agon-engine/engine/client` is the one entry a client needs:
+`@agon-engine/engine/client` is the entry a client plays through; its art comes from `/skin` (section 4):
 
 ```js
 import { createPlaySession } from "@agon-engine/engine/client";
@@ -167,14 +167,15 @@ default keys are in `MOVE_BINDINGS` (for `move`), `INTENT_BINDINGS` and, for a r
 The character sheet (on `/authoring`) has `sheet.help()`, topics of the same shape, and `sheet.view().notes`, its rule notes
 by the row or label each explains. `createCharacterSheet({ messages })` re-words both by their `help.sheet*` and `sheet.note.*` ids.
 
-Ids you leave out keep `DEFAULT_MESSAGES`; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
+Ids you leave out keep `DEFAULT_MESSAGES`, which name no key. The terminal's `createGame` words four of them with its keys, so
+a phone app that runs it passes `messages: DEFAULT_MESSAGES`, with its own words on top; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
 lines (`view().battleLog[].text`) are render's wording and not catalogued yet.
 
 ## 4. Draw it
 
 Agon never draws. `view()` and `buildBoardDrawModel` return data: what is on each cell, what the player can see, what
 is remembered, and which actors and resources are present. Everything visual comes from the **ResourceBundle**, the
-only art contract:
+only art contract, on `@agon-engine/engine/skin`:
 
 - `createDefaultResourceBundleArtifact` gives the engine's plain defaults.
 - `dressResourceBundle` lets the game layer its own sprites, palette and animation on top, validated by

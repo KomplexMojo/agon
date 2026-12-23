@@ -19,6 +19,11 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon replay` takes the seed from the `run-proof.json` beside the tick frames when `--seed` is not given (#925). It used 0.
 - A tick's `summarize` frame in `tick-frames.json` holds that tick's telemetry record only, not every earlier one again (#968). A 250-tick run of one test level writes 8.6 MB instead of 26.2 MB.
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
+- Four default messages no longer name a terminal key (#1001): `rejection.NoActiveAffinity`, `take.stillStanding`, `level.last` and `relevel.equipFirst`. `REJECTION_MESSAGES`, `rejectionMessage()` and `takeRefusal()` follow. `createGame()` keeps the old words through `TERMINAL_MESSAGES` (new on `/terminal`), since it is the terminal's; a client with no keys that runs it passes `messages: DEFAULT_MESSAGES`.
+
+### Deprecated
+
+- A name importable from two entries now has one home, and the other is a deprecated alias (#822): the control names on `/terminal` (home `/client`), `HELP_LINES` and `WATCH_HELP_LINES` on `/client` (home `/terminal`), the resource bundle and sprite names on `/client` (home `/skin`), and the vocabulary on `/skin` (home `/vocabulary`). Nothing is removed. The list is in `docs/engine-api.md` under "One home per name".
 
 ### Fixed
 
