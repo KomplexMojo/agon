@@ -352,7 +352,8 @@ agon play-session start --session g2 --load artifacts/games/g.json    # reopen a
   sight; `stalled`, with a reason; `done`; `ignored`, its thinking motivation does not reach the strategy).
 - `advance [--ticks n] [--until orders_done|contact]` lets the level run up to `n` ticks (default 1, or 50 with
   `--until`): the seated actor follows its own strategy if it has one, else waits. It stops early once every
-  strategy is done, stalled or ignored (`orders_done`), or a hostile comes into a party member's sight (`contact`);
+  strategy is done, stalled or ignored (`orders_done`), or a hostile comes into a party member's sight (`contact`),
+  or when the level ends for the seat (`exited`, `defeated` or `won`);
   `results[0]` is `{ ticks, stoppedBy }`. `--commands` takes `{ kind: "order", actorId, strategy }` and
   `{ kind: "advance", ticks?, until? }` too.
 - `start` refuses a name that is running; the others refuse a name that is not, and take no level options.

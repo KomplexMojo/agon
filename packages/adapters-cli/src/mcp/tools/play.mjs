@@ -189,7 +189,7 @@ export const playTools = [
   createTool({
     name: "agon_play_advance",
     description: "Let a live game run several turns at once, for orders to play out: the seated actor follows its own strategy if it has one, else waits. "
-      + "Stops after `ticks`, or earlier at `until`: orders_done (every actor's strategy is done, stalled or ignored) or contact (a hostile comes into a party member's sight). "
+      + "Stops after `ticks`, or earlier at `until`: orders_done (every actor's strategy is done, stalled or ignored) or contact (a hostile comes into a party member's sight), or when the level ends for the seat (exited, defeated or won). "
       + "Use it as a bounded autopilot only when the player asks you to play on. Results give { ticks, stoppedBy }. " + SESSION_RESULT,
     command: "play-session",
     inputSchema: {

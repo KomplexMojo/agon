@@ -67,7 +67,7 @@ import { AFFINITY_TABLE } from "../../../core-ts/src/state/affinity-table.ts";
 import { ACTOR_COMMAND_KINDS, normalizeActorCommand, normalizeActorStrategy } from "../personas/actor/persona.js";
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
 import { createAllocatorPersona } from "../personas/allocator/persona.js";
-import { evaluateLevelObjectives } from "../personas/moderator/controller.js";
+import { evaluateLevelObjectives, seatEndedBy } from "../personas/moderator/controller.js";
 import { createObjectiveFacts, recordObjectiveFacts } from "./objective-facts.js";
 import { UNUSED_CLOCK } from "../personas/_shared/require-clock.js";
 import { EIGHT_WAY_DELTAS } from "../personas/_shared/movement-directions.js";
@@ -620,8 +620,14 @@ export async function createPlaySession({
     return evaluateLevelObjectives({ simConfig, tick: currentTick(), seatId: playerId, roles, ...structuredClone(objectiveFacts) });
   }
 
+  /**
+   * Where the seat stands and how the level is going. `endedBy` says the seat has nothing left to play,
+   * and why, as the Moderator judges it (#893): "exited", "defeated", or "won" for a level won in place.
+   */
   function status() {
-    return { ...statusOf(activeId), ...objectiveReport() };
+    const seat = statusOf(activeId);
+    const report = objectiveReport();
+    return { ...seat, ...report, endedBy: seatEndedBy({ outcome: report.outcome, playerExited: runtime.hasActorExited(playerId), seat }) };
   }
 
   /** Seat another party member. Free: no tick runs. */
@@ -725,7 +731,8 @@ export async function createPlaySession({
    * Let the world run (Phase 2b): up to `ticks` ticks in which the seated actor follows
    * its own strategy if it has one and otherwise waits. Stops early at `until`:
    * "orders_done" when every actor with a strategy is done, stalled or ignoring it;
-   * "contact" when a hostile comes into a party member's sight. Each tick is logged.
+   * "contact" when a hostile comes into a party member's sight. It also stops when the level
+   * has ended for the seat (`status().endedBy`). Each tick is logged.
    */
   async function advance({ ticks = 1, until } = {}) {
     if (!Number.isInteger(ticks) || ticks < 1) throw new Error("advance: ticks must be a positive integer");
@@ -739,9 +746,9 @@ export async function createPlaySession({
     departures = [];
     const mark = beginTurn();
     while (ran < ticks) {
-      const seat = statusOf(activeId);
-      if (seat.exited || seat.defeated) {
-        stoppedBy = seat.exited ? "exited" : "defeated";
+      const { endedBy } = status();
+      if (endedBy) {
+        stoppedBy = endedBy;
         break;
       }
       if (until && reached()) {
@@ -754,11 +761,15 @@ export async function createPlaySession({
         : { tick: currentTick(), actorId: activeId, command: { kind: "wait" } });
       ran += 1;
     }
-    if (ran === ticks && until && reached()) stoppedBy = until;
+    if (ran === ticks && status().endedBy === "won") stoppedBy = "won";
+    else if (ran === ticks && until && reached()) stoppedBy = until;
     return { ticks: ran, stoppedBy, tick: currentTick(), status: status(), cues: cuesSince(mark), events: eventsSince(mark) };
   }
 
-  /** Replay one logged tick the seated actor spent on its own strategy. */
+  /**
+   * Replay one logged tick the seated actor spent on its own strategy. It runs what was logged, even past
+   * a win: `advance` never logs such a tick now, but runs recorded before #893 did.
+   */
   async function autoTick(actorId) {
     departures = [];
     await stepWorld({});
@@ -1168,10 +1179,10 @@ export async function createPlaySession({
   /**
    * #868: the player's character as it leaves this level, an agon/CharacterState the next level
    * can seat (`createPlaySession({ arrivingCharacter })`). The Configurator writes it; only a
-   * player who has left by the exit has one to carry.
+   * player who has left by the exit, or won the level where it stood (#893), has one to carry.
    */
   function characterState({ meta } = {}) {
-    if (!runtime.hasActorExited(playerId)) throw new Error("characterState: the player has not left the level");
+    if (!runtime.hasActorExited(playerId) && status().endedBy !== "won") throw new Error("characterState: the player has not left the level");
     const actor = readSnapshot().actors.find((entry) => entry.id === playerId);
     return sessionConfigurator.characterStateFromActor({ actor, levelGrants: seatLevelGrants, meta,
       fromLevel: { simConfigId: simConfig.meta?.id ?? null, initialStateId: initialState.meta?.id ?? null } });

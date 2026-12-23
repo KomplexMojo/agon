@@ -17,6 +17,7 @@ export { affinityLabel, battleLines, allyWarningLines, vitalChangeLine, HOLD_ORD
 export const TERMINAL_MESSAGES = Object.freeze({
   "rejection.NoActiveAffinity": () => "Nothing is equipped. Press i to equip an affinity.",
   "take.stillStanding": ({ targetId, targetLabel }) => `${targetLabel ?? targetId} is still standing: defeat it first, then g takes what it held.`,
+  "level.won": () => "You won the level! Press Enter for the next level, r to replay, q to quit.",
   "level.last": () => "That was the last level. Press r to replay it or q to quit.",
   "relevel.equipFirst": () => "Equip it first (press its number).",
 });

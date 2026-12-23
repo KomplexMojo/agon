@@ -120,3 +120,17 @@ export const RUN_OUTCOME_START = Object.freeze({ status: "playing", tick: 0 });
 export function advanceRunOutcome(outcome, { status, tick }) {
   return status === outcome.status && status !== "playing" ? outcome : { status, tick };
 }
+
+/**
+ * Why a seat has nothing left to play, or null (#893, Darren 2026-12-23: any win ends the level). A level
+ * won where its player stands, such as by `survive`, is over for everyone. A win by the exit ends it only
+ * for who left: the rest of the party is still inside and may play on.
+ * @param {{ outcome: string, playerExited: boolean, seat: { exited: boolean, defeated: boolean } }} facts
+ *   `playerExited` is about the level's player, `seat` about whoever is asked for
+ * @returns {"won" | "exited" | "defeated" | null}
+ */
+export function seatEndedBy({ outcome, playerExited, seat }) {
+  if (outcome === "won" && !playerExited) return "won";
+  if (seat.exited) return "exited";
+  return seat.defeated ? "defeated" : null;
+}
