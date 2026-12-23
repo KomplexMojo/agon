@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-23T00-46-55-348Z-4f0b933573da-398013b557df",
-    "key": "398013b557df8b13bf8e3e4e23fdced0575c8019838d6c86cf8aba4ff1d40d5c",
+    "id": "2026-12-23T01-27-48-858Z-281a171b845f-327ca23cf685",
+    "key": "327ca23cf685987e2ecb7b4375f2daa1bee59c81ec950bb97b30726bcad5670b",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-23T00:46:55.348Z",
-    "completedAt": "2026-12-23T00:47:23.528Z",
-    "durationMs": 28180,
+    "startedAt": "2026-12-23T01:27:48.858Z",
+    "completedAt": "2026-12-23T01:28:16.961Z",
+    "durationMs": 28103,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "4f0b933573da0003f8c37ef25e1088aef82d39b6",
-    "tree": "1e9db11b282851f3b7e1023bd7db72e434a488f9"
+    "commit": "281a171b845f63e3a05171227294cd6648d617e1",
+    "tree": "c2ebaa616bf2e1cd482156c7f4b94e6181195d30"
   },
   "harness": {
     "repository": "agon-ops",
@@ -70,6 +70,8 @@
       "packages/runtime/src/personas/configurator/input-preparation.js",
       "packages/runtime/src/personas/configurator/interior-barriers.js",
       "packages/runtime/src/personas/configurator/level-layout.js",
+      "packages/runtime/src/personas/configurator/maze-shape.js",
+      "packages/runtime/src/personas/configurator/maze.js",
       "packages/runtime/src/personas/configurator/minefield.js",
       "packages/runtime/src/personas/configurator/mixed-room-composition.js",
       "packages/runtime/src/personas/configurator/object-placement.js",
@@ -149,7 +151,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/398013b557df8b13bf8e3e4e23fdced0575c8019838d6c86cf8aba4ff1d40d5c"
+    "retentionId": "preflights/327ca23cf685987e2ecb7b4375f2daa1bee59c81ec950bb97b30726bcad5670b"
   },
   "qualifies": false
 }
