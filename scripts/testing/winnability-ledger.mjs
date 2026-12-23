@@ -53,17 +53,7 @@ async function replays(level, plan) {
 
 const search = ({ level, withinTurns }, extra = {}) => configurator.checkLevelWinnable({ ...level, withinTurns, nameLimits: false, ...extra });
 
-/**
- * z3-solver's finalizers free nodes on this thread while a solve runs in another, which corrupts its memory:
- * the same problem then crashes, hangs or answers `unknown` at random (#1017). A child solves once and exits,
- * so nothing is lost by never freeing. Call it before z3 is loaded.
- */
-export function keepZ3Nodes() {
-  globalThis.FinalizationRegistry = class { register() {} unregister() {} };
-}
-
 async function solveOne(problem) {
-  keepZ3Nodes();
   const { createHybridConstraintSolverAdapter } = await import("../../packages/adapters-cli/src/adapters/z3/index.js");
   const built = buildWinnableProblem({ ...problem.level, withinTurns: problem.withinTurns });
   const result = await createHybridConstraintSolverAdapter().solve({ problem: built.problem });

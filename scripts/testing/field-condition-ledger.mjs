@@ -85,8 +85,6 @@ export function conditionHolds({ layout, actors, condition: { kind, by, cells } 
 }
 
 async function solveOne({ args }) {
-  // z3-solver's finalizers free nodes while a solve runs in another thread (#1017); this process solves once and exits.
-  globalThis.FinalizationRegistry = class { register() {} unregister() {} };
   const { createHybridConstraintSolverAdapter } = await import("../../packages/adapters-cli/src/adapters/z3/index.js");
   const problem = configurator.fieldConditionOptions(args);
   if (problem.needed.length === 0) return { status: "met", tokens: 0, emitters: [] };
