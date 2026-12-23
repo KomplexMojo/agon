@@ -51,6 +51,17 @@ test("the outcome cannot come after the run ended", () => {
   assert.match(validateRunProof({ ...valid(), outcome: { status: "won", tick: 13 } }).errors.join("; "), /after the last tick/);
 });
 
+test("an undecided outcome is dated at the last tick", () => {
+  assert.match(validateRunProof({ ...valid(), outcome: { status: "playing", tick: 3 } }).errors.join("; "), /last tick/);
+  assert.equal(validateRunProof({ ...valid(), outcome: { status: "playing", tick: 12 } }).ok, true);
+});
+
+test("an execution policy ref must target an ExecutionPolicy", () => {
+  const policy = { ...valid().simConfig, targetSchema: "agon/ExecutionPolicy" };
+  assert.deepEqual(validateRunProof({ ...valid(), executionPolicy: policy }).errors, []);
+  assert.equal(validateRunProof({ ...valid(), executionPolicy: valid().simConfig }).ok, false);
+});
+
 test("the outcome words are the Moderator's own verdicts", () => {
   const verdicts = [{}, { exitedAt: { seat: 1 } }, { defeatedAt: { seat: 1 } }]
     .map((facts) => evaluateLevelObjectives({ simConfig: {}, tick: 1, seatId: "seat", ...facts }).outcome);
@@ -68,4 +79,3 @@ test("it is catalogued, and the Annotator must stamp it", () => {
 // - a proof that is null, a string or a list is refused, not thrown on
 // - seed NaN is refused; seed 0 is accepted
 // - ticks 0 with outcome { status: "playing", tick: 0 } is accepted
-// - an executionPolicy ref that targets another schema is refused

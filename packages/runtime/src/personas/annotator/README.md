@@ -134,9 +134,9 @@ contract only; the Annotator emits it from #925 on. Fields:
 | `simConfig`, `initialState` | a `ContentRef` to each half of the level, as the run played it |
 | `priceList`, `budgetReceipt`, `executionPolicy` | a `ContentRef` to each, when the run had one |
 | `ticks` | ticks executed |
-| `actionLogHash` | content id of the ordered actions the run applied |
-| `finalStateHash` | content id of the world as the run left it |
-| `outcome` | `status` in the Moderator's own words (`playing`: ended undecided, `won`, `lost`) and the `tick` it was decided on |
+| `actionLogHash` | content id of the actions core accepted, in the order it applied them |
+| `finalStateHash` | content id of the world as the run left it, without the snapshot's `meta` |
+| `outcome` | `status` in the Moderator's own words (`playing`: ended undecided, `won`, `lost`) judged for the level's default seat, and the `tick` it was decided on (`ticks` when it was not) |
 
 ### Harness observation (#932)
 `harness-observation.js` shapes what a harness may read at its knowledge level, from views the

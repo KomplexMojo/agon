@@ -52,5 +52,8 @@ export function validateRunProof(proof) {
   if (!LEVEL_OUTCOMES.includes(proof.outcome?.status)) errors.push(`outcome.status must be one of: ${LEVEL_OUTCOMES.join(", ")}`);
   if (!isTick(proof.outcome?.tick)) errors.push("outcome.tick must be a non-negative integer");
   else if (isTick(proof.ticks) && proof.outcome.tick > proof.ticks) errors.push("outcome.tick cannot be after the last tick");
+  else if (proof.outcome.status === "playing" && isTick(proof.ticks) && proof.outcome.tick !== proof.ticks) {
+    errors.push("an undecided outcome's tick is the last tick");
+  }
   return { ok: errors.length === 0, errors };
 }

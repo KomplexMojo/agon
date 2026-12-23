@@ -23,7 +23,8 @@ export const OBJECTIVE_HOLDING_KINDS = Object.freeze(["vital", "affinity"]);
 
 /**
  * The run's outcome, as the Moderator's verdict gives it: `playing` while it is undecided, `won` when
- * every required objective is met, `lost` when the seat is defeated or a required objective failed.
+ * every required objective is met, `lost` when the seat is defeated, a required objective failed, or the seat
+ * left with one still open.
  */
 export const LEVEL_OUTCOMES = Object.freeze(["playing", "won", "lost"]);
 

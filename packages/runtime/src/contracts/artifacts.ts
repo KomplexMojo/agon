@@ -2248,7 +2248,7 @@ export type LevelOutcome = "playing" | "won" | "lost";
  * What an attester needs to replay a run and check its result (#924): the inputs by content id, and
  * digests of what the run did and where it ended. Emitted by the Annotator at the end of a run.
  * Every hash is a `contentIdOf` id (`sha256:<64 lowercase hex>`). Replaying the same inputs for
- * `ticks` ticks must give an equal proof, `meta` aside. Checked by `validateRunProof`
+ * `ticks` ticks must give an equal proof, every `meta` in it aside (the refs' too). Checked by `validateRunProof`
  * (`contracts/run-proof.js`).
  */
 export interface RunProofV1 {
@@ -2265,9 +2265,14 @@ export interface RunProofV1 {
   executionPolicy?: ContentRefV1;
   /** Ticks the run executed. */
   ticks: number;
+  /** Of the actions core accepted, in the order it applied them (not the `--actions` file, which a run only copies). */
   actionLogHash: string;
+  /** Of the world as the run left it, without the snapshot's `meta` (which names the run, not the world). */
   finalStateHash: string;
-  /** `playing`: the run ended undecided. `tick`: when it was decided, or the last tick when it was not. */
+  /**
+   * Judged for the level's default seat (`defaultPlayerActorId`). `playing`: the run ended undecided.
+   * `tick`: when it was decided; `ticks` when it was not.
+   */
   outcome: { status: LevelOutcome; tick: number };
 }
 
