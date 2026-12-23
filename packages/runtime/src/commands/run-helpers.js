@@ -152,6 +152,7 @@ export function applyActorOverrides(initialState, simConfig, { actorSpecs = [], 
   actors.forEach((actor, index) => {
     if (actor?.id) byId.set(actor.id, index);
   });
+  const built = new Set(byId.keys());
 
   const bounds = getGridBounds(simConfig?.layout?.data);
   if (!bounds) {
@@ -182,6 +183,8 @@ export function applyActorOverrides(initialState, simConfig, { actorSpecs = [], 
     const configurator = createConfiguratorPersona({ clock: () => createdAt });
     const authored = actors.map((actor) => {
       const request = configurator.prepareAuthoredActor(actor);
+      // #1039: only an added actor is authored here; the level's own, moved ones too, keep the vitals they were built with.
+      if (built.has(actor.id)) return request;
       configurator.authorCandidates.applyViabilityDerivedVitalRequirements(request);
       configurator.authorCandidates.applyMotivationDerivedVitalRequirements(request);
       configurator.authorCandidates.applyAffinityDerivedVitalRequirements(request);
