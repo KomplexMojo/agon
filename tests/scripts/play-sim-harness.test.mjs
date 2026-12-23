@@ -90,6 +90,25 @@ describe("the harness prototypes", () => {
     await expect(run).rejects.toThrow(/scout-1 patrolling\+goal_oriented/);
   });
 
+  // The delver is autonomous, so in every mode the default seat is the first ai_controlled warden.
+  it.each(["strategist", "director", "narrative"])("a %s run goes on with the next warden when the seated one falls (#1050)", async (mode) => {
+    const { buildUnifiedLevel, viableVitals } = await import("../fixtures/ui-ascii/unified-level.mjs");
+    const keeper = (id, x, health) => ({ category: "warden", id, position: { x, y: 1 }, motivations: ["ai_controlled"], vitals: { ...viableVitals(), health: { current: health, max: health, regen: 0 } }, affinities: [] });
+    const level = buildUnifiedLevel({ id: "relay", tiles: ["##########", "#........#", "#........E", "##########"], actors: [
+      { category: "delver", id: "hero", position: { x: 1, y: 1 }, motivations: ["attacking"], vitals: viableVitals({ health: 90, mana: 90 }),
+        affinities: [{ kind: "fire", expression: "push", stacks: 1, intensity: 1 }], activeAffinityKey: "fire:push" },
+      keeper("a", 2, 1), keeper("b", 8, 90)] });
+    const seats = [];
+    const report = await runHarnessSim({ level, mode, brain: async ({ seat }) => { seats.push(seat); return { changes: [] }; }, lore: { passages: PASSAGES }, maxTicks: 15, cadence: 3, tokenValueOf });
+    expect(report.score.kills.warden).toBe(1);
+    expect(report.stoppedBy).toBe("ticks");
+    expect(report.ticks).toBe(15);
+    if (mode === "strategist") {
+      expect(seats).toContain("a");
+      expect(seats.at(-1)).toBe("b");
+    }
+  }, 20_000);
+
   it("keeps to its cadence and its round budget", async () => {
     const report = await runHarnessSim({ level: party, mode: "narrative", brain: async () => ({ changes: [] }), lore: { passages: PASSAGES },
       maxTicks: 20, cadence: 4, rounds: 3, tokenValueOf });
