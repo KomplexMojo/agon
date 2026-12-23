@@ -151,7 +151,8 @@ End-of-run is tick control, so the Moderator judges it. `objective-evaluation.js
 defeated or left, the party's takes, actor roles), never verdicts, so a replay reads the same.
 Lost when the seat is defeated, a required objective fails, or the seat leaves with one still
 open; won when every required one is met. With the default that is exactly "won on exit, lost on
-defeat". Pinned by `tests/personas/moderator/moderator-objectives.test.js`.
+defeat". Pinned by `tests/personas/moderator/moderator-objectives.test.js`. For a finished run
+`advanceRunOutcome` (#925) carries the verdict from tick to tick with the tick since when it has stood.
 
 In short:
 - The Moderator decides **when and in what order** actions are applied, and in what order actors propose them.

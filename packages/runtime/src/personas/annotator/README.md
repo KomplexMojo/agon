@@ -125,8 +125,12 @@ separate hazards or resources collection.
 
 ### Run proof (#924)
 `agon/RunProof` is what an attester needs to replay a run and check its result. It is not a second
-`RunSummary`: a summary describes a run for a reader, a proof pins it down by content id. This is the
-contract only; the Annotator emits it from #925 on. Fields:
+`RunSummary`: a summary describes a run for a reader, a proof pins it down by content id.
+`run-proof.js` derives it after the run (`proveRun` on the controller, read-only, behind the same
+"this instance observed the run" refusal as the summary); `agon run` and `agon replay` write it as
+`run-proof.json`, and a replay of the same inputs (level, seed, ticks, policy) proves equal except for
+`meta` timestamps (`runProofDifferences` in `contracts/run-proof.js` compares two). The outcome is the
+Moderator's verdict on facts gathered by `runner/objective-facts.js`. Fields:
 
 | Field | Holds |
 | --- | --- |

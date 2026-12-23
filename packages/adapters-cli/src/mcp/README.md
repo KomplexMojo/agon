@@ -813,6 +813,7 @@ Expected output shape:
     "effects_log": "/tmp/agon/run/effects-log.json",
     "runtime_decision_captures": "/tmp/agon/run/runtime-decision-captures.json",
     "run_summary": "/tmp/agon/run/run-summary.json",
+    "run_proof": "/tmp/agon/run/run-proof.json",
     "action_log": "/tmp/agon/run/action-log.json"
   }
 }

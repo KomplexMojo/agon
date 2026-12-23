@@ -147,6 +147,7 @@ const RUN_INDEX_OUTPUT_FILES = Object.freeze([
   ["manifest", "manifest.json"],
   ["telemetry", "telemetry.json"],
   ["run_summary", "run-summary.json"],
+  ["run_proof", "run-proof.json"],
   ["tick_frames", "tick-frames.json"],
   ["effects_log", "effects-log.json"],
   ["runtime_budget_receipt", "runtime-budget-receipt.json"],
