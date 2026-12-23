@@ -8,6 +8,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - `panelModel()` on the game controller (and `createGame`) (#822): the open panel as `{ type, title, lines, choices, selected, hint }`, with no key named, so a client no longer strips terminal key hints out of the text. It covers the affinity, loot and order lists, the target, inspect and watch pickers, aiming a cast or a barrier, and the notebook, whose drawing is `map: { rows, legend }`. On the pickers and aiming, `action` says what confirming does (`cast`, `raise`, `inspect`, `watch`, `unwatch`). Affinity choices add `slot`, `note` and `role`. The words are `panel.*` ids in `DEFAULT_MESSAGES`. `panelChoices()` and the terminal's text are unchanged. Each `orderChoices()` entry also carries `message`, its label as `{ id, params }`.
 - `helpModel()` on the game controller and `buildHelpModel({ mode, catalogue })` on `/client` (#822): the help as `{ id, title, text, intents }` topics with no key named, for playing (`mode: "play"`) or watching a recorded run (`"watch"`). The words are `help.*` ids in `DEFAULT_MESSAGES`. `HELP_LINES` and `WATCH_HELP_LINES` are unchanged and stay the terminal's text.
+- `view().notes` and `help()` on the character sheet (#822): its rule notes by the row or label each explains (`motivation`, `affinities`, `pack`, `minions`, `mana` (for `manaPerTick`), `attack`, `defence`, `support`, `prices`), and its help as topics like `helpModel()`. `createCharacterSheet({ messages })` re-words both.
 - `motivationNote` and `revealNote` on `@agon-engine/engine/client` (#822). They stay on `/terminal` too.
 - `agon run` and `agon replay` write `run-proof.json` (`agon/RunProof`, #924, #925): content ids of the level, the actions and the final state, with the seed, engine version and outcome, so someone else can replay a run and check its result. `replay-summary.json` reports `runProof: { match, differences }`.
 - `agon content-id --file <path>` and `--run-id <id>`, and the `agon_content_id` MCP tool (#923): local content ids of an artifact, or of a stored run's level and receipt.
@@ -18,6 +19,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon replay` takes the seed from the `run-proof.json` beside the tick frames when `--seed` is not given (#925). It used 0.
 - A tick's `summarize` frame in `tick-frames.json` holds that tick's telemetry record only, not every earlier one again (#968). A 250-tick run of one test level writes 8.6 MB instead of 26.2 MB.
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
+
+### Deprecated
+
+- A name importable from two entries now has one home, and the other is a deprecated alias (#822): the control names on `/terminal` (home `/client`), `HELP_LINES` and `WATCH_HELP_LINES` on `/client` (home `/terminal`), the resource bundle and sprite names on `/client` (home `/skin`), and the vocabulary on `/skin` (home `/vocabulary`). Nothing is removed. The list is in `docs/engine-api.md` under "One home per name".
 
 ## 0.15.0
 
