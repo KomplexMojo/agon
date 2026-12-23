@@ -254,6 +254,9 @@ export function goalLadder(view) {
   return {};
 }
 
+/** #989: a hazard in sight that can harm; one that only restores (a shrine) is not a trap. */
+const trapsInSight = (view) => (view.hazards || []).some((hazard) => hazard.restores !== true);
+
 export function statusLine(status, message, { traps = false, trapGlyph, immediate } = {}) {
   if (message) return message;
   if (status?.endedBy === "won") return "You won the level! Press Enter for the next level, r to replay, q to quit.";
@@ -591,7 +594,7 @@ export function renderScreen({
       info,
       log: battleLogLines(view, 30).reverse(),
       tick: tickLine,
-      status: statusLine(view.status, message, { traps: Array.isArray(view.hazards) && view.hazards.length > 0, trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }),
+      status: statusLine(view.status, message, { traps: trapsInSight(view), trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }),
       panel: Array.isArray(panel) ? panel : [],
       help: helpLines,
     };
@@ -603,7 +606,7 @@ export function renderScreen({
   if (moveCostLine(view.player)) lines.push(moveCostLine(view.player));
   for (const line of [partyLine(view.party), ordersLine(view.orders), inSightLine(view), ...inspectionLines(view), departuresLine(view), fieldHereLine(view)]) if (line) lines.push(line);
   lines.push(tickLine);
-  lines.push(statusLine(view.status, message, { traps: Array.isArray(view.hazards) && view.hazards.length > 0, trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }));
+  lines.push(statusLine(view.status, message, { traps: trapsInSight(view), trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }));
   lines.push(...battleLogLines(view));
   if (Array.isArray(panel) && panel.length > 0) {
     lines.push("");

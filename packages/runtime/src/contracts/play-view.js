@@ -40,12 +40,13 @@ export const PLAY_VIEW_PLAYER_FIELDS = Object.freeze({
 /**
  * Each entry of `view().actors` and `view().hazards`. With fog, `revealed` is how much of it the light
  * shows: at 0 its `vitals`, `affinities` and `motivations` are absent (#416), so read them only when present.
+ * `restores` (#989) is on every hazard and on nothing else.
  */
 export const PLAY_VIEW_ACTOR_FIELDS = Object.freeze({
   required: Object.freeze(["id", "role", "position", "blocksMovement", "activeAffinityKey"]),
   optional: Object.freeze([
     "vitals", "affinities", "motivations", "revealed", "label", "facing", "moved", "condition", "fixture", "soaked",
-    "affinityExhausted", "affinityOff", "affinityUnpayable", "tokenCost", "pickup", "minionRole",
+    "affinityExhausted", "affinityOff", "affinityUnpayable", "tokenCost", "pickup", "minionRole", "restores",
   ]),
 });
 
