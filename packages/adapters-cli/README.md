@@ -391,7 +391,7 @@ single multi-object entrypoint for automation callers.
 
 Inputs/outputs:
 - Input: optional `--text`, repeatable `--room`, `--floor-tile`, `--hazard`,
-  `--resource`, `--delver`, `--warden`, `--place`, `--tactic` and `--objective`, optional `--seed`, `--goal`, `--dungeon-affinity`,
+  `--resource`, `--delver`, `--warden`, `--place`, `--tactic`, `--objective` and `--favour`, optional `--seed`, `--goal`, `--dungeon-affinity`,
   optional `--budget-tokens`, optional `--budget` + `--price-list`, plus standard
   `--run-id`, `--created-at`, `--out-dir`.
 - With no budget input (no `--budget-tokens`, `--budget`, or budget in the text), the Allocator's reference
@@ -597,6 +597,15 @@ Inputs/outputs:
   plus the kind's params, `role=<role>` or `actorIds=<a>,<b>` (defeat), `ticks=<n>` (survive, within), `count=<n>`
   and optional `holdingKind=vital|affinity` (collect), `actorId=<id>` (escort). The Configurator refuses an objective
   the built level cannot satisfy, naming it; the SimConfig carries the list and the play session reports it.
+  `--favour "room=<id|entry|exit|between|centre>;kind=<affinity>;by=<k>"` (repeatable, `favour` on `agon_create`; #302)
+  seats the cheapest emitters that make every open cell of a room favour a kind: its strongest emit there beats the
+  opposite kind's by `k` in intensity. They are ordinary hazards paid from the hazard share. The result's `fieldReport`
+  has a row per room: `applied`, `emitters`, `tokens`, and `holds`, judged on the finished level, with the `short` cells
+  when it does not. A condition that cannot be met or paid for adds nothing and is warned about, not refused; so is a
+  role this layout has no room for, and a second kind opposed to one the room was already made to favour. A room id the
+  level lacks is refused. An open cell is one the delver can walk to without opening a barrier. Like a hazard tactic,
+  the option opens a hazard share, which narrows the others: a tight budget can be denied with it and not without. The
+  emitters reach a delver on any cell of the room, a minefield's `safeLine` included.
   `--check-winnable` (`checkWinnable`; #304) reports under `winnable` whether the delver can reach the exit alive:
   `winnable` with a `plan` of play commands, `not_winnable` with `binding` (`health`, `mana`, `stamina`, `blockers`,
   `turns`, `walls`), or `deferred` with a reason, most often `other_actors_act`: a level with wardens or companions is
@@ -1229,7 +1238,7 @@ Expected outputs (defaults when `--out-dir` is set):
   `vitals=<vital>:<max>:<regen>,...` or `<vital>:<current>:<max>:<regen>,...`.
   Use `--budget` + `--price-list` together to emit `budget-receipt.json` from the same run.
 - Actor overrides (run):
-  - `--actor id,x,y,category` (category: delver/warden/hazard/resource/barrier)
+  - `--actor id,x,y,category` (category: delver/warden/hazard/resource/barrier): adds an actor, or moves the one with that id, which keeps the vitals it was built with. No other actor changes.
   - `--vital actorId,vital,current,max,regen`
   - `--vital-default vital,current,max,regen` (repeatable): sets that one vital on every actor that has it; the others, and actors without it, are left alone. `--vital` for one actor wins over it.
   - `--tile-wall x,y`, `--tile-floor x,y` (repeatable terrain cells)

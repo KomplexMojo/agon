@@ -3,6 +3,7 @@
  * default design-time tools. Runtime names no vendor; providers are chosen here, by the person.
  */
 import { authorLevel } from "../../../../runtime/src/commands/author-level.js";
+import { createConfiguratorPersona } from "../../../../runtime/src/personas/configurator/persona.js";
 import { authoringProperties, authoringSpec } from "../../mcp/tools/authoring.mjs";
 import { buildArgv } from "../../mcp/tools/shared.mjs";
 import { createClaudeCodeHarnessProvider } from "./claude-code-provider.js";
@@ -79,6 +80,11 @@ export function describeBuild(buildResult) {
   return parts.length > 0 ? parts.join(", ") : "nothing recorded";
 }
 
+function fieldWarnings(fieldReport, createdAt) {
+  const configurator = createConfiguratorPersona({ clock: () => createdAt });
+  return (fieldReport || []).filter(({ holds }) => !holds).map((row) => configurator.describeFieldCondition(row));
+}
+
 /**
  * The author host that runs `agon create`'s build in this process (`authorLevel`): the same
  * personas, no files written. `onBuilt(buildResult, ctx)` lets a caller persist a committed level.
@@ -97,7 +103,8 @@ export function createInProcessAuthorHost({ adapter, seed, onBuilt } = {}) {
         budgetReceipt: buildResult.budgetReceipt,
         level: { simConfig: buildResult.simConfig, initialState: buildResult.initialState },
         summary: describeBuild(buildResult),
-        warnings: prepared?.warnings || [],
+        // #302: the model hears of a favoured room that does not hold, since the verdict carries no fieldReport.
+        warnings: [...(prepared?.warnings || []), ...fieldWarnings(buildResult.fieldReport, createdAt)],
         detail: { runId },
       };
     } catch (error) {

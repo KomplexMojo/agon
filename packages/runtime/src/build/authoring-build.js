@@ -258,6 +258,7 @@ export async function runAuthoringBuild(input = {}) {
     placement = [],
     tactics = [],
     objectives,
+    favour = [],
     winnable,
     seed,
     placeObjects,
@@ -300,6 +301,11 @@ export async function runAuthoringBuild(input = {}) {
   // #867 — level objectives, parsed by the Configurator's grammar; checked once the roster is built.
   if (Array.isArray(objectives) && objectives.length > 0) {
     spec.configurator.inputs.objectives = structuredClone(objectives);
+  }
+
+  // #302 — rooms asked to favour a kind, parsed by the Configurator's grammar; it seats the emitters once the level's own hazards stand.
+  if (favour.length > 0) {
+    spec.configurator.inputs.favour = structuredClone(favour);
   }
 
   // CR.2 / #280 — the Configurator validates and locks the assembled config inside

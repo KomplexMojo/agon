@@ -508,9 +508,18 @@ affinity question: the cheapest emitters that leave every cell of a region favou
 Core's field projection says what each emitter reaches and what survives on a cell, and `quote` is the Allocator's
 price for one composed emitter, so neither is restated in `field-condition.js`. The plan is for the level at rest: a
 sleeping or exhausted opposite emitter counts as lit, and one of the kind counts only if it stays put and can pay its
-upkeep. The bound counts steps, not time: a whole open room took about 2.5 s at 10x10 and 37 s at 18x18, so a caller
+upkeep. The bound counts steps, not time: a whole open room took about 0.4 s at 10x10 and 7 s at 18x18, so a caller
 should ask about a room, not a level. Z3 was measured and not adopted: `docs/design/field-condition-solver-ledger.md`.
 Pinned by `tests/personas/configurator/configurator-field-condition.test.mjs`.
+
+`agon create --favour` uses it. `seatFieldConditions` runs once the level's own hazards are placed, and plans each room
+in the order asked, round what stands, the cells held for placed delvers and wardens, and the dividers and pickup cages
+that go up after pricing. It leaves out a condition the hazard share cannot pay for; the Allocator quotes each candidate
+and judges the share. `finishFieldConditions` judges each room again on the initial state, so `holds` is about the
+finished level. The region is the room's floor a delver can walk to without opening a barrier: a cell under a barrier
+takes no field, and none reaches a pickup shut in its cage. While building, the search takes at most 5,000 steps: an open
+12x10 room takes about half a second to plan. Pinned by `tests/personas/configurator/configurator-field-seating.test.mjs`
+and `tests/adapters-cli/agon-create-favour.test.mjs`.
 
 ### Is this level winnable? (#304, 2026-12-23)
 

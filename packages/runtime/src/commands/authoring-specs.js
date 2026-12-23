@@ -67,6 +67,7 @@ export function parseArgs(argv) {
     "place",
     "tactic",
     "objective",
+    "favour",
     "file",
   ]);
   function pushArg(key, value) {
@@ -1561,6 +1562,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       "place",
       "tactic",
       "objective",
+      "favour",
       "actors",
       "fixture",
       "model",
@@ -1597,7 +1599,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       unknown.push(...args._);
     }
     if (unknown.length > 0) {
-      throw new Error(`${command} only accepts --text, --room, --floor-tile, --hazard, --resource, --delver, --warden, --place, --tactic, --objective, --actors, --fixture, --model, --base-url, --seed, --goal, --dungeon-affinity, --budget-tokens, --dungeon-budget-tokens, --delver-budget-tokens, --grade, --budget, --price-list, --out-dir, --run-id, --created-at, --emit-intermediates, --check-winnable, --require-winnable${allowDryRun ? ", and --dry-run" : ""}. Unknown: ${unknown.join(", ")}`);
+      throw new Error(`${command} only accepts --text, --room, --floor-tile, --hazard, --resource, --delver, --warden, --place, --tactic, --objective, --favour, --actors, --fixture, --model, --base-url, --seed, --goal, --dungeon-affinity, --budget-tokens, --dungeon-budget-tokens, --delver-budget-tokens, --grade, --budget, --price-list, --out-dir, --run-id, --created-at, --emit-intermediates, --check-winnable, --require-winnable${allowDryRun ? ", and --dry-run" : ""}. Unknown: ${unknown.join(", ")}`);
     }
   }
 
@@ -1875,6 +1877,11 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       .map((entry) => String(entry || "").trim())
       .filter(Boolean)
       .map((value, index) => configurator.parseObjectiveSpec(value, index));
+    // #302: rooms asked to favour a kind, read by the Configurator's grammar.
+    const favour = normalizeList(args.favour)
+      .map((entry) => String(entry || "").trim())
+      .filter(Boolean)
+      .map((value, index) => configurator.parseFieldConditionSpec(value, index));
     // #396: tactics, read by the Director's own grammar. A tactic with no --seed draws one
     // here, in the adapter, so no persona ever reads randomness.
     const tacticSpecs = normalizeList(args.tactic)
@@ -2127,7 +2134,8 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
         resources: parsedResources,
         delvers: fulfilled.delvers,
         wardens: parsedWardens,
-        tacticPools: tacticDirector.tacticBudgetPools(tactics),
+        // #302: the emitters a favoured room needs are hazards, so they are paid from that share.
+        tacticPools: [...tacticDirector.tacticBudgetPools(tactics), ...(favour.length > 0 ? ["hazards"] : [])],
       }),
     };
     if (levelGrade) {
@@ -2290,6 +2298,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       placement: placementConstraints,
       tactics,
       ...(objectives.length > 0 ? { objectives } : {}),
+      ...(favour.length > 0 ? { favour } : {}),
       ...(args["require-winnable"] ? { winnable: "require" } : args["check-winnable"] ? { winnable: "check" } : {}),
       ...(buildSeed !== undefined ? { seed: buildSeed } : {}),
       },
