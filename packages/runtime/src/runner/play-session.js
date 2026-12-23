@@ -57,7 +57,7 @@
  * and `view().orders` read each actor's progress back from the Actor.
  *
  * **Replay (#204).** Every command that runs a tick is logged as
- * `{ tick, actorId, command }`; `captureInput({ meta })` returns the log as a
+ * `{ tick, seat, actorId, command }`; `captureInput({ meta })` returns the log as a
  * CapturedInputArtifact (`source.adapter: "player"`), and `replayPlaySession`
  * re-runs it on the same level. The simulation is deterministic, so a replay
  * reaches the same state. Writing the artifact to disk is the caller's job.
@@ -379,6 +379,12 @@ export async function createPlaySession({
     return { tick: currentTick(), queued: true };
   }
 
+  // One turn in the log, once its tick has run. Who was seated goes with it: a seat change is free
+  // and not logged itself, and the tick depends on the seat (who waits, who hibernates, whose sight).
+  function logTurn(entry) {
+    commandLog.push({ tick: currentTick(), seat: activeId, ...entry });
+  }
+
   // One tick of the world, then the party's memory and the departures it caused.
   async function stepWorld(args) {
     const watched = watchedIds();
@@ -390,6 +396,7 @@ export async function createPlaySession({
     admitArrivals();
     recordEvents(before);
     rememberParty();
+    noteSight();
     recordBattleLog();
     const actors = readSnapshot().actors;
     defeatMarks = defeatMarks.map((mark) => ({ ...mark, age: mark.age + 1 })).filter((mark) => mark.age < DEFEAT_MARK_TICKS);
@@ -574,22 +581,40 @@ export async function createPlaySession({
 
   // #479: a mobile actor the seat has seen stays known at its last position until the seat
   // sees that cell empty (it left, or hid in dark), or it is gone. Per seat; fog only.
+  // Every party member's sight is noted after each tick, not when a client draws, so a replay
+  // remembers what the game it replays did (#1008).
   const lastSeen = new Map();
-  function lastSeenView(actors, snapshot, visible) {
-    if (!visible) return [];
-    const memory = lastSeen.get(activeId) ?? new Map();
-    lastSeen.set(activeId, memory);
-    for (const actor of actors) memory.set(actor.id, actor);
-    const inView = new Set(actors.map((actor) => actor.id));
-    const out = [];
-    for (const [id, actor] of [...memory]) {
-      if (inView.has(id)) continue;
-      const live = snapshot.actors.find((entry) => entry.id === id);
-      const { x, y } = actor.position;
-      if (!live || live.lifecycle !== "alive" || runtime.hasActorExited(id) || visible[y]?.[x]) memory.delete(id);
-      else out.push({ ...actor, lastSeen: true });
+  function noteSight() {
+    const snapshot = readSnapshot();
+    for (const id of partyIds) {
+      const member = snapshot.actors.find((actor) => actor.id === id);
+      if (!member || runtime.hasActorExited(id)) continue;
+      const visible = fog ? readVisible(id) : null;
+      const inSight = (actor) => !visible || Boolean(visible[actor.position.y]?.[actor.position.x]);
+      // #519: a watched actor's reading is live while in sight, so the last one is this tick's.
+      for (const targetId of member.watching ?? []) {
+        const target = snapshot.actors.find((actor) => actor.id === targetId && actor.lifecycle === "alive");
+        if (target && inSight(target)) remember(id, target, readingOf(target, id, Boolean(visible)));
+      }
+      if (!visible) continue;
+      const seen = snapshot.actors.filter((actor) => actor.id !== id && isBoardActor(actor, presentation) && inSight(actor));
+      const reveal = seen.length > 0 && typeof runtime.readRevealLevels === "function" ? runtime.readRevealLevels(id) : null;
+      const memory = lastSeen.get(id) ?? new Map();
+      lastSeen.set(id, memory);
+      for (const [seenId, { position }] of [...memory]) {
+        const live = snapshot.actors.find((entry) => entry.id === seenId);
+        if (!live || live.lifecycle !== "alive" || runtime.hasActorExited(seenId) || visible[position.y]?.[position.x]) memory.delete(seenId);
+      }
+      for (const actor of seen) {
+        memory.set(actor.id, toViewActor(actor, presentation, labels, partyIds.includes(actor.id) ? undefined : reveal?.[actor.id], castPrices));
+      }
     }
-    return out;
+  }
+
+  function lastSeenView(actors, visible) {
+    if (!visible) return [];
+    const inView = new Set(actors.map((actor) => actor.id));
+    return [...(lastSeen.get(activeId) ?? [])].filter(([id]) => !inView.has(id)).map(([, actor]) => ({ ...actor, lastSeen: true }));
   }
 
   // Who or what defeated it: the last cast of the tick that landed on it, else the field it lay in.
@@ -708,7 +733,7 @@ export async function createPlaySession({
     departures = [];
     const mark = beginTurn();
     await stepWorld({ actorCommands, actorStrategies: { [actorId]: normalized } });
-    commandLog.push({ tick: currentTick(), actorId, seat: activeId, order: structuredClone(normalized) });
+    logTurn({ actorId, order: structuredClone(normalized) });
     return { ok: true, actorId, tick: currentTick(), strategy: normalized, status: status(), cues: cuesSince(mark), events: eventsSince(mark) };
   }
 
@@ -757,8 +782,7 @@ export async function createPlaySession({
       }
       const auto = Boolean(strategies()[activeId] || initialState.strategies?.[activeId]);
       await stepWorld(auto ? {} : { actorCommands: { [activeId]: { kind: "wait" } } });
-      commandLog.push(auto ? { tick: currentTick(), actorId: activeId, auto: true }
-        : { tick: currentTick(), actorId: activeId, command: { kind: "wait" } });
+      logTurn({ actorId: activeId, ...(auto ? { auto: true } : { command: { kind: "wait" } }) });
       ran += 1;
     }
     if (ran === ticks && status().endedBy === "won") stoppedBy = "won";
@@ -773,7 +797,7 @@ export async function createPlaySession({
   async function autoTick(actorId) {
     departures = [];
     await stepWorld({});
-    commandLog.push({ tick: currentTick(), actorId, auto: true });
+    logTurn({ actorId, auto: true });
     return { tick: currentTick() };
   }
 
@@ -834,7 +858,7 @@ export async function createPlaySession({
     const wait = { kind: "wait" };
     const mark = beginTurn();
     await stepWorld({ actorCommands: { [actorId]: wait } });
-    commandLog.push({ tick: currentTick(), actorId, command: wait });
+    logTurn({ actorId, command: { kind: "inspect", params: { targetId } } });
     const after = readSnapshot().actors.find((actor) => actor.id === targetId);
     if (after && after.lifecycle === "alive") {
       remember(actorId, after, readingOf(after, actorId, fog));
@@ -866,9 +890,7 @@ export async function createPlaySession({
       const watched = watching.includes(target.id);
       const inSight = !visible || visible[target.position.y]?.[target.position.x];
       if (watched && inSight) {
-        const reading = readingOf(target, activeId, Boolean(visible));
-        remember(activeId, target, reading);
-        rows.push({ ...structuredClone(reading), inspectedAt: currentTick(), age: 0, watched: true });
+        rows.push({ ...readingOf(target, activeId, Boolean(visible)), inspectedAt: currentTick(), age: 0, watched: true });
         continue;
       }
       const entry = kept.get(target.id);
@@ -877,6 +899,7 @@ export async function createPlaySession({
     }
     return rows.sort((left, right) => compareIds(left.id, right.id));
   }
+  noteSight();
 
   async function act(command, { actorId: actorRef } = {}) {
     if (command?.kind === "inspect") return inspect(command, actorRef);
@@ -911,7 +934,7 @@ export async function createPlaySession({
     departures = [];
     const mark = beginTurn();
     await stepWorld({ actorCommands: { [actorId]: normalized } });
-    commandLog.push({ tick: currentTick(), actorId, command: structuredClone(normalized) });
+    logTurn({ actorId, command: structuredClone(normalized) });
     const applyFrame = runtime.getTickFrames().filter((frame) => frame?.phaseDetail === "apply").at(-1) || {};
     const accepted = (applyFrame.acceptedActions || [])
       .filter((action) => action?.actorId === actorId && isGameplayAction(action))
@@ -959,7 +982,7 @@ export async function createPlaySession({
     departures = [];
     const mark = beginTurn();
     await stepWorld({ actorCommands });
-    commandLog.push({ tick: currentTick(), seat: activeId, actorCommands: structuredClone(Object.fromEntries(ids.map((id) => [id, actorCommands[id]]))) });
+    logTurn({ actorCommands: structuredClone(Object.fromEntries(ids.map((id) => [id, actorCommands[id]]))) });
     const applyFrame = runtime.getTickFrames().filter((frame) => frame?.phaseDetail === "apply").at(-1) || {};
     accepted.push(...(applyFrame.acceptedActions || [])
       .filter((action) => ids.includes(action?.actorId) && isGameplayAction(action)).map(toPlayAction));
@@ -1103,7 +1126,7 @@ export async function createPlaySession({
       ...(aiIds.length > 0 ? { aiControlled: partyView(snapshot, aiIds) } : {}),
       rooms: notebookRooms(snapshot),
       inspections: inspectionsView(snapshot, visible),
-      lastSeen: lastSeenView(built.actors, snapshot, visible).map((actor) => withCondition(actor, tickNow)),
+      lastSeen: lastSeenView(built.actors, visible).map((actor) => withCondition(actor, tickNow)),
       casts: castsView(snapshot, visible),
       vitalChanges: vitalChangesView(snapshot, visible),
       departures: departures.map((entry) => ({ ...entry })),
@@ -1405,6 +1428,12 @@ function lootNextTo(snapshot, player) {
  * @param {object} args.status        { tick, exited, atExit, defeated }
  * @param {Map}    [args.labels]      actor id -> short label; worked out from the snapshot when absent
  */
+/** A living actor the view lists in `actors`: not a barrier or a trap, and no resource with nothing left. */
+function isBoardActor(actor, presentation) {
+  return actor.lifecycle === "alive" && ![BARRIER_CATEGORY, HAZARD_CATEGORY].includes(categoryOf(actor, presentation))
+    && !isSpent(actor, presentation);
+}
+
 /** What a step and a sprint cost in stamina, straight and diagonal, on core's formula; null when the actor's price is unknown. */
 function moveStaminaCosts(cardinal, soaked) {
   if (!Number.isInteger(cardinal)) return null;
@@ -1497,7 +1526,7 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
     // UI to draw over the board. Traps are reported in `hazards` instead. A resource with
     // nothing left to take is gone from the board (Darren, 2026-10-30); the session marks
     // where it was for a few ticks.
-    actors: others.filter((actor) => categoryOf(actor, presentation) !== HAZARD_CATEGORY && !isSpent(actor, presentation))
+    actors: others.filter((actor) => isBoardActor(actor, presentation))
       .map((actor) => toViewActor(actor, presentation, labels, reveal?.[actor.id], castPrices)),
     // Darren, 2026-10-30 ("show it as a resource"): a defeated actor in sight that still holds
     // something. `claimable` follows core (#406 + AK-7): enemy corpses yes, same-side no — the
@@ -1661,24 +1690,27 @@ export async function replayPlaySession({ simConfig, initialState, capturedInput
   const session = await createPlaySession({ simConfig, initialState, playerActorId, ...options });
   for (const entry of commands) {
     let result;
-    // Orders, auto ticks and shared ticks depend on who was seated, so the replay reseats first.
     // #933: an injection queued between ticks is queued again at the same point; it runs no tick.
     if (entry.inject !== undefined) {
       session.inject(entry.inject);
       continue;
     }
+    // A tick depends on who was seated, so the replay reseats first (#1023). Older captures name the
+    // seat on orders only.
+    if (entry.seat !== undefined) session.switchTo(entry.seat);
+    const actorId = entry.actorId ?? playerActorId;
     if (entry.order !== undefined) {
-      if (entry.seat !== undefined) session.switchTo(entry.seat);
       result = await session.order(entry.actorId, entry.order);
     } else if (entry.auto) {
       session.switchTo(entry.actorId);
       result = await session.autoTick(entry.actorId);
     } else if (entry.actorCommands !== undefined) {
-      // #1023: the seated actor waits out this tick. Older captures do not say who that was.
-      if (entry.seat !== undefined) session.switchTo(entry.seat);
       result = await session.actTick(entry.actorCommands);
+    } else {
+      result = await session.act(entry.command, { actorId });
+      // An inspect is a waiting turn. A replay whose sight differs (fog turned on since) still plays it.
+      if (entry.command?.kind === "inspect" && result.accepted.length === 0) result = await session.act({ kind: "wait" }, { actorId });
     }
-    else result = await session.act(entry.command, { actorId: entry.actorId ?? playerActorId });
     if (result.tick !== entry.tick) {
       throw new Error(`replayPlaySession: command for tick ${entry.tick} ran at tick ${result.tick}; the level does not match this capture`);
     }
