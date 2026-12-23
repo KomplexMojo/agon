@@ -224,20 +224,26 @@ export function buildRequestActionsFromEffects(
   return { actions, remaining };
 }
 
+/**
+ * A TelemetryRecord per entry of `newObservations`, and a summary of the run so far over all
+ * `observations`. They differ when a caller passes the whole log each tick (#968): records already
+ * emitted are not repeated, or a run's frames would grow with the square of its length.
+ */
 export function buildTelemetry({
   observations = [],
+  newObservations = observations,
   runId = "run",
   clock,
   personaRef = "annotator"
 }: {
   observations?: PersonaObservation[];
+  newObservations?: PersonaObservation[];
   runId?: string;
   clock?: () => string;
   personaRef?: string;
 }) {
   const records = [];
-  let effectsTotal = 0;
-  for (const obs of observations) {
+  for (const obs of newObservations) {
     const effectKinds = Array.isArray(obs.effects) ? obs.effects.map((e) => e.kind) : [];
     const fulfilled = Array.isArray(obs.fulfilledEffects) ? obs.fulfilledEffects.length : 0;
     const tick = obs.tick ?? 0;
@@ -261,8 +267,8 @@ export function buildTelemetry({
         notes: obs.notes || null,
       },
     });
-    effectsTotal += effectKinds.length;
   }
+  const effectsTotal = observations.reduce((total, obs) => total + (Array.isArray(obs.effects) ? obs.effects.length : 0), 0);
 
   const summary = {
     schema: RUN_SUMMARY_SCHEMA,

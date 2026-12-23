@@ -25,7 +25,12 @@ export { REJECTION_MESSAGES };
 /** Current mana of a view's seated player, or 0. */
 export const currentMana = (player) => (player?.vitals || []).find((vital) => vital.key === "mana")?.current ?? 0;
 
-/** #865: a refusal as `{ id, params }`; `rejectionMessage` is its words. */
+/**
+ * #865: a refusal as `{ id, params }`; `rejectionMessage` is its words.
+ * @param {string} reason
+ * @param {any} [player]
+ * @param {any} [params]
+ */
 export function rejectionMessageData(reason, player, params) {
   // #588: a refused cast says what it costs and what you have.
   if (reason === "InsufficientMana" && player) {
@@ -46,6 +51,12 @@ export function rejectionMessageData(reason, player, params) {
   return REJECTION_MESSAGES[reason] ? msg(`rejection.${reason}`) : msg("rejection.unknown", { reason });
 }
 
+/**
+ * A refusal in words.
+ * @param {string} reason
+ * @param {any} [player]
+ * @param {any} [params]
+ */
 export function rejectionMessage(reason, player, params) {
   return formatMessage(rejectionMessageData(reason, player, params));
 }

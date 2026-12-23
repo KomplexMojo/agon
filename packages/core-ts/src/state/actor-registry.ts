@@ -54,12 +54,23 @@ function assertJson(value: unknown, ancestors = new Set<object>()): void {
 }
 
 /**
- * Detached deep copy. JSON round-trip stays the cheapest portable clone for these
- * plain records (measured faster than structuredClone on vast actor lists) and
- * matches the registry's JSON-state contract.
+ * Detached deep copy, the same value a JSON round trip gives for the plain JSON state the registry
+ * holds: a property set to undefined is left out and -0 reads 0. Walking the record is cheaper than
+ * serialising it, and every registry read pays this per actor (#361).
  */
-function copy<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
+export function copyJsonState<T>(value: T): T {
+  if (typeof value === 'number') return (value === 0 ? 0 : value) as T;
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(entry => copyJsonState(entry)) as T;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) {
+    const entry = (value as Record<string, unknown>)[key];
+    if (entry === undefined) continue;
+    // Assigning `__proto__` would set the prototype and hide the key from the loader's checks.
+    if (key === '__proto__') Object.defineProperty(out, key, { value: copyJsonState(entry), enumerable: true, configurable: true, writable: true });
+    else out[key] = copyJsonState(entry);
+  }
+  return out as T;
 }
 
 /** True when `barrier` was raised by `owner`, who walks through it (#413). */
@@ -80,8 +91,8 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
     throw new Error('invalid terrain');
   }
   const terrain = [...input.terrain];
-  let castTrails: ActorCastTrail[] = copy(input.castTrails ?? []);
-  let spreadEmbers: ActorSpreadEmber[] = copy(input.spreadEmbers ?? []);
+  let castTrails: ActorCastTrail[] = copyJsonState(input.castTrails ?? []);
+  let spreadEmbers: ActorSpreadEmber[] = copyJsonState(input.spreadEmbers ?? []);
   const actors = new Map<string, ActorRecord>();
   const occupancy = new Map<number, ActorRecord[]>();
   function withinBounds(point: ActorPosition): boolean {
@@ -136,7 +147,7 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
     if (record.bondLapsed !== undefined && (record.bondLapsed !== true || record.minionOf === undefined)) {
       throw new Error('invalid bondLapsed');
     }
-    const actor = copy(record);
+    const actor = copyJsonState(record);
     validateActorRecordVitals(actor);
     validateActorInventory(actor);
     validateActorHoldings(actor);
@@ -259,7 +270,7 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
       if (terrainBlocks(point) || (occupancy.get(index(point)) ?? []).some(actor => actor.lifecycle === 'alive')) return null;
       let id = `barrier:${point.x}:${point.y}`;
       for (let n = 1; actors.has(id); n += 1) id = `barrier:${point.x}:${point.y}:${n}`;
-      const actor = copy({ ...record, id, position: { x: point.x, y: point.y } }) as ActorRecord;
+      const actor = copyJsonState({ ...record, id, position: { x: point.x, y: point.y } }) as ActorRecord;
       validateActorRecordVitals(actor);
       validateActorInventory(actor);
       validateActorHoldings(actor);
@@ -403,9 +414,9 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
       }
       return exited;
     },
-    getActor(id: string): ActorRecord | null { return copy(actors.get(id) ?? null); },
+    getActor(id: string): ActorRecord | null { return copyJsonState(actors.get(id) ?? null); },
     getActorsAt(point: ActorPosition): ActorRecord[] {
-      return copy(withinBounds(point) ? occupancy.get(index(point)) ?? [] : []);
+      return copyJsonState(withinBounds(point) ? occupancy.get(index(point)) ?? [] : []);
     },
     isMovementBlocked(point: ActorPosition): boolean { return blocks(point, 'blocksMovement'); },
     /** A wall or off the map: terrain alone, whoever stands there. */
@@ -457,15 +468,15 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
     },
     /** A push that hit no actor leaves its one-turn field (#461); the next tick's turn clears it. */
     leaveCastTrail(trail: ActorCastTrail): void {
-      if (trail.cells.length > 0) castTrails.push(copy(trail));
+      if (trail.cells.length > 0) castTrails.push(copyJsonState(trail));
     },
     clearCastTrails(): void { castTrails = []; },
     /** A `spread`-trait push leaves a creeping field where it lands (#421); `creepSpreadEmbers` moves it on. */
     leaveSpreadEmber(ember: ActorSpreadEmber): void {
-      if (ember.intensity > 0 && withinBounds(ember.position)) spreadEmbers.push(copy(ember));
+      if (ember.intensity > 0 && withinBounds(ember.position)) spreadEmbers.push(copyJsonState(ember));
     },
-    spreadEmbers(): ActorSpreadEmber[] { return copy(spreadEmbers); },
-    replaceSpreadEmbers(next: ActorSpreadEmber[]): void { spreadEmbers = copy(next); },
+    spreadEmbers(): ActorSpreadEmber[] { return copyJsonState(spreadEmbers); },
+    replaceSpreadEmbers(next: ActorSpreadEmber[]): void { spreadEmbers = copyJsonState(next); },
     /**
      * Detached view of registry state. Terrain is a shallow copy of the tile array
      * (entries are immutable strings); actors/trails/embers are deep-copied so callers
@@ -476,9 +487,9 @@ export function createActorRegistry(input: ActorRegistrySnapshot) {
       return {
         dimensions: { width, height },
         terrain: terrain.slice(),
-        actors: ordered.map((actor) => copy(actor)),
-        ...(castTrails.length ? { castTrails: copy(castTrails) } : {}),
-        ...(spreadEmbers.length ? { spreadEmbers: copy(spreadEmbers) } : {}),
+        actors: ordered.map((actor) => copyJsonState(actor)),
+        ...(castTrails.length ? { castTrails: copyJsonState(castTrails) } : {}),
+        ...(spreadEmbers.length ? { spreadEmbers: copyJsonState(spreadEmbers) } : {}),
       };
     },
   };

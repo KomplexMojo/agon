@@ -1,7 +1,8 @@
 // Builds the publishable engine bundle (@agon-engine/engine): every module in the public
 // API (`apiSurface` in tests/architecture/framework-game-boundary.json) compiled to plain
 // ESM JavaScript, with core-ts and the other workspace packages inlined. Development keeps
-// running the unbuilt source; only the published artifact is built.
+// running the unbuilt source; only the published artifact is built. The command line also writes
+// the type declarations beside the modules (engine-types.mjs, #822).
 //
 //   node scripts/build/engine-bundle.mjs            # build into packages/engine/dist
 //   node scripts/build/engine-bundle.mjs --out DIR  # build somewhere else
@@ -85,6 +86,12 @@ const optionalPeers = {
   },
 };
 
+/** The public modules a game imports (not the command lines): built name without extension -> repo path. */
+export function libraryModules() {
+  return Object.fromEntries(Object.keys(boundary.apiSurface).filter((modulePath) => !EXECUTABLES.has(modulePath))
+    .map((modulePath) => [publicSubpath(modulePath).slice(2).replace(/\.js$/, ""), modulePath]));
+}
+
 export function engineExports() {
   const exports = { "./package.json": "./package.json" };
   for (const modulePath of Object.keys(boundary.apiSurface).sort()) {
@@ -146,5 +153,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   copyFileSync(path.join(root, "LICENSE.md"), path.join(root, "packages/engine/LICENSE.md"));
   const outIndex = args.indexOf("--out");
   const result = await buildEngine(outIndex >= 0 ? { outDir: path.resolve(args[outIndex + 1]) } : {});
-  console.log(`engine bundle: ${result.entries.length} entries -> ${result.outDir}`);
+  const { buildEngineTypes } = await import("./engine-types.mjs");
+  const types = buildEngineTypes({ outDir: result.outDir, modules: libraryModules() });
+  console.log(`engine bundle: ${result.entries.length} entries, ${types.files} type files -> ${result.outDir}`);
 }
