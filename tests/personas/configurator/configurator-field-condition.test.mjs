@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { AFFINITY_TABLE } from "../../../packages/core-ts/src/state/affinity-table.ts";
+import { projectActorFieldsFromSnapshot } from "../../../packages/core-ts/src/rules/actor-fields.ts";
+import { createActorRegistry } from "../../../packages/core-ts/src/state/actor-registry.ts";
+import { createConfiguratorPersona } from "../../../packages/runtime/src/personas/configurator/persona.js";
+import { createAllocatorPersona } from "../../../packages/runtime/src/personas/allocator/persona.js";
+import { UNUSED_CLOCK } from "../../../packages/runtime/src/personas/_shared/require-clock.js";
+
+/**
+ * #302 — the inverse affinity question: the cheapest emitters that make every cell of a region favour a
+ * kind by at least k. Core says what each emitter reaches and what survives; the Allocator says what each costs.
+ */
+
+const configurator = createConfiguratorPersona({ clock: UNUSED_CLOCK });
+const allocator = createAllocatorPersona({ clock: UNUSED_CLOCK, normalizeMotivations: configurator.normalizeMotivations });
+const KINDS = AFFINITY_TABLE.map(({ kind }) => kind);
+const OPPOSITE = { fire: "water", water: "fire", earth: "wind", wind: "earth", growth: "decay", decay: "growth",
+  corrode: "fortify", fortify: "corrode", light: "dark", dark: "light" };
+const quote = (hazard) => allocator.pricing.quoteActor({ type: "warden", vitals: hazard.vitals, affinities: hazard.affinityStacks,
+  affinitySlots: 1, motivations: [] }).cost;
+
+function level(rows, actors = []) {
+  const terrain = rows.flatMap((row) => [...row].map((glyph) => (glyph === "#" ? "wall" : "floor")));
+  return { layout: { width: rows[0].length, height: rows.length, terrain }, actors };
+}
+const emitter = (id, { x, y }, kind, range, intensity) => ({ id, position: { x, y }, alignment: "dungeon", lifecycle: "alive",
+  defeatVital: "durability", vitals: { durability: { current: 9, max: 9, regen: 0 }, mana: { current: 9, max: 9, regen: 9 } },
+  capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false, canExit: false, blocksMovement: false, blocksSight: false },
+  motivations: [], affinities: [{ kind, expression: "emit", stacks: range, intensity }], activeAffinityKey: `${kind}:emit`, holdings: [] });
+const floorOf = ({ layout }) => layout.terrain.flatMap((tile, index) => (tile === "wall" ? [] : [{ x: index % layout.width, y: Math.floor(index / layout.width) }]));
+const plan = (room, condition) => configurator.planFieldCondition({ ...room, condition, quote });
+
+/** What core leaves of `kind` on a cell once the plan's emitters stand. */
+function survives(room, emitters, kind) {
+  const actors = [...room.actors, ...emitters.map((entry, index) => emitter(`new_${index}`, entry, entry.kind, entry.range, entry.intensity))];
+  const { fields } = projectActorFieldsFromSnapshot(createActorRegistry({ dimensions: { width: room.layout.width, height: room.layout.height },
+    terrain: room.layout.terrain, actors }).snapshot());
+  return ({ x, y }) => Math.max(0, ...fields.filter((field) => field.kind === kind && field.expression === "emit"
+    && field.position.x === x && field.position.y === y).map((field) => field.intensity));
+}
+
+test.each(KINDS)("a room favours %s by k on every cell, by core's own fields, against its opposite too", (kind) => {
+  const room = level(["######", "#....#", "#.##.#", "#....#", "######"], [emitter("foe", { x: 1, y: 1 }, OPPOSITE[kind], 2, 1)]);
+  const cells = floorOf(room);
+  const result = plan(room, { kind, by: 2, cells });
+  assert.equal(result.status, "planned");
+  const left = survives(room, result.emitters, kind);
+  for (const cell of cells) assert.ok(left(cell) >= 2, `${kind} at ${cell.x},${cell.y}: ${left(cell)}`);
+  assert.equal(result.tokens, result.emitters.reduce((sum, entry) => sum + entry.tokens, 0));
+  assert.ok(result.emitters.every((entry) => !(entry.x === 1 && entry.y === 1)), "nothing is seated on the hazard already there");
+});
+
+test("a condition that already holds needs nothing", () => {
+  const room = level(["#####", "#...#", "#####"], [emitter("lamp", { x: 2, y: 1 }, "light", 2, 2)]);
+  assert.deepEqual(plan(room, { kind: "light", by: 2, cells: floorOf(room) }), { status: "met", emitters: [], tokens: 0, exact: true });
+});
+
+test("a cell nothing can reach is named, not silently skipped", () => {
+  // The only floor there is taken, and walls hide it from the rest.
+  const room = level(["#####", "#.#.#", "#####"], [emitter("foe", { x: 1, y: 1 }, "dark", 1, 1)]);
+  const result = plan(room, { kind: "light", by: 1, cells: [{ x: 1, y: 1 }] });
+  assert.equal(result.status, "impossible");
+  assert.deepEqual(result.unreachable, [{ x: 1, y: 1 }]);
+});
+
+test("the plan is the cheapest there is on small rooms, checked by trying every set", () => {
+  for (const rows of [["#####", "#...#", "#.#.#", "#####"], ["######", "#....#", "######"], ["####", "#..#", "#..#", "#.##", "####"]]) {
+    for (const by of [1, 2]) {
+      const room = level(rows);
+      const cells = floorOf(room);
+      const { options, needed } = configurator.fieldConditionOptions({ ...room, condition: { kind: "fire", by, cells }, quote });
+      let best = Infinity;
+      const walk = (index, covered, tokens, used) => {
+        if (tokens >= best) return;
+        if (covered.size === needed.length) { best = tokens; return; }
+        if (index === options.length) return;
+        const option = options[index];
+        const at = `${option.x},${option.y}`;
+        if (!used.has(at)) walk(index + 1, new Set([...covered, ...option.covers]), tokens + option.tokens, new Set([...used, at]));
+        walk(index + 1, covered, tokens, used);
+      };
+      walk(0, new Set(), 0, new Set());
+      const result = plan(room, { kind: "fire", by, cells });
+      assert.equal(result.tokens, best);
+      assert.equal(result.exact, true);
+    }
+  }
+});
+
+test("the same question gets the same answer, stopped early it still holds, and bad input is refused", () => {
+  const room = level(["#######", "#.....#", "#..#..#", "#.....#", "#######"]);
+  const condition = { kind: "decay", by: 1, cells: floorOf(room) };
+  assert.deepEqual(plan(room, condition), plan(room, condition));
+  const early = configurator.planFieldCondition({ ...room, condition, quote, maxSteps: 1 });
+  assert.equal(early.status, "planned");
+  assert.equal(early.exact, false);
+  const left = survives(room, early.emitters, "decay");
+  assert.ok(condition.cells.every((cell) => left(cell) >= 1));
+  assert.throws(() => plan(room, { ...condition, kind: "plasma" }), /unknown affinity kind/);
+  assert.throws(() => plan(room, { ...condition, by: 0 }), /by must be a whole number of at least 1/);
+});
+
+// ## TODO: Test Permutations
+// - a sight-blocking barrier splits a room and each half gets its own emitter
+// - a region smaller than the room is served from outside it
+// - an existing emitter of the same kind that is too weak is not counted
