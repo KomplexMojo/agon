@@ -143,6 +143,17 @@ test("a search stopped before it found any cover says so, and never calls the co
   assert.ok(stopped > 0, "the cases include one where greedy finds no cover");
 });
 
+test("a level that came already priced gains nothing, and the report says so and whether it holds anyway", () => {
+  const room = level(["#####", "#...#", "#####"], [emitter("lamp", { x: 2, y: 1 }, "light", 2, 1)]);
+  const layout = { ...room.layout, rooms: [{ id: "R1", x: 1, y: 1, width: 3, height: 1 }] };
+  const finish = (kind) => configurator.finishFieldConditions({ conditions: [{ room: "R1", kind, by: 1 }], layout, actors: room.actors })[0];
+  const dark = finish("dark");
+  assert.equal(dark.applied, false);
+  assert.equal(dark.holds, false);
+  assert.match(configurator.describeFieldCondition(dark), /room R1 favouring dark by 1 does not hold: the level came already priced/);
+  assert.equal(finish("light").holds, true);
+});
+
 // ## TODO: Test Permutations
 // - a region smaller than the room is served from outside it
 // - an existing emitter of the same kind that is too weak is not counted

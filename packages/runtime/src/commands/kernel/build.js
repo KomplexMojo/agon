@@ -166,7 +166,7 @@ export function createBuildCommands(ctx) {
       formatMixedRoomAssembliesCliLines(mixedRoomAssemblies).forEach((line) => {
         log(line);
       });
-      return { outDir };
+      return { outDir, fieldReport: result.fieldReport };
     } catch (error) {
       const message = error?.message || String(error);
       const runId = spec?.meta?.runId || "run_unknown";
