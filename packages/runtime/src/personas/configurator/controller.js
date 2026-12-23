@@ -156,9 +156,9 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     // The hazard a minefield or shrine adds, as the build composes it (#651 prices one to size `--tactic auto`).
     composeFieldHazard: services.composeFieldHazard,
     // #302 — the cheapest emitters that make a region favour a kind by k; the caller brings the Allocator's quote.
+    // `fieldConditionOptions` is its candidate list, for the ledger that measures Z3 on the same problem.
     fieldConditionOptions: services.fieldConditionOptions,
     planFieldCondition: services.planFieldCondition,
-    greedyFieldCover: services.greedyFieldCover,
     // #263 — a hazard authored with no affinity gets one picked from the run seed.
     nameUnnamedHazardAffinities: services.nameUnnamedHazardAffinities,
     normalizeMotivationRulesArtifact: services.normalizeMotivationRulesArtifact,

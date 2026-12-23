@@ -24,7 +24,7 @@ function level(rows, actors = []) {
   return { layout: { width: rows[0].length, height: rows.length, terrain }, actors };
 }
 const emitter = (id, { x, y }, kind, range, intensity) => ({ id, position: { x, y }, alignment: "dungeon", lifecycle: "alive",
-  defeatVital: "durability", vitals: { durability: { current: 9, max: 9, regen: 0 }, mana: { current: 9, max: 9, regen: 9 } },
+  defeatVital: "durability", vitals: { durability: { current: 9, max: 9, regen: 0 }, mana: { current: 999, max: 999, regen: 999 } },
   capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false, canExit: false, blocksMovement: false, blocksSight: false },
   motivations: [], affinities: [{ kind, expression: "emit", stacks: range, intensity }], activeAffinityKey: `${kind}:emit`, holdings: [] });
 const floorOf = ({ layout }) => layout.terrain.flatMap((tile, index) => (tile === "wall" ? [] : [{ x: index % layout.width, y: Math.floor(index / layout.width) }]));
@@ -100,7 +100,50 @@ test("the same question gets the same answer, stopped early it still holds, and 
   assert.throws(() => plan(room, { ...condition, by: 0 }), /by must be a whole number of at least 1/);
 });
 
+test("only a field that will last counts for the region, and one that may come counts against it", () => {
+  const strip = (actors) => { const room = level(["#####", "#...#", "#####"], actors); return plan(room, { kind: "light", by: 1, cells: floorOf(room) }); };
+  const lamp = emitter("lamp", { x: 2, y: 1 }, "light", 2, 1);
+  assert.equal(strip([lamp]).status, "met");
+  const dying = { ...lamp, vitals: { ...lamp.vitals, mana: { current: 1, max: 1, regen: 0 } } };
+  assert.equal(strip([dying]).status, "planned", "a lamp that cannot pay its upkeep goes out");
+  const walking = { ...lamp, capabilities: { ...lamp.capabilities, canMove: true } };
+  assert.equal(strip([walking]).status, "planned", "a lamp that walks may leave");
+  const shade = emitter("shade", { x: 1, y: 1 }, "dark", 3, 2);
+  const lit = strip([shade]);
+  assert.ok(lit.emitters.every(({ intensity }) => intensity >= 3));
+  assert.deepEqual(strip([{ ...shade, dormant: { mode: "proximity", radius: 1 } }]), lit, "a sleeping opposite is planned for");
+  assert.deepEqual(strip([{ ...shade, affinityExhausted: true }]), lit, "so is one that is only out for now");
+});
+
+test("a barrier that blocks sight splits a room, and a layout may hold its grid as data", () => {
+  const wall = { ...emitter("wall", { x: 3, y: 1 }, "earth", 1, 1), affinities: [], activeAffinityKey: null,
+    capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false, canExit: false, blocksMovement: true, blocksSight: true } };
+  const room = level(["#######", "#.....#", "#######"], [wall]);
+  const cells = floorOf(room).filter(({ x }) => x !== 3);
+  const result = plan(room, { kind: "fire", by: 1, cells });
+  assert.equal(result.emitters.length, 2);
+  assert.deepEqual(plan({ ...room, layout: { data: room.layout } }, { kind: "fire", by: 1, cells }), result);
+});
+
+test("a search stopped before it found any cover says so, and never calls the condition impossible", () => {
+  let stopped = 0;
+  for (let seed = 0; seed < 400; seed += 1) {
+    const at = (index) => ((seed * 2_654_435_761 + index * 40_503) >>> 7) % 100;
+    const rows = ["#####", ...[0, 1, 2].map((y) => `#${[0, 1, 2].map((x) => (at(y * 3 + x) < 30 ? "#" : ".")).join("")}#`), "#####"];
+    const room = level(rows);
+    const open = floorOf(room);
+    if (open.length < 3) continue;
+    const foes = [0, 1].map((index) => emitter(`foe_${index}`, open[index], "water", 1 + (at(index + 20) % 2), 1 + (at(index + 30) % 3)));
+    const args = { ...room, actors: foes, condition: { kind: "fire", by: 1, cells: open }, quote };
+    const full = configurator.planFieldCondition(args);
+    const early = configurator.planFieldCondition({ ...args, maxSteps: 0 });
+    if (full.status === "planned") assert.notEqual(early.status, "impossible", rows.join("/"));
+    if (early.status === "stopped") stopped += 1;
+  }
+  assert.ok(stopped > 0, "the cases include one where greedy finds no cover");
+});
+
 // ## TODO: Test Permutations
-// - a sight-blocking barrier splits a room and each half gets its own emitter
 // - a region smaller than the room is served from outside it
 // - an existing emitter of the same kind that is too weak is not counted
+// - a draw of either kind changes nothing

@@ -117,7 +117,8 @@ async function main(argv) {
   }));
   const rows = cases.map((entry, index) => ({ ...entry, solver: answers[index] }));
   const rank = (answer, { args }) => (answer.emitters && conditionHolds(args, answer.emitters) ? [-answer.tokens] : null);
-  const greedy = (args) => { const chosen = configurator.greedyFieldCover(configurator.fieldConditionOptions(args)); return { emitters: chosen, tokens: chosen?.reduce((sum, { tokens }) => sum + tokens, 0) }; };
+  // No steps leaves the greedy cover as it was.
+  const greedy = (args) => configurator.planFieldCondition({ ...args, maxSteps: 0 });
   let greedyBeaten = 0;
   let proven = 0;
   const ledger = await runSolverLedger({ domain: "configurator_satisfiability (field_condition)", cases: rows, rank, verdictRule: VERDICT_RULE,

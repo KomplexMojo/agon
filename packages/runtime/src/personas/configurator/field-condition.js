@@ -7,6 +7,10 @@
  * strongest opposite there reaches it, and choosing emitters is a weighted cover. What each candidate reaches is
  * read off core's projection, and what it costs is the caller's quote from the Allocator; neither is restated.
  *
+ * The plan is for a level at rest. An opposite emitter that sleeps or is out for now counts as lit; one of the
+ * kind counts only if it stays put and its mana regen pays its upkeep. An opposite that walks counts where it
+ * stands, and casts, defeats and pickups in play are not foreseen.
+ *
  * The search is greedy, then branch and bound, stopped after a fixed number of steps and never by a clock. An
  * answer stopped early still meets the condition; `exact` says whether it is proven cheapest.
  */
@@ -15,6 +19,7 @@ import { projectActorFieldsFromSnapshot } from "../../../../core-ts/src/rules/ac
 import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
 import { getOppositeAffinityKind } from "../../../../core-ts/src/state/affinity.ts";
 import { AFFINITY_KIND_BY_CODE } from "../../../../core-ts/src/affinity-readers.ts";
+import { resolveAffinityUpkeep } from "./affinity-rules.js";
 import { composeFieldHazard } from "./minefield.js";
 
 /** Branch-and-bound steps before the best cover found so far stands. */
@@ -32,6 +37,14 @@ function strongestByCell(contributions, kind) {
     strongest.set(key(cell.position), Math.max(strongest.get(key(cell.position)) ?? 0, cell.intensity));
   }
   return strongest;
+}
+
+/** The emitters already there as they should be planned for: the kind's own only if it lasts, all others at their worst. */
+function asPlannedFor(actor, kind) {
+  const { dormant: _dormant, affinityExhausted: _exhausted, exhaustedAffinityKeys: _keys, ...lit } = actor;
+  const lasts = (pair) => !actor.capabilities.canMove && (actor.vitals.mana?.regen ?? 0) >= resolveAffinityUpkeep(pair);
+  const own = (pair) => pair.kind === kind && pair.expression === EXPRESSION;
+  return lit.affinities.some((pair) => own(pair) && !lasts(pair)) ? { ...lit, ownFieldFails: true } : lit;
 }
 
 /** The cells an emit of `range` seated at `seat` reaches, by core's projection past walls and sight-blockers. */
@@ -56,8 +69,10 @@ export function fieldConditionOptions({ layout, actors = [], condition: { kind, 
   const { terrain } = data;
   const snapshot = createActorRegistry({ dimensions, terrain, actors }).snapshot();
   const alive = snapshot.actors.filter((actor) => actor.lifecycle === "alive");
-  const { contributions } = projectActorFieldsFromSnapshot(snapshot);
-  const own = strongestByCell(contributions, kind);
+  const planned = snapshot.actors.map((actor) => asPlannedFor(actor, kind));
+  const failing = new Set(planned.filter(({ ownFieldFails }) => ownFieldFails).map(({ id }) => id));
+  const { contributions } = projectActorFieldsFromSnapshot({ ...snapshot, actors: planned });
+  const own = strongestByCell(contributions.filter(({ sourceId }) => !failing.has(sourceId)), kind);
   const against = strongestByCell(contributions, oppositeOf(kind));
   const intensityFor = (cell) => by + (against.get(key(cell)) ?? 0);
   const needed = cells.filter((cell) => (own.get(key(cell)) ?? 0) < intensityFor(cell));
@@ -71,7 +86,11 @@ export function fieldConditionOptions({ layout, actors = [], condition: { kind, 
   const prices = new Map();
   const tokensFor = (range, intensity) => {
     const id = `${range}:${intensity}`;
-    if (!prices.has(id)) prices.set(id, quote(composeFieldHazard("field_condition", kind, range, intensity)));
+    if (!prices.has(id)) {
+      const tokens = quote(composeFieldHazard("field_condition", kind, range, intensity));
+      if (!Number.isSafeInteger(tokens) || tokens < 1) throw new Error(`field condition: the quote for an emitter must be a whole number of tokens, got ${tokens}.`);
+      prices.set(id, tokens);
+    }
     return prices.get(id);
   };
   const options = [];
@@ -104,7 +123,7 @@ function withoutDominated(options) {
 }
 
 /** The cheapest-per-new-cell cover: one emitter at a time, then any that turned out unneeded dropped. */
-export function greedyCover({ needed, options }) {
+function greedyCover({ needed, options }) {
   const covered = new Array(needed.length).fill(0);
   const used = new Set();
   const chosen = [];
@@ -192,8 +211,9 @@ function searchCover({ needed, options }, maxSteps) {
  * @param {(hazard: object) => number} args.quote  the Allocator's tokens for one composed emitter
  * @param {number} [args.maxSteps]
  * @returns {{ status: "met" | "planned", emitters: object[], tokens: number, exact: boolean }
- *   | { status: "impossible", unreachable: { x: number, y: number }[] }}
+ *   | { status: "impossible", unreachable: { x: number, y: number }[] } | { status: "stopped" }}
  *   `impossible` with no `unreachable` cell means the cells are each reachable but not together.
+ *   `stopped`: the step bound came before any cover, so nothing is known either way.
  */
 export function planFieldCondition({ maxSteps = FIELD_CONDITION_MAX_STEPS, ...args }) {
   const problem = fieldConditionOptions(args);
@@ -202,7 +222,7 @@ export function planFieldCondition({ maxSteps = FIELD_CONDITION_MAX_STEPS, ...ar
   const unreachable = problem.needed.filter((_cell, index) => !reachable.has(index)).map(({ x, y }) => ({ x, y }));
   if (unreachable.length > 0) return { status: "impossible", unreachable };
   const { chosen, exact } = searchCover(problem, maxSteps);
-  if (!chosen) return { status: "impossible", unreachable: [] };
+  if (!chosen) return exact ? { status: "impossible", unreachable: [] } : { status: "stopped" };
   const emitters = chosen.map(({ covers: _covers, ...emitter }) => emitter)
     .sort((left, right) => left.y - right.y || left.x - right.x);
   return { status: "planned", emitters, tokens: sumTokens(emitters), exact };
