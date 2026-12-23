@@ -246,8 +246,8 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 
 | Tool name | Group | Description | Key input parameters |
 | --- | --- | --- | --- |
-| agon_create | Authoring | Create a level from structured object specs; text alone authors nothing (use agon_llm_plan or agon_scenario for natural language). | text, room[], floorTile[], hazard[], delver[], warden[], goal, dungeonAffinity, budgetTokens, budget, priceList, dryRun |
-| agon_configure | Authoring | Configure authored build artifacts from structured object specs. | text, room[], floorTile[], hazard[], delver[], warden[], goal, dungeonAffinity, budgetTokens, budget, priceList |
+| agon_create | Authoring | Create a level from structured object specs; text alone authors nothing (use agon_llm_plan or agon_scenario for natural language). | text, room[], floorTile[], hazard[], delver[], warden[], goal, dungeonAffinity, budgetTokens, checkWinnable, requireWinnable, budget, priceList, dryRun |
+| agon_configure | Authoring | Configure authored build artifacts from structured object specs. | text, room[], floorTile[], hazard[], delver[], warden[], goal, dungeonAffinity, budgetTokens, checkWinnable, requireWinnable, budget, priceList |
 | agon_room_plan | Authoring | Build a room-only authoring plan. | room[], goal, dungeonAffinity, budgetTokens, budget, priceList |
 | agon_delver_plan | Authoring | Build a delver-only authoring plan. | delver[], goal, dungeonAffinity, budgetTokens, budget, priceList |
 | agon_warden_plan | Authoring | Build a warden-only authoring plan. | warden[], goal, dungeonAffinity, budgetTokens, budget, priceList |
@@ -410,6 +410,8 @@ Schema:
 | budgetTokens | integer | no |
 | dungeonBudgetTokens | integer | no |
 | delverBudgetTokens | integer | no |
+| checkWinnable | boolean | no |
+| requireWinnable | boolean | no |
 | budget | string | no |
 | priceList | string | no |
 | outDir | string | no |

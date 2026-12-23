@@ -1,6 +1,6 @@
 /**
  * #304 — "is this level winnable?": can the level's delver reach the exit alive within a bounded
- * number of turns? A feasibility report, never a refusal.
+ * number of turns? A feasibility report; only a caller that asks for a guarantee is refused one.
  *
  * It is a search, not a second rulebook: each step is one real core turn (`createActorTurn`) taken on
  * a detached copy of the level, so move legality, costs, fields, upkeep, regeneration and exit dwell

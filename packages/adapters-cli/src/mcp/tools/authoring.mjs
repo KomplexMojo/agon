@@ -37,7 +37,7 @@ export const authoringProperties = withCommonOutput({
   budgetTokens: integerSchema("Hard budget cap in tokens. Omitted: the Allocator's reference budget (2500) applies.", { minimum: 1 }),
   dungeonBudgetTokens: integerSchema("Separate hard budget cap for dungeon-side authored objects.", { minimum: 1 }),
   delverBudgetTokens: integerSchema("Separate hard budget cap for delver-side authored objects.", { minimum: 1 }),
-  checkWinnable: booleanSchema("Report whether the delver can reach the exit alive, under winnable: status winnable (with a plan, one play command a turn), not_winnable (with binding, what stops it) or deferred (with a reason, e.g. a warden acts). Refuses nothing."),
+  checkWinnable: booleanSchema("Report whether the delver can reach the exit alive, under winnable: status winnable (with a plan, one play command a turn), not_winnable (with binding, what stops it) or deferred (with a reason, e.g. a warden acts). Refuses nothing. Can add 5 to 15 seconds."),
   requireWinnable: booleanSchema("Refuse the level unless that check says winnable. A level it cannot judge is refused too, so leave it out when the level has wardens or companions."),
   grade: stringSchema("Level difficulty grade, H (easiest) to S (ultra hard): the Allocator's budget and dungeon/delver split for that grade (#422); an unknown grade is refused, naming the known ones. budgetTokens still wins and is reported as an override (grade.budgetOverride)."),
   budget: pathSchema("Budget artifact path."),
