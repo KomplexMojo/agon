@@ -137,11 +137,11 @@ Options:
   --question      solve: ask about the built level in --dir (place-objects | budget-fit; budget-fit needs --budget-tokens)
   --actor         Actor spec: id,x,y,category (delver/warden/hazard/resource/barrier)
   --vital         Vital spec: actorId,vital,current,max,regen
-  --vital-default Vital default: vital,current,max,regen
+  --vital-default Set one vital on every actor that has it: vital,current,max,regen (repeatable; --vital wins)
   --tile-wall     Terrain wall coordinate: x,y (repeatable)
   --tile-barrier  Barrier actor coordinate: x,y (repeatable)
   --tile-floor    Terrain floor coordinate: x,y (repeatable)
-  --actions       Action log (ActionSequence) path for deterministic replay
+  --actions       Action log (ActionSequence) path; run copies it to action-log.json and does not play it
   --from-run      Resolve sim-config.json and initial-state.json from artifacts/runs/<runId>/*
   --affinity-presets  Affinity preset artifact path (AffinityPresetArtifact)
   --affinity-loadouts Actor loadout artifact path (ActorLoadoutArtifact)

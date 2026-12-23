@@ -16,6 +16,8 @@ async function liveView() {
     actors: [
       { category: "delver", id: "p", position: { x: 1, y: 1 }, vitals: viableVitals(), motivations: ["user_controlled"] },
       { category: "warden", id: "w", position: { x: 3, y: 1 }, vitals: viableVitals(), motivations: ["defending"] },
+      { category: "hazard", id: "h", position: { x: 2, y: 1 }, vitals: { durability: { current: 5, max: 5, regen: 0 } }, motivations: ["stationary"],
+        affinities: [{ kind: "growth", expression: "emit", stacks: 1 }] },
     ],
   });
   const session = await createPlaySession({ simConfig: level.simConfig, initialState: level.initialState, playerId: "p" });
@@ -83,6 +85,11 @@ test("a live view carries exactly the fields the contract lists", async () => {
   pin(contracts.PLAY_VIEW_PLAYER_FIELDS, view.player, "view().player");
   assert.ok(view.actors.length > 0, "the fixture shows a warden");
   for (const actor of view.actors) pin(contracts.PLAY_VIEW_ACTOR_FIELDS, actor, `view().actors[${actor.id}]`);
+  assert.ok(view.hazards.length > 0, "the fixture shows a hazard");
+  for (const hazard of view.hazards) {
+    pin(contracts.PLAY_VIEW_ACTOR_FIELDS, hazard, `view().hazards[${hazard.id}]`);
+    assert.equal(typeof hazard.restores, "boolean");
+  }
   pin(contracts.PLAY_VIEW_STATUS_FIELDS, view.status, "view().status");
 });
 

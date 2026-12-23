@@ -68,7 +68,7 @@ export const simulationTools = [
         seed: integerSchema("Initialization seed.", { minimum: 0 }),
         actor: stringArraySchema("Actor override specs."),
         vital: stringArraySchema("Vital override specs."),
-        vitalDefault: stringArraySchema("Default vital specs."),
+        vitalDefault: stringArraySchema("vital,current,max,regen specs; each sets that one vital on every actor that has it."),
         tileWall: stringArraySchema("Wall tile coordinates."),
         tileBarrier: stringArraySchema("Barrier tile coordinates."),
         tileFloor: stringArraySchema("Floor tile overrides."),
