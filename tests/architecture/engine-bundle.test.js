@@ -1,8 +1,8 @@
 // The published engine bundle (@agon-engine/engine) must cover exactly the public API and
 // load as plain Node ESM with no TypeScript stripping (Node never strips types in node_modules).
 import { describe, it, expect } from "vitest";
-import { readFileSync, mkdtempSync, existsSync, rmSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { readFileSync, mkdirSync, mkdtempSync, existsSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,7 +23,7 @@ describe("engine bundle", () => {
       if (target === "./package.json") continue;
       const file = path.join(outDir, target.replace("./dist/", ""));
       expect(existsSync(file), file).toBe(true);
-      if (!/\.m?js$/.test(file) || /\.mjs$/.test(file)) continue; // executables run below; data files are not modules
+      if (!/\.m?js$/.test(file)) continue; // data files are not modules
       const mod = await import(pathToFileURL(file).href);
       expect(Object.keys(mod).length, target).toBeGreaterThan(0);
     }
@@ -42,6 +42,30 @@ describe("engine bundle", () => {
     }
   }, 60000);
 
+  // #988: npm installs a command as a symlink, and the built command then did nothing and exited 0.
+  it("each built executable runs through a symlink, once, with one shebang line", async () => {
+    const outDir = path.join(mkdtempSync(path.join(tmpdir(), "agon-engine-")), "dist");
+    await buildEngine({ outDir });
+    const bin = mkdtempSync(path.join(tmpdir(), "agon-engine-bin-"));
+    const runLinked = (built, args) => {
+      const file = path.join(outDir, built);
+      expect(readFileSync(file, "utf8").match(/^#!.*$/gm), built).toEqual(["#!/usr/bin/env node"]);
+      const link = path.join(bin, path.basename(built, ".mjs"));
+      symlinkSync(file, link);
+      return spawnSync(process.execPath, [link, ...args], { encoding: "utf8" });
+    };
+    const agon = runLinked("adapters-cli/cli/agon.mjs", ["--help"]);
+    expect(agon.status, agon.stderr).toBe(0);
+    expect(agon.stdout.match(/^Usage:/gm)).toHaveLength(1);
+    const kept = spawnSync(process.execPath, ["--preserve-symlinks-main", path.join(bin, "agon"), "--help"], { encoding: "utf8" });
+    expect(kept.stdout).toMatch(/^Usage:/);
+    // The character screen once started the terminal client as well, which refused its options.
+    const character = runLinked("ui-ascii/character-cli.mjs", ["--spec", "count=1;id=hero;affinity=fire", "--keys", "d", "--json"]);
+    expect(character.status, character.stderr).toBe(0);
+    expect(character.stderr).toBe("");
+    expect(JSON.parse(character.stdout).ok).toBe(true);
+  }, 60000);
+
   it("the playtest module finds its data file and a working agon command line (#796)", async () => {
     const outDir = path.join(mkdtempSync(path.join(tmpdir(), "agon-engine-")), "dist");
     await buildEngine({ outDir });
@@ -56,10 +80,14 @@ describe("engine bundle", () => {
 
   // The optional-peer shim once imported itself instead of the installed package, so the published
   // `agon create` refused every level that needs the solver ("z3-solver is not installed") and the
-  // game's deploy failed. Built beside packages/engine so `z3-solver` resolves as it does for a game.
+  // game's deploy failed. `node_modules/z3-solver` is linked beside the build, so it resolves as it does
+  // for a game. Built outside the repo: the source guards scan packages/ in parallel (#967).
   it("the built agon command line reaches an installed z3-solver (optional peer)", async () => {
-    const outDir = mkdtempSync(path.join(root, "packages/engine/dist-peer-test-"));
+    const app = mkdtempSync(path.join(tmpdir(), "agon-engine-app-"));
+    const outDir = path.join(app, "dist");
     try {
+      mkdirSync(path.join(app, "node_modules"));
+      symlinkSync(realpathSync(path.join(root, "packages/engine/node_modules/z3-solver")), path.join(app, "node_modules/z3-solver"));
       await buildEngine({ outDir });
       const work = mkdtempSync(path.join(tmpdir(), "agon-engine-peer-"));
       const cli = path.join(outDir, "adapters-cli/cli/agon.mjs");
@@ -73,7 +101,7 @@ describe("engine bundle", () => {
       expect(out).not.toMatch(/is not installed|placement_constraints_need_solver/);
       expect(JSON.parse(out.trim().split("\n").at(-1)).ok).toBe(true);
     } finally {
-      rmSync(outDir, { recursive: true, force: true });
+      rmSync(app, { recursive: true, force: true });
     }
   }, 90000);
 });

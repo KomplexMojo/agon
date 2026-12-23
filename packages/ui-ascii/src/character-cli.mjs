@@ -13,7 +13,7 @@ import { writeFileSync } from "node:fs";
 import { createCharacterSheet } from "../../runtime/src/runner/character-sheet.js";
 import { renderCharacterScreen, sheetIntentForKey } from "./character-screen.js";
 import { splitKeys } from "./keymap.js";
-import { colorDepth, shouldUseColor } from "./cli.mjs";
+import { isEntryFile, resolveColor } from "./terminal.js";
 
 export const EXIT_BACK = 3;
 
@@ -110,7 +110,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   const sheet = createCharacterSheet({ spec: options.spec, budgetTokens: options.tokens, id: options.id });
   const terminal = { isTTY: Boolean(process.stdout.isTTY), env: process.env };
-  const color = shouldUseColor(options, terminal) ? colorDepth(terminal) : false;
+  const color = resolveColor(options, terminal);
   if (options.keys !== undefined) {
     const outcome = applyKeys(sheet, options.keys);
     const view = sheet.view();
@@ -126,6 +126,6 @@ export async function main(argv = process.argv.slice(2)) {
   return runInteractive(sheet, options, color);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntryFile(import.meta.url)) {
   process.exitCode = await main();
 }
