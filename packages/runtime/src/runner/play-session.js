@@ -136,9 +136,14 @@ export const AI_MOTIVATION = "ai_controlled";
 
 // The level's presentation names what each authored actor is; a barrier raised in play
 // (#413) is not in it, and core marks it by its owner.
-/** The role an actor plays in the level's presentation: its category (a raised barrier has none authored). */
-export function categoryOf(actor, presentation) {
+function categoryOf(actor, presentation) {
   return presentation[actor.id]?.category ?? (actor.raisedBy !== undefined ? BARRIER_CATEGORY : null);
+}
+
+/** Actor id -> role (its presentation category), for the actors that have one: what objectives name targets by. */
+export function actorRoles(actors, presentation) {
+  return Object.fromEntries(actors.map((actor) => [actor.id, categoryOf(actor, presentation)])
+    .filter(([, role]) => typeof role === "string"));
 }
 
 // #976: absent when the level does not say (a raised barrier, a level built without a receipt).
@@ -258,8 +263,7 @@ export async function createPlaySession({
   const legend = playLegend(simConfig);
   const labels = playActorLabels(sourceActors, presentation);
   // The party: every playable actor, and the seated one even when it is not (a caller's choice).
-  const partyIds = playableActorIds(initialState);
-  if (playerId !== undefined && !partyIds.includes(playerId)) partyIds.unshift(playerId);
+  const partyIds = seatedPartyIds(initialState, playerId);
   // `ai_controlled` actors take seat, commands, orders and inspection like the party, but are not
   // the player's party: their sight is not shared into the seated actor's fog.
   const aiIds = aiControlledActorIds(initialState).filter((id) => !partyIds.includes(id));
@@ -612,8 +616,7 @@ export async function createPlaySession({
   // #867: the level's objectives and the run's outcome, judged by the Moderator from the facts
   // above. They are about the level's player (the session's seat), whichever member is active.
   function objectiveReport() {
-    const roles = Object.fromEntries(readSnapshot().actors.map((actor) => [actor.id, categoryOf(actor, presentation)])
-      .filter(([, role]) => typeof role === "string"));
+    const roles = actorRoles(readSnapshot().actors, presentation);
     return evaluateLevelObjectives({ simConfig, tick: currentTick(), seatId: playerId, roles, ...structuredClone(objectiveFacts) });
   }
 
@@ -1575,6 +1578,12 @@ export function playableActorIds(initialState) {
     .filter((actor) => typeof actor?.id === "string" && actor.id && actor.motivations?.includes?.(PLAYER_MOTIVATION))
     .map((actor) => actor.id)
     .sort(compareIds);
+}
+
+/** The party: every playable actor, and the seated one even when it is not playable. */
+export function seatedPartyIds(initialState, seatId) {
+  const partyIds = playableActorIds(initialState);
+  return seatId === undefined || partyIds.includes(seatId) ? partyIds : [seatId, ...partyIds];
 }
 
 // Natural order, so "w-2" comes before "w-10".

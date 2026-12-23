@@ -1,7 +1,7 @@
 // #925: `agon run` writes run-proof.json, and `agon replay` proves the same run equal.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, test } from "vitest";
@@ -53,6 +53,14 @@ test("a run writes a proof of its own files, lists it, and a replay proves it eq
 
   play("replay", level, at("replay"), "--tick-frames", at("run", "tick-frames.json"), "--seed", "3");
   assert.deepEqual(timeless(readJson(at("replay", "run-proof.json"))), timeless(proof));
+
+  // The seed is read from the run's own proof when it is not given, and a wrong one is reported.
+  play("replay", level, at("seedless"), "--tick-frames", at("run", "tick-frames.json"));
+  assert.deepEqual(readJson(at("seedless", "replay-summary.json")).runProof, { match: true, differences: [] });
+  play("replay", level, at("wrong-seed"), "--tick-frames", at("run", "tick-frames.json"), "--seed", "4");
+  const { runProof } = readJson(at("wrong-seed", "replay-summary.json"));
+  assert.equal(runProof.match, false);
+  assert.ok(runProof.differences.includes("seed"));
 });
 
 test("a run with overrides is proved from its resolved level, and that is what replays equal", () => {
@@ -72,6 +80,22 @@ test("a run with overrides is proved from its resolved level, and that is what r
   const wrong = readJson(at("wrong-replay", "run-proof.json"));
   assert.notEqual(wrong.initialState.contentId, proof.initialState.contentId);
   assert.notEqual(wrong.finalStateHash, proof.finalStateHash);
+  const { differences } = readJson(at("wrong-replay", "replay-summary.json")).runProof;
+  for (const key of ["initialState", "finalStateHash", "budgetReceipt"]) assert.ok(differences.includes(key), key);
+});
+
+test("a level with an incomplete meta still runs, and writes every file", () => {
+  const level = [at("bare", "sim-config.json"), at("bare", "initial-state.json")];
+  mkdirSync(at("bare"));
+  const initialState = readJson(at("level", "initial-state.json"));
+  delete initialState.meta.createdAt;
+  writeFileSync(level[1], JSON.stringify(initialState));
+  writeFileSync(level[0], readFileSync(at("level", "sim-config.json")));
+  play("run", level, at("bare-run"), "--ticks", "1");
+  for (const file of ["tick-frames", "run-summary", "world-state"]) readJson(at("bare-run", `${file}.json`));
+  const proof = readJson(at("bare-run", "run-proof.json"));
+  assert.deepEqual(validateRunProof(proof).errors, []);
+  assert.equal("budgetReceipt" in proof, false);
 });
 
 // ## TODO: Test Permutations

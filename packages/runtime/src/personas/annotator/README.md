@@ -128,7 +128,8 @@ separate hazards or resources collection.
 `RunSummary`: a summary describes a run for a reader, a proof pins it down by content id.
 `run-proof.js` derives it after the run (`proveRun` on the controller, read-only, behind the same
 "this instance observed the run" refusal as the summary); `agon run` and `agon replay` write it as
-`run-proof.json`, and a replay's equals the run's except for `meta` timestamps. The outcome is the
+`run-proof.json`, and a replay of the same inputs (level, seed, ticks, policy) proves equal except for
+`meta` timestamps (`runProofDifferences` in `contracts/run-proof.js` compares two). The outcome is the
 Moderator's verdict on facts gathered by `runner/objective-facts.js`. Fields:
 
 | Field | Holds |

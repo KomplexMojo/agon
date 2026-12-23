@@ -3,7 +3,7 @@
  * observed: the level's receipt and price list, and the Moderator's verdict. Shared, so a replay
  * proves the run from the same inputs.
  */
-import { categoryOf, defaultPlayerActorId, playableActorIds } from "../../runner/play-session.js";
+import { actorRoles, defaultPlayerActorId, seatedPartyIds } from "../../runner/play-session.js";
 import { runOutcomeFromFrames } from "../../runner/objective-facts.js";
 
 /**
@@ -25,18 +25,14 @@ export async function readLevelPricing({ dirname, exists, join, readJson }, { si
 
 /** The RunProof of the run `runtime` just finished. A headless run is about the level's default seat. */
 export function proveRun({ runtime, simConfig, initialState, runId, createdAt, pricing, executionPolicy }) {
-  const presentation = runtime.getActorPresentation() ?? {};
   const seatId = defaultPlayerActorId(initialState);
-  const partyIds = playableActorIds(initialState);
-  const roles = Object.fromEntries(runtime.getActorSnapshot().actors.map((actor) => [actor.id, categoryOf(actor, presentation)])
-    .filter(([, role]) => typeof role === "string"));
   return runtime.proveRun({
     meta: { id: `artifact_${runId}_runproof`, runId, createdAt, producedBy: "annotator" },
     ...pricing,
     executionPolicy,
     outcome: runOutcomeFromFrames({
-      simConfig, initialState, tickFrames: runtime.getTickFrames(), seatId, roles,
-      partyIds: seatId === undefined || partyIds.includes(seatId) ? partyIds : [seatId, ...partyIds],
+      simConfig, initialState, tickFrames: runtime.getTickFrames(), seatId, partyIds: seatedPartyIds(initialState, seatId),
+      roles: actorRoles(runtime.getActorSnapshot().actors, runtime.getActorPresentation() ?? {}),
     }),
   });
 }

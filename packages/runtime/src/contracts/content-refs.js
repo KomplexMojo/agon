@@ -36,15 +36,15 @@ export function validateContentRef(ref) {
  * artifact, `meta` included: two builds of one level that differ only in `createdAt` have two ids.
  *
  * The ref's `meta` follows its target's, so the same target always gives the same ref; `meta`
- * overrides any of it (whoever makes the pointer stamps `producedBy`; a target with no `meta`, like
- * an ExecutionPolicy, needs all of it).
+ * overrides any of it (whoever makes the pointer stamps `producedBy`), and supplies what a target
+ * without a full `meta` lacks (an ExecutionPolicy has none). A ref left incomplete is refused.
  */
 export function contentRefOf(artifact, meta = {}) {
   const { id, runId, createdAt, producedBy } = artifact?.meta ?? {};
   const ref = {
     schema: CONTENT_REF_SCHEMA,
     schemaVersion: 1,
-    meta: { id: `${id}_ref`, runId, createdAt, producedBy, ...meta },
+    meta: { id: id ? `${id}_ref` : undefined, runId, createdAt, producedBy, ...meta },
     contentId: contentIdOf(artifact),
     targetSchema: artifact?.schema,
     targetSchemaVersion: artifact?.schemaVersion,

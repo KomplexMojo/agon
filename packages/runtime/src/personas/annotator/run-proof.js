@@ -37,10 +37,13 @@ export function buildRunProof({
   meta, seed, simConfig, initialState, priceList, budgetReceipt, executionPolicy, ticks, tickFrames = [], worldState, outcome,
 } = {}) {
   const stamped = stampPersona(jsonForm(meta), PERSONA_IDS.annotator);
+  // A ref follows its target's meta. An ExecutionPolicy has none and a hand-made level may lack some of
+  // it, which `agon run` accepts, so what is missing comes from the proof's own.
   const refTo = (artifact, key) => contentRefOf(jsonForm(artifact), {
+    id: `${artifact.meta?.id || `${stamped.id}_${key}`}_ref`,
+    runId: artifact.meta?.runId || stamped.runId,
+    createdAt: artifact.meta?.createdAt || stamped.createdAt,
     producedBy: PERSONA_IDS.annotator,
-    // An ExecutionPolicy carries no meta of its own.
-    ...(artifact.meta ? {} : { id: `${stamped.id}_${key}_ref`, runId: stamped.runId, createdAt: stamped.createdAt }),
   });
   const { meta: _snapshotMeta, ...world } = jsonForm(worldState);
   const proof = {

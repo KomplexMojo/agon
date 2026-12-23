@@ -3,7 +3,7 @@
  * applied: when each actor was defeated or left, and what the party took. Facts only; the verdict is
  * `evaluateLevelObjectives`'. A play session gathers them live, a finished run from its frames.
  */
-import { evaluateLevelObjectives } from "../personas/moderator/controller.js";
+import { RUN_OUTCOME_START, advanceRunOutcome, evaluateLevelObjectives } from "../personas/moderator/controller.js";
 
 export const createObjectiveFacts = () => ({ defeatedAt: {}, exitedAt: {}, takes: [] });
 
@@ -33,8 +33,7 @@ export function recordObjectiveFacts(facts, { tick, before, actors, acceptedActi
 }
 
 /**
- * How a finished run ended, by the Moderator's verdict: `status` as it stands at the last tick, and
- * the `tick` since when it has stood (the last tick itself while the run is undecided).
+ * How a finished run ended, by the Moderator's verdict on each tick's facts (`advanceRunOutcome`).
  * @param {object} args
  * @param {object} args.simConfig
  * @param {object} args.initialState
@@ -46,7 +45,7 @@ export function recordObjectiveFacts(facts, { tick, before, actors, acceptedActi
 export function runOutcomeFromFrames({ simConfig, initialState, tickFrames, seatId, partyIds, roles }) {
   const facts = createObjectiveFacts();
   let before = (initialState?.actors ?? []).map((actor) => [actor.id, actor.lifecycle ?? "alive"]);
-  let outcome = { status: "playing", tick: 0 };
+  let outcome = RUN_OUTCOME_START;
   for (const frame of tickFrames) {
     const actors = frame?.emittedSnapshot?.view?.registry?.actors;
     if (!Array.isArray(actors)) continue;
@@ -54,7 +53,7 @@ export function runOutcomeFromFrames({ simConfig, initialState, tickFrames, seat
     recordObjectiveFacts(facts, { tick, before, actors, acceptedActions: frame.acceptedActions, partyIds });
     before = actors.map((actor) => [actor.id, actor.lifecycle]);
     const { outcome: status } = evaluateLevelObjectives({ simConfig, tick, seatId, roles, ...facts });
-    if (status !== outcome.status || status === "playing") outcome = { status, tick };
+    outcome = advanceRunOutcome(outcome, { status, tick });
   }
   return outcome;
 }

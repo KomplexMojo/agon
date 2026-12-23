@@ -7,7 +7,7 @@ import {
   BUDGET_RECEIPT_ARTIFACT_SCHEMA, EXECUTION_POLICY_SCHEMA, INITIAL_STATE_SCHEMA, PRICE_LIST_SCHEMA,
   RUN_PROOF_SCHEMA, SIM_CONFIG_SCHEMA,
 } from "./artifacts.ts";
-import { isContentId } from "./content-id.js";
+import { contentIdOf, isContentId } from "./content-id.js";
 import { artifactMetaErrors, validateContentRef } from "./content-refs.js";
 import { LEVEL_OUTCOMES } from "./objectives.js";
 import { PERSONA_IDS } from "./persona-stamps.js";
@@ -56,4 +56,21 @@ export function validateRunProof(proof) {
     errors.push("an undecided outcome's tick is the last tick");
   }
   return { ok: errors.length === 0, errors };
+}
+
+const withoutMeta = (value) => {
+  if (value === null || typeof value !== "object") return value;
+  const { meta: _meta, ...rest } = value;
+  return rest;
+};
+
+/**
+ * The fields in which two valid proofs disagree, every `meta` aside; empty when they prove the same
+ * run. This is an attester's check: replay the inputs, prove the replay, compare.
+ */
+export function runProofDifferences(expected, actual) {
+  const keys = new Set([...Object.keys(expected), ...Object.keys(actual)].filter((key) => key !== "meta"));
+  const same = (key) => key in expected && key in actual
+    && contentIdOf(withoutMeta(expected[key])) === contentIdOf(withoutMeta(actual[key]));
+  return [...keys].filter((key) => !same(key)).sort();
 }

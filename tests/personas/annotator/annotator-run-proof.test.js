@@ -67,6 +67,15 @@ test("the receipt, price list and an execution policy (which has no meta) are re
   assert.equal(proof.executionPolicy.contentId, contentIdOf(executionPolicy));
 });
 
+test("a level with an incomplete meta, which a run accepts, is still proved", () => {
+  const { simConfig, initialState } = inputs();
+  delete simConfig.meta;
+  delete initialState.meta.createdAt;
+  const proof = prove({ simConfig, initialState });
+  assert.equal(proof.simConfig.contentId, contentIdOf(simConfig));
+  assert.equal(proof.initialState.meta.createdAt, META.createdAt);
+});
+
 test("proving a run changes nothing it reads", () => {
   const args = inputs();
   const before = structuredClone(args);
@@ -92,4 +101,3 @@ test("an Annotator that never observed the run cannot prove it", async () => {
 // ## TODO: Test Permutations
 // - a run of zero ticks is proved with ticks 0 and the hash of an empty action list
 // - an action with an undefined param hashes as its JSON form
-// - a budget receipt with no meta.id is refused

@@ -606,6 +606,8 @@ export function createFsmRuntime({
   let configuredHibernationRadius = hibernationRadius;
   // The run's seed: core's creeping fields (#421) pick their way by it.
   let runSeed = 0;
+  // The seed as given to init (core takes it whole; the turn's rolls use `runSeed`), for the RunProof.
+  let initSeed = 0;
   let moderator = null;
   let annotator = null;
   let allocator = null;
@@ -1331,6 +1333,7 @@ export function createFsmRuntime({
       }
       const seed = Number.isFinite(options.seed) ? options.seed : 0;
       runSeed = Number.isSafeInteger(seed) ? seed : 0;
+      initSeed = seed;
       tick = 0;
       effectLog.length = 0;
       tickFrames.length = 0;
@@ -1965,7 +1968,7 @@ export function createFsmRuntime({
       const worldState = this.captureWorldState({ meta });
       return annotator.proveRun({
         meta, priceList, budgetReceipt, executionPolicy, outcome,
-        seed: runSeed, simConfig, initialState, ticks: tick, tickFrames, worldState,
+        seed: initSeed, simConfig, initialState, ticks: tick, tickFrames, worldState,
       });
     },
 
