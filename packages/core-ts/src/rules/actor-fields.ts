@@ -236,7 +236,8 @@ export function projectActorFieldsFromSnapshot(snapshot: ActorRegistrySnapshot):
     const budget = actorAffinityMagnitude(trail.expression, trail.intensity);
     const shared = exposures.get(slot);
     if (shared) shared.budget = Math.max(shared.budget, budget);
-    else exposures.set(slot, { sourceId: trail.sourceId, affinityKey: affinityKey(trail), budget, targets: [] });
+    else exposures.set(slot, { sourceId: trail.sourceId, affinityKey: affinityKey(trail), budget, targets: [],
+      cast: { kind: trail.kind, expression: trail.expression, stacks: trail.stacks, intensity: trail.intensity } });
   }
 
   const actorsByCell = new Map<string, ActorRecord[]>();
