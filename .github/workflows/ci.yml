@@ -52,8 +52,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Three forks on the 4-core runner: with the local cap of six, worker RPC timed out under load.
-      - run: pnpm run test -- --shard=${{ matrix.shard }}/3 --poolOptions.forks.maxForks=3
+      - run: pnpm run test -- --shard=${{ matrix.shard }}/3
 
   # The single required check: green only when every job above is.
   ci:

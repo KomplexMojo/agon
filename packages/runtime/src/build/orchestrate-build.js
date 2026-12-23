@@ -578,44 +578,9 @@ export async function orchestrateBuild({
       budgetAllocation = allocationResult.allocation;
     }
 
+    // #302: the rooms asked to favour a kind.
+    const favour = Array.isArray(configuratorInputs?.favour) ? configuratorInputs.favour : [];
     const pricedActors = () => [...actorsInput.actors, ...placedActors];
-
-    // #302: the emitters that make a room favour a kind, planned round the hazards just placed. The Allocator
-    // quotes each candidate and says whether the hazard share still holds; the Configurator picks and seats them.
-    if (Array.isArray(configuratorInputs?.favour) && configuratorInputs.favour.length > 0) {
-      const { pricing } = createAllocatorPersona({
-        ...(resolvedPriceList ? { priceList: resolvedPriceList } : { priceListMeta: createBuildMeta(spec, producedBy, "default_price_list") }),
-        clock: UNUSED_CLOCK,
-        normalizeMotivations: configuratorMotivations,
-      });
-      const seated = configuratorBuild.seatFieldConditions({
-        conditions: configuratorInputs.favour,
-        layout,
-        actors: placedActors,
-        affinityRules,
-        // The whole price, spawn included, as the receipt will charge it: it decides how many emitters are cheapest.
-        quoteHazard: ({ vitals, affinities, motivations }) => pricing.quoteActor({ type: "hazard", vitals, affinities, motivations }).cost,
-        affordable: (added) => {
-          if (budgetReceipt || !mapped.budget?.budget || !resolvedPriceList) return true;
-          const { receipt } = evaluateConfiguratorSpend({
-            budget: mapped.budget.budget,
-            priceList: resolvedPriceList,
-            allocation: budgetAllocation,
-            layout,
-            actors: [...pricedActors(), ...added],
-            resources: [],
-            motivationRules,
-            affinityRules,
-            proposalMeta: createBuildMeta(spec, producedBy, "spend_proposal_probe"),
-            receiptMeta: createBuildMeta(spec, producedBy, "budget_receipt_probe"),
-            normalizeMotivations: configuratorMotivations,
-          });
-          return buildAllocator.hazardShareApproved({ receipt });
-        },
-      });
-      placedActors = [...placedActors, ...seated.actors];
-      fieldReport = seated.report;
-    }
 
     if (configuratorInputs?.maximizeBudget && !budgetReceipt && mapped.budget?.budget && resolvedPriceList) {
       const probeResult = evaluateConfiguratorSpend({
@@ -714,6 +679,37 @@ export async function orchestrateBuild({
           }
           compiledTacticReport = fitted.report;
         }
+      }
+      if (favour.length > 0) {
+        // #302: the emitters that make a room favour a kind, planned round the hazards already placed. The Allocator
+        // quotes each candidate and says whether the hazard share still holds; the Configurator picks and seats them.
+        const { pricing } = createAllocatorPersona({ priceList: resolvedPriceList, clock: UNUSED_CLOCK, normalizeMotivations: configuratorMotivations });
+        const seated = configuratorBuild.seatFieldConditions({
+          conditions: favour,
+          layout,
+          actors: placedActors,
+          affinityRules,
+          // The whole price, spawn included, as the receipt will charge it: it decides how many emitters are cheapest.
+          quoteHazard: ({ vitals, affinities, motivations }) => pricing.quoteActor({ type: "hazard", vitals, affinities, motivations }).cost,
+          affordable: (added) => {
+            const { receipt } = evaluateConfiguratorSpend({
+              budget: mapped.budget.budget,
+              priceList: resolvedPriceList,
+              allocation: budgetAllocation,
+              layout,
+              actors: [...pricedActors(), ...added],
+              resources: [],
+              motivationRules,
+              affinityRules,
+              proposalMeta: createBuildMeta(spec, producedBy, "spend_proposal_probe"),
+              receiptMeta: createBuildMeta(spec, producedBy, "budget_receipt_probe"),
+              normalizeMotivations: configuratorMotivations,
+            });
+            return buildAllocator.hazardShareApproved({ receipt });
+          },
+        });
+        placedActors = [...placedActors, ...seated.actors];
+        fieldReport = seated.report;
       }
       const spendResult = evaluateConfiguratorSpend({
         budget: mapped.budget.budget,
@@ -846,8 +842,8 @@ export async function orchestrateBuild({
       minionRoles: configuratorBuild.minionRolesOf(compiledTacticReport),
     });
     // #302 — each favoured room judged on the level as it starts, wardens and barriers included.
-    if (fieldReport) {
-      fieldReport = configuratorBuild.finishFieldConditions({ report: fieldReport, layout, actors: initialState.actors });
+    if (favour.length > 0) {
+      fieldReport = configuratorBuild.finishFieldConditions({ conditions: favour, report: fieldReport, layout, actors: initialState.actors });
     }
     // #867 — the level's objectives, checked by the Configurator against the roster it just built.
     simConfig = configuratorBuild.withLevelObjectives({ simConfig, initialState, objectives: configuratorInputs?.objectives });

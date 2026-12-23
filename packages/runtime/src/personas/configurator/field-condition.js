@@ -253,6 +253,12 @@ export function parseFieldConditionSpec(text, index = 0) {
   return { room: params.room, kind: params.kind, by };
 }
 
+function conditionRoom(layout, { room: ref }) {
+  const room = resolveRoomRef(layout, ref);
+  if (!room) throw new Error(`favour: no room "${ref}" in this level (a room id, or ${ROOM_ROLES.join(", ")}).`);
+  return room;
+}
+
 const favourLabel = ({ room, kind, by }) => `room ${room} favouring ${kind} by ${by}`;
 
 /** The room's open floor: a cell holding something that blocks sight takes no field, and nobody stands there. */
@@ -281,8 +287,7 @@ export function seatFieldConditions({ conditions, layout, actors, quoteHazard, a
   const toActor = (hazard, position) => mapHazards([{ ...hazard, position }], { affinityRules })[0];
   const quote = (hazard) => quoteHazard(toActor(hazard, { x: 0, y: 0 }));
   const report = conditions.map((condition) => {
-    const room = resolveRoomRef(layout, condition.room);
-    if (!room) throw new Error(`favour: no room "${condition.room}" in this level (a room id, or ${ROOM_ROLES.join(", ")}).`);
+    const room = conditionRoom(layout, condition);
     const row = { room: room.id, kind: condition.kind, by: condition.by, applied: false, emitters: [], tokens: 0 };
     const standing = [...actors, ...added].map(({ category: _category, ...record }) => record);
     const taken = new Set(standing.map(({ position }) => key(position)));
@@ -303,7 +308,10 @@ export function seatFieldConditions({ conditions, layout, actors, quoteHazard, a
 }
 
 /** The report once the level stands (`actors` as its initial state holds them): whether each condition holds on it, and the cells left short when not. */
-export function finishFieldConditions({ report, layout, actors }) {
+export function finishFieldConditions({ conditions, layout, actors,
+  // A spec that brings its own receipt is already priced, so no emitter was seated for it.
+  report = conditions.map((condition) => ({ ...condition, room: conditionRoom(layout, condition).id, applied: false, emitters: [], tokens: 0,
+    note: "the level came already priced, so nothing was added" })) }) {
   return report.map((row) => {
     const cells = roomCells(layout, resolveRoomRef(layout, row.room), actors);
     const { needed } = shortCells({ dimensions: { width: layout.width, height: layout.height }, terrain: layout.terrain, actors,
