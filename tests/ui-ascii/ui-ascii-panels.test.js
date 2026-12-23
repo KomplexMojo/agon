@@ -58,6 +58,18 @@ describe("terminal panels", () => {
     expect(panel(g)[0]).toBe("Aim: the tile under you (0 tiles away)");
   });
 
+  test("the affinity list", async () => {
+    const affinities = [{ kind: "water", expression: "push", stacks: 3, intensity: 2 }, { kind: "light", expression: "emit", stacks: 1 }];
+    const g = await game([actor("hero", 1, ["user_controlled"], { affinities, activeAffinityKey: "water:push" })]);
+    await g.handle({ type: "affinities" });
+    const title = "Affinities (a number equips or unequips; Tab picks, + / - range, ] / [ intensity; Esc closes):";
+    expect(panel(g)).toEqual([title, "> 1) water push r3 ×2  [slot 1] ATK", "  2) light emit r1 ×1 SUP"]);
+    await g.handle({ type: "level_down" });
+    await g.handle({ type: "next_target" });
+    expect(panel(g)).toEqual([title, "  1) water push r3 ×2  [slot 1, running r2 ×2] ATK", "> 2) light emit r1 ×1 SUP"]);
+    expect(g.panelChoices()).toEqual({ type: "affinities", items: ["water push r3 ×2 (equipped)", "light emit r1 ×1"] });
+  });
+
   test("the loot list", async () => {
     const loot = [
       { targetId: "pot_1", holdingId: "h1", kind: "vital", vitals: [{ key: "health", delta: 5 }], permanenceMode: "consumable" },
