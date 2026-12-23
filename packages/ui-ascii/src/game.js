@@ -6,11 +6,10 @@
  */
 import { createGameController } from "../../runtime/src/controls/game-controller.js";
 import { createPlaySession } from "../../runtime/src/runner/play-session.js";
-import { ROLE_TAG, affinityRole } from "../../runtime/src/render/affinity-role.js";
+import { ROLE_TAG } from "../../runtime/src/render/affinity-role.js";
 import { renderScreen, paintBoardRow } from "./screen.js";
 import { buildAsciiCellStyles } from "../../runtime/src/render/ascii-cell-style.js";
 import { buildNotebook, pieQuarters } from "../../runtime/src/render/notebook.js";
-import { LEVELS, affinityLabel, equippedKeys, runningLevel } from "../../runtime/src/controls/messages.js";
 
 // The message helpers moved to runtime (#505); this module keeps exporting the ones it always did.
 export { affinityLabel, battleLines, allyWarningLines, vitalChangeLine, HOLD_ORDER_TICKS } from "../../runtime/src/controls/messages.js";
@@ -22,6 +21,7 @@ const LIST_PANEL_KEYS = Object.freeze({
   order_goal: "a number gives the order, a turn; Esc closes",
 });
 
+const AFFINITY_KEYS = "a number equips or unequips; Tab picks, + / - range, ] / [ intensity; Esc closes";
 const AIM_KEYS = "Move keys aim, Enter casts along the line: it hits the first actor or wall, Tab targets, Esc cancels";
 const RAISE_KEYS = "Move keys aim, Enter raises a barrier line there, Esc cancels";
 
@@ -49,20 +49,12 @@ export async function createGame(options = {}) {
       const { title, lines, choices } = model;
       if (panel.type === "aim") return [`${title}: ${lines.join(" ")}`, `  ${model.action === "raise" ? RAISE_KEYS : AIM_KEYS}`];
       if (panel.type === "target") return [`${title}: ${lines.join(" ")}   Tab next, Enter ${PICKER_ENTER[model.action]}, Esc cancel`];
+      if (panel.type === "affinities") {
+        return [`${title} (${AFFINITY_KEYS}):`, ...choices.map(({ index, label, note, role }) => (
+          `${index === model.selected ? ">" : " "} ${index + 1}) ${label}${note ? `  [${note}]` : ""} ${ROLE_TAG[role] ?? ""}`))];
+      }
       return [`${title} (${LIST_PANEL_KEYS[model.type]}):`,
         ...lines.map((line) => `  ${line}`), ...choices.map(({ index, label }) => `  ${index + 1}) ${label}`)];
-    }
-    if (panel.type === "affinities") {
-      const player = view.player;
-      const equipped = equippedKeys(player);
-      return ["Affinities (a number equips or unequips; Tab picks, + / - range, ] / [ intensity; Esc closes):",
-        ...panel.items.map((pair, i) => {
-          const slot = equipped.indexOf(`${pair.kind}:${pair.expression}`);
-          const lowered = ["stacks", "intensity"].some((field) => runningLevel(player, pair, field) < LEVELS[field].held(pair));
-          const at = slot >= 0 && lowered
-            ? `, running r${runningLevel(player, pair, "stacks")} ×${runningLevel(player, pair, "intensity")}` : "";
-          return `${i === panel.index ? ">" : " "} ${i + 1}) ${affinityLabel(pair)}${slot >= 0 ? `  [slot ${slot + 1}${at}]` : ""} ${ROLE_TAG[affinityRole(pair.kind, pair.expression)] ?? ""}`;
-        })];
     }
     if (panel.type === "map") {
       // the frame's view

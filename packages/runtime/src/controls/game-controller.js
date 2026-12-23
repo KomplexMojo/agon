@@ -703,11 +703,8 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   /** What a list panel offers as buttons (loot, orders, the affinity list): one label each, picked by its number. */
   function panelChoices() {
     if (!panel || !Array.isArray(panel.items) || !["loot", "order_actor", "order_goal", "affinities"].includes(panel.type)) return null;
-    const model = panelModel();
-    if (model) return { type: model.type, items: model.choices.map(({ label }) => label) };
-    const player = session.view().player;
-    return { type: panel.type, items: panel.items.map((pair) => (
-      affinityLabel(pair) + (equippedKeys(player).includes(`${pair.kind}:${pair.expression}`) ? " (equipped)" : ""))) };
+    const { type, choices } = panelModel();
+    return { type, items: choices.map(({ label, slot }) => (slot ? `${label} (equipped)` : label)) };
   }
 
   /**
@@ -748,7 +745,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   /**
    * What a client needs to draw the current frame: the session's view, the level, the turn count,
    * the message, whether help shows, the window, the aim cursor and the open panel (raw:
-   * layout is the client's; `panelModel()` has the words of the panels that have a model, and
+   * layout is the client's; `panelModel()` has its words, for every panel but the notebook, and
    * `panelChoices()` is the button form of a list).
    */
   function frame() {
