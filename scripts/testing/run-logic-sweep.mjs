@@ -25,15 +25,10 @@ import { fileURLToPath } from "node:url";
 /**
  * WHY THIS FORKS INSTEAD OF LOOPING.
  *
- * z3-solver never frees a Context: the WASM linear heap it allocates cannot be
- * returned, so a long-lived process accumulates it no matter how the adapter
- * recycles. The adapter's bounded reuse raised the ceiling from roughly 400 solves
- * to roughly 11,500, which is ample for production -- a build does tens of solves and
- * the longest budget loop does hundreds -- but the wide sweep profile is 68,040.
- *
- * So the sweep runs in chunks, each in its own process that exits and returns its
- * heap. This is a property of the tool's scale, not a workaround for a defect: no
- * production path solves anywhere near this many times in one process.
+ * The wide sweep profile is 68,040 solves. Each chunk runs in its own process that exits and
+ * returns its heap, so nothing z3 or the domains hold on to can build up over a run that long.
+ * The adapter now deletes its Z3 context after every solve (#1017); the chunks stay because one
+ * process has never been measured at this scale.
  */
 const CHUNK_SIZE = 2000;
 const MIN_SPAN_SIZE = 1;
