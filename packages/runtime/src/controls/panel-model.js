@@ -18,7 +18,8 @@ import { affinityRole } from "../render/affinity-role.js";
  *   `watch` or `unwatch`
  * @property {string} title what the panel is for
  * @property {string[]} lines facts to read, one per line; empty when there are none
- * @property {{index: number, label: string}[]} choices what can be picked, in order; the item behind
+ * @property {{index: number, label: string, slot?: number|null, note?: string, role?: string|null}[]} choices
+ *   what can be picked, in order (`slot`, `note` and `role` in the affinity list only); the item behind
  *   a choice is `frame().panel.items[index]`
  * @property {number|null} selected the highlighted choice, which `next_target` steps; null where nothing
  *   is highlighted. In a target picker `pointAt` also sets it and `cast` confirms it. In the affinity list
