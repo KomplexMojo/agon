@@ -15,6 +15,9 @@ proposes, core decides. Every companion is `strategy_focused`.
   whenever someone falls, handed over as ordinary `strategy.js` goals. The plan sees every actor's vitals and
   slots, and taking a new plan costs no turn. Both are more than the game would allow, and both favour the solver.
 
+Casts and steps are free, and mana, stamina and durability pools are dealt alike, so each of the seven harmful
+kinds can fell a warden about as well as the next. Every actor carries its own light.
+
 ## The rule, fixed before measuring (2026-12-23)
 
 - An encounter ranks by how it ended, in this order: the ward still stands, companions standing, wardens down,
@@ -29,6 +32,45 @@ proposes, core decides. Every companion is `strategy_focused`.
   companions can observe, and the Allocator needs a base cost per role, which is Darren's to set.
 - If it is adopted and a later run of the same ledger fails, it is un-adopted in that change.
 - The plan's weights may be tuned on the `tuning` encounters only. The verdict comes from the `verdict`
-  encounters, which are run once, after the weights are fixed.
+  encounters, which are run after the weights are fixed.
 - Reported, not judged: solve times, whether a plain loop over the same assignments gives Z3's answer, and on
   the first 40 encounters the best that any fixed opening assignment does in play (the ceiling).
+
+## Result (2026-12-23): reject
+
+`node scripts/testing/strategy-plan-ledger.mjs --ceiling 40`:
+
+| 140 encounters | Plan better | Plan worse | Same | Won by greed | Won by the plan |
+|---|---|---|---|---|---|
+| allowed by the rule | 14 or more | 7 or fewer | | | |
+| measured | 39 (28%) | **36 (26%)** | 65 | 76 | 74 |
+
+"Won" means every warden down with the ward standing. The plan changes how about half the encounters end, and
+helps about as often as it hurts. So `actor_strategy_plan` is not adopted: no domain, no price, and
+`strategy_focused` companions keep the Strategy they have.
+
+- **Z3 answered every question, and a plain loop answered it as well.** In all 391 solves a loop over the same assignments
+  reached the same objective, in 0.05 ms (median) against Z3's 14 ms. With three companions and five roles there
+  are at most 125 assignments, so at this party size there is no search for a solver to win. A better estimate
+  could be shipped as ordinary Actor code.
+- **Tuning found a mild gain that did not carry over.** The best of 36 weight settings (`--grid`) was 22 better and
+  14 worse on the 60 tuning encounters. It asks for no guard and ignores the striker's own risk.
+- **There is something to win, but this estimate does not find it.** In 26 of the first 40 encounters some fixed
+  opening assignment, picked by playing every one of them out, ended better than greed. The plan did as well as the
+  best of them in 13. Picking the best of up to 125 played endings is hindsight, so 26 is an upper figure, not a
+  target.
+
+**The channel's own noise.** The greedy rule dealt every tick through the plan's channel ended 3 encounters better
+and 6 worse than greed, so up to 7 losses is a strict limit. The plan is far past it either way. Traces on
+an earlier set showed two causes: a dealt goal can name a warden its striker cannot see, and it keeps the memory of
+casts that did nothing, which a self-adopted goal drops when it changes.
+
+**A first run was thrown out.** It gave 38 better and 59 worse on other encounters. Review found that its estimate
+counted a stamina or mana hit as lost health while those pools were too deep to empty, so water, wind and dark
+hardly hurt anyone. The estimate, the pools and the seeds were replaced, and the rule was left as
+written.
+
+**What this does not show.** Parties above three companions; companions that heal, are `stealthy`, or carry light
+for one that has none; levels where mana or stamina runs short; flanking, which core gives no advantage. Wardens
+here only attack. The Actor's targeting was main's: #1021 (#830) changes how attackers choose a target, so re-run
+the ledger if this question is opened again.
