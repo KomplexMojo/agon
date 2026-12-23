@@ -87,7 +87,7 @@ The Director produces plans that are:
 Plans describe *what is desired*, not *how it will be built* or *how it will be enforced*.
 
 **Placement tactics (#396).** The Director owns which tactics exist (`PLAN_TACTIC_IDS`: `ambush`,
-`retinue`, `minefield`, `shrine`, `torch`, `boss_room`) and reads the authored list (`parseTactic` for `"<tactic>[;key=value...]"`,
+`retinue`, `minefield`, `shrine`, `torch`, `boss_room`, `maze`) and reads the authored list (`parseTactic` for `"<tactic>[;key=value...]"`,
 `normalizeTactics` for strings or `{ tactic, params }`), refusing an unknown tactic with the known
 ones named. The list rides in the plan as `directives.tactics` and in the BuildSpec as
 `plan.hints.tactics` (`tactics.js`; shape checked by `contracts/build-spec.js`). Compiling a tactic
@@ -99,7 +99,7 @@ shrine (#531, `count` 1 or 2) always fit, since they bring their own hazards. Wi
 argument `sizing` (#651), `{ hazards: { room, unit }, wardens: { room, unit } }` (the tokens a pool has free and the
 Allocator's quote for one added hazard or minion, handed in as data), `growTacticsToPools` then grows the picked
 sizes in turn, up to a ceiling per tactic, until the pool's room is used. The mix stays the seed's; the build's fit step
-trims any overshoot. A mix with no retinue and a warden to spare has a `boss_room` about two times in three (#983), drawn after the rest.
+trims any overshoot. A mix with no retinue and a warden to spare has a `boss_room` about two times in three (#983), drawn after the rest. A `torch` or a `maze` (#985) is never drawn: an author or the model asks for one.
 For `--tactic llm` (#402) the Orchestrator's `buildTacticPlanPrompt`/`readTacticPlanResponse` ask for and read
 the model's plan, the Director's `normalizeTactics` refuses unknown tactics, and the Configurator's
 `validateTactics` checks params and counts; any failure falls back to the seeded pick.

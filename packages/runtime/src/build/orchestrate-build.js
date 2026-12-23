@@ -320,32 +320,44 @@ export async function orchestrateBuild({
     // #983: a boss room is picked on the plain build, then the same seed is carved again around it,
     // at the largest size the Allocator approves for the rooms share.
     let bossRoom = null;
+    let maze = null;
     if (layoutResult.ok) {
       const planned = configuratorBuild.planBossRoom({
         tactics: planTactics,
         layout: layoutResult.value,
         seed: Number.isFinite(levelGenInput.seed) ? levelGenInput.seed : 0,
       });
-      if (planned) {
-        const sizer = createAllocatorPersona({
-          priceListMeta: createBuildMeta(spec, producedBy, "default_price_list"),
-          clock: UNUSED_CLOCK,
+      const mazePlan = configuratorBuild.planMaze({ tactics: planTactics });
+      const sizer = planned || mazePlan ? createAllocatorPersona({
+        priceListMeta: createBuildMeta(spec, producedBy, "default_price_list"),
+        clock: UNUSED_CLOCK,
+      }) : null;
+      const affordable = (shape) => {
+        const carved = generateGridLayoutFromInput(shapedLevelGen, shape);
+        if (!carved.ok) return false;
+        return budgetReceipt ? true : sizer.roomsShareApproved({
+          layout: carved.value,
+          budget: mapped.budget?.budget,
+          priceList: mapped.budget?.priceList,
+          poolWeights: spec.intent?.hints?.poolWeights,
         });
-        const affordable = (focal) => {
-          const carved = generateGridLayoutFromInput(shapedLevelGen, { focal });
-          if (!carved.ok) return false;
-          return budgetReceipt ? true : sizer.roomsShareApproved({
-            layout: carved.value,
-            budget: mapped.budget?.budget,
-            priceList: mapped.budget?.priceList,
-            poolWeights: spec.intent?.hints?.poolWeights,
-          });
-        };
-        bossRoom = configuratorBuild.fitBossRoom({ focal: planned, affordable });
+      };
+      if (planned) {
+        bossRoom = configuratorBuild.fitBossRoom({ focal: planned, affordable: (focal) => affordable({ focal }) });
         const carved = generateGridLayoutFromInput(shapedLevelGen, { focal: bossRoom });
         // A floor budget too small to carve it (the bypass costs floor): keep the plain level.
         if (carved.ok) layoutResult = carved;
         else bossRoom = { ...planned, size: 0, bypass: false, uncarved: true };
+      }
+      // #985: a maze's halls come after the boss room, from what the rooms share has left.
+      if (mazePlan) {
+        const focal = bossRoom?.uncarved ? null : bossRoom;
+        const plan = configuratorBuild.fitMaze({ maze: mazePlan, affordable: (halls) => affordable({ focal, maze: halls }) });
+        const carved = generateGridLayoutFromInput(shapedLevelGen, { focal, maze: plan });
+        if (carved.ok) {
+          layoutResult = carved;
+          maze = { plan, made: carved.maze };
+        }
       }
     }
     if (!layoutResult.ok) {
@@ -454,8 +466,9 @@ export async function orchestrateBuild({
           normalizeMotivations: configuratorMotivations,
         }).quoteActorCosts({ actors: actorsInput.actors, priceList: mapped.budget?.priceList }),
       } : {}),
+      ...(maze ? { maze } : {}),
     });
-    const keepOpen = configuratorBuild.bossRoomBypassCells(layout, bossRoom);
+    const keepOpen = [...configuratorBuild.bossRoomBypassCells(layout, bossRoom), ...configuratorBuild.mazeOpenCells(layout, maze)];
     compiledTacticReport = compiled.report;
     // #400: the actors a tactic adds (retinue minions) are priced and floored like authored ones.
     if (compiled.actors.length > 0) {
@@ -766,6 +779,9 @@ export async function orchestrateBuild({
     resolvedActors = actorsInput.actors;
     if (bossRoom) {
       compiledTacticReport = configuratorBuild.finishBossRoom({ report: compiledTacticReport, layout, actors: actorsInput.actors });
+    }
+    if (maze) {
+      compiledTacticReport = configuratorBuild.finishMaze({ report: compiledTacticReport, layout, actors: actorsInput.actors });
     }
 
     simConfig = buildSimConfigArtifact({

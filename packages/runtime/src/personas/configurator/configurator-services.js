@@ -103,6 +103,7 @@ import { reportTactics, compileTactics, validateTactics, themedTacticAdditions }
 import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
 import { fitTacticHazards, composeFieldHazard } from "./minefield.js";
 import { bossRoomBypassCells, finishBossRoom, fitBossRoom, planBossRoom } from "./boss-room.js";
+import { finishMaze, fitMaze, mazeOpenCells, planMaze } from "./maze.js";
 import { applyTorchActivation } from "./torch.js";
 import { nameUnnamedHazardAffinities } from "./unnamed-affinity.js";
 import { normalizeMotivationRulesArtifact, resolveMotivationRules } from "./motivation-rules.js";
@@ -512,6 +513,10 @@ export function attachConfiguratorServices({ fsm } = {}) {
     fitBossRoom,
     bossRoomBypassCells,
     finishBossRoom,
+    planMaze,
+    fitMaze,
+    mazeOpenCells,
+    finishMaze,
     composeFieldHazard,
     nameUnnamedHazardAffinities,
     normalizeMotivationRulesArtifact,

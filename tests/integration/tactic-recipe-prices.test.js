@@ -9,7 +9,7 @@ import { createRecipeCatalogue } from "../../packages/runtime/src/commands/recip
 test("the quoted price of a themed tactic is the built one, and its spec builds as listed", async () => {
   const catalogue = createRecipeCatalogue();
   const rows = catalogue.list({ kind: "tactic" });
-  assert.deepEqual(rows.map((row) => row.name), ["ambush", "retinue", "minefield", "shrine", "boss_room"]);
+  assert.deepEqual(rows.map((row) => row.name), ["ambush", "retinue", "minefield", "shrine", "boss_room", "maze"]);
   assert.match(rows[4].note, /adds floor/, "a boss room's floor is priced with the level (#983)");
   assert.ok(Object.values(rows[0].cost).every((cost) => cost === 0));
   assert.ok(!("fire" in rows[3].cost), "a shrine cannot be of a kind that restores nothing");

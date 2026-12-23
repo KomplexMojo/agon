@@ -4,14 +4,23 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+## 0.15.0
+
 ### Added
 
 - `boss_room` tactic (#983): `agon create --tactic "boss_room;minions=2;bypass=true"` and `agon_create` `tactics`. It makes one room larger than the others and seats the dearest warden in it, with the minions, hazards and loot asked for; `bypass=true` adds a way to the exit that avoids the room. Its `placementReport` row has `avoidable`. A level that does not ask for it is unchanged.
+- `maze` tactic (#985): `agon create --tactic "maze;loops=3;dead_ends=2"` and `agon_create` `tactics`. It adds winding halls, so there is more than one way through a level; its `placementReport` row lists the rooms that are `avoidable` and those that are `mustPass`. `--tactic llm` offers it; `--tactic auto` never picks it. A level that does not ask for it is unchanged.
 - Room role `centre` (#983) in `--place` and every tactic's `room=`.
 
 ### Changed
 
 - `--tactic llm` (#983) tells the model each warden's id, affinity and token cost, and accepts `true`/`false` in a tactic's params. `--tactic auto` adds a boss room to about two thirds of its mixes that have no retinue and a warden to spare, so those seeds build a different level.
+- Rebuild levels to get the fixes below. Levels built with 0.14.0 still load.
+
+### Fixed
+
+- A `minefield` in the entry or exit room no longer tries to seat a hazard or its reward on the spawn or exit tile, which refused the whole level (#985).
+- A pickup in a one-tile doorway no longer keeps a cage that seals the exit (#982). Those levels lose that cage when rebuilt; every other level is unchanged.
 
 ## 0.14.0
 

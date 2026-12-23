@@ -511,7 +511,7 @@ Inputs/outputs:
     --warden "count=3;affinity=earth;motivation=stationary" \
     --place "hazard:trap1;near=exit:1" --place "warden:*;near=hazard:trap1:2;count=2"
   ```
-- `--tactic` (repeatable, `tactics` on `agon_create`) asks for a placement tactic: `<ambush|retinue|minefield|shrine|torch|boss_room>[;key=value...]`.
+- `--tactic` (repeatable, `tactics` on `agon_create`) asks for a placement tactic: `<ambush|retinue|minefield|shrine|torch|boss_room|maze>[;key=value...]`.
   The Director reads it and refuses an unknown tactic, naming the known ones; the list rides in the plan
   (`directives.tactics`) and the BuildSpec (`plan.hints.tactics`), and the result echoes it as `tactics`. Each tactic
   gets a row in `placementReport`. `ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true]` (#398) puts that
@@ -540,7 +540,7 @@ Inputs/outputs:
   needs no `--hazard`: the Allocator prices it from the hazard share, and one the share can't afford is dropped. The row
   has `room`, `hazards: [{ id, kind }]`, `shrines: [{ id, kind, restores, name }]`, `note`.
   `boss_room[;leader=<warden id>][;room=<id>][;size=<n>][;minions=<n>][;hazards=<n>][;resources=<n>][;bypass=true]` (#983)
-  is the one tactic that shapes the level: before anything is carved, one room is made larger than every other by `size`
+  shapes the level: before anything is carved, one room is made larger than every other by `size`
   steps (1 to 4, default 1; two tiles a side each), and `leader` (default: the free warden the Allocator prices highest)
   is seated in it with `minions` like a retinue's, `hazards` emit hazards of the leader's kind and `resources` of the
   level's own loot (all default 0). `room=` picks it, else the seed picks a middle room. `bypass=true` adds a way from
@@ -548,6 +548,12 @@ Inputs/outputs:
   or pursuit. The floor is paid from the rooms share: a room it can't afford shrinks and the row says so. One per level.
   The row has `room`, `dimensions`, `leader`, `minions`, `hazards`, `resources`, `avoidable`, `note`. It changes nothing in a
   level that does not ask for it.
+  `maze[;loops=<1-6>][;dead_ends=<0-6>]` (#985) adds winding halls to the carved level, so there is more than one way
+  through it. Each of the `loops` (default 2) goes around a room every route must pass, then links rooms that are a long
+  walk apart; `dead_ends` (default 0) are short blind halls. No divider, cage or blocking hazard is put on the ways
+  around. The rooms share pays for the floor: what it can't afford is dropped, dead ends first, and a `--floor-tile` budget
+  leaves none to add. The row has `halls: [{ from, to }]`, `deadEnds`, `avoidable` and `mustPass` (the rooms between
+  entry and exit a delver can and cannot stay out of), `note`. It does not stop a warden giving chase. One per level; not in `auto`.
   Any `room=` takes a room id or a role: `entry`, `exit`, `centre` (the room nearest the middle, #983) or `between`, the middle room of those the route crosses (#949;
   the layout draws ids per seed). `--place` takes the same roles (`near=room:between:0`). `kind=<affinity>` (#956) themes a
   tactic to one kind: what a minefield, shrine or retinue adds, and which of the level's wardens an ambush picks. A
@@ -691,7 +697,7 @@ MCP twins: `agon_recipe_list` (`kind`, `role`) and `agon_recipe_show` (`name`, `
 now carry `intensity` too.
 
 Placement tactics (#956): `agon recipes --kind tactic` lists what each tactic adds at its default size and its price for
-every kind it can be of, quoted from the same composition the build uses (a boss room adds only floor, priced when the level is built); `agon recipe retinue --kind water` lists each
+every kind it can be of, quoted from the same composition the build uses (a boss room or a maze adds only floor, priced when the level is built); `agon recipe retinue --kind water` lists each
 addition. Use the row's `spec` as a `--tactic`.
 
 Strategy recipes (#719) are the Actor's: `agon recipes --kind strategy` lists each with its postures, mobility

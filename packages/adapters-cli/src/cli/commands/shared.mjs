@@ -168,7 +168,7 @@ Options:
   --floor-tile    Floor tile spec for create/configure (repeatable): count=<n>[;id=<id>]
   --hazard        Hazard spec for create/configure/hazard-plan (repeatable): affinity=<kind>;expression=<push|pull|emit|draw>;proximityRadius=<n>[;stacks=<range>][;intensity=<n>][;mana=one-time:<amount>|regen:<current>:<max>:<regen>]
   --resource      Resource artifact spec for create/configure/resource-plan (repeatable).
-  --tactic        Placement tactic for create/configure (repeatable): <ambush|retinue|minefield|shrine|torch|boss_room>[;key=value...]. The Director refuses an
+  --tactic        Placement tactic for create/configure (repeatable): <ambush|retinue|minefield|shrine|torch|boss_room|maze>[;key=value...]. The Director refuses an
                   unknown tactic, naming the known ones. The plan records each tactic and the placementReport says how it was
                   handled. ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true] puts that many of the level's resources in
                   a room (room=, else picked from the seed) and seats that many of its wardens there out of sight of the room's
@@ -195,6 +195,9 @@ Options:
                   makes one room larger than the rest and seats a warden in it (default: the one the Allocator prices
                   highest) with what is asked for. bypass=true adds a way to the exit that avoids the room; the row says
                   whether it is avoidable. One per level; it shrinks to what the rooms share affords.
+                  maze[;loops=<1-6>][;dead_ends=<0-6>] adds winding halls, so there is more than one way through: first
+                  around rooms every route must pass, then shortcuts. The row lists the rooms that are avoidable and those
+                  that are mustPass. One per level, not in auto; the rooms share pays for the floor.
                   llm (alone) asks the model (--fixture, or AGON_LLM_LIVE=1; --model, --base-url) for the mix; an invalid reply
                   or no model falls back to auto's seeded pick, and the result's tacticPlan says which decided.
   --actors llm      #721: the model (--fixture, or AGON_LLM_LIVE=1) picks the delvers and wardens from --text and the recipe
