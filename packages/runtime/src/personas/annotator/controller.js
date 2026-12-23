@@ -43,11 +43,13 @@ export function createAnnotatorPersona({ initialState = AnnotatorStates.IDLE, cl
     }
     const previous = fsm.view().context.lifecycles ?? {};
     const previousFieldHits = fsm.view().context.fieldHits ?? [];
-    const battle = phase === "emit" ? observationsOf(payload).at(-1)?.battle : undefined;
+    // From tick 2 on a tick opens with `reset` (leaving the last one), then `observe`. Only the second records it:
+    // a reset that also did would log the tick twice, and leave `observe` comparing it with itself (#1006).
+    const observations = event === "reset" ? [] : observationsOf(payload);
+    const battle = phase === "emit" ? observations.at(-1)?.battle : undefined;
     const result = fsm.advance(event, battle
       ? { ...payload, lifecycles: battle.lifecycles, fieldHits: fieldHitsOf(battle).map(fieldHitKey) } : payload);
     let telemetry = null;
-    const observations = observationsOf(payload);
     if (observations.length > 0) {
       telemetry = buildTelemetry({
         observations,

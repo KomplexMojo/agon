@@ -28,6 +28,26 @@ describe("help model", () => {
     }
   });
 
+  test("the character sheet has its help and rule notes the same way", async () => {
+    const { createCharacterSheet, SHEET_INTENT } = await import("../../packages/runtime/src/runner/character-sheet.js");
+    const sheet = createCharacterSheet({ messages: { "sheet.note.pack": () => "dans le sac", "help.sheetReset.title": () => "Annuler" } });
+    const help = sheet.help();
+    expect(Object.values(SHEET_INTENT).filter((intent) => !help.some(({ intents }) => intents.includes(intent)))).toEqual([]);
+    expect(help.find(({ id }) => id === "sheetReset").title).toBe("Annuler");
+    // The help says "by one or by five": what the two sizes of step really do.
+    const regen = () => sheet.view().rows.find(({ id }) => id === "vital-health").fields[1].value;
+    const at = sheet.view().rows.findIndex(({ id }) => id === "vital-health");
+    sheet.select(at, 1);
+    const before = regen();
+    sheet.apply(SHEET_INTENT.INC);
+    sheet.apply(SHEET_INTENT.INC_BIG);
+    expect(regen()).toBe(before + 6);
+    const { notes } = sheet.view();
+    expect(Object.keys(notes)).toEqual(["motivation", "affinities", "pack", "minions", "mana", "attack", "defence", "support", "prices"]);
+    expect(notes).toMatchObject({ pack: "dans le sac", attack: "harms a target", support: "heals whoever it reaches" });
+    for (const words of [...Object.values(notes), ...help.flatMap(({ title, text }) => [title, text])]) expect(words).not.toMatch(KEY_WORDS);
+  });
+
   test("a caller cannot change the topics, and an unknown mode is refused", () => {
     buildHelpModel()[0].intents.push("nonsense");
     expect(buildHelpModel()[0]).toEqual({ id: "move", title: "Move", text: "A step goes to any of the eight tiles around you.", intents: [INTENT.MOVE] });

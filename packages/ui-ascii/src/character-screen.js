@@ -53,15 +53,15 @@ export function renderCharacterScreen(view, { color = false, title = "Your delve
   const lines = [];
   lines.push(`${title.toUpperCase()}    Spent ${view.total} / ${view.allowance}  ${allowanceBar(view.total, view.allowance, color)}`);
   lines.push("─".repeat(78));
-  lines.push(`Motivation   ${view.motivation.name} (the playable right)${" ".repeat(34)}${String(view.motivation.price).padStart(5)}`);
+  lines.push(`Motivation   ${view.motivation.name} (${view.notes.motivation})${" ".repeat(34)}${String(view.motivation.price).padStart(5)}`);
   // #717: the recipe loaded into the sheet, if any; > and < step through them.
   if (view.recipe) lines.push(`Recipe       ${view.recipe.title}${view.recipe.edited ? " (edited)" : ""}: ${view.recipe.description}`);
   else if (view.recipes?.length) lines.push(`Recipe       your own (press > for one of ${view.recipes.length} recipes)`);
   lines.push("");
-  lines.push(`Affinities: ${view.equipSlots} equipped, then the pack (equip one in play for a turn; none is not bought)`);
+  lines.push(`Affinities: ${view.equipSlots} equipped, then the pack (${view.notes.affinities})`);
   lines.push(`    ${pad("", 3)}${pad(" kind", WIDTHS.kind)}${pad(" form", WIDTHS.expression)}${pad(" range", WIDTHS.range)}${pad(" int", WIDTHS.intensity)}${pad(" mana", WIDTHS.mana)}${"price".padStart(8)}  role`);
   for (const row of view.rows.filter((entry) => entry.kind === "slot")) {
-    if (row.packed && row.label === String(view.equipSlots + 1)) lines.push("    pack (carried, not equipped)");
+    if (row.packed && row.label === String(view.equipSlots + 1)) lines.push(`    pack (${view.notes.pack})`);
     const mark = row.active ? ">" : " ";
     const cells = row.fields.map((field, index) => cell(field.value, WIDTHS[field.name], {
       selected: row.active && view.cursor.field === index,
@@ -82,7 +82,7 @@ export function renderCharacterScreen(view, { color = false, title = "Your delve
     lines.push(`  ${mark} ${pad(row.label, 14)}${cells.join("")}${String(row.price).padStart(26)}`);
   }
   lines.push("");
-  lines.push(`    ${pad("Minions (each follows you and takes orders)", 58)}${"price".padStart(8)}`);
+  lines.push(`    ${pad(`Minions (${view.notes.minions})`, 58)}${"price".padStart(8)}`);
   for (const row of view.rows.filter((entry) => entry.kind === "minion")) {
     const mark = row.active ? ">" : " ";
     const role = cell(row.fields[0].value, 10, { selected: row.active, color });
@@ -90,9 +90,9 @@ export function renderCharacterScreen(view, { color = false, title = "Your delve
   }
   lines.push("─".repeat(78));
   if (view.problems.length > 0) view.problems.forEach((problem) => lines.push(paint(`! ${problem}`, GAME_COLOR_PALETTE.items.hazard, color)));
-  else lines.push(`Ready: ${view.remaining} tokens left. Every price is the Allocator's.`);
+  else lines.push(`Ready: ${view.remaining} tokens left. ${view.notes.prices}`);
   (view.warnings ?? []).forEach((warning) => lines.push(paint(`~ ${warning}`, GAME_COLOR_PALETTE.items.hazard, color)));
-  lines.push("ATK harms a target   DEF tops up your own vital   SUP heals whoever it reaches");
+  lines.push(["attack", "defence", "support"].map((role) => `${ROLE_TAG[role]} ${view.notes[role]}`).join("   "));
   lines.push(...SHEET_HELP_LINES);
   return lines.join("\n");
 }

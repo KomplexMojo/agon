@@ -13,6 +13,14 @@ import { buildAsciiCellStyles } from "../../runtime/src/render/ascii-cell-style.
 // The message helpers moved to runtime (#505); this module keeps exporting the ones it always did.
 export { affinityLabel, battleLines, allyWarningLines, vitalChangeLine, HOLD_ORDER_TICKS } from "../../runtime/src/controls/messages.js";
 
+/** #1001: the messages where the terminal names its key; the shared catalogue names none. */
+export const TERMINAL_MESSAGES = Object.freeze({
+  "rejection.NoActiveAffinity": () => "Nothing is equipped. Press i to equip an affinity.",
+  "take.stillStanding": ({ targetId, targetLabel }) => `${targetLabel ?? targetId} is still standing: defeat it first, then g takes what it held.`,
+  "level.last": () => "That was the last level. Press r to replay it or q to quit.",
+  "relevel.equipFirst": () => "Equip it first (press its number).",
+});
+
 /** The key hint of each list panel, after its title. */
 const LIST_PANEL_KEYS = Object.freeze({
   loot: "a number picks, Esc closes",
@@ -38,11 +46,12 @@ const PICKER_ENTER = Object.freeze({
 });
 
 /**
- * The shared controller plus this client's `screen()`. Takes the controller's options.
+ * The shared controller plus this client's `screen()`. Takes the controller's options; `messages` goes over
+ * `TERMINAL_MESSAGES`, so a client with no keys passes `DEFAULT_MESSAGES`.
  * @param {Parameters<typeof createGameController>[0]} [options]
  */
 export async function createGame(options = {}) {
-  const controller = await createGameController({ createSession: createPlaySession, ...options });
+  const controller = await createGameController({ createSession: createPlaySession, ...options, messages: { ...TERMINAL_MESSAGES, ...options.messages } });
   function panelLines(color = false) {
     const { panel, view } = controller.frame();
     if (!panel) return null;

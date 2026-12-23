@@ -8,6 +8,9 @@
  * `formatMessage`, so a catalogue passed to `createGameController({ messages })` changes the
  * words and nothing else.
  *
+ * No message names a key, since only the client knows its keys (#1001); the terminal words its own
+ * (`TERMINAL_MESSAGES` in `ui-ascii/src/game.js`).
+ *
  * Params are data, not text: numbers, ids, affinity keys (`fire:push`), vital keys, positions,
  * grants. The exceptions are names an author gave (`label`, `targetLabel`, `sourceLabel`), an
  * Actor validation error (`error`), and a battle-log line (`battleLine`, render's wording,
@@ -23,7 +26,7 @@ export const REJECTION_MESSAGES = Object.freeze({
   OutOfBounds: "You cannot leave the map that way.",
   InsufficientStamina: "Too tired to move.",
   InsufficientMana: "Not enough mana.",
-  NoActiveAffinity: "Nothing is equipped. Press i to equip an affinity.",
+  NoActiveAffinity: "Nothing is equipped. Equip an affinity first.",
   AffinityNotCastable: "Emit and draw work on their own while equipped. Only push and pull are cast.",
   TargetOutOfRange: "Out of range. The target panel shows how far each cast reaches.",
   InvalidTarget: "That cannot be targeted.",
@@ -77,12 +80,12 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "take.sealedAlly": ({ targetId, targetLabel }) => `${targetLabel ?? targetId}'s gear stays with them — allies do not strip fallen allies.`,
   "take.nothingHere": () => "Nothing here to take.",
   "take.spent": ({ targetId }) => `${targetId} has nothing left to take.`,
-  "take.stillStanding": ({ targetId, targetLabel }) => `${targetLabel ?? targetId} is still standing: defeat it first, then g takes what it held.`,
+  "take.stillStanding": ({ targetId, targetLabel }) => `${targetLabel ?? targetId} is still standing: defeat it first, then take what it held.`,
   "take.vital": ({ targetId, item, intact, spent }) => `You take ${targetId}: ${lootWords(item)}.${intact ? ` It stays on the floor${spent ? ", spent" : ""}.` : ""}`,
   "take.from": ({ targetId, item }) => `You take ${lootWords(item)} from ${targetId}.`,
 
   "level.resumeStale": () => "The saved run could not be resumed on this version, so the level starts fresh.",
-  "level.last": () => "That was the last level. Press r to replay it or q to quit.",
+  "level.last": () => "That was the last level.",
   "seat.switched": ({ actorId, label }) => `You now play ${actorId}${label ? ` (${label})` : ""}.`,
   "seat.noOtherMember": () => "No one else in your party to play.",
   "order.invalid": ({ error }) => `That order does not make sense: ${error}`,
@@ -91,7 +94,7 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "advance.contact": () => "Someone hostile comes into sight.",
   "advance.ordersDone": () => "Every order has run its course.",
   "affinities.noneKnown": () => "You know no affinities yet.",
-  "relevel.equipFirst": () => "Equip it first (press its number).",
+  "relevel.equipFirst": () => "Equip it first.",
   "relevel.atLowest": ({ field }) => `It already runs at its lowest ${levelName(field)}, 1.`,
   "relevel.atHeld": ({ field, held }) => `It already runs at all the ${levelName(field)} you hold, ${held}.`,
   "relevel.done": ({ affinityKey, field, value, held }) => `${keyLabel(affinityKey)} now runs at ${levelName(field)} ${value} of ${held}.`,
@@ -193,6 +196,31 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "help.ends.text": () => "Jump to the first or the last tick.",
   "help.leave.title": () => "Quit",
   "help.leave.text": () => "Stops watching the run.",
+  "help.sheetCursor.title": () => "Choose",
+  "help.sheetCursor.text": () => "Move between the rows and the fields of a row.",
+  "help.sheetChange.title": () => "Change",
+  "help.sheetChange.text": () => "Raise or lower a value by one or by five, or step a choice to the next one.",
+  "help.sheetRecipe.title": () => "Recipes",
+  "help.sheetRecipe.text": () => "Load a ready-made character into the sheet. Everything stays editable.",
+  "help.sheetClear.title": () => "Empty a slot",
+  "help.sheetClear.text": () => "Sets the slot to none.",
+  "help.sheetReset.title": () => "Reset",
+  "help.sheetReset.text": () => "Goes back to the character the sheet opened with.",
+  "help.sheetConfirm.title": () => "Play",
+  "help.sheetConfirm.text": () => "Takes this character into the level, once nothing is wrong with it.",
+  "help.sheetCancel.title": () => "Back",
+  "help.sheetCancel.text": () => "Leaves the sheet.",
+
+  // #822: the character sheet's rule notes (`view().notes`), each explaining the row or label it is named for.
+  "sheet.note.motivation": () => "the playable right",
+  "sheet.note.affinities": () => "equip one in play for a turn; none is not bought",
+  "sheet.note.pack": () => "carried, not equipped",
+  "sheet.note.minions": () => "each follows you and takes orders",
+  "sheet.note.mana": () => "what every emit and draw costs together each tick; mana regen pays some of it back",
+  "sheet.note.attack": () => "harms a target",
+  "sheet.note.defence": () => "tops up your own vital",
+  "sheet.note.support": () => "heals whoever it reaches",
+  "sheet.note.prices": () => "Every price is the Allocator's.",
 });
 
 /** Every message id, as `MESSAGE_IDS[id] === id`. */

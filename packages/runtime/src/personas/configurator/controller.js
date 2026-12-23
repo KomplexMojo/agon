@@ -124,6 +124,10 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     parseObjectiveSpec: services.parseObjectiveSpec,
     checkLevelObjectives: services.checkLevelObjectives,
     withLevelObjectives: services.withLevelObjectives,
+    // #304 — can this level's delver get out alive within a bounded number of turns? A report; `requireLevelWinnable` refuses.
+    checkLevelWinnable: services.checkLevelWinnable,
+    describeWinnable: services.describeWinnable,
+    requireLevelWinnable: services.requireLevelWinnable,
     // #868 — carrying the player's character between levels: write it down as it leaves, seat it as it arrives.
     characterStateFromActor: services.characterStateFromActor,
     seatArrivingCharacter: services.seatArrivingCharacter,
