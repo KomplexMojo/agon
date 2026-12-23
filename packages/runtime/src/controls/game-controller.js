@@ -697,7 +697,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
     panel = null;
   }
 
-  /** #822: the open panel as `{ type, title, lines, choices, selected, hint }`, with no key named; null when it has no model. */
+  /** #822: the open panel as `{ type, title, lines, choices, selected, hint }` (the notebook adds `map`), with no key named; null when none is open. */
   const panelModel = () => buildPanelModel({ panel, view: panel ? session.view() : null, catalogue });
 
   /** What a list panel offers as buttons (loot, orders, the affinity list): one label each, picked by its number. */
@@ -745,8 +745,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   /**
    * What a client needs to draw the current frame: the session's view, the level, the turn count,
    * the message, whether help shows, the window, the aim cursor and the open panel (raw:
-   * layout is the client's; `panelModel()` has its words, for every panel but the notebook, and
-   * `panelChoices()` is the button form of a list).
+   * layout is the client's; `panelModel()` has its words, `panelChoices()` is the button form of a list).
    */
   function frame() {
     return {

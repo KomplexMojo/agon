@@ -39,10 +39,10 @@ const LINE_ASCII = Object.freeze({ "": "+", N: "|", S: "|", NS: "|", E: "-", W: 
  * @param {Array}    args.rooms       `view.rooms`: the rooms the seat has been near, with seen/done/explored
  * @param {{x:number,y:number}|null} [args.player]
  * @param {boolean}  [args.ascii]     digits and `- | +` instead of pies and line glyphs
- * @param {(glyph:string, mark:"start"|"exit")=>string} [args.paint]  colours a start/exit cell (#593); without it, plain text
- * @returns {{ lines: string[], here: object|null }}
+ * @returns {{ lines: string[], cells: {glyph: string, mark: "start"|"exit"|null}[][], here: object|null }}
+ *   `lines` is plain text; `cells` is the same rows cell by cell, with the start and exit marked (#593) for a client to colour
  */
-export function buildNotebook({ rows, legend = {}, rooms = [], player = null, scale = NOTEBOOK_SCALE, ascii = false, paint = null } = {}) {
+export function buildNotebook({ rows, legend = {}, rooms = [], player = null, scale = NOTEBOOK_SCALE, ascii = false } = {}) {
   const grid = (rows || []).map((row) => [...row]);
   const walls = new Set([legend.wall, ...(Array.isArray(legend.wallGlyphs) ? legend.wallGlyphs : [])].filter(Boolean));
   const open = (char) => char !== undefined && char !== " " && char !== legend.fog && !walls.has(char);
@@ -211,16 +211,16 @@ export function buildNotebook({ rows, legend = {}, rooms = [], player = null, sc
     else if (cells.get(key) !== "@") marked.set(key, kinds[kinds.length - 1]);
   }
 
-  if (cells.size === 0) return { lines: [], here: hereRoom };
+  if (cells.size === 0) return { lines: [], cells: [], here: hereRoom };
   const coords = [...cells.keys()].map(parse);
   const [minX, maxX] = [Math.min(...coords.map(([x]) => x)), Math.max(...coords.map(([x]) => x))];
   const [minY, maxY] = [Math.min(...coords.map(([, y]) => y)), Math.max(...coords.map(([, y]) => y))];
-  const lines = [];
+  const drawn = [];
   for (let y = minY; y <= maxY; y += 1) {
     const row = [];
-    for (let x = minX; x <= maxX; x += 1) row.push([cells.get(`${x},${y}`) ?? " ", marked.get(`${x},${y}`) ?? null]);
-    while (row.length > 0 && row[row.length - 1][0] === " ") row.pop();
-    lines.push(row.map(([glyph, mark]) => (mark && paint ? paint(glyph, mark) : glyph)).join(""));
+    for (let x = minX; x <= maxX; x += 1) row.push({ glyph: cells.get(`${x},${y}`) ?? " ", mark: marked.get(`${x},${y}`) ?? null });
+    while (row.length > 0 && row[row.length - 1].glyph === " ") row.pop();
+    drawn.push(row);
   }
-  return { lines, here: hereRoom };
+  return { lines: drawn.map((row) => row.map(({ glyph }) => glyph).join("")), cells: drawn, here: hereRoom };
 }
