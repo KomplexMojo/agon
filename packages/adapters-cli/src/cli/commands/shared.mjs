@@ -531,6 +531,11 @@ export async function summarizeBuildLikeOutput({
   });
 }
 
+/** #302: say on stderr which favoured rooms the finished level does not hold. */
+export function warnFieldReport(fieldReport = []) {
+  for (const row of fieldReport) if (!row.holds) console.error(`warning: ${configurator.describeFieldCondition(row)}`);
+}
+
 export function allowNetworkRequests() {
   const value = process.env.AGON_ALLOW_NETWORK;
   return value === "1" || value === "true";

@@ -11,7 +11,7 @@ import { readWastedRegen } from "../../../../runtime/src/personas/allocator/cont
 // schema constants it already imported, and the scattered literals in between —
 // now has one origin.
 import { HAZARD_ARTIFACT_SCHEMA, RESOURCE_ARTIFACT_SCHEMA } from "../../../../runtime/src/contracts/artifacts.ts";
-import { SCHEMAS, buildStructuredSuccessSummary, collectPreviewCardSet, configurator, gradeAllocator, isNonEmptyString, normalizePreviewCardType, writeJson } from "./shared.mjs";
+import { SCHEMAS, buildStructuredSuccessSummary, collectPreviewCardSet, configurator, gradeAllocator, isNonEmptyString, normalizePreviewCardType, warnFieldReport, writeJson } from "./shared.mjs";
 
 function sanitizeFileSegment(value) {
   return String(value || "")
@@ -161,7 +161,7 @@ export async function writeBuildOutputs({
   if (winnable && winnable.status !== "winnable") console.error(`warning: ${configurator.describeWinnable(winnable)}`);
   // #302: each room asked to favour a kind, and whether the finished level holds it.
   const fieldReport = buildResult.fieldReport;
-  for (const row of fieldReport ?? []) if (!row.holds) console.error(`warning: ${configurator.describeFieldCondition(row)}`);
+  warnFieldReport(fieldReport);
   const placedObjects = buildPlacedObjectsNote(spec);
   // #301: how each `--place` constraint came out, from the Configurator's placement decision.
   const constraintReport = (Array.isArray(buildResult.solverDecisions) ? buildResult.solverDecisions : [])

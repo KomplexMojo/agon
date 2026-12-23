@@ -688,6 +688,8 @@ export async function orchestrateBuild({
           conditions: favour,
           layout,
           actors: placedActors,
+          reserved: [...Object.values(constrainedActorPositions), ...actorsInput.actors.map((actor) => actor?.position).filter(Boolean)],
+          keepOpen,
           affinityRules,
           // The whole price, spawn included, as the receipt will charge it: it decides how many emitters are cheapest.
           quoteHazard: ({ vitals, affinities, motivations }) => pricing.quoteActor({ type: "hazard", vitals, affinities, motivations }).cost,
