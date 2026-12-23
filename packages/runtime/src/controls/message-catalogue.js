@@ -42,6 +42,7 @@ export const REJECTION_MESSAGES = Object.freeze({
   unknown_actor: "No actor goes by that name.",
   exited: "They have already left the level.",
   defeated: "They were defeated.",
+  won: "The level is already won.",
   not_yours: "Only your party and actors on your side take orders.",
 });
 
@@ -85,6 +86,7 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "take.from": ({ targetId, item }) => `You take ${lootWords(item)} from ${targetId}.`,
 
   "level.resumeStale": () => "The saved run could not be resumed on this version, so the level starts fresh.",
+  "level.won": () => "You won the level!",
   "level.last": () => "That was the last level.",
   "seat.switched": ({ actorId, label }) => `You now play ${actorId}${label ? ` (${label})` : ""}.`,
   "seat.noOtherMember": () => "No one else in your party to play.",

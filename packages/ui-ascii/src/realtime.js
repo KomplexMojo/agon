@@ -28,7 +28,7 @@ export function parseRealtimeMs(value) {
  */
 export async function realtimeBeat(game) {
   const state = game.state();
-  if (state.panel || state.finished || state.status?.exited || state.status?.defeated) return false;
+  if (state.panel || state.finished || state.status?.endedBy) return false;
   await game.handle({ type: INTENT.WAIT });
   return true;
 }

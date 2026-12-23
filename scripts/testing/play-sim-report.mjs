@@ -22,10 +22,10 @@ export function loadRuns(dir) {
     .filter((run) => run.scenario && run.arm);
 }
 
-/** Anomalies a run shows: any rule hit, or an outcome other than leaving the level. */
+/** Anomalies a run shows: any rule hit, or an outcome other than leaving or winning the level. */
 export function anomaliesOf(run) {
   const reasons = run.ruleHits.map((hit) => hit.rule);
-  if (run.outcome !== "exited") reasons.push(`outcome_${run.outcome}`);
+  if (!["exited", "won"].includes(run.outcome)) reasons.push(`outcome_${run.outcome}`);
   return [...new Set(reasons)];
 }
 
