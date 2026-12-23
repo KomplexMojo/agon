@@ -115,7 +115,7 @@ Reaching the exit's approach tile puts you **at the exit**; waiting one more tic
 | File | Owns |
 |---|---|
 | `src/cli.mjs` | The terminal: arguments, raw-mode keypresses, redraws |
-| `src/game.js` | `createGame`: the shared controller (`runtime/src/controls/game-controller.js`, #505) plus the ASCII `screen()` and panel layout. Everything else it returned before is unchanged |
+| `src/game.js` | `createGame`: the shared controller (`runtime/src/controls/game-controller.js`, #505) plus the ASCII `screen()`, panel layout and key hints (the words of a panel come from the controller's `panelModel()`, #822). Everything else it returned before is unchanged |
 | `src/keymap.js` | Terminal key decoding only: raw escape sequences to logical key names, then the shared controls in `runtime/src/controls/intents.js` (intents, default bindings as data, help text; #505) turn them into intents (`move`, `wait`, `affinities`, `cast`, `take`, …; and the watch keys). No legality, and no bindings of its own |
 | `src/screen.js` | Lays out the view as text and turns palette hex into ANSI escapes. Board glyphs come from the play session's rows (the registry's terrain in the level's render legend); board colours from `render/ascii-cell-style.js`; vital labels and colours from runtime's HUD model. Each vital reads `current/max (+regen)`, and the `hud` line uses the same form |
 | `src/web.mjs` | The browser tab (`--web`): a local `node:http` server running the same game, the screen's ANSI turned into HTML, keys posted back |
@@ -142,4 +142,4 @@ Every bundled level is `agon create` output: the Configurator lays out the rooms
 
 Tests that need an exact board shape use the hand-written levels in `tests/fixtures/ui-ascii/levels/`.
 
-**Phone app.** The phone app (PWA) moved to the private Primordial repository (#744). It runs this package's game controller in the page through the published API (`@agon-engine/ui-ascii`: `game.js`, `screen.js`, `keymap.js`, `html.js`, listed in `tests/architecture/framework-game-boundary.json`), so the touch surface `game.js` offers (`slots()`, `tuneSlot`, `panelChoices()`, `toggleSlotAffinity`, `screen({ parts })`) is framework API and is tested here (`tests/ui-ascii/ui-ascii-controller.test.js`).
+**Phone app.** The phone app (PWA) moved to the private Primordial repository (#744). It runs this package's game controller in the page through the published API (`@agon-engine/ui-ascii`: `game.js`, `screen.js`, `keymap.js`, `html.js`, listed in `tests/architecture/framework-game-boundary.json`), so the touch surface `game.js` offers (`slots()`, `tuneSlot`, `panelModel()`, `panelChoices()`, `toggleSlotAffinity`, `screen({ parts })`) is framework API and is tested here (`tests/ui-ascii/ui-ascii-controller.test.js`).

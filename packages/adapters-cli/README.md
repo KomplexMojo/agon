@@ -1151,7 +1151,9 @@ Expected outputs (defaults when `--out-dir` is set):
 - blockchain-load: `blockchain-load.json`
 - llm: `llm.json`
 - solve: `solver-request.json`, `solver-result.json`; with `--question`, `solve-answer.json` (and the solver pair only when the adapter was asked)
-- run: `tick-frames.json`, `effects-log.json`, `runtime-decision-captures.json`, `run-summary.json`, `action-log.json`, and `deferred-coordination.json` **only when the run deferred something** (P5.5)
+- run: `tick-frames.json`, `effects-log.json`, `runtime-decision-captures.json`, `run-summary.json`, `run-proof.json`, `action-log.json`, and `deferred-coordination.json` **only when the run deferred something** (P5.5)
+- replay: `replay-summary.json`, `replay-tick-frames.json`, `run-proof.json`
+- `run-proof.json` (`agon/RunProof`, #925) is what a third party needs to check a run: content ids of the level it played and of the actions and final state it reached, with the seed, engine version and outcome. `replay` proves the run again, and the two proofs are equal except for `meta` timestamps when it is given the run's own inputs: the same level files with their `budget-receipt.json` and `price-list.json` beside them (for a run with overrides, its `resolved-sim-config.json` and `resolved-initial-state.json`), the same ticks and the same `--execution-policy`. When `run-proof.json` lies beside `--tick-frames`, `replay` takes the seed from it unless `--seed` is given, and `replay-summary.json` reports `runProof: { match, differences }`, naming each field that differs; without one `runProof` is null.
 - room-plan / hazard-plan / resource-plan / delver-plan / warden-plan: build handoff artifacts plus command-specific sidecars such as `hazard-<n>.json` and `resource-artifact-<n>.json`
 - configurator: `sim-config.json`, `initial-state.json` (plus `budget-receipt.json` when `--budget` + `--price-list` are provided)
 

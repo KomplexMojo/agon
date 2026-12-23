@@ -10,10 +10,17 @@ import { ROLE_TAG, affinityRole } from "../../runtime/src/render/affinity-role.j
 import { renderScreen, paintBoardRow, revealNote } from "./screen.js";
 import { buildAsciiCellStyles } from "../../runtime/src/render/ascii-cell-style.js";
 import { buildNotebook, pieQuarters } from "../../runtime/src/render/notebook.js";
-import { LEVELS, affinityLabel, aimLabel, castable, equippedKeys, keyLabel, lootLabel, runningLevel } from "../../runtime/src/controls/messages.js";
+import { LEVELS, affinityLabel, aimLabel, castable, equippedKeys, keyLabel, runningLevel } from "../../runtime/src/controls/messages.js";
 
 // The message helpers moved to runtime (#505); this module keeps exporting the ones it always did.
 export { affinityLabel, battleLines, allyWarningLines, vitalChangeLine, HOLD_ORDER_TICKS } from "../../runtime/src/controls/messages.js";
+
+/** The key hint of each list panel, after its title. */
+const LIST_PANEL_KEYS = Object.freeze({
+  loot: "a number picks, Esc closes",
+  order_actor: "a number picks, Esc closes",
+  order_goal: "a number gives the order, a turn; Esc closes",
+});
 
 /**
  * @param {object} args
@@ -52,17 +59,11 @@ export async function createGame(options = {}) {
         ...(lines.length ? lines.map((line) => `  ${line}`) : ["  nothing noted yet"]),
         "  \u25cc none  \u25d4 1/4  \u25d2 1/2  \u25d5 3/4  \u25c9 cleared (of what you have seen)"];
     }
-    if (panel.type === "order_actor") {
-      return ["Order who? (a number picks, Esc closes):",
-        ...panel.items.map((item, i) => `  ${i + 1}) ${item.label ? `${item.label} ` : ""}${item.id}`)];
-    }
-    if (panel.type === "order_goal") {
-      return [`Order ${panel.target.label ?? panel.target.id} to (a number gives the order, a turn; Esc closes):`,
-        ...panel.items.map((item, i) => `  ${i + 1}) ${item.label}`)];
-    }
-    if (panel.type === "loot") {
-      return ["Take (a number picks, Esc closes):",
-        ...panel.items.map((item, i) => `  ${i + 1}) ${lootLabel(item)} from ${item.targetId}`)];
+    // #822: the words are the shared panel model's; which keys do it is this client's to add.
+    const model = controller.panelModel();
+    if (model) {
+      return [`${model.title} (${LIST_PANEL_KEYS[model.type]}):`,
+        ...model.lines.map((line) => `  ${line}`), ...model.choices.map(({ index, label }) => `  ${index + 1}) ${label}`)];
     }
     const player = view.player;
     const key = panel.affinityKey ?? equippedKeys(player).find((k) => castable(player)[k]);

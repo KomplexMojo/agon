@@ -123,6 +123,25 @@ End-of-run `WorldStateArtifact` snapshots copy the live actor registry
 (equipment, defeat, claims, hazard/resource actors). They do not emit a
 separate hazards or resources collection.
 
+### Run proof (#924)
+`agon/RunProof` is what an attester needs to replay a run and check its result. It is not a second
+`RunSummary`: a summary describes a run for a reader, a proof pins it down by content id.
+`run-proof.js` derives it after the run (`proveRun` on the controller, read-only, behind the same
+"this instance observed the run" refusal as the summary); `agon run` and `agon replay` write it as
+`run-proof.json`, and a replay of the same inputs (level, seed, ticks, policy) proves equal except for
+`meta` timestamps (`runProofDifferences` in `contracts/run-proof.js` compares two). The outcome is the
+Moderator's verdict on facts gathered by `runner/objective-facts.js`. Fields:
+
+| Field | Holds |
+| --- | --- |
+| `engineVersion`, `seed` | the engine release and the seed the run was initialised with |
+| `simConfig`, `initialState` | a `ContentRef` to each half of the level, as the run played it |
+| `priceList`, `budgetReceipt`, `executionPolicy` | a `ContentRef` to each, when the run had one |
+| `ticks` | ticks executed |
+| `actionLogHash` | content id of the actions core accepted, in the order it applied them |
+| `finalStateHash` | content id of the world as the run left it, without the snapshot's `meta` |
+| `outcome` | `status` in the Moderator's own words (`playing`: ended undecided, `won`, `lost`) judged for the level's default seat, and the `tick` it was decided on (`ticks` when it was not) |
+
 ### Harness observation (#932)
 `harness-observation.js` shapes what a harness may read at its knowledge level, from views the
 engine already built for that seat (it builds none of its own): `projectDesignerView` (the

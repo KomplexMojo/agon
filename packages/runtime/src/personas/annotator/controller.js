@@ -72,6 +72,7 @@ export function createAnnotatorPersona({ initialState = AnnotatorStates.IDLE, cl
     advance,
     view,
     summarizeRun: services.summarizeRun,
+    proveRun: services.proveRun,
     classifyRunOutcome: services.classifyRunOutcome,
     captureWorldState: services.captureWorldState,
   };
