@@ -29,6 +29,7 @@ export const PERSONA_IDS = Object.freeze({
   annotator: "annotator",
 });
 
+// agon/ContentRef (#922) is deliberately absent: it is a pointer, made by whichever persona holds its target.
 export const REQUIRED_PERSONA_STAMPS = Object.freeze({
   [PLAN_ARTIFACT_SCHEMA]: PERSONA_IDS.director,
   [SIM_CONFIG_SCHEMA]: PERSONA_IDS.configurator,
