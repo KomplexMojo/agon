@@ -150,6 +150,7 @@ export async function summarizeRunOutput({ outDir, args, pricingReport } = {}) {
     runtime_budget_receipt: join(outDir, "runtime-budget-receipt.json"),
     runtime_decision_captures: join(outDir, "runtime-decision-captures.json"),
     run_summary: join(outDir, "run-summary.json"),
+    run_proof: join(outDir, "run-proof.json"),
     action_log: join(outDir, "action-log.json"),
   };
   const affinitySummaryPath = join(outDir, "affinity-summary.json");

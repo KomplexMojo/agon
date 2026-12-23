@@ -1950,6 +1950,26 @@ export function createFsmRuntime({
     },
 
     /**
+     * #925 — the end-of-run RunProof, from the Annotator that observed the run (the same A5 gate as
+     * summarizeRun). The runtime supplies its own seed, level, ticks, frames and world, so a caller
+     * cannot have a run it did not make proved; the caller adds what only it knows: the level's
+     * receipt and price list, and the Moderator's verdict on the outcome.
+     */
+    proveRun({ meta, priceList, budgetReceipt, executionPolicy, outcome } = {}) {
+      if (!annotator || typeof annotator.proveRun !== "function") {
+        const error = new Error("Runtime has no Annotator to prove the run: the RunProof is Annotator work, so glue must not synthesize one.");
+        error.code = "annotator_required";
+        throw error;
+      }
+      // Refuses an Annotator that did not observe the run.
+      const worldState = this.captureWorldState({ meta });
+      return annotator.proveRun({
+        meta, priceList, budgetReceipt, executionPolicy, outcome,
+        seed: runSeed, simConfig, initialState, ticks: tick, tickFrames, worldState,
+      });
+    },
+
+    /**
      * P5.5 — coordinate the effects this run deferred, after the run.
      *
      * Chartered Orchestrator work that did not exist: `dispatchEffect` marked IO-bound

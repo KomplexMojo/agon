@@ -4,7 +4,8 @@
  */
 import { createRuntime } from "../../runner/runtime.js";
 import { compareFrameSummaries, compareRuntimeDecisionCaptureSummaries, compareRuntimeDecisionSummaries, createDeterministicClock, resolveClockSeed, summarizeFrame } from "../run-helpers.js";
-import { SCHEMAS, assertSchema, createCommandRuntimeCore } from "./helpers.js";
+import { proveRun, readLevelPricing } from "./run-proof.js";
+import { SCHEMAS, assertSchema, buildAffinityEffectsFromInitialState, createCommandRuntimeCore } from "./helpers.js";
 
 export function createReplayCommands(ctx) {
   const { defaultRunCommandOutDir, join, log, makeId, readJson, resolvePath, writeJson } = ctx;
@@ -28,8 +29,9 @@ export function createReplayCommands(ctx) {
     assertSchema(simConfig, SCHEMAS.simConfig);
     const initialState = await readJson(initialStatePath);
     assertSchema(initialState, SCHEMAS.initialState);
+    let executionPolicy = null;
     if (executionPolicyPath) {
-      const executionPolicy = await readJson(executionPolicyPath);
+      executionPolicy = await readJson(executionPolicyPath);
       assertSchema(executionPolicy, SCHEMAS.executionPolicy);
     }
 
@@ -45,7 +47,7 @@ export function createReplayCommands(ctx) {
     const clock = createDeterministicClock(resolveClockSeed(simConfig, initialState));
     const core = createCommandRuntimeCore();
     const runtime = createRuntime({ core, adapters: {}, runId, clock });
-    await runtime.init({ seed, simConfig, initialState, clock });
+    await runtime.init({ seed, simConfig, initialState, clock, affinityEffects: buildAffinityEffectsFromInitialState(initialState) });
     for (let i = 0; i < ticks; i += 1) {
       await runtime.step();
     }
@@ -68,6 +70,12 @@ export function createReplayCommands(ctx) {
 
     await writeJson(join(outDir, "replay-summary.json"), summary);
     await writeJson(join(outDir, "replay-tick-frames.json"), actualFrames);
+    // #925: the proof is of the run being replayed, so it carries that run's id and equals the run's
+    // own `run-proof.json` except for timestamps.
+    await writeJson(join(outDir, "run-proof.json"), proveRun({
+      runtime, simConfig, initialState, runId: expectedFrames[0]?.meta?.runId || runId, createdAt: clock(), executionPolicy,
+      pricing: await readLevelPricing(ctx, { simConfig, simConfigPath }),
+    }));
 
     log(`replay: wrote ${outDir}`);
     return { outDir };

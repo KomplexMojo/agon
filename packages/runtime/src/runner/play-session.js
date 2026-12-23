@@ -68,6 +68,7 @@ import { ACTOR_COMMAND_KINDS, normalizeActorCommand, normalizeActorStrategy } fr
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
 import { createAllocatorPersona } from "../personas/allocator/persona.js";
 import { evaluateLevelObjectives } from "../personas/moderator/controller.js";
+import { createObjectiveFacts, recordObjectiveFacts } from "./objective-facts.js";
 import { UNUSED_CLOCK } from "../personas/_shared/require-clock.js";
 import { EIGHT_WAY_DELTAS } from "../personas/_shared/movement-directions.js";
 import { buildActorHudModel } from "../render/actor-hud-model.js";
@@ -135,7 +136,8 @@ export const AI_MOTIVATION = "ai_controlled";
 
 // The level's presentation names what each authored actor is; a barrier raised in play
 // (#413) is not in it, and core marks it by its owner.
-function categoryOf(actor, presentation) {
+/** The role an actor plays in the level's presentation: its category (a raised barrier has none authored). */
+export function categoryOf(actor, presentation) {
   return presentation[actor.id]?.category ?? (actor.raisedBy !== undefined ? BARRIER_CATEGORY : null);
 }
 
@@ -407,7 +409,7 @@ export async function createPlaySession({
   const eventLog = [];
   // #867: the facts the Moderator judges objectives from. Kept whole (the event log above is
   // trimmed), each written once, so status() reads the same at any tick of a replay.
-  const objectiveFacts = { defeatedAt: {}, exitedAt: {}, takes: [] };
+  const objectiveFacts = createObjectiveFacts();
   // #868: the vital holdings the player took that last one level, taken back off when it leaves.
   const seatLevelGrants = [];
   function recordEvents(before) {
@@ -424,8 +426,6 @@ export async function createPlaySession({
     for (const action of apply.acceptedActions || []) {
       if (action?.kind !== "take" || !partyIds.includes(action.actorId)) continue;
       const holding = actors.find((entry) => entry.id === action.params?.targetId)?.holdings?.find((entry) => entry.id === action.params?.holdingId);
-      const holdingKind = holding?.kind ?? (String(action.params?.holdingId ?? "").startsWith("affinity:") ? "affinity" : "vital");
-      objectiveFacts.takes.push({ tick, actorId: action.actorId, holdingKind });
       if (action.actorId === playerId && holding?.kind === "vital" && holding.permanenceMode === "level") {
         seatLevelGrants.push({ vitals: structuredClone(holding.vitals) });
       }
@@ -435,13 +435,12 @@ export async function createPlaySession({
       if (!actor) continue;
       if (lifecycle === "alive" && actor.lifecycle === "defeated") {
         eventLog.push({ tick, event: "defeat", actorId: id, by: defeatedBy(actor, actors) });
-        objectiveFacts.defeatedAt[id] ??= tick;
       }
       if (!exited && runtime.hasActorExited(id)) {
         eventLog.push({ tick, event: "exit", actorId: id });
-        objectiveFacts.exitedAt[id] ??= tick;
       }
     }
+    recordObjectiveFacts(objectiveFacts, { tick, before, actors, acceptedActions: apply.acceptedActions, partyIds });
     if (eventLog.length > 1000) eventLog.splice(0, eventLog.length - 1000);
   }
 

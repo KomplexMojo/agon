@@ -19,6 +19,7 @@
  * that instance is still `idle`. The provenance gate lives there, at the seam that
  * knows whether a run happened; this surface stays a pure derivation on purpose.
  */
+import { buildRunProof } from "./run-proof.js";
 import { buildRunSummary, deriveRunOutcome } from "./run-summary.js";
 import { buildWorldState } from "./world-state.js";
 
@@ -45,8 +46,17 @@ export function attachAnnotatorServices() {
     return buildWorldState(args);
   }
 
+  /**
+   * #925 — the end-of-run RunProof, for an attester who replays the run. Same contract as
+   * summarizeRun: a pure derivation, with persistence left to the caller.
+   */
+  function proveRun(args = {}) {
+    return buildRunProof(args);
+  }
+
   return {
     summarizeRun,
+    proveRun,
     classifyRunOutcome,
     captureWorldState,
   };

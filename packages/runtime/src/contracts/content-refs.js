@@ -1,9 +1,9 @@
 /**
  * agon/ContentRef (#922): a pointer from one artifact to another by content id. The shape is declared
- * in `artifacts.ts` (`ContentRefV1`); this checks it.
+ * in `artifacts.ts` (`ContentRefV1`); this makes and checks one.
  */
 import { CONTENT_REF_SCHEMA } from "./artifacts.ts";
-import { isContentId } from "./content-id.js";
+import { contentIdOf, isContentId } from "./content-id.js";
 
 export { CONTENT_REF_SCHEMA };
 
@@ -29,4 +29,27 @@ export function validateContentRef(ref) {
     errors.push("targetSchemaVersion must be a whole number of at least 1");
   }
   return { ok: errors.length === 0, errors };
+}
+
+/**
+ * A ContentRef to `artifact`, by its own `schema` and `schemaVersion`. The id covers the whole
+ * artifact, `meta` included: two builds of one level that differ only in `createdAt` have two ids.
+ *
+ * The ref's `meta` follows its target's, so the same target always gives the same ref; `meta`
+ * overrides any of it (whoever makes the pointer stamps `producedBy`; a target with no `meta`, like
+ * an ExecutionPolicy, needs all of it).
+ */
+export function contentRefOf(artifact, meta = {}) {
+  const { id, runId, createdAt, producedBy } = artifact?.meta ?? {};
+  const ref = {
+    schema: CONTENT_REF_SCHEMA,
+    schemaVersion: 1,
+    meta: { id: `${id}_ref`, runId, createdAt, producedBy, ...meta },
+    contentId: contentIdOf(artifact),
+    targetSchema: artifact?.schema,
+    targetSchemaVersion: artifact?.schemaVersion,
+  };
+  const { ok, errors } = validateContentRef(ref);
+  if (!ok) throw new Error(`Cannot reference this artifact by content: ${errors.join("; ")}.`);
+  return ref;
 }
