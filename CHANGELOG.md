@@ -41,6 +41,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
 - The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
 - `agon run --actor` and `--tile-barrier` change only the actors they name (#1039). They raised the vitals of every trap and pickup in the level, up to ten times. An actor moved with `--actor` keeps its vitals too.
+- In a browser (`agon play --web`), Shift+arrow sprints as it does in the terminal, and `--record` writes the game (#1062). It stepped, and no file was written.
 - A game kept in a session file (`agon play-session`, `agon_play_*`) reopens on the level it has reached (#1061). After going on to the next bundled level, the next call reopened the first one, played the later level's moves on it and saved that.
 - `agon run --actor` and `--tile-barrier` work on a level with minions (#979). Each minion keeps its leader, its escort and its role.
 - `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.

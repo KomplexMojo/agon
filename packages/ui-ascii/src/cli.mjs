@@ -301,7 +301,17 @@ export async function main(argv = process.argv.slice(2)) {
     return 2;
   }
   if (options.web) {
+    // #1062: nobody quits a browser game, so its record is kept current; a path that cannot be written says so now.
+    if (options.recordPath) {
+      try {
+        recordGame(game, options.recordPath);
+      } catch (error) {
+        console.error(`Cannot write --record ${options.recordPath}: ${error.message}`);
+        return 1;
+      }
+    }
     const server = await startWebGame(game, { port: options.port ?? DEFAULT_WEB_PORT, realtimeMs: options.realtimeMs ?? null, debug: options.debug === true,
+      onPlayed: () => { if (options.recordPath) { try { recordGame(game, options.recordPath); } catch { /* best effort, as in the terminal */ } } },
       host: options.lan ? "0.0.0.0" : "127.0.0.1" });
     const { port } = server.address();
     console.log(`Playing in your browser: http://localhost:${port}  (Ctrl-C here to stop)`);
