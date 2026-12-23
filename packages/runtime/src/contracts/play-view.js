@@ -52,6 +52,6 @@ export const PLAY_VIEW_ACTOR_FIELDS = Object.freeze({
 
 /** `view().status`: the level's state, from the Moderator's verdict. */
 export const PLAY_VIEW_STATUS_FIELDS = Object.freeze({
-  required: Object.freeze(["tick", "atExit", "exited", "defeated", "outcome", "objectives"]),
+  required: Object.freeze(["tick", "atExit", "exited", "defeated", "outcome", "objectives", "endedBy"]),
   optional: Object.freeze([]),
 });
