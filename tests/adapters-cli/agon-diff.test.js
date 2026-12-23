@@ -87,152 +87,54 @@ function writeComparableRun(workDir, runId, frames) {
   writeJson(join(runDir, "tick-frames.json"), frames);
 }
 
-test("cli diff compares two prior runs and reports divergence, effects, damage, and actor presence", () => {
+// #1012: runs the engine made, not hand-written events no run contains.
+function playDuel(workDir, runId, wardenMotivation) {
+  const cli = (args) => {
+    const result = runCli(args, { cwd: workDir });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  cli(["create", "--room", "size=small;count=1",
+    "--delver", "count=1;id=atk;affinity=fire;affinities=fire:push:3:2;equip=fire:push;motivation=attacking;vitals=health:30:2,mana:60:6,stamina:10:2,durability:10:1",
+    "--warden", `count=1;id=foe;affinity=earth;affinities=earth:push:2:1;equip=earth:push;motivation=${wardenMotivation};vitals=health:12:1,durability:10:0,mana:40:3`,
+    "--place", "warden:*;near=spawn:2", "--budget-tokens", "20000", "--seed", "7", "--run-id", runId]);
+  cli(["run", "--from-run", runId, "--run-id", runId, "--ticks", "20"]);
+}
+
+test("cli diff tells apart two runs that played out differently: when, where, and who was hurt", () => {
   const workDir = mkdtempSync(join(os.tmpdir(), "agon-cli-diff-"));
-  const runA = "run_diff_alpha";
-  const runB = "run_diff_beta";
-  const buildA = join(workDir, "artifacts", "runs", runA, "build");
-  const buildB = join(workDir, "artifacts", "runs", runB, "build");
-  const runDirA = join(workDir, "artifacts", "runs", runA, "run");
-  const runDirB = join(workDir, "artifacts", "runs", runB, "run");
+  playDuel(workDir, "attacked", "attacking");
+  playDuel(workDir, "left_alone", "stationary");
 
-  writeJson(join(buildA, "sim-config.json"), createSimConfig(runA));
-  writeJson(join(buildB, "sim-config.json"), createSimConfig(runB));
-  writeJson(join(buildA, "initial-state.json"), createInitialState(runA, [
-    {
-      id: "actor_alpha",
-      kind: "ambulatory",
-      vitals: {
-        health: { current: 10, max: 10, regen: 0 },
-      },
-    },
-    {
-      id: "actor_beta",
-      kind: "stationary",
-      vitals: {
-        health: { current: 12, max: 12, regen: 0 },
-      },
-    },
-  ]));
-  writeJson(join(buildB, "initial-state.json"), createInitialState(runB, [
-    {
-      id: "actor_alpha",
-      kind: "ambulatory",
-      vitals: {
-        health: { current: 10, max: 10, regen: 0 },
-      },
-    },
-    {
-      id: "actor_beta",
-      kind: "stationary",
-      vitals: {
-        health: { current: 12, max: 12, regen: 0 },
-      },
-    },
-    {
-      id: "actor_gamma",
-      kind: "ambulatory",
-      vitals: {
-        health: { current: 8, max: 8, regen: 0 },
-      },
-    },
-  ]));
-
-  writeJson(join(runDirA, "run-summary.json"), {
-    schema: "agon/RunSummary",
-    schemaVersion: 1,
-    meta: createMeta(runA, `summary_${runA}`),
-    outcome: "success",
-    metrics: {
-      ticks: 2,
-      effects: 2,
-    },
-  });
-  writeJson(join(runDirB, "run-summary.json"), {
-    schema: "agon/RunSummary",
-    schemaVersion: 1,
-    meta: createMeta(runB, `summary_${runB}`),
-    outcome: "success",
-    metrics: {
-      ticks: 3,
-      effects: 4,
-    },
-  });
-
-  writeJson(join(runDirA, "tick-frames.json"), [
-    createFrame(runA, 1, {
-      phaseDetail: "observe",
-      emittedEffects: [{ kind: "telemetry" }],
-    }),
-    createFrame(runA, 2, {
-      phaseDetail: "emit",
-      emittedEffects: [{ kind: "telemetry" }],
-      emittedEvents: [
-        {
-          kind: "damage_applied",
-          actorId: "actor_alpha",
-          data: {
-            targetId: "actor_beta",
-            damage: 3,
-          },
-        },
-      ],
-    }),
-  ]);
-  writeJson(join(runDirB, "tick-frames.json"), [
-    createFrame(runB, 1, {
-      phaseDetail: "observe",
-      emittedEffects: [{ kind: "telemetry" }],
-    }),
-    createFrame(runB, 2, {
-      phaseDetail: "emit",
-      emittedEffects: [{ kind: "telemetry" }, { kind: "damage_ping", data: { targetId: "actor_beta", damage: 2 } }],
-      emittedEvents: [
-        {
-          kind: "damage_applied",
-          actorId: "actor_alpha",
-          data: {
-            targetId: "actor_beta",
-            damage: 5,
-          },
-        },
-      ],
-    }),
-    createFrame(runB, 3, {
-      phaseDetail: "summarize",
-      emittedEffects: [{ kind: "telemetry" }],
-    }),
-  ]);
-
-  const result = runCli(["diff", "--run-a", runA, "--run-b", runB], { cwd: workDir });
+  const result = runCli(["diff", "--run-a", "attacked", "--run-b", "left_alone"], { cwd: workDir });
   assert.equal(result.status, 0, result.stderr);
-
   const output = JSON.parse(result.stdout);
   assert.equal(output.ok, true);
-  assert.equal(output.command, "diff");
-  assert.equal(output.runA, runA);
-  assert.equal(output.runB, runB);
   assert.equal(output.sourceA.command, "run");
-  assert.equal(output.sourceB.command, "run");
-  assert.deepEqual(output.ticks, { a: 2, b: 3, delta: 1 });
-  assert.deepEqual(output.effects, { a: 2, b: 4, delta: 2 });
-  assert.deepEqual(output.damage, { a: 3, b: 7, delta: 4 });
-  assert.equal(output.divergesAtTick, 2);
+  assert.deepEqual(output.ticks, { a: 20, b: 20, delta: 0 });
+  assert.equal(output.divergesAtTick, 1);
   assert.equal(output.divergence.reason, "frame_mismatch");
+  assert.ok(output.divergence.difference.path, "names what differs");
 
-  const actorBeta = output.actors.find((entry) => entry.id === "actor_beta");
-  assert.ok(actorBeta);
-  assert.equal(actorBeta.presentInA, true);
-  assert.equal(actorBeta.presentInB, true);
-  assert.equal(actorBeta.damageReceivedA, 3);
-  assert.equal(actorBeta.damageReceivedB, 7);
-  assert.equal(actorBeta.damageDelta, 4);
+  const attacker = output.actors.find((entry) => entry.id === "atk-1");
+  assert.ok(attacker.damageReceivedA > 0);
+  assert.equal(attacker.damageReceivedB, 0);
+  assert.equal(attacker.damageDelta, -attacker.damageReceivedA);
+  assert.ok(output.damage.a >= attacker.damageReceivedA);
+  // What the level starts with, and what is left, are told apart.
+  assert.equal(attacker.vitalsA.durability.current, 10);
+  assert.ok(attacker.finalVitalsA.durability.current < 10);
+  assert.equal(attacker.finalVitalsB.durability.current, 10);
+});
 
-  const actorGamma = output.actors.find((entry) => entry.id === "actor_gamma");
-  assert.ok(actorGamma);
-  assert.equal(actorGamma.presentInA, false);
-  assert.equal(actorGamma.presentInB, true);
-  assert.equal(actorGamma.vitalsA, null);
+test("cli diff lists an actor only one of the levels has", () => {
+  const workDir = mkdtempSync(join(os.tmpdir(), "agon-cli-diff-presence-"));
+  for (const runId of ["run_one", "run_two"]) writeComparableRun(workDir, runId, [createFrame(runId, 1)]);
+  const gamma = { id: "actor_gamma", vitals: { health: { current: 8, max: 8, regen: 0 } } };
+  writeJson(join(workDir, "artifacts", "runs", "run_two", "build", "initial-state.json"), createInitialState("run_two", [gamma]));
+  const { actors } = JSON.parse(runCli(["diff", "--run-a", "run_one", "--run-b", "run_two"], { cwd: workDir }).stdout);
+  assert.equal(actors.length, 1);
+  assert.deepEqual([actors[0].presentInA, actors[0].presentInB, actors[0].vitalsA], [false, true, null]);
+  assert.equal(actors[0].finalVitalsB, null, "a run that recorded no board");
 });
 
 test("cli diff returns structured failure for missing runs", () => {

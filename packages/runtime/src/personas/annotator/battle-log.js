@@ -152,3 +152,18 @@ export function buildBattleLogEntries({ battle, previous = {}, previousFieldHits
     ...draft,
   }));
 }
+
+/**
+ * What each actor lost to others, from a run's battle-log entries (#1012): for every vital and tick,
+ * the net loss to casts and fields before regeneration. An actor's own costs are not in the log's
+ * vital changes, so they are not damage.
+ * @returns {{ total: number, byActorId: Map<string, number> }}
+ */
+export function damageFromBattleLog(entries) {
+  const byActorId = new Map();
+  for (const entry of entries) {
+    const lost = entry.event === "vital" ? (entry.regen ?? 0) - entry.delta : 0;
+    if (lost > 0) byActorId.set(entry.targetId, (byActorId.get(entry.targetId) ?? 0) + lost);
+  }
+  return { total: [...byActorId.values()].reduce((sum, value) => sum + value, 0), byActorId };
+}
