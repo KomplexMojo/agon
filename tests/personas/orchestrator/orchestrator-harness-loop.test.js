@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { createHarnessLoop, DEFAULT_HARNESS_POLICY } from "../../../packages/runtime/src/personas/orchestrator/controller.js";
+import { buildHarnessDesignPrompt, createHarnessLoop, DEFAULT_HARNESS_POLICY } from "../../../packages/runtime/src/personas/orchestrator/controller.js";
 import { HARNESS_COMPLETION_EFFECT_KIND } from "../../../packages/runtime/src/contracts/harness.js";
 
 const PARAMS = { type: "object", properties: { room: { type: "array", items: { type: "string" } }, budgetTokens: { type: "integer", minimum: 1 } } };
@@ -285,6 +285,12 @@ test("the loop's state is serializable and requests are refused out of order", (
   const view = loop.view();
   assert.equal(view.state, "awaiting_model");
   assert.deepEqual(JSON.parse(JSON.stringify(view)), view);
+});
+
+test("the design prompt says which motivation makes an actor the player's and which an AI's (#969)", () => {
+  const prompt = buildHarnessDesignPrompt({ tools: [{ name: "agon_create", verb: "commit" }] });
+  assert.match(prompt, /user_controlled/);
+  assert.match(prompt, /ai_controlled/);
 });
 
 test("a loop needs a commit tool, and every tool a known verb", () => {
