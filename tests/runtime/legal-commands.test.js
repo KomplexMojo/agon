@@ -92,6 +92,49 @@ describe("legal moves", () => {
   });
 });
 
+describe("legal moves through what is yours (#1044)", () => {
+  const EARTH = { affinities: [{ kind: "earth", expression: "push", stacks: 3, intensity: 1 }], activeAffinityKey: "earth:push", vitals: viableVitals({ mana: 90, stamina: 60 }) };
+  const build = (actors) => buildUnifiedLevel({ id: "mine", tiles: ["########", "#......#", "########", "#......E", "########"], actors });
+  const seat = (id, x, y, extra = {}) => ({ category: "delver", id, position: { x, y }, motivations: ["user_controlled"], vitals: viableVitals(), affinities: [], ...extra });
+
+  test("a barrier you raised is offered as a step, and named; core takes it", async () => {
+    const session = await createPlaySession({ ...build([seat("hero", 1, 1, EARTH)]), fog: true });
+    const raised = await session.act({ kind: "raise_barrier", params: { target: { x: 2, y: 1 }, affinityKey: "earth:push" } });
+    expect(raised.rejected).toEqual([]);
+    expect(session.view().ownBarriers).toEqual([{ x: 2, y: 1 }]);
+    expect(named(session.view(), "move:east").label).toBe("step east through your own barrier");
+    expect((await session.act(named(session.view(), "move:east").command)).rejected).toEqual([]);
+  });
+
+  test("a sprint through your own barrier is offered, and core takes it", async () => {
+    const session = await createPlaySession({ ...build([seat("hero", 1, 1, EARTH)]), fog: false });
+    await session.act({ kind: "raise_barrier", params: { target: { x: 2, y: 1 }, affinityKey: "earth:push" } });
+    const sprint = named(session.view(), "sprint:east");
+    expect(sprint.label).toContain("through your own barrier");
+    expect((await session.act(sprint.command)).rejected).toEqual([]);
+    expect(session.view().player.position).toEqual({ x: 3, y: 1 });
+  });
+
+  test("a barrier somebody else raised is still a wall", async () => {
+    const session = await createPlaySession({ ...build([seat("hero", 1, 1, EARTH), seat("pal", 5, 1)]), fog: false });
+    await session.act({ kind: "raise_barrier", params: { target: { x: 4, y: 1 }, affinityKey: "earth:push" } });
+    session.switchTo("pal");
+    expect(session.view().ownBarriers).toEqual([]);
+    expect(named(session.view(), "move:west")).toBeUndefined();
+    expect((await session.act({ kind: "move", params: { direction: "west" } })).rejected[0].reason).toBe("ActorCollision");
+  });
+
+  test("a seat that cannot move is offered no move", async () => {
+    const trap = { ...thing("hazard", "trap", { x: 3, y: 1 }, TRAP), motivations: ["ai_controlled"] };
+    const session = await createPlaySession({ ...build([seat("hero", 1, 3), trap]), playerActorId: "hero", fog: false });
+    expect(session.view().player.canMove).toBe(true);
+    expect(session.switchTo("trap").ok).toBe(true);
+    expect(session.view().player.canMove).toBe(false);
+    expect(moves(session.view())).toEqual([]);
+    expect(listLegalPlayCommands(session.view()).map(({ id }) => id)).toContain("wait");
+  });
+});
+
 // ## TODO: Test Permutations
 // - two passable things on one tile are both named
 // - a hazard authored as blocking is not offered as a step
