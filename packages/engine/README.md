@@ -24,7 +24,7 @@ The file-path subpaths (`@agon-engine/engine/runtime/...` and so on) still resol
 
 ## The command line
 
-The package installs an `agon` command (`npx agon create ...`; `npx agon` with no arguments lists the commands). Building a level with the solver needs the optional peer `z3-solver`.
+The package installs an `agon` command (`npx agon create ...`; `npx agon` with no arguments lists the commands). `npx agon play --dir <level>` plays a level in the terminal. Building a level with the solver needs the optional peer `z3-solver`.
 
 ## What may change
 

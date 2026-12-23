@@ -261,9 +261,15 @@ level can be compared directly.
 
 Inputs/outputs:
 - Input: `--run-a <runId>` and `--run-b <runId>`.
-- Stdout: structured JSON including per-run tick totals, effect totals, damage totals,
-  per-actor presence/vitals/damage, and `divergesAtTick` with the first mismatched normalized
-  frame summary when the runs stop matching.
+- Stdout: structured JSON including per-run tick totals, effect totals and damage totals, and per
+  actor: whether it was present, `vitalsA`/`vitalsB` (as the level starts), `finalVitalsA`/`finalVitalsB`
+  (after the last tick, null when the run recorded no board) and `damageReceivedA`/`damageReceivedB`.
+- `divergesAtTick` is the first tick on which the runs did something different: an action, a refusal,
+  an effect, or anything on the board after it. `divergence.difference` names the first field, as
+  `{ path, a, b }`.
+- Damage is what others' casts and fields took from an actor, over all its vitals, net per tick and
+  before regeneration, as the battle log records it. What an actor spends itself is not damage. It is
+  null for a run that recorded no battle log.
 - Error: structured JSON error when either run directory is missing or no comparable run outputs
   can be found.
 
@@ -331,7 +337,7 @@ agon play-session start --session g2 --load artifacts/games/g.json    # reopen a
 
 - Output: `{ ok, action, name, session, level, turns, status, active, party, aiControlled?, orders?, inSight, legal, battleLog, results?, hud, screen, saved?, ended? }`.
   `party` is every actor authored `user_controlled` (the actors a player may seat); an actor authored `ai_controlled` (any role, hazards too) may also be seated, commanded and ordered by an AI through the same tools and is listed under `aiControlled`. Both lists give each actor a short label
-  (`D1`, `D2`), position, motivations and status; `legal` is the commands the seat can try now (#653; a step into a cell out of sight carries `unseen: true`, since a barrier can stand there unseen and core refuses it with ActorCollision, #672), `legalNote` appears when stamina is why no step is offered (what a step costs, soak included, what you have, what waiting gives back, #671), `battleLog` the last 20 lines of the Annotator's battle log for the seat, newest last; `inSight` is every other actor and trap the seated actor sees now (an actor your side has hit adds `condition: { band, age, struckVital?, struckBand? }`, how hurt it looked (and the armour or other vital the hit wore down) and how many ticks ago, `unknown` once faded; never its vitals, #692),
+  (`D1`, `D2`), position, motivations and status; `legal` is the commands the seat can try now (#653; a step or sprint through a cell out of sight carries `unseen: true`, since a barrier can stand there unseen and core refuses it with ActorCollision, #672; a move onto or across a trap or a pickup is offered, and its label names it, #1007), `legalNote` appears when stamina is why no step is offered (what a step costs, soak included, what you have, what waiting gives back, #671), `battleLog` the last 20 lines of the Annotator's battle log for the seat, newest last; `inSight` is every other actor and trap the seated actor sees now (an actor your side has hit adds `condition: { band, age, struckVital?, struckBand? }`, how hurt it looked (and the armour or other vital the hit wore down) and how many ticks ago, `unknown` once faded; never its vitals, #692),
   with labels and motivations (the stack that explains how each acts on its own).
 - `--actor <id|label>` seats a party member before anything is played; a companion or warden answers `not_playable`
   in `results`. `--commands` is a JSON array of `{ kind, params?, actorId? }` (the play commands `move`, `wait`,
@@ -590,6 +596,14 @@ Inputs/outputs:
   plus the kind's params, `role=<role>` or `actorIds=<a>,<b>` (defeat), `ticks=<n>` (survive, within), `count=<n>`
   and optional `holdingKind=vital|affinity` (collect), `actorId=<id>` (escort). The Configurator refuses an objective
   the built level cannot satisfy, naming it; the SimConfig carries the list and the play session reports it.
+  `--check-winnable` (`checkWinnable`; #304) reports under `winnable` whether the delver can reach the exit alive:
+  `winnable` with a `plan` of play commands, `not_winnable` with `binding` (`health`, `mana`, `stamina`, `blockers`,
+  `turns`, `walls`), or `deferred` with a reason, most often `other_actors_act`: a level with wardens or companions is
+  not judged. A level that cannot be won often comes back `deferred` (`search_bound`) rather than `not_winnable` when
+  the delver holds an attack and there are barriers to chip at, since every partial hit is one more state to try. The
+  check refuses nothing, and it is opt-in because it can add 5 to 15 seconds. `bindingTogether` marks limits that must
+  be lifted together; `bindingIncomplete` says the search for what binds ran out first.
+  `--require-winnable` (`requireWinnable`) refuses the level unless the answer is `winnable`, `deferred` included.
   `--seed N` (`seed` on `agon_create`) fixes the build seed; a tactic with no `--seed` draws one, and the result reports
   it as `seed`, so the same flags plus `--seed` rebuild the level exactly. `--place` also takes `outOfSight=room:<id>`:
   a cell no doorway of that room can see, by core's line of sight.
@@ -984,6 +998,12 @@ already priced.
 Replay a run deterministically from captured inputs and TickFrames without external IO,
 producing a replay summary and regenerated TickFrames.
 
+`replay-summary.json` has `match`: true only when every frame did the same thing (actions, refusals,
+effects and the board after the tick) and, when the run has a `run-proof.json`, the replay proves the
+same actions, final state, outcome and ticks. `firstMismatch` names the tick of the first frame that
+differs, and its `difference` the first field, as `{ path, expected, actual }`. A run can differ on
+the way and still end the same, so `match` may be false while `runProof.match` is true, never the reverse.
+
 ### `inspect`
 Summarize or extract telemetry snapshots for debugging and analysis.
 
@@ -1164,7 +1184,7 @@ Expected outputs (defaults when `--out-dir` is set):
 - solve: `solver-request.json`, `solver-result.json`; with `--question`, `solve-answer.json` (and the solver pair only when the adapter was asked)
 - run: `tick-frames.json`, `effects-log.json`, `runtime-decision-captures.json`, `run-summary.json`, `run-proof.json`, `action-log.json`, and `deferred-coordination.json` **only when the run deferred something** (P5.5)
 - replay: `replay-summary.json`, `replay-tick-frames.json`, `run-proof.json`
-- `run-proof.json` (`agon/RunProof`, #925) is what a third party needs to check a run: content ids of the level it played and of the actions and final state it reached, with the seed, engine version and outcome. `replay` proves the run again, and the two proofs are equal except for `meta` timestamps when it is given the run's own inputs: the same level files with their `budget-receipt.json` and `price-list.json` beside them (for a run with overrides, its `resolved-sim-config.json` and `resolved-initial-state.json`), the same ticks and the same `--execution-policy`. When `run-proof.json` lies beside `--tick-frames`, `replay` takes the seed from it unless `--seed` is given, and `replay-summary.json` reports `runProof: { match, differences }`, naming each field that differs; without one `runProof` is null.
+- `run-proof.json` (`agon/RunProof`, #925) is what a third party needs to check a run: content ids of the level it played and of the actions and final state it reached, with the seed, engine version and outcome. `replay` proves the run again, and the two proofs are equal except for `meta` timestamps when it is given the run's own inputs: the same level files with their `budget-receipt.json` and `price-list.json` beside them (for a run with overrides, its `resolved-sim-config.json` and `resolved-initial-state.json`), the same ticks and the same `--execution-policy`. When `run-proof.json` lies beside `--tick-frames`, `replay` takes the seed from it unless `--seed` is given, and `replay-summary.json` reports `runProof: { match, differences }`: `match` says whether the replay did what the proof claims, and `differences` names every field that differs, inputs such as a missing receipt or policy included. Without a proof `runProof` is null.
 - room-plan / hazard-plan / resource-plan / delver-plan / warden-plan: build handoff artifacts plus command-specific sidecars such as `hazard-<n>.json` and `resource-artifact-<n>.json`
 - configurator: `sim-config.json`, `initial-state.json` (plus `budget-receipt.json` when `--budget` + `--price-list` are provided)
 

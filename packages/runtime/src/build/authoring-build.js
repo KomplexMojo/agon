@@ -258,6 +258,7 @@ export async function runAuthoringBuild(input = {}) {
     placement = [],
     tactics = [],
     objectives,
+    winnable,
     seed,
     placeObjects,
     solverDecisions,
@@ -317,6 +318,11 @@ export async function runAuthoringBuild(input = {}) {
   });
   attachMixedRoomAssembliesToBuildResult(buildResult);
   applyMotivationToInitialStateActors(buildResult.initialState, { parsedDelvers, parsedWardens });
+  // #304 — asked for (`"check"` or `"require"`), the Configurator says whether the finished level can be won.
+  if (winnable) {
+    buildResult.winnable = configurator.checkLevelWinnable(buildResult);
+    if (winnable === "require") configurator.requireLevelWinnable(buildResult.winnable);
+  }
 
   return { spec: buildResult.spec, buildResult, requestArtifact };
 }

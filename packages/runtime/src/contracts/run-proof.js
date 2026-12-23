@@ -74,3 +74,6 @@ export function runProofDifferences(expected, actual) {
     && contentIdOf(withoutMeta(expected[key])) === contentIdOf(withoutMeta(actual[key]));
   return [...keys].filter((key) => !same(key)).sort();
 }
+
+/** The fields that say what a run did. The rest say what it was given, or which engine ran it. */
+export const RUN_PROOF_RESULT_FIELDS = Object.freeze(["actionLogHash", "finalStateHash", "outcome", "ticks"]);

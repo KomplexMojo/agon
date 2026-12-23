@@ -1300,6 +1300,8 @@ export function toViewActor(actor, presentation, labels, revealLevel, upkeepPric
     ...(labels?.has(actor.id) ? { label: labels.get(actor.id) } : {}),
     role: category,
     position: { ...actor.position },
+    // #1007: whether it stands in the way. A trap or a pickup does not: core lets you step onto it.
+    blocksMovement: actor.capabilities?.blocksMovement !== false,
     activeAffinityKey: actor.activeAffinityKey,
     ...(actor.affinityExhausted ? { affinityExhausted: true } : {}),
     ...(off ? { affinityOff: true } : {}),
@@ -1392,7 +1394,7 @@ function lootNextTo(snapshot, player) {
  * @param {object} args.status        { tick, exited, atExit, defeated }
  * @param {Map}    [args.labels]      actor id -> short label; worked out from the snapshot when absent
  */
-/** Stamina one step, one diagonal step and one sprint cost, on core's formula; null when the actor's price is unknown. */
+/** What a step and a sprint cost in stamina, straight and diagonal, on core's formula; null when the actor's price is unknown. */
 function moveStaminaCosts(cardinal, soaked) {
   if (!Number.isInteger(cardinal)) return null;
   const at = (x, y) => ({ x, y });
@@ -1400,6 +1402,7 @@ function moveStaminaCosts(cardinal, soaked) {
     step: computeActorMoveStaminaCost(at(0, 0), at(1, 0), undefined, cardinal, soaked),
     diagonal: computeActorMoveStaminaCost(at(0, 0), at(1, 1), undefined, cardinal, soaked),
     sprint: computeActorMoveStaminaCost(at(0, 0), at(2, 0), at(1, 0), cardinal, soaked),
+    sprintDiagonal: computeActorMoveStaminaCost(at(0, 0), at(2, 2), at(1, 1), cardinal, soaked),
   };
 }
 
