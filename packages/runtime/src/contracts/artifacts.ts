@@ -2167,6 +2167,7 @@ export type TickFrame = TickFrameV1;
 // -------------------------
 
 export const TELEMETRY_RECORD_SCHEMA = "agon/TelemetryRecord";
+export const RUN_PROOF_SCHEMA = "agon/RunProof";
 export const RUN_SUMMARY_SCHEMA = "agon/RunSummary";
 export const BATTLE_LOG_ENTRY_SCHEMA = "agon/BattleLogEntry";
 export const WORLD_STATE_SCHEMA = "agon/WorldStateArtifact";
@@ -2240,6 +2241,41 @@ export interface RunSummaryV1 {
   artifacts?: Array<ArtifactRef>;
 }
 
+/** The run's outcome as the Moderator judges it (`LEVEL_OUTCOMES`, `contracts/objectives.js`). */
+export type LevelOutcome = "playing" | "won" | "lost";
+
+/**
+ * What an attester needs to replay a run and check its result (#924): the inputs by content id, and
+ * digests of what the run did and where it ended. Emitted by the Annotator at the end of a run.
+ * Every hash is a `contentIdOf` id (`sha256:<64 lowercase hex>`). Replaying the same inputs for
+ * `ticks` ticks must give an equal proof, every `meta` in it aside (the refs' too). Checked by `validateRunProof`
+ * (`contracts/run-proof.js`).
+ */
+export interface RunProofV1 {
+  schema: typeof RUN_PROOF_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  /** The engine release that ran it (`ENGINE_VERSION`). */
+  engineVersion: string;
+  seed: number;
+  simConfig: ContentRefV1;
+  initialState: ContentRefV1;
+  priceList?: ContentRefV1;
+  budgetReceipt?: ContentRefV1;
+  executionPolicy?: ContentRefV1;
+  /** Ticks the run executed. */
+  ticks: number;
+  /** Of the actions core accepted, in the order it applied them (not the `--actions` file, which a run only copies). */
+  actionLogHash: string;
+  /** Of the world as the run left it, without the snapshot's `meta` (which names the run, not the world). */
+  finalStateHash: string;
+  /**
+   * Judged for the level's default seat (`defaultPlayerActorId`). `playing`: the run ended undecided.
+   * `tick`: when it was decided; `ticks` when it was not.
+   */
+  outcome: { status: LevelOutcome; tick: number };
+}
+
 /**
  * #554: one line of the battle log, derived by the Annotator from the tick's applied casts, takes
  * and lifecycle changes. Structured, never text (message text lives in runtime render), and never a
@@ -2298,6 +2334,7 @@ export interface BattleLogEntryV1 {
 export type TelemetryRecord = TelemetryRecordV1;
 export type BattleLogEntry = BattleLogEntryV1;
 export type RunSummary = RunSummaryV1;
+export type RunProof = RunProofV1;
 
 /**
  * AM.0b — what the world actually LOOKED LIKE when the run ended.
