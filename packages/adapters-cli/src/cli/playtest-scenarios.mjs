@@ -113,6 +113,10 @@ export function playerDelverSpec(scenario, seed) {
 /**
  * The scenario's level arguments with the seed's affinities filled in. A `character` (the delver
  * spec the character screen wrote) takes the place of the scenario's own playable delver.
+ * @param {any} scenario
+ * @param {number} seed
+ * @param {string|null} [grade]
+ * @param {string|null} [character]
  */
 export function scenarioArgs(scenario, seed, grade, character) {
   const picks = affinitiesForSeed(seed);
@@ -135,7 +139,14 @@ function budgetArgs(scenario, grade) {
   return ["--budget-tokens", String(scenario.budgetTokens)];
 }
 
-/** The full `agon create` arguments: the same scenario, seed and createdAt always build the same level. */
+/**
+ * The full `agon create` arguments: the same scenario, seed and createdAt always build the same level.
+ * @param {any} scenario
+ * @param {number} seed
+ * @param {string} createdAt
+ * @param {string|null} [grade]
+ * @param {string|null} [character]
+ */
 export function createArgs(scenario, seed, createdAt, grade, character) {
   return ["--run-id", `playtest-${scenario.id}-s${seed}`, "--created-at", createdAt, ...scenarioArgs(scenario, seed, grade, character)];
 }

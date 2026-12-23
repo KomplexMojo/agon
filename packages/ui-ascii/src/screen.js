@@ -130,6 +130,10 @@ function overlay(rows, entities, playerPosition, glyphFor) {
  * Core's frame buffer draws only the player, so other actors (`view.actors`,
  * present once NPCs take turns) are drawn over it. The player's own cell is
  * never overwritten.
+ * @param {string[]} rows
+ * @param {any[]} actors
+ * @param {any} playerPosition
+ * @param {any} [glyphs]
  */
 export function overlayActors(rows, actors, playerPosition, glyphs) {
   return overlay(rows, actors, playerPosition, (actor) => asciiGlyphForActor(actor, glyphs));
@@ -485,24 +489,6 @@ function defeatScreen({ view, title, tickLine, color, message, turns }) {
 }
 
 /**
- * @param {object} args
- * @param {object} args.view        createPlaySession().view()
- * @param {string} args.levelName
- * @param {string} [args.grade]   the level's difficulty grade (H..S, #422), from its sim-config
- * @param {number} [args.levelIndex]
- * @param {number} [args.levelCount]
- * @param {number} [args.turns]
- * @param {string} [args.message]   overrides the default status line
- * @param {boolean} [args.showHelp]
- * @param {boolean|string} [args.color] emit ANSI colour: true or "truecolor" for 24-bit, "256" for xterm-256
- * @param {string[]} [args.panel]   lines of an open panel (affinities, target, loot)
- * @param {string} [args.title]      replaces the game's title line (the run viewer's)
- * @param {string} [args.tickLine]   replaces the "Tick n   Turns n" line
- * @param {string[]} [args.helpLines] replaces the game's key help
- * @param {boolean} [args.hints]     the HUD's "press i" hints (off when watching a run)
- * @param {boolean} [args.parts]     return the screen in its parts, not as one string (the phone app lays them out itself)
- */
-/**
  * The play surface (Darren, 2026-10-30): with `windowSize`, only that many tiles square around the
  * player, moving with them and clamped at the level's edge. Everything else is what the player
  * remembers, in the notebook. Without it, the whole board.
@@ -531,6 +517,24 @@ function paintBoard({ board, view, styles, actorCells, color, windowSize, aim = 
   return rows;
 }
 
+/**
+ * @param {object} args
+ * @param {object} args.view        createPlaySession().view()
+ * @param {string} args.levelName
+ * @param {string} [args.grade]   the level's difficulty grade (H..S, #422), from its sim-config
+ * @param {number} [args.levelIndex]
+ * @param {number} [args.levelCount]
+ * @param {number} [args.turns]
+ * @param {string} [args.message]   overrides the default status line
+ * @param {boolean} [args.showHelp]
+ * @param {boolean|string} [args.color] emit ANSI colour: true or "truecolor" for 24-bit, "256" for xterm-256
+ * @param {string[]} [args.panel]   lines of an open panel (affinities, target, loot)
+ * @param {string} [args.title]      replaces the game's title line (the run viewer's)
+ * @param {string} [args.tickLine]   replaces the "Tick n   Turns n" line
+ * @param {string[]} [args.helpLines] replaces the game's key help
+ * @param {boolean} [args.hints]     the HUD's "press i" hints (off when watching a run)
+ * @param {boolean} [args.parts]     return the screen in its parts, not as one string (the phone app lays them out itself)
+ */
 export function renderScreen({
   view,
   levelName,

@@ -10,6 +10,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `motivationNote` and `revealNote` on `@agon-engine/engine/client` (#822). They stay on `/terminal` too.
 - `agon run` and `agon replay` write `run-proof.json` (`agon/RunProof`, #924, #925): content ids of the level, the actions and the final state, with the seed, engine version and outcome, so someone else can replay a run and check its result. `replay-summary.json` reports `runProof: { match, differences }`.
 - `agon content-id --file <path>` and `--run-id <id>`, and the `agon_content_id` MCP tool (#923): local content ids of an artifact, or of a stored run's level and receipt.
+- TypeScript declarations for every module a game imports (#822). They name every export; an option or value the source does not describe is `any`. JavaScript games are not affected.
 
 ### Changed
 
