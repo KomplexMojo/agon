@@ -1,12 +1,12 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-23T05-29-01-720Z-281a171b845f-327ca23cf685",
-    "key": "327ca23cf685987e2ecb7b4375f2daa1bee59c81ec950bb97b30726bcad5670b",
+    "id": "2026-12-23T06-09-01-158Z-281a171b845f-a7d058ae670c",
+    "key": "a7d058ae670cb815f0b60fa0c9e7fd976fe41008d97b5792bdeae13174cbf385",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-23T05:29:01.720Z",
-    "completedAt": "2026-12-23T05:29:29.546Z",
-    "durationMs": 27826,
+    "startedAt": "2026-12-23T06:09:01.158Z",
+    "completedAt": "2026-12-23T06:09:27.970Z",
+    "durationMs": 26812,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
@@ -30,6 +30,7 @@
   "trigger": {
     "previousEvaluatedCommit": "3f558fbefbbf0576c9317726869f6f0dec155d76",
     "reasons": [
+      "execution_suite_hash",
       "relevant_source",
       "relevant_harness"
     ],
@@ -113,7 +114,7 @@
     },
     "scenarioHashChanged": false,
     "matrixHashChanged": false,
-    "executionSuiteHashChanged": false
+    "executionSuiteHashChanged": true
   },
   "scenarioSet": {
     "catalogPath": "tools/remote-ollama-control/benchmarks/content-gen",
@@ -131,7 +132,7 @@
   "execution": {
     "status": "not_run",
     "identity": {
-      "executionSuiteHash": "b7e1bba3829601d81615bdbe30222e00c6e0aee40d8694ede8626a2ff1dcad8b"
+      "executionSuiteHash": "10dde40b59a4bbda511eb877cc7fdd0ed66e2adde8a182ae292de4c21ba392f1"
     }
   },
   "minimumSuccessfulConfiguration": null,
@@ -151,7 +152,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/327ca23cf685987e2ecb7b4375f2daa1bee59c81ec950bb97b30726bcad5670b"
+    "retentionId": "preflights/a7d058ae670cb815f0b60fa0c9e7fd976fe41008d97b5792bdeae13174cbf385"
   },
   "qualifies": false
 }

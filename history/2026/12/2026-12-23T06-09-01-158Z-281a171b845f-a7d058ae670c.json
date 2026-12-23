@@ -1,0 +1,158 @@
+{
+  "schemaVersion": "agon-benchmark-result/v2",
+  "run": {
+    "id": "2026-12-23T06-09-01-158Z-281a171b845f-a7d058ae670c",
+    "key": "a7d058ae670cb815f0b60fa0c9e7fd976fe41008d97b5792bdeae13174cbf385",
+    "status": "infrastructure_error",
+    "startedAt": "2026-12-23T06:09:01.158Z",
+    "completedAt": "2026-12-23T06:09:27.970Z",
+    "durationMs": 26812,
+    "runnerContractVersion": "benchmark-agent-v3"
+  },
+  "source": {
+    "repository": "agon",
+    "ref": "main",
+    "commit": "281a171b845f63e3a05171227294cd6648d617e1",
+    "tree": "c2ebaa616bf2e1cd482156c7f4b94e6181195d30"
+  },
+  "harness": {
+    "repository": "agon-ops",
+    "ref": "main",
+    "commit": "f647985d5afd9acfb15e7bf9d094e863406af42a",
+    "tree": "de540cf86adaf0682d7ed5f2170347f1f5ebc7b7"
+  },
+  "runner": {
+    "id": "871bf244fdb6d05d",
+    "platform": "linux",
+    "arch": "x64",
+    "label": null
+  },
+  "trigger": {
+    "previousEvaluatedCommit": "3f558fbefbbf0576c9317726869f6f0dec155d76",
+    "reasons": [
+      "execution_suite_hash",
+      "relevant_source",
+      "relevant_harness"
+    ],
+    "relevantPaths": [
+      "packages/adapters-cli/src/cli/commands/authoring.mjs",
+      "packages/adapters-cli/src/cli/commands/shared.mjs",
+      "packages/adapters-cli/src/mcp/README.md",
+      "packages/adapters-cli/src/mcp/tools/authoring.mjs",
+      "packages/core-ts/src/rules/actor-cast.ts",
+      "packages/core-ts/src/rules/actor-turn.ts",
+      "packages/core-ts/src/rules/actor-upkeep.ts",
+      "packages/core-ts/src/state/actor-holdings.ts",
+      "packages/core-ts/src/state/actor-inventory.ts",
+      "packages/core-ts/src/state/actor-registry.ts",
+      "packages/core-ts/src/state/actor-types.ts",
+      "packages/core-ts/src/state/affinity-table.ts",
+      "packages/runtime/src/build/orchestrate-build.js",
+      "packages/runtime/src/commands/authoring-specs.js",
+      "packages/runtime/src/commands/kernel/configurator.js",
+      "packages/runtime/src/commands/kernel/run.js",
+      "packages/runtime/src/commands/recipe-catalogue.js",
+      "packages/runtime/src/contracts/artifacts.ts",
+      "packages/runtime/src/contracts/engine-version.js",
+      "packages/runtime/src/personas/actor/controller.js",
+      "packages/runtime/src/personas/allocator/README.md",
+      "packages/runtime/src/personas/allocator/allocator-services.js",
+      "packages/runtime/src/personas/allocator/controller.js",
+      "packages/runtime/src/personas/allocator/validate-spend.js",
+      "packages/runtime/src/personas/configurator/README.md",
+      "packages/runtime/src/personas/configurator/affinity-effects.js",
+      "packages/runtime/src/personas/configurator/affinity-rules.js",
+      "packages/runtime/src/personas/configurator/artifact-builders.js",
+      "packages/runtime/src/personas/configurator/boss-room-shape.js",
+      "packages/runtime/src/personas/configurator/boss-room.js",
+      "packages/runtime/src/personas/configurator/configurator-services.js",
+      "packages/runtime/src/personas/configurator/controller.js",
+      "packages/runtime/src/personas/configurator/cost-model.js",
+      "packages/runtime/src/personas/configurator/input-preparation.js",
+      "packages/runtime/src/personas/configurator/interior-barriers.js",
+      "packages/runtime/src/personas/configurator/level-layout.js",
+      "packages/runtime/src/personas/configurator/maze-shape.js",
+      "packages/runtime/src/personas/configurator/maze.js",
+      "packages/runtime/src/personas/configurator/minefield.js",
+      "packages/runtime/src/personas/configurator/mixed-room-composition.js",
+      "packages/runtime/src/personas/configurator/object-placement.js",
+      "packages/runtime/src/personas/configurator/recipes/configuration-recipes.json",
+      "packages/runtime/src/personas/configurator/retinue.js",
+      "packages/runtime/src/personas/configurator/tactic-params.js",
+      "packages/runtime/src/personas/configurator/tactic-report.js",
+      "packages/runtime/src/personas/configurator/torch.js",
+      "packages/runtime/src/personas/director/README.md",
+      "packages/runtime/src/personas/director/tactics.js",
+      "packages/runtime/src/personas/orchestrator/README.md",
+      "packages/runtime/src/personas/orchestrator/tactic-prompt.js",
+      "packages/runtime/src/render/board-draw-model.js",
+      "packages/runtime/src/runner/character-sheet.js",
+      "packages/runtime/src/runner/core-setup.mjs",
+      "packages/runtime/src/runner/harness-session.js",
+      "packages/runtime/src/runner/play-session.js",
+      "packages/runtime/src/runner/runtime-fsm.mjs",
+      "tools/remote-ollama-control/benchmarks/execution/combat.json",
+      "tools/remote-ollama-control/benchmarks/execution/contract.json",
+      "tools/remote-ollama-control/benchmarks/execution/generated-content-routes.json",
+      "tools/remote-ollama-control/benchmarks/execution/runtime-build-routes.json",
+      "tools/remote-ollama-control/benchmarks/execution/traversal.json",
+      "tools/remote-ollama-control/scripts/lib/agon-runner.js",
+      "tools/remote-ollama-control/scripts/lib/agon-tool-schema.js",
+      "tools/remote-ollama-control/scripts/lib/execution-evaluator.js",
+      "tools/remote-ollama-control/scripts/lib/execution-gameplay-metrics.js",
+      "tools/remote-ollama-control/scripts/lib/execution-runner.js"
+    ],
+    "pathClasses": [
+      "authoring",
+      "runtimeExecution",
+      "generatedExecution"
+    ],
+    "modes": {
+      "authoring": true,
+      "runtimeExecution": true,
+      "generatedExecution": true
+    },
+    "scenarioHashChanged": false,
+    "matrixHashChanged": false,
+    "executionSuiteHashChanged": true
+  },
+  "scenarioSet": {
+    "catalogPath": "tools/remote-ollama-control/benchmarks/content-gen",
+    "count": 0,
+    "sha256": "c32fb5db97e3dd6c3a141dad01bde4fdef8a04efc7cad9481024091ef528d1d6",
+    "tierCounts": {}
+  },
+  "matrix": {
+    "sha256": "594c992c18be3c8be89f29b65f551d3680ad9ec3055a140032324bb6ddf2a95a",
+    "configurationIds": [],
+    "repeatPolicy": {}
+  },
+  "thresholds": {},
+  "configurations": [],
+  "execution": {
+    "status": "not_run",
+    "identity": {
+      "executionSuiteHash": "10dde40b59a4bbda511eb877cc7fdd0ed66e2adde8a182ae292de4c21ba392f1"
+    }
+  },
+  "minimumSuccessfulConfiguration": null,
+  "paretoFrontier": [],
+  "comparison": {
+    "comparable": false,
+    "incomparabilityReasons": [
+      "no prior comparable result"
+    ]
+  },
+  "failures": {
+    "infrastructure": {
+      "count": 1,
+      "reasons": [
+        "preflight tests failed"
+      ]
+    }
+  },
+  "artifacts": {
+    "retentionId": "preflights/a7d058ae670cb815f0b60fa0c9e7fd976fe41008d97b5792bdeae13174cbf385"
+  },
+  "qualifies": false
+}
