@@ -167,7 +167,8 @@ default keys are in `MOVE_BINDINGS` (for `move`), `INTENT_BINDINGS` and, for a r
 The character sheet (on `/authoring`) has `sheet.help()`, topics of the same shape, and `sheet.view().notes`, its rule notes
 by the row or label each explains. `createCharacterSheet({ messages })` re-words both by their `help.sheet*` and `sheet.note.*` ids.
 
-Ids you leave out keep `DEFAULT_MESSAGES`; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
+Ids you leave out keep `DEFAULT_MESSAGES`, which name no key. The terminal's `createGame` words four of them with its keys, so
+a phone app that runs it passes `messages: DEFAULT_MESSAGES`, with its own words on top; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
 lines (`view().battleLog[].text`) are render's wording and not catalogued yet.
 
 ## 4. Draw it
