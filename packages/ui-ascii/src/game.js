@@ -7,10 +7,10 @@
 import { createGameController } from "../../runtime/src/controls/game-controller.js";
 import { createPlaySession } from "../../runtime/src/runner/play-session.js";
 import { ROLE_TAG, affinityRole } from "../../runtime/src/render/affinity-role.js";
-import { renderScreen, paintBoardRow, revealNote } from "./screen.js";
+import { renderScreen, paintBoardRow } from "./screen.js";
 import { buildAsciiCellStyles } from "../../runtime/src/render/ascii-cell-style.js";
 import { buildNotebook, pieQuarters } from "../../runtime/src/render/notebook.js";
-import { LEVELS, affinityLabel, aimLabel, castable, equippedKeys, keyLabel, runningLevel } from "../../runtime/src/controls/messages.js";
+import { LEVELS, affinityLabel, equippedKeys, runningLevel } from "../../runtime/src/controls/messages.js";
 
 // The message helpers moved to runtime (#505); this module keeps exporting the ones it always did.
 export { affinityLabel, battleLines, allyWarningLines, vitalChangeLine, HOLD_ORDER_TICKS } from "../../runtime/src/controls/messages.js";
@@ -20,6 +20,14 @@ const LIST_PANEL_KEYS = Object.freeze({
   loot: "a number picks, Esc closes",
   order_actor: "a number picks, Esc closes",
   order_goal: "a number gives the order, a turn; Esc closes",
+});
+
+const AIM_KEYS = "Move keys aim, Enter casts along the line: it hits the first actor or wall, Tab targets, Esc cancels";
+const RAISE_KEYS = "Move keys aim, Enter raises a barrier line there, Esc cancels";
+
+/** What Enter does in a target picker, by the model's action. */
+const PICKER_ENTER = Object.freeze({
+  cast: "cast", inspect: "spend a turn looking", watch: "to begin, 1 mana a turn", unwatch: "to stop",
 });
 
 /**
@@ -35,6 +43,15 @@ export async function createGame(options = {}) {
   function panelLines(color = false) {
     const { panel, view } = controller.frame();
     if (!panel) return null;
+    // #822: the words are the shared panel model's; which keys do it is this client's to add.
+    const model = controller.panelModel();
+    if (model) {
+      const { title, lines, choices } = model;
+      if (panel.type === "aim") return [`${title}: ${lines.join(" ")}`, `  ${model.action === "raise" ? RAISE_KEYS : AIM_KEYS}`];
+      if (panel.type === "target") return [`${title}: ${lines.join(" ")}   Tab next, Enter ${PICKER_ENTER[model.action]}, Esc cancel`];
+      return [`${title} (${LIST_PANEL_KEYS[model.type]}):`,
+        ...lines.map((line) => `  ${line}`), ...choices.map(({ index, label }) => `  ${index + 1}) ${label}`)];
+    }
     if (panel.type === "affinities") {
       const player = view.player;
       const equipped = equippedKeys(player);
@@ -59,28 +76,7 @@ export async function createGame(options = {}) {
         ...(lines.length ? lines.map((line) => `  ${line}`) : ["  nothing noted yet"]),
         "  \u25cc none  \u25d4 1/4  \u25d2 1/2  \u25d5 3/4  \u25c9 cleared (of what you have seen)"];
     }
-    // #822: the words are the shared panel model's; which keys do it is this client's to add.
-    const model = controller.panelModel();
-    if (model) {
-      return [`${model.title} (${LIST_PANEL_KEYS[model.type]}):`,
-        ...model.lines.map((line) => `  ${line}`), ...model.choices.map(({ index, label }) => `  ${index + 1}) ${label}`)];
-    }
-    const player = view.player;
-    const key = panel.affinityKey ?? equippedKeys(player).find((k) => castable(player)[k]);
-    const reach = key ? castable(player)[key]?.range : undefined;
-    const tiles = (n) => `${n} ${n === 1 ? "tile" : "tiles"}`;
-    if (panel.type === "aim") {
-      const at = player?.position ?? panel.cursor;
-      const away = Math.max(Math.abs(panel.cursor.x - at.x), Math.abs(panel.cursor.y - at.y));
-      return [`${panel.raise ? "Raise" : "Aim"}: the tile ${aimLabel(at, panel.cursor)}${key ? ` with ${keyLabel(key)}` : ""} (${tiles(away)} away${reach !== undefined ? `, reaches ${tiles(reach)}` : ""})`,
-        panel.raise ? "  Move keys aim, Enter raises a barrier line there, Esc cancels"
-          : "  Move keys aim, Enter casts along the line: it hits the first actor or wall, Tab targets, Esc cancels"];
-    }
-    const target = panel.items[panel.index];
-    // #497: looking costs a turn, so the picker shows what is plainly in view, never the target's state.
-    if (panel.inspect) return [`Inspect: ${target.id}${revealNote(target)} (${tiles(target.distance)} away)   Tab next, Enter spend a turn looking, Esc cancel`];
-    if (panel.watch) return [`${target.watched ? "Stop watching" : "Watch"}: ${target.id}${revealNote(target)} (${tiles(target.distance)} away)   Tab next, Enter ${target.watched ? "to stop" : "to begin, 1 mana a turn"}, Esc cancel`];
-    return [`Target: ${target.id}${revealNote(target)}${panel.affinityKey ? ` with ${keyLabel(panel.affinityKey)}` : ""} (${tiles(target.distance)} away${reach !== undefined ? `, reaches ${tiles(reach)}` : ""})   Tab next, Enter cast, Esc cancel`];
+    return null;
   }
 
 
