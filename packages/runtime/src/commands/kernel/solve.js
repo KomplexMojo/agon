@@ -140,7 +140,8 @@ export function createSolveCommands(ctx) {
       answer = {
         question,
         ok: placement?.ok === true,
-        ...(placement?.ok ? { source: placement.source, placements } : { status: placement?.status, reason: placement?.reason }),
+        ...(placement?.ok ? { source: placement.source, placements } : { status: placement?.status, reason: placement?.reason,
+          ...(placement?.detail ? { detail: placement.detail } : {}) }),
       };
     } else {
       // The Allocator judges the budget (a missing or invalid one is its refusal, not ours)

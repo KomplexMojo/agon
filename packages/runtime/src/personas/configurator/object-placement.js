@@ -11,6 +11,7 @@ import {
   buildConstraintProblem,
   CONSTRAINT_DOMAINS,
   normalizeConstraintResult,
+  SOLVE_LIMIT_REASON,
 } from "../../contracts/constraint-problem.js";
 import { UNUSED_CLOCK } from "../_shared/require-clock.js";
 import { leftoverCategory } from "./unified-actors.js";
@@ -1101,6 +1102,12 @@ export function completeObjectPlacement({ prepared: supplied, solverResult, ...a
     return { ok: false, status: "unsat", reason: prepared.reason, ...(prepared.detail ? { detail: prepared.detail } : {}) };
   }
   if (prepared.status === "bypass") return prepared.result;
+  // #1004: a search stopped at its limit is refused, never placed another way behind the author's back.
+  if (solverResult?.status === "error" && solverResult.reason === SOLVE_LIMIT_REASON) {
+    return { ok: false, status: "error", reason: SOLVE_LIMIT_REASON,
+      detail: "this level is too hard to place: the solver reached its limit without an answer. Use smaller or fewer rooms, "
+        + `or fewer things and ${constrained ? "placement constraints (spread, clump and count are the hardest)" : "blocking hazards"}` };
+  }
   if (!solverResult || solverResult.status === "deferred" || solverResult.status === "error") {
     if (constrained) {
       return { ok: false, status: "error", reason: "placement_constraints_need_solver",

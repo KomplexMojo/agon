@@ -296,6 +296,24 @@ test("solving the same hard problems again gives the same models", async () => {
   assert.deepEqual(answers.slice(2), answers.slice(0, 2));
 }, 120000);
 
+test("a solve stops at its work limit, says so, and the next one is not affected (#1004)", async () => {
+  const { createHybridConstraintSolverAdapter } = await loadAdapter();
+  const ids = Array.from({ length: 12 }, (_, index) => `x${index}`);
+  // Twelve different numbers from 0 to 40 with a fixed weighted sum: a real search, not a lookup.
+  const request = { problem: { domain: "configurator_satisfiability", contract: "constraint-problem-v1",
+    variables: ids.map((id) => ({ id, kind: "integer", min: 0, max: 40 })),
+    constraints: [{ kind: "linear", relation: "=", rightHandSide: 997,
+      terms: ids.map((variableId, index) => ({ variableId, coefficient: 3 + index * 2 })) }],
+    objective: { kind: "lexicographic", priorities: ids.map((variableId, index) => ({ sense: index % 2 ? "maximize" : "minimize",
+      expression: { kind: "variable", variableId } })) } } };
+  const limited = createHybridConstraintSolverAdapter({ workLimit: 300 });
+  const first = await limited.solve(request);
+  assert.deepEqual([first.status, first.reason], ["error", "solve_limit_reached"]);
+  assert.match(first.message, /limit of 300 units of work/);
+  assert.deepEqual(await limited.solve(request), first, "the limit counts work, so it stops alike every time");
+  assert.equal((await createHybridConstraintSolverAdapter().solve(request)).status, "fulfilled", "the default limit is far above this");
+});
+
 // ## TODO: Test Permutations
 //
 // - two candidates with equal tuples: stable input order picks the SAME one on

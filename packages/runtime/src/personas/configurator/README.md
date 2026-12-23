@@ -465,7 +465,8 @@ stops at that cell. It gives up on a level too full to keep everything apart, or
 keeps every candidate cell, and only then is the path-flow network posed. A 5,700-cell level with
 21 objects poses a few hundred variables rather than over a hundred thousand.
 
-When the domain is unavailable, deferred, or errors, completion uses the characterized
+A search that reaches the solver's limit (`solve_limit_reached`, #1004) is refused with that reason: the fallback would
+seat a different level. When the domain is otherwise unavailable, deferred, or errors, completion uses the characterized
 hazards-first row-major fallback. A solver `unsat` is final and reports one actionable family:
 `capacity`, `containment`, `collision`, or `path_obstruction`.
 
@@ -565,7 +566,7 @@ linear in its own cell variables), and `far`, a count against an unplaced target
 a binary per alternative with a big-M row. `spread` (maximise the closest pair) and `clump`
 (minimise the farthest pair) come before the default cell-order objectives. An object a `count`,
 `spread` or `clump` constraint names keeps every candidate cell (the #331 trim does not apply to it), and so does
-one named by any relation when `first-seating.js` finds no answer; a large level is then slow to solve.
+one named by any relation when `first-seating.js` finds no answer; a large level is then slow to solve, or refused at the solver's limit.
 
 A delver or warden a constraint names is placed by this search: its cell comes back in
 `actorPositions`, and `placeActors({ pinnedPositions })` keeps it while seating the rest as usual.

@@ -235,6 +235,23 @@ test("the seating read off first is the first one there is, on many small boards
   assert.ok(seen.found > 50 && seen.none > 50, JSON.stringify(seen));
 });
 
+test("a search stopped at the solver's limit is refused and says so, with or without constraints (#1004)", async () => {
+  const { placer } = await load();
+  const { createHybridConstraintSolverAdapter } = await import("../../../packages/adapters-cli/src/adapters/z3/index.js");
+  const place = placer(createHybridConstraintSolverAdapter({ workLimit: 500 }));
+  const args = { layout: openBoard(12, 10), hazards: [], resources: [resource("r1"), resource("r2"), resource("r3")], actors: [] };
+  const spread = await place({ ...args, placement: ["resource:*;spread"] });
+  assert.deepEqual([spread.ok, spread.status, spread.reason], [false, "error", "solve_limit_reached"]);
+  const { describeSolverDecision, summarizeSolverDecisions } = await import("../../../packages/runtime/src/commands/solver-host.js");
+  const decision = describeSolverDecision({ domain: "configurator_satisfiability", prepared: { status: "ready" },
+    solverResult: { status: "error", reason: "solve_limit_reached" }, outcome: spread });
+  assert.equal(summarizeSolverDecisions([decision]), "placement: solver (error: solve_limit_reached)");
+  assert.match(spread.detail, /too hard to place: the solver reached its limit.*spread, clump and count/);
+  // The reading-order fallback would build a different level than the solver's, so it does not step in.
+  const plain = await place(args);
+  assert.deepEqual([plain.ok, plain.reason], [false, "solve_limit_reached"]);
+});
+
 test("a constraint that cannot hold is refused with the constraint named", async () => {
   const { placer } = await load();
   const layout = openBoard(16, 12);

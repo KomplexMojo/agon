@@ -5,7 +5,7 @@
  * through the established effect boundary, awaits the solver port, and hands the normalized
  * result back to the persona consumer. No adapter object crosses into a persona.
  */
-import { CONSTRAINT_DOMAINS } from "../contracts/constraint-problem.js";
+import { CONSTRAINT_DOMAINS, SOLVE_LIMIT_REASON } from "../contracts/constraint-problem.js";
 import { dispatchEffect } from "../ports/effects.js";
 import { adapterHandlesDomain } from "../ports/solver-conformance.js";
 import { createSolverPort } from "../ports/solver.js";
@@ -33,6 +33,11 @@ export function describeSolverDecision({ domain, prepared, solverResult, outcome
     record.decision = "fallback";
     record.status = prepared?.status || "not_posed";
     if (prepared?.reason) record.reason = prepared.reason;
+  } else if (outcome?.ok === false && solverResult.reason === SOLVE_LIMIT_REASON) {
+    // #1004: the search stopped at its limit and the level was refused for it; no fallback ran.
+    record.decision = "solver";
+    record.status = solverResult.status;
+    record.reason = solverResult.reason;
   } else if (solverResult.status === "deferred" || solverResult.status === "error") {
     record.decision = "fallback";
     record.status = solverResult.status;
