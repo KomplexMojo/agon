@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-23T06-49-04-597Z-80ebbea70e87-4c1b873e29e2",
-    "key": "4c1b873e29e2214df94ee7ec8815e52bad8b40f6962e4a1f62369400222d62ff",
+    "id": "2026-12-23T07-29-10-272Z-8620223bb7d2-c49eaf1cb11f",
+    "key": "c49eaf1cb11f7dbabe014baea6b49ffe12680927ffd3c7e0b2e290b8afcdaa3c",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-23T06:49:04.597Z",
-    "completedAt": "2026-12-23T06:49:32.051Z",
-    "durationMs": 27454,
+    "startedAt": "2026-12-23T07:29:10.272Z",
+    "completedAt": "2026-12-23T07:29:35.834Z",
+    "durationMs": 25562,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "80ebbea70e87f2c621dfde134aa9ecabc917e782",
-    "tree": "c6c90955b0bc761c02261c9535b7d84ea8a7c772"
+    "commit": "8620223bb7d27bb1c1caf0a2d641bf89a8edbf83",
+    "tree": "88c9d2630776135f31d29b23ba8a5ed8646e58af"
   },
   "harness": {
     "repository": "agon-ops",
@@ -35,10 +35,14 @@
       "relevant_harness"
     ],
     "relevantPaths": [
+      "packages/adapters-cli/src/cli/agon-impl.mjs",
       "packages/adapters-cli/src/cli/commands/authoring.mjs",
+      "packages/adapters-cli/src/cli/commands/inspection.mjs",
+      "packages/adapters-cli/src/cli/commands/run-shared.mjs",
       "packages/adapters-cli/src/cli/commands/shared.mjs",
       "packages/adapters-cli/src/mcp/README.md",
       "packages/adapters-cli/src/mcp/tools/authoring.mjs",
+      "packages/adapters-cli/src/mcp/tools/inspection.mjs",
       "packages/core-ts/src/rules/actor-cast.ts",
       "packages/core-ts/src/rules/actor-turn.ts",
       "packages/core-ts/src/rules/actor-upkeep.ts",
@@ -50,6 +54,8 @@
       "packages/runtime/src/build/orchestrate-build.js",
       "packages/runtime/src/commands/authoring-specs.js",
       "packages/runtime/src/commands/kernel/configurator.js",
+      "packages/runtime/src/commands/kernel/replay.js",
+      "packages/runtime/src/commands/kernel/run-proof.js",
       "packages/runtime/src/commands/kernel/run.js",
       "packages/runtime/src/commands/recipe-catalogue.js",
       "packages/runtime/src/contracts/README.md",
@@ -57,13 +63,23 @@
       "packages/runtime/src/contracts/content-id.js",
       "packages/runtime/src/contracts/content-refs.js",
       "packages/runtime/src/contracts/engine-version.js",
+      "packages/runtime/src/contracts/objectives.js",
       "packages/runtime/src/contracts/persona-stamps.js",
+      "packages/runtime/src/contracts/run-proof.js",
       "packages/runtime/src/contracts/schema-catalog.js",
+      "packages/runtime/src/controls/game-controller.js",
+      "packages/runtime/src/controls/message-catalogue.js",
+      "packages/runtime/src/controls/messages.js",
+      "packages/runtime/src/controls/panel-model.js",
       "packages/runtime/src/personas/actor/controller.js",
       "packages/runtime/src/personas/allocator/README.md",
       "packages/runtime/src/personas/allocator/allocator-services.js",
       "packages/runtime/src/personas/allocator/controller.js",
       "packages/runtime/src/personas/allocator/validate-spend.js",
+      "packages/runtime/src/personas/annotator/README.md",
+      "packages/runtime/src/personas/annotator/annotator-services.js",
+      "packages/runtime/src/personas/annotator/controller.js",
+      "packages/runtime/src/personas/annotator/run-proof.js",
       "packages/runtime/src/personas/configurator/README.md",
       "packages/runtime/src/personas/configurator/affinity-effects.js",
       "packages/runtime/src/personas/configurator/affinity-rules.js",
@@ -88,12 +104,16 @@
       "packages/runtime/src/personas/configurator/torch.js",
       "packages/runtime/src/personas/director/README.md",
       "packages/runtime/src/personas/director/tactics.js",
+      "packages/runtime/src/personas/moderator/README.md",
+      "packages/runtime/src/personas/moderator/controller.js",
+      "packages/runtime/src/personas/moderator/objective-evaluation.js",
       "packages/runtime/src/personas/orchestrator/README.md",
       "packages/runtime/src/personas/orchestrator/tactic-prompt.js",
       "packages/runtime/src/render/board-draw-model.js",
       "packages/runtime/src/runner/character-sheet.js",
       "packages/runtime/src/runner/core-setup.mjs",
       "packages/runtime/src/runner/harness-session.js",
+      "packages/runtime/src/runner/objective-facts.js",
       "packages/runtime/src/runner/play-session.js",
       "packages/runtime/src/runner/runtime-fsm.mjs",
       "tools/remote-ollama-control/benchmarks/execution/combat.json",
@@ -157,7 +177,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/4c1b873e29e2214df94ee7ec8815e52bad8b40f6962e4a1f62369400222d62ff"
+    "retentionId": "preflights/c49eaf1cb11f7dbabe014baea6b49ffe12680927ffd3c7e0b2e290b8afcdaa3c"
   },
   "qualifies": false
 }
