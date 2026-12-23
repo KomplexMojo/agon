@@ -67,6 +67,18 @@ export const inspectionTools = [
     buildArgs: (args) => buildArgv(args, [{ key: "runId", flag: "run-id" }]),
   }),
   createTool({
+    name: "agon_content_id",
+    description: "Print the content id of one artifact file.",
+    command: "content-id",
+    inputSchema: {
+      required: ["file"],
+      properties: {
+        file: pathSchema("Artifact JSON path."),
+      },
+    },
+    buildArgs: (args) => buildArgv(args, [{ key: "file", flag: "file" }]),
+  }),
+  createTool({
     name: "agon_diff",
     description: "Diff two existing runs.",
     command: "diff",

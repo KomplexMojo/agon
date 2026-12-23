@@ -108,3 +108,15 @@ export function evaluateLevelObjectives({ simConfig, tick = 0, seatId, defeatedA
   const won = !lost && allMet;
   return { outcome: lost ? "lost" : won ? "won" : "playing", objectives: report };
 }
+
+/** A run's outcome before any tick is judged. */
+export const RUN_OUTCOME_START = Object.freeze({ status: "playing", tick: 0 });
+
+/**
+ * The run's outcome after one more tick (#925): the verdict as it now stands and the tick since when it
+ * has stood. An undecided run is dated at its latest tick. A later verdict replaces an earlier one, as
+ * `status()` shows it: a seat defeated after winning has lost.
+ */
+export function advanceRunOutcome(outcome, { status, tick }) {
+  return status === outcome.status && status !== "playing" ? outcome : { status, tick };
+}

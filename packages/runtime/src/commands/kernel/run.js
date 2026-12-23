@@ -12,10 +12,11 @@ import { applyActorOverrides, applyTileOverrides, barrierSpecsFromTileOverrides,
 // read from contracts/artifacts.ts. The table stays — short keys are what this file's call
 // sites use — but its VALUES have one origin now instead of eighteen.
 import { ACTION_SEQUENCE_SCHEMA, AFFINITY_PRESET_SCHEMA_VERSIONS } from "../../contracts/artifacts.ts";
+import { proveRun, readLevelPricing } from "./run-proof.js";
 import { SCHEMAS, assertSchema, buildAffinityEffectsFromInitialState, createCommandRuntimeCore, normalizeWorldStateCheckpoints, resolveAffinityEffects, worldStateCheckpointFilename } from "./helpers.js";
 
 export function createRunCommands(ctx) {
-  const { createMeta, defaultRunCommandOutDir, dirname, exists, join, log, makeId, readJson, resolvePath, toRef, writeJson } = ctx;
+  const { createMeta, defaultRunCommandOutDir, join, log, makeId, readJson, resolvePath, toRef, writeJson } = ctx;
 
   async function run(args) {
     const commandLog = typeof args?.log === "function" ? args.log : log;
@@ -51,8 +52,9 @@ export function createRunCommands(ctx) {
       || makeId("run");
     const outDir = resolvePath(args["out-dir"]) || defaultRunCommandOutDir("run", runId);
 
+    let executionPolicy = null;
     if (executionPolicyPath) {
-      const executionPolicy = await readJson(executionPolicyPath);
+      executionPolicy = await readJson(executionPolicyPath);
       assertSchema(executionPolicy, SCHEMAS.executionPolicy);
     }
 
@@ -132,13 +134,9 @@ export function createRunCommands(ctx) {
     const overridesApplied = tileOverrideResult.mutated || actorOverrideResult.mutated;
     // #278: an overridden level is priced again by the Allocator, against the budget of the
     // receipt `agon create` wrote beside it. The run plays as overridden either way.
+    let levelPricing = await readLevelPricing(ctx, { simConfig, simConfigPath });
     let overridePricing = null;
     if (overridesApplied) {
-      const levelDir = dirname(simConfigPath);
-      const readJsonIfExists = async (path) => (await exists(path) ? readJson(path) : null);
-      const levelReceipt = await readJsonIfExists(join(levelDir, "budget-receipt.json"));
-      const ownReceipt = levelReceipt?.meta?.id && levelReceipt.meta.id === simConfig.budgetReceiptRef?.id ? levelReceipt : null;
-      const levelPriceList = ownReceipt ? await readJsonIfExists(join(levelDir, "price-list.json")) : null;
       const pricingMeta = (prefix) => ({
         id: `${prefix}_${runId}_overrides`,
         runId,
@@ -148,14 +146,15 @@ export function createRunCommands(ctx) {
       overridePricing = createAllocatorPersona({ clock: UNUSED_CLOCK }).priceLevelOverrides({
         simConfig,
         initialState,
-        levelReceipt: ownReceipt,
-        priceList: levelPriceList?.meta?.id && levelPriceList.meta.id === ownReceipt?.priceListRef?.id ? levelPriceList : undefined,
+        levelReceipt: levelPricing.budgetReceipt,
+        priceList: levelPricing.priceList ?? undefined,
         budgetMeta: pricingMeta("budget"),
         proposalMeta: pricingMeta("spend_proposal"),
         receiptMeta: pricingMeta("budget_receipt"),
         normalizeMotivations: createConfiguratorPersona({ clock: UNUSED_CLOCK }).normalizeMotivations,
       });
       simConfig.budgetReceiptRef = toRef(overridePricing.receipt);
+      levelPricing = { budgetReceipt: overridePricing.receipt, priceList: overridePricing.priceList };
       // #976: the level was priced again, so what each element cost is read from the new receipt.
       initialState.presentation = createConfiguratorPersona({ clock: UNUSED_CLOCK }).withTokenCosts({
         initialState,
@@ -296,6 +295,10 @@ export function createRunCommands(ctx) {
       simConfigRef,
     });
     await writeJson(join(outDir, "world-state.json"), worldState);
+    // #925: last, so its timestamp moves no other artifact's.
+    const runProof = proveRun({
+      runtime, simConfig, initialState, runId, createdAt: clock(), executionPolicy, pricing: levelPricing,
+    });
 
     await writeJson(join(outDir, "tick-frames.json"), tickFrames);
     await writeJson(join(outDir, "effects-log.json"), effectLog);
@@ -305,6 +308,7 @@ export function createRunCommands(ctx) {
       await writeJson(join(outDir, "deferred-coordination.json"), deferredCoordination);
     }
     await writeJson(join(outDir, "run-summary.json"), runSummary);
+    await writeJson(join(outDir, "run-proof.json"), runProof);
     await writeJson(join(outDir, "action-log.json"), actionLog);
     if (affinitySummary && affinitySummaryPath) {
       await writeJson(affinitySummaryPath, affinitySummary);

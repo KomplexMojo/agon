@@ -46,7 +46,7 @@ describe("runtime game controller", () => {
   });
 
   test("it does not import the terminal client", () => {
-    for (const name of ["game-controller.js", "intents.js", "messages.js"]) {
+    for (const name of ["game-controller.js", "intents.js", "messages.js", "message-catalogue.js", "panel-model.js"]) {
       const source = readFileSync(resolve(import.meta.dirname, `../../packages/runtime/src/controls/${name}`), "utf8");
       expect(source, name).not.toMatch(/from\s+"[^"]*ui-ascii/);
     }

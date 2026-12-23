@@ -68,6 +68,7 @@ import { ACTOR_COMMAND_KINDS, normalizeActorCommand, normalizeActorStrategy } fr
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
 import { createAllocatorPersona } from "../personas/allocator/persona.js";
 import { evaluateLevelObjectives } from "../personas/moderator/controller.js";
+import { createObjectiveFacts, recordObjectiveFacts } from "./objective-facts.js";
 import { UNUSED_CLOCK } from "../personas/_shared/require-clock.js";
 import { EIGHT_WAY_DELTAS } from "../personas/_shared/movement-directions.js";
 import { buildActorHudModel } from "../render/actor-hud-model.js";
@@ -137,6 +138,12 @@ export const AI_MOTIVATION = "ai_controlled";
 // (#413) is not in it, and core marks it by its owner.
 function categoryOf(actor, presentation) {
   return presentation[actor.id]?.category ?? (actor.raisedBy !== undefined ? BARRIER_CATEGORY : null);
+}
+
+/** Actor id -> role (its presentation category), for the actors that have one: what objectives name targets by. */
+export function actorRoles(actors, presentation) {
+  return Object.fromEntries(actors.map((actor) => [actor.id, categoryOf(actor, presentation)])
+    .filter(([, role]) => typeof role === "string"));
 }
 
 // #976: absent when the level does not say (a raised barrier, a level built without a receipt).
@@ -256,8 +263,7 @@ export async function createPlaySession({
   const legend = playLegend(simConfig);
   const labels = playActorLabels(sourceActors, presentation);
   // The party: every playable actor, and the seated one even when it is not (a caller's choice).
-  const partyIds = playableActorIds(initialState);
-  if (playerId !== undefined && !partyIds.includes(playerId)) partyIds.unshift(playerId);
+  const partyIds = seatedPartyIds(initialState, playerId);
   // `ai_controlled` actors take seat, commands, orders and inspection like the party, but are not
   // the player's party: their sight is not shared into the seated actor's fog.
   const aiIds = aiControlledActorIds(initialState).filter((id) => !partyIds.includes(id));
@@ -407,7 +413,7 @@ export async function createPlaySession({
   const eventLog = [];
   // #867: the facts the Moderator judges objectives from. Kept whole (the event log above is
   // trimmed), each written once, so status() reads the same at any tick of a replay.
-  const objectiveFacts = { defeatedAt: {}, exitedAt: {}, takes: [] };
+  const objectiveFacts = createObjectiveFacts();
   // #868: the vital holdings the player took that last one level, taken back off when it leaves.
   const seatLevelGrants = [];
   function recordEvents(before) {
@@ -424,8 +430,6 @@ export async function createPlaySession({
     for (const action of apply.acceptedActions || []) {
       if (action?.kind !== "take" || !partyIds.includes(action.actorId)) continue;
       const holding = actors.find((entry) => entry.id === action.params?.targetId)?.holdings?.find((entry) => entry.id === action.params?.holdingId);
-      const holdingKind = holding?.kind ?? (String(action.params?.holdingId ?? "").startsWith("affinity:") ? "affinity" : "vital");
-      objectiveFacts.takes.push({ tick, actorId: action.actorId, holdingKind });
       if (action.actorId === playerId && holding?.kind === "vital" && holding.permanenceMode === "level") {
         seatLevelGrants.push({ vitals: structuredClone(holding.vitals) });
       }
@@ -435,13 +439,12 @@ export async function createPlaySession({
       if (!actor) continue;
       if (lifecycle === "alive" && actor.lifecycle === "defeated") {
         eventLog.push({ tick, event: "defeat", actorId: id, by: defeatedBy(actor, actors) });
-        objectiveFacts.defeatedAt[id] ??= tick;
       }
       if (!exited && runtime.hasActorExited(id)) {
         eventLog.push({ tick, event: "exit", actorId: id });
-        objectiveFacts.exitedAt[id] ??= tick;
       }
     }
+    recordObjectiveFacts(objectiveFacts, { tick, before, actors, acceptedActions: apply.acceptedActions, partyIds });
     if (eventLog.length > 1000) eventLog.splice(0, eventLog.length - 1000);
   }
 
@@ -613,8 +616,7 @@ export async function createPlaySession({
   // #867: the level's objectives and the run's outcome, judged by the Moderator from the facts
   // above. They are about the level's player (the session's seat), whichever member is active.
   function objectiveReport() {
-    const roles = Object.fromEntries(readSnapshot().actors.map((actor) => [actor.id, categoryOf(actor, presentation)])
-      .filter(([, role]) => typeof role === "string"));
+    const roles = actorRoles(readSnapshot().actors, presentation);
     return evaluateLevelObjectives({ simConfig, tick: currentTick(), seatId: playerId, roles, ...structuredClone(objectiveFacts) });
   }
 
@@ -1576,6 +1578,12 @@ export function playableActorIds(initialState) {
     .filter((actor) => typeof actor?.id === "string" && actor.id && actor.motivations?.includes?.(PLAYER_MOTIVATION))
     .map((actor) => actor.id)
     .sort(compareIds);
+}
+
+/** The party: every playable actor, and the seated one even when it is not playable. */
+export function seatedPartyIds(initialState, seatId) {
+  const partyIds = playableActorIds(initialState);
+  return seatId === undefined || partyIds.includes(seatId) ? partyIds : [seatId, ...partyIds];
 }
 
 // Natural order, so "w-2" comes before "w-10".

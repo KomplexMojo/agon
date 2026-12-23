@@ -7,7 +7,7 @@
 - Server name: `agon-cli`
 - Server version: `1.0.0`
 - Transport: stdio
-- Tool count: `61`
+- Tool count: `62`
 - Tool source: `packages/adapters-cli/src/mcp/tools/*.mjs`
 
 The server is a thin adapter over the CLI command surface in `packages/adapters-cli/src/cli/agon-impl.mjs`. Each MCP tool maps to one CLI command, translates JSON input into CLI flags, executes the command, and returns structured JSON back to the client.
@@ -42,7 +42,7 @@ Use the CLI directly when you want:
 | --- | --- | --- |
 | Author content | `agon_create`, `agon_configure`, `agon_room_plan`, `agon_delver_plan`, `agon_warden_plan`, `agon_hazard_plan`, `agon_resource_plan` | BuildSpec, bundle, manifest, runtime inputs |
 | Build and execute | `agon_build`, `agon_configurator`, `agon_run`, `agon_replay`, `agon_budget`, `agon_scenario` | Run artifacts, TickFrames, budget receipts |
-| Inspect outputs | `agon_show`, `agon_diff`, `agon_runs_list`, `agon_inspect`, `agon_narrate`, `agon_schemas` | Summaries, schema catalog, narrative output |
+| Inspect outputs | `agon_show`, `agon_content_id`, `agon_diff`, `agon_runs_list`, `agon_inspect`, `agon_narrate`, `agon_schemas` | Summaries, schema catalog, narrative output |
 | LLM planning | `agon_llm`, `agon_ollama`, `agon_llm_plan` | Captured LLM responses and generated artifacts |
 | External adapters | `agon_ipfs`, `agon_ipfs_publish`, `agon_ipfs_load`, `agon_blockchain`, `agon_blockchain_mint`, `agon_blockchain_load` | Adapter response artifacts |
 | Harness (#931) | `agon_harness_observe`, `agon_harness_propose`, `agon_harness_validate`, `agon_harness_commit`, `agon_harness_run`, `agon_harness_replay` | A design-time harness session over `agon harness`: the four verbs and the agent loop with a model of the person's choice |
@@ -266,6 +266,7 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 | agon_inspect | Inspection | Inspect recorded tick frames and summarize effects. | tickFrames, effectsLog |
 | agon_narrate | Inspection | Generate a narrative artifact from frames and initial state. | tickFrames, initialState |
 | agon_show | Inspection | Show the indexed artifacts for an existing run. | runId |
+| agon_content_id | Inspection | Print the content id of one artifact file. | file |
 | agon_diff | Inspection | Diff two existing runs. | runA, runB |
 | agon_runs_list | Inspection | List indexed runs from the artifacts directory. | none |
 | agon_llm | LLM Planning | Run a single LLM prompt against the configured adapter. | model, prompt, baseUrl, fixture, out, outDir |
@@ -813,6 +814,7 @@ Expected output shape:
     "effects_log": "/tmp/agon/run/effects-log.json",
     "runtime_decision_captures": "/tmp/agon/run/runtime-decision-captures.json",
     "run_summary": "/tmp/agon/run/run-summary.json",
+    "run_proof": "/tmp/agon/run/run-proof.json",
     "action_log": "/tmp/agon/run/action-log.json"
   }
 }
@@ -1131,6 +1133,36 @@ Expected output shape:
     "artifacts/runs/run_123/llm-plan/spec.json",
     "artifacts/runs/run_123/run/tick-frames.json"
   ]
+}
+```
+
+#### `agon_content_id`
+
+Takes a file; the CLI's `content-id --run-id` has no equivalent here.
+
+Schema:
+
+| Parameter | Type | Required |
+| --- | --- | --- |
+| file | string | yes |
+
+Example call:
+
+```json
+{
+  "file": "/tmp/agon/create/sim-config.json"
+}
+```
+
+Expected output shape:
+
+```json
+{
+  "ok": true,
+  "command": "content-id",
+  "contentId": "sha256:71345dc2811b2437eba4bd1f4dac0bd0b7ea03f5f7dc21f3d941c5b3927c65d3",
+  "schema": "agon/SimConfigArtifact",
+  "schemaVersion": 1
 }
 ```
 

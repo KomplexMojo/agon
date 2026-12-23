@@ -606,6 +606,8 @@ export function createFsmRuntime({
   let configuredHibernationRadius = hibernationRadius;
   // The run's seed: core's creeping fields (#421) pick their way by it.
   let runSeed = 0;
+  // The seed as given to init (core takes it whole; the turn's rolls use `runSeed`), for the RunProof.
+  let initSeed = 0;
   let moderator = null;
   let annotator = null;
   let allocator = null;
@@ -1331,6 +1333,7 @@ export function createFsmRuntime({
       }
       const seed = Number.isFinite(options.seed) ? options.seed : 0;
       runSeed = Number.isSafeInteger(seed) ? seed : 0;
+      initSeed = seed;
       tick = 0;
       effectLog.length = 0;
       tickFrames.length = 0;
@@ -1946,6 +1949,26 @@ export function createFsmRuntime({
           schema: simConfig.schema,
           schemaVersion: simConfig.schemaVersion,
         } : null),
+      });
+    },
+
+    /**
+     * #925 — the end-of-run RunProof, from the Annotator that observed the run (the same A5 gate as
+     * summarizeRun). The runtime supplies its own seed, level, ticks, frames and world, so a caller
+     * cannot have a run it did not make proved; the caller adds what only it knows: the level's
+     * receipt and price list, and the Moderator's verdict on the outcome.
+     */
+    proveRun({ meta, priceList, budgetReceipt, executionPolicy, outcome } = {}) {
+      if (!annotator || typeof annotator.proveRun !== "function") {
+        const error = new Error("Runtime has no Annotator to prove the run: the RunProof is Annotator work, so glue must not synthesize one.");
+        error.code = "annotator_required";
+        throw error;
+      }
+      // Refuses an Annotator that did not observe the run.
+      const worldState = this.captureWorldState({ meta });
+      return annotator.proveRun({
+        meta, priceList, budgetReceipt, executionPolicy, outcome,
+        seed: initSeed, simConfig, initialState, ticks: tick, tickFrames, worldState,
       });
     },
 

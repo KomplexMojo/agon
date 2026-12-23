@@ -11,6 +11,15 @@ artifact must carry (`REQUIRED_PERSONA_STAMPS`) and reports artifacts stamped ot
 (`personaStampViolations`). Personas stamp their own output through
 `personas/_shared/persona-stamp.js`.
 
+`content-id.js` (#921) gives an artifact its local content id (`contentIdOf`, `sha256:<64 hex>`), and
+`content-refs.js` (#922, #923) makes and checks an `agon/ContentRef` (`contentRefOf`, `levelRefsOf`,
+`validateContentRef`): a pointer to another artifact by content id, for new references that cross a
+boundary. `ArtifactRef` still names artifacts by `meta.id` within a run. `characterContentIdOf` gives
+one authored delver its id.
+
+`run-proof.js` (#924) checks an `agon/RunProof` (`validateRunProof`) and compares two (`runProofDifferences`): what an attester needs to replay a
+run and check its result. The Annotator README lists its fields.
+
 ## Unified actor rewrite — declaration milestone
 
 Mechanical actor types now live in `packages/core-ts/src/state/actor-types.ts`.

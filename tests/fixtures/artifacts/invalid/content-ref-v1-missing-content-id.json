@@ -1,0 +1,12 @@
+{
+  "schema": "agon/ContentRef",
+  "schemaVersion": 1,
+  "meta": {
+    "id": "sim_config_fixture_ref",
+    "runId": "run_fixture",
+    "createdAt": "2026-12-23T00:00:00.000Z",
+    "producedBy": "configurator"
+  },
+  "targetSchema": "agon/SimConfigArtifact",
+  "targetSchemaVersion": 1
+}

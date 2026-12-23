@@ -53,3 +53,8 @@ export function canonicalizeArtifact(value) {
 export function contentIdOf(value) {
   return `sha256:${sha256Hex(new TextEncoder().encode(canonicalizeArtifact(value)))}`;
 }
+
+/** Whether `value` has the form `contentIdOf` gives an id. */
+export function isContentId(value) {
+  return typeof value === "string" && /^sha256:[0-9a-f]{64}$/.test(value);
+}
