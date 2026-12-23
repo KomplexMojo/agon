@@ -5,7 +5,7 @@ description: Use when authoring, simulating, inspecting, planning, or testing wi
 
 # Using agon's MCP server and CLI
 
-`agon-cli` (`pnpm run mcp:serve`) exposes 61 `agon_*` MCP tools, one per CLI command
+`agon-cli` (`pnpm run mcp:serve`) exposes 62 `agon_*` MCP tools, one per CLI command
 (`packages/adapters-cli/src/cli/agon.mjs`). Prefer the MCP tools over the CLI when the server is
 connected — structured JSON in and out, no shell-escaping. Fall back to the CLI for ad hoc
 debugging, scripting, or reading raw stdout/stderr.

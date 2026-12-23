@@ -55,9 +55,18 @@ test("changing one actor vital changes the level's id and not the receipt's", ()
   assert.equal(after.receipt.contentId, before.receipt.contentId);
 });
 
-test("--file prints exactly the id, schema and version", () => {
+test("a run played from another run's level gives that level's ids", () => {
+  assert.equal(agon("run", "--from-run", "ids", "--run-id", "played", "--ticks", "1").status, 0);
+  const source = agon("content-id", "--run-id", "ids").json;
+  const played = agon("content-id", "--run-id", "played").json;
+  assert.equal(played.level.initialState.contentId, source.level.initialState.contentId);
+  assert.equal(played.level.simConfig.contentId, source.level.simConfig.contentId);
+  assert.equal(played.receipt.contentId, source.receipt.contentId);
+});
+
+test("--file prints the id, schema and version", () => {
   const { json } = agon("content-id", "--file", join(level, "sim-config.json"));
-  assert.deepEqual(Object.keys(json), ["contentId", "schema", "schemaVersion"]);
+  assert.deepEqual(Object.keys(json), ["ok", "command", "contentId", "schema", "schemaVersion"]);
   assert.equal(json.schema, "agon/SimConfigArtifact");
 });
 

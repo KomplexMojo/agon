@@ -1138,6 +1138,8 @@ Expected output shape:
 
 #### `agon_content_id`
 
+Takes a file; the CLI's `content-id --run-id` has no equivalent here.
+
 Schema:
 
 | Parameter | Type | Required |
@@ -1156,6 +1158,8 @@ Expected output shape:
 
 ```json
 {
+  "ok": true,
+  "command": "content-id",
   "contentId": "sha256:71345dc2811b2437eba4bd1f4dac0bd0b7ea03f5f7dc21f3d941c5b3927c65d3",
   "schema": "agon/SimConfigArtifact",
   "schemaVersion": 1

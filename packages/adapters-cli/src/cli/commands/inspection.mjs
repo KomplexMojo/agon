@@ -1,6 +1,6 @@
 /**
  * `agon show`, `content-id`, `diff`, `runs`.
- * Moved verbatim from agon-impl.mjs (#862); the COMMANDS table there routes to these.
+ * Moved from agon-impl.mjs (#862), except `content-id` (#923); the COMMANDS table there routes to these.
  */
 import { readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -794,6 +794,23 @@ export async function showCommand(argv) {
   emitJsonStdout(await summarizeRunShow({ runId: args["run-id"] }));
 }
 
+// A run played from another run's level (`run --from-run`) holds no level files; its proof names what it played.
+async function readStoredRunRefs(runId) {
+  let files;
+  try {
+    files = await resolveFromRunArtifactPaths(runId, { flag: "--run-id" });
+  } catch (error) {
+    const proof = await readJsonIfExists(join(defaultRunDir(runId), "run", "run-proof.json"));
+    if (!proof) throw error;
+    return { level: { simConfig: proof.simConfig, initialState: proof.initialState }, receipt: proof.budgetReceipt ?? null };
+  }
+  const receipt = await readJsonIfExists(join(files.sourceDir, "budget-receipt.json"));
+  return {
+    level: levelRefsOf({ simConfig: await readJson(files.simConfigPath), initialState: await readJson(files.initialStatePath) }),
+    receipt: receipt ? contentRefOf(receipt) : null,
+  };
+}
+
 /** `content-id` (#923): the content id of one artifact file, or the level and receipt refs of a stored run. */
 export async function contentIdCommand(argv) {
   const args = parseArgs(argv);
@@ -807,19 +824,11 @@ export async function contentIdCommand(argv) {
     throw new Error("content-id takes exactly one of --file <path> or --run-id <id>.");
   }
   if (flag === "file") {
-    emitJsonStdout(contentIdentityOf(await readJson(resolvePath(options.file))));
+    emitJsonStdout({ ok: true, command: "content-id", ...contentIdentityOf(await readJson(resolvePath(options.file))) });
     return;
   }
   const runId = options["run-id"];
-  const { sourceDir, simConfigPath, initialStatePath } = await resolveFromRunArtifactPaths(runId, { flag: "--run-id" });
-  const receipt = await readJsonIfExists(join(sourceDir, "budget-receipt.json"));
-  emitJsonStdout({
-    ok: true,
-    command: "content-id",
-    runId,
-    level: levelRefsOf({ simConfig: await readJson(simConfigPath), initialState: await readJson(initialStatePath) }),
-    receipt: receipt ? contentRefOf(receipt) : null,
-  });
+  emitJsonStdout({ ok: true, command: "content-id", runId, ...(await readStoredRunRefs(runId)) });
 }
 
 export async function diffCommand(argv) {

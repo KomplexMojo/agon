@@ -23,7 +23,7 @@ Start with the workflow map below, then jump to the command family you need. The
 | Author a room, delver, warden, hazard, or resource | `create`, `configure`, `room-plan`, `delver-plan`, `warden-plan` | `spec.json`, `bundle.json`, `sim-config.json`, `initial-state.json` |
 | Build from an existing BuildSpec | `build` | Canonical persisted handoff artifacts |
 | Run or replay deterministic simulation artifacts | `run`, `replay` | TickFrames, effects log, run summary, final world state |
-| Inspect prior outputs | `show`, `diff`, `runs list`, `inspect`, `narrate` | Structured summaries and narrative artifacts |
+| Inspect prior outputs | `show`, `content-id`, `diff`, `runs list`, `inspect`, `narrate` | Structured summaries and narrative artifacts |
 | Use LLM planning with captured inputs | `llm-plan`, `scenario`, `llm` | Captured LLM artifacts plus build/run outputs |
 | Exercise external adapters directly | `ipfs`, `blockchain`, `llm`, publish/load variants | Adapter response artifacts |
 
@@ -123,7 +123,7 @@ by passing `--out-dir`.
 
 ### Structured stdout contract
 The automation-facing authoring and execution commands emit exactly one JSON object line to stdout on success:
-`build`, `create`, `configure`, `room-plan`, `hazard-plan`, `resource-plan`, `delver-plan`, `warden-plan`, `run`, `inspect`, `narrate`, `llm-plan`, `scenario`, `show`, `diff`, and `runs list`.
+`build`, `create`, `configure`, `room-plan`, `hazard-plan`, `resource-plan`, `delver-plan`, `warden-plan`, `run`, `inspect`, `narrate`, `llm-plan`, `scenario`, `show`, `content-id`, `diff`, and `runs list`.
 
 Success shape:
 ```json
@@ -243,11 +243,11 @@ Inputs/outputs:
 Prints local content ids (#923): `sha256:<64 hex>` of an artifact's canonical JSON, the same whatever
 its key order. Read-only; nothing is uploaded.
 
-- `--file <path>`: any artifact JSON. Stdout: `{ contentId, schema, schemaVersion }`.
-- `--run-id <id>`: a stored run that holds its level (`create`, `build`). Stdout: `level` with a
-  `ContentRef` each for `sim-config.json` and `initial-state.json`, and `receipt` with one for the
-  `budget-receipt.json` beside them, or null. A run played from another run's level has no level files
-  of its own; its `run-proof.json` holds the refs of what it played.
+- `--file <path>`: any artifact JSON. Stdout: `{ ok, command, contentId, schema, schemaVersion }`.
+- `--run-id <id>`: a stored run. Stdout: `level` with a `ContentRef` each for `sim-config.json` and
+  `initial-state.json`, and `receipt` with one for the `budget-receipt.json` beside them, or null. For
+  a run played from another run's level (`run --from-run`), which has no level files of its own, the
+  refs come from its `run-proof.json`.
 - `meta` is part of the id: two builds of one level are equal only with the same `--run-id` and `--created-at`.
 
 ### `diff`

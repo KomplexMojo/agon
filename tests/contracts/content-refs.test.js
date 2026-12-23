@@ -53,7 +53,7 @@ test("a character's id survives key reordering and moving it, and changes with w
   const moved = initialState();
   moved.actors[0].position = { x: 5, y: 2 };
   assert.equal(characterContentIdOf(moved, "ex"), id);
-  for (const change of [{ motivations: ["attacking"] }, { activeAffinityKey: null }, { affinities: [] }, { affinitySlots: 2 }]) {
+  for (const change of [{ motivations: ["attacking"] }, { activeAffinityKey: null }, { affinities: [] }, { affinitySlots: 2 }, { defeatVital: "durability" }]) {
     const other = initialState();
     Object.assign(other.actors[0], change);
     assert.notEqual(characterContentIdOf(other, "ex"), id, Object.keys(change)[0]);
