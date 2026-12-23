@@ -246,8 +246,8 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 
 | Tool name | Group | Description | Key input parameters |
 | --- | --- | --- | --- |
-| agon_create | Authoring | Create a level from structured object specs; text alone authors nothing (use agon_llm_plan or agon_scenario for natural language). | text, room[], floorTile[], hazard[], delver[], warden[], goal, dungeonAffinity, budgetTokens, checkWinnable, requireWinnable, budget, priceList, dryRun |
-| agon_configure | Authoring | Configure authored build artifacts from structured object specs. | text, room[], floorTile[], hazard[], delver[], warden[], goal, dungeonAffinity, budgetTokens, checkWinnable, requireWinnable, budget, priceList |
+| agon_create | Authoring | Create a level from structured object specs; text alone authors nothing (use agon_llm_plan or agon_scenario for natural language). | text, room[], floorTile[], hazard[], delver[], warden[], goal, dungeonAffinity, budgetTokens, favour, checkWinnable, requireWinnable, budget, priceList, dryRun |
+| agon_configure | Authoring | Configure authored build artifacts from structured object specs. | text, room[], floorTile[], hazard[], delver[], warden[], goal, dungeonAffinity, budgetTokens, favour, checkWinnable, requireWinnable, budget, priceList |
 | agon_room_plan | Authoring | Build a room-only authoring plan. | room[], goal, dungeonAffinity, budgetTokens, budget, priceList |
 | agon_delver_plan | Authoring | Build a delver-only authoring plan. | delver[], goal, dungeonAffinity, budgetTokens, budget, priceList |
 | agon_warden_plan | Authoring | Build a warden-only authoring plan. | warden[], goal, dungeonAffinity, budgetTokens, budget, priceList |
@@ -353,6 +353,7 @@ Schema:
 | delverBudgetTokens | integer | no | Separate hard cap for delver-side authored objects, minimum 1 |
 | budget | string | no | Budget artifact path |
 | priceList | string | no | Price list artifact path |
+| favour | string[] | no | Rooms to make favour a kind: `room=;kind=;by=` |
 | checkWinnable | boolean | no | Report under `winnable` whether the delver can reach the exit alive; refuses nothing |
 | requireWinnable | boolean | no | Refuse the level unless that check says `winnable` (a level it cannot judge is refused too) |
 | emitIntermediates | boolean | no | Persist non-canonical sidecar artifacts |
@@ -410,6 +411,7 @@ Schema:
 | budgetTokens | integer | no |
 | dungeonBudgetTokens | integer | no |
 | delverBudgetTokens | integer | no |
+| favour | string[] | no |
 | checkWinnable | boolean | no |
 | requireWinnable | boolean | no |
 | budget | string | no |
@@ -777,7 +779,7 @@ Schema:
 | seed | integer | no | Minimum 0 |
 | actor | string[] | no | Actor override specs |
 | vital | string[] | no | Vital override specs |
-| vitalDefault | string[] | no | Default vital specs |
+| vitalDefault | string[] | no | `vital,current,max,regen` specs; each sets that one vital on every actor that has it |
 | tileWall | string[] | no | Wall tile coordinates |
 | tileBarrier | string[] | no | Barrier tile coordinates |
 | tileFloor | string[] | no | Floor tile overrides |
@@ -1772,7 +1774,7 @@ A live game, played a few turns per call, through `agon play-session` (see `pack
 
 The party is every actor authored `user_controlled`; `agon_play_switch` (or `actor` on `agon_play_act`) seats another one for free, and fog follows the seat. `commands` are structured play commands (`move`, `wait`, `equip_affinity`, `unequip_affinity`, `cast_affinity`, `take`, or `switch`), each with an optional `actorId` to command a member without seating it; ids and targets may be the labels in `party` and `inSight`. Commands run before `keys`, and each one but a switch is a turn for the whole level.
 
-**Orders (Phase 2b).** `agon_play_order {actor, strategy}` gives a party member, or a companion (a `friendly` actor on the seated actor's side), a new strategy: `{ goals, tactics? }`, followed on that actor's own turns. Goals run in order (`reach`, `defeat`, `take`, `guard`, `follow`, `lead`, `hold`, `survive`); tactics are `{ when, do }` rules checked first each turn. Its thinking motivation sets how much it follows: `goal_oriented` the goals, `strategy_focused` and `user_controlled` the tactics too, any other actor nothing. Giving the order is the seated actor's turn and taking it the ordered actor's: one turn. `orders` in every result lists each actor following a strategy, with the goal it is on and its status (`active`, `searching`, `stalled` with a reason, `done`, `ignored`). `agon_play_advance {ticks, until}` lets the level run for orders to play out, the seated actor following its own strategy or waiting, and stops early at `orders_done` or `contact`. `agon_play_tick {actorCommands}` (#680) runs one tick commanding several `ai_controlled` actors at once, `{ "W1": {kind, params?}, "H2": {...} }` by id or label, so an AI driving a dungeon side does not advance the world once per actor; actors left out play their own motivations. An entry for anyone not `ai_controlled` (`not_playable`; the player's party goes through `agon_play_act`), an unknown, exited or defeated actor, or `inspect`/`watch`/`switch`/`order`/`advance` (`single_actor_only`) is refused in `results[].rejected` and the rest still run; no valid entry means no tick. `agon_create` takes a `strategy` (an object, or compact goals such as `"follow:hero-1:2"`) on a delver or warden spec and returns `strategyReport` for parts an actor will not follow.
+**Orders (Phase 2b).** `agon_play_order {actor, strategy}` gives a party member, or a companion (a `friendly` actor on the seated actor's side), a new strategy: `{ goals, tactics? }`, followed on that actor's own turns. Goals run in order (`reach`, `defeat`, `take`, `guard`, `follow`, `lead`, `hold`, `survive`); tactics are `{ when, do }` rules checked first each turn. Its thinking motivation sets how much it follows: `goal_oriented` the goals, `strategy_focused` and `user_controlled` the tactics too, any other actor nothing. Giving the order is the seated actor's turn and taking it the ordered actor's: one turn. `orders` in every result lists each actor following a strategy, with the goal it is on and its status (`active`, `searching`, `stalled` with a reason, `done`, `ignored`). `agon_play_advance {ticks, until}` lets the level run for orders to play out, the seated actor following its own strategy or waiting, and stops early at `orders_done` or `contact`, or when the level ends for the seat (`exited`, `defeated` or `won`). `agon_play_tick {actorCommands}` (#680) runs one tick commanding several `ai_controlled` actors at once, `{ "W1": {kind, params?}, "H2": {...} }` by id or label, so an AI driving a dungeon side does not advance the world once per actor; actors left out play their own motivations. An entry for anyone not `ai_controlled` (`not_playable`; the player's party goes through `agon_play_act`), an unknown, exited or defeated actor, or `inspect`/`watch`/`switch`/`order`/`advance` (`single_actor_only`) is refused in `results[].rejected` and the rest still run; no valid entry means no tick. `agon_create` takes a `strategy` (an object, or compact goals such as `"follow:hero-1:2"`) on a delver or warden spec and returns `strategyReport` for parts an actor will not follow.
 
 #### `agon_show_state`, `agon_tick_forward`, `agon_tick_backward`
 

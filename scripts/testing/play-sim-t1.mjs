@@ -52,7 +52,7 @@ export async function runBurst({ session, picker, burst = DEFAULT_BURST, retries
     const result = await session.act(chosen.command);
     log.picks.push(chosen.id);
     if ((result.rejected || []).length) log.refusedByCore += 1;
-    if (result.status?.exited || result.status?.defeated) { log.ended = result.status.exited ? "exited" : "defeated"; break; }
+    if (result.status?.endedBy) { log.ended = result.status.endedBy; break; }
   }
   log.fingerprint = createHash("sha256").update(log.picks.join("|")).digest("hex").slice(0, 12);
   return log;

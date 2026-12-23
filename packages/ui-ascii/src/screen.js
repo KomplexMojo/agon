@@ -259,6 +259,7 @@ const trapsInSight = (view) => (view.hazards || []).some((hazard) => hazard.rest
 
 export function statusLine(status, message, { traps = false, trapGlyph, immediate } = {}) {
   if (message) return message;
+  if (status?.endedBy === "won") return "You won the level! Press Enter for the next level, r to replay, q to quit.";
   if (status?.exited) return "You escaped! Press Enter for the next level, r to replay, q to quit.";
   if (status?.defeated) return "You were defeated. Press r to try the level again, q to quit.";
   if (status?.atExit) return "You reached the exit. Press . to step through.";
@@ -370,7 +371,7 @@ export function hudLine(view, { turns } = {}) {
   const player = view.player;
   const who = player ? `${player.label ? `${player.label} ` : ""}${player.id}` : "nobody seated";
   const vitals = presentVitals(player).map((vital) => `${vital.label} ${vitalAmount(vital)}`).join(" ") + soakedNote(player);
-  const state = view.status?.exited ? "escaped" : view.status?.defeated ? "defeated" : view.status?.atExit ? "at the exit" : "";
+  const state = view.status?.endedBy === "won" ? "won" : view.status?.exited ? "escaped" : view.status?.defeated ? "defeated" : view.status?.atExit ? "at the exit" : "";
   return [who, vitals, `tick ${view.tick}${Number.isInteger(turns) ? `, ${turns} ${turns === 1 ? "turn" : "turns"}` : ""}`, state].filter(Boolean).join(" · ");
 }
 

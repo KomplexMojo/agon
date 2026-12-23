@@ -163,6 +163,10 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     // `fieldConditionOptions` is its candidate list, for the ledger that measures Z3 on the same problem.
     fieldConditionOptions: services.fieldConditionOptions,
     planFieldCondition: services.planFieldCondition,
+    parseFieldConditionSpec: services.parseFieldConditionSpec,
+    seatFieldConditions: services.seatFieldConditions,
+    finishFieldConditions: services.finishFieldConditions,
+    describeFieldCondition: services.describeFieldCondition,
     // #263 — a hazard authored with no affinity gets one picked from the run seed.
     nameUnnamedHazardAffinities: services.nameUnnamedHazardAffinities,
     normalizeMotivationRulesArtifact: services.normalizeMotivationRulesArtifact,

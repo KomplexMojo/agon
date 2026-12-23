@@ -19,7 +19,7 @@ const vitalNow = (player, key) => (player?.vitals || []).find((vital) => vital.k
 
 export function listLegalPlayCommands(view) {
   const player = view?.player;
-  if (!player || view.status?.exited || view.status?.defeated) return [];
+  if (!player || view.status?.endedBy) return [];
   const actions = [{ id: "wait", label: "wait a turn", command: { kind: "wait" } }];
   const rows = view.rows || [];
   const legend = view.legend || {};
@@ -102,7 +102,7 @@ export function listLegalPlayCommands(view) {
 export function legalMovementNote(view) {
   const player = view?.player;
   const cost = player?.moveStamina?.step;
-  if (!player || view.status?.exited || view.status?.defeated || !Number.isInteger(cost)) return null;
+  if (!player || view.status?.endedBy || !Number.isInteger(cost)) return null;
   const stamina = (player.vitals || []).find((vital) => vital.key === "stamina");
   if (!stamina || stamina.current >= cost) return null;
   const soaked = Number.isInteger(player.soaked) && player.soaked > 0;

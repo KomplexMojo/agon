@@ -5,7 +5,7 @@
 import { join } from "node:path";
 import { createSchemaCatalog } from "../../../../runtime/src/contracts/schema-catalog.js";
 import { parseArgs } from "../../../../runtime/src/commands/authoring-specs.js";
-import { commandKernel, emitJsonStdout, resolvePath, summarizeBuildLikeOutput, usage, writeJson } from "./shared.mjs";
+import { commandKernel, emitJsonStdout, resolvePath, summarizeBuildLikeOutput, usage, warnFieldReport, writeJson } from "./shared.mjs";
 
 function assertAllowedBuildArgs(args) {
   const allowed = new Set(["spec", "out-dir", "emit-intermediates"]);
@@ -56,9 +56,11 @@ export async function buildCommand(argv) {
 
   assertAllowedBuildArgs(args);
   const result = await commandKernel.build(args);
+  warnFieldReport(result.fieldReport);
   emitJsonStdout(await summarizeBuildLikeOutput({
     command: "build",
     outDir: result.outDir,
+    extra: { fieldReport: result.fieldReport },
   }));
 }
 

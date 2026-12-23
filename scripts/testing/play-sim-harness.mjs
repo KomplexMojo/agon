@@ -183,6 +183,8 @@ export async function runHarnessSim({ level, mode, brain, author, cadence = HARN
     const state = delver();
     if (state.lifecycle === "defeated") return "delver_defeated";
     if (state.exited || state.lifecycle === "exited") return "delver_exited";
+    // #893: a level won in place runs no more ticks, so the loop has to end with it.
+    if (game.status().endedBy === "won") return "level_won";
     if (mode === "strategist" && living().length === 0) return "harness_has_no_actors";
     return null;
   };

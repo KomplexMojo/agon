@@ -105,8 +105,8 @@ export function usage() {
   node ${rel} show --run-id id
   node ${rel} content-id (--file path | --run-id id)
   node ${rel} diff --run-a id --run-b id
-  node ${rel} create [--text text] [--room "..."] [--floor-tile "..."] [--hazard "..."] [--resource "..."] [--delver "..."] [--warden "..."] [--place "..."] [--tactic "..."] [--fixture path] [--model model] [--base-url url] [--seed N] [--goal text] [--dungeon-affinity affinity] [--budget-tokens N] [--dungeon-budget-tokens N] [--delver-budget-tokens N] [--grade H..S] [--budget path --price-list path] [--out-dir dir] [--run-id id] [--created-at iso] [--emit-intermediates] [--check-winnable] [--require-winnable] [--dry-run]
-  node ${rel} configure [--text text] [--room "..."] [--floor-tile "..."] [--hazard "..."] [--resource "..."] [--delver "..."] [--warden "..."] [--place "..."] [--tactic "..."] [--seed N] [--goal text] [--dungeon-affinity affinity] [--budget-tokens N] [--dungeon-budget-tokens N] [--delver-budget-tokens N] [--grade H..S] [--budget path --price-list path] [--out-dir dir] [--run-id id] [--created-at iso] [--emit-intermediates] [--check-winnable] [--require-winnable]
+  node ${rel} create [--text text] [--room "..."] [--floor-tile "..."] [--hazard "..."] [--resource "..."] [--delver "..."] [--warden "..."] [--place "..."] [--tactic "..."] [--favour "..."] [--fixture path] [--model model] [--base-url url] [--seed N] [--goal text] [--dungeon-affinity affinity] [--budget-tokens N] [--dungeon-budget-tokens N] [--delver-budget-tokens N] [--grade H..S] [--budget path --price-list path] [--out-dir dir] [--run-id id] [--created-at iso] [--emit-intermediates] [--check-winnable] [--require-winnable] [--dry-run]
+  node ${rel} configure [--text text] [--room "..."] [--floor-tile "..."] [--hazard "..."] [--resource "..."] [--delver "..."] [--warden "..."] [--place "..."] [--tactic "..."] [--favour "..."] [--seed N] [--goal text] [--dungeon-affinity affinity] [--budget-tokens N] [--dungeon-budget-tokens N] [--delver-budget-tokens N] [--grade H..S] [--budget path --price-list path] [--out-dir dir] [--run-id id] [--created-at iso] [--emit-intermediates] [--check-winnable] [--require-winnable]
   node ${rel} room-plan --room "size=small;count=2" [--room "..."] [--goal text] [--dungeon-affinity affinity] [--budget-tokens N] [--budget path --price-list path] [--out-dir dir] [--run-id id] [--created-at iso] [--emit-intermediates]
   node ${rel} hazard-plan --hazard "affinity=fire;expression=emit;proximityRadius=2[;mana=one-time:<amount>|regen:<current>:<max>:<regen>]" [--hazard "..."] [--goal text] [--dungeon-affinity affinity] [--budget-tokens N] [--budget path --price-list path] [--out-dir dir] [--run-id id] [--created-at iso] [--emit-intermediates]
   node ${rel} resource-plan --resource "permanenceMode=<consumable|level|permanent>;vital=<health|mana|stamina>;delta=<n>" [--resource "..."] [--goal text] [--dungeon-affinity affinity] [--budget-tokens N] [--budget path --price-list path] [--out-dir dir] [--run-id id] [--created-at iso] [--emit-intermediates]
@@ -137,11 +137,11 @@ Options:
   --question      solve: ask about the built level in --dir (place-objects | budget-fit; budget-fit needs --budget-tokens)
   --actor         Actor spec: id,x,y,category (delver/warden/hazard/resource/barrier)
   --vital         Vital spec: actorId,vital,current,max,regen
-  --vital-default Vital default: vital,current,max,regen
+  --vital-default Set one vital on every actor that has it: vital,current,max,regen (repeatable; --vital wins)
   --tile-wall     Terrain wall coordinate: x,y (repeatable)
   --tile-barrier  Barrier actor coordinate: x,y (repeatable)
   --tile-floor    Terrain floor coordinate: x,y (repeatable)
-  --actions       Action log (ActionSequence) path for deterministic replay
+  --actions       Action log (ActionSequence) path; run copies it to action-log.json and does not play it
   --from-run      Resolve sim-config.json and initial-state.json from artifacts/runs/<runId>/*
   --affinity-presets  Affinity preset artifact path (AffinityPresetArtifact)
   --affinity-loadouts Actor loadout artifact path (ActorLoadoutArtifact)
@@ -165,6 +165,9 @@ Options:
   --delver-budget-tokens  Separate hard budget cap for delver-side objects (delvers, wardens).
   --grade             Level difficulty grade H (easiest) to S (ultra hard): the Allocator's budget and
                       dungeon/delver split for that grade (#422). --budget-tokens still wins (an override).
+  --favour        create/configure (repeatable): room=<id|entry|exit|between|centre>;kind=<affinity>;by=<k>. Seats the cheapest emitters
+                  that make every cell of the room favour the kind by k, paid from the hazard share; the result's fieldReport says
+                  what was seated and whether the finished level holds it. One that cannot be met or paid for is reported, not refused.
   --check-winnable  create/configure: report whether the delver can reach the exit alive (winnable, with a plan), naming what binds when it cannot; refuses nothing
   --require-winnable  create/configure: refuse the level unless that check says winnable; a level it cannot judge (a warden or companion acts) is refused too
   --emit-intermediates Persist non-canonical sidecar artifacts such as request/intent/plan/solver/captured-input files
@@ -526,6 +529,11 @@ export async function summarizeBuildLikeOutput({
     spec,
     extra,
   });
+}
+
+/** #302: say on stderr which favoured rooms the finished level does not hold. */
+export function warnFieldReport(fieldReport = []) {
+  for (const row of fieldReport) if (!row.holds) console.error(`warning: ${configurator.describeFieldCondition(row)}`);
 }
 
 export function allowNetworkRequests() {

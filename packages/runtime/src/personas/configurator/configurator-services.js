@@ -103,7 +103,7 @@ import { characterStateFromActor, seatArrivingCharacter, validateCharacterState 
 import { reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
 import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
 import { fitTacticHazards, composeFieldHazard } from "./minefield.js";
-import { fieldConditionOptions, planFieldCondition } from "./field-condition.js";
+import { describeFieldCondition, fieldConditionOptions, finishFieldConditions, parseFieldConditionSpec, planFieldCondition, seatFieldConditions } from "./field-condition.js";
 import { bossRoomBypassCells, finishBossRoom, fitBossRoom, planBossRoom } from "./boss-room.js";
 import { finishMaze, fitMaze, mazeOpenCells, planMaze } from "./maze.js";
 import { applyTorchActivation } from "./torch.js";
@@ -525,6 +525,10 @@ export function attachConfiguratorServices({ fsm } = {}) {
     composeFieldHazard,
     fieldConditionOptions,
     planFieldCondition,
+    parseFieldConditionSpec,
+    seatFieldConditions,
+    finishFieldConditions,
+    describeFieldCondition,
     nameUnnamedHazardAffinities,
     normalizeMotivationRulesArtifact,
     resolveMotivationRules,

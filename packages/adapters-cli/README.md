@@ -352,7 +352,8 @@ agon play-session start --session g2 --load artifacts/games/g.json    # reopen a
   sight; `stalled`, with a reason; `done`; `ignored`, its thinking motivation does not reach the strategy).
 - `advance [--ticks n] [--until orders_done|contact]` lets the level run up to `n` ticks (default 1, or 50 with
   `--until`): the seated actor follows its own strategy if it has one, else waits. It stops early once every
-  strategy is done, stalled or ignored (`orders_done`), or a hostile comes into a party member's sight (`contact`);
+  strategy is done, stalled or ignored (`orders_done`), or a hostile comes into a party member's sight (`contact`),
+  or when the level ends for the seat (`exited`, `defeated` or `won`);
   `results[0]` is `{ ticks, stoppedBy }`. `--commands` takes `{ kind: "order", actorId, strategy }` and
   `{ kind: "advance", ticks?, until? }` too.
 - `start` refuses a name that is running; the others refuse a name that is not, and take no level options.
@@ -390,7 +391,7 @@ single multi-object entrypoint for automation callers.
 
 Inputs/outputs:
 - Input: optional `--text`, repeatable `--room`, `--floor-tile`, `--hazard`,
-  `--resource`, `--delver`, `--warden`, `--place`, `--tactic` and `--objective`, optional `--seed`, `--goal`, `--dungeon-affinity`,
+  `--resource`, `--delver`, `--warden`, `--place`, `--tactic`, `--objective` and `--favour`, optional `--seed`, `--goal`, `--dungeon-affinity`,
   optional `--budget-tokens`, optional `--budget` + `--price-list`, plus standard
   `--run-id`, `--created-at`, `--out-dir`.
 - With no budget input (no `--budget-tokens`, `--budget`, or budget in the text), the Allocator's reference
@@ -596,6 +597,15 @@ Inputs/outputs:
   plus the kind's params, `role=<role>` or `actorIds=<a>,<b>` (defeat), `ticks=<n>` (survive, within), `count=<n>`
   and optional `holdingKind=vital|affinity` (collect), `actorId=<id>` (escort). The Configurator refuses an objective
   the built level cannot satisfy, naming it; the SimConfig carries the list and the play session reports it.
+  `--favour "room=<id|entry|exit|between|centre>;kind=<affinity>;by=<k>"` (repeatable, `favour` on `agon_create`; #302)
+  seats the cheapest emitters that make every open cell of a room favour a kind: its strongest emit there beats the
+  opposite kind's by `k` in intensity. They are ordinary hazards paid from the hazard share. The result's `fieldReport`
+  has a row per room: `applied`, `emitters`, `tokens`, and `holds`, judged on the finished level, with the `short` cells
+  when it does not. A condition that cannot be met or paid for adds nothing and is warned about, not refused; so is a
+  role this layout has no room for, and a second kind opposed to one the room was already made to favour. A room id the
+  level lacks is refused. An open cell is one the delver can walk to without opening a barrier. Like a hazard tactic,
+  the option opens a hazard share, which narrows the others: a tight budget can be denied with it and not without. The
+  emitters reach a delver on any cell of the room, a minefield's `safeLine` included.
   `--check-winnable` (`checkWinnable`; #304) reports under `winnable` whether the delver can reach the exit alive:
   `winnable` with a `plan` of play commands, `not_winnable` with `binding` (`health`, `mana`, `stamina`, `blockers`,
   `turns`, `walls`), or `deferred` with a reason, most often `other_actors_act`: a level with wardens or companions is
@@ -1202,7 +1212,7 @@ Expected outputs (defaults when `--out-dir` is set):
 - LLM (Ollama-style): `--base-url` (default: `http://localhost:11434`), `--model` (default: `phi4`), `--prompt`.
 - LLM format hint: set `AGON_LLM_FORMAT=json` to request JSON-only output from Ollama-compatible endpoints.
 - Fixture mode: `--fixture`, `--fixture-chain-id`, `--fixture-balance` (no network).
-- Run action log: `--actions` path to an ActionSequence artifact (emitted to `action-log.json`).
+- Run action log: `--actions` path to an ActionSequence artifact, copied to `action-log.json`. The run does not play it.
 - Configurator budget inputs: `--budget`, `--price-list`, optional `--receipt-out` to write the receipt elsewhere.
 - Agent authoring contract discovery: run `schemas` and inspect the `agon/AgentCommandRequestArtifact` entry for the canonical taxonomy and field list.
 - Room authoring (`room-plan`): repeat `--room` with `size=<small|medium|large>;count=<n>;affinities=<kind>:<expression>:<stacks>,...`.
@@ -1230,7 +1240,7 @@ Expected outputs (defaults when `--out-dir` is set):
 - Actor overrides (run):
   - `--actor id,x,y,category` (category: delver/warden/hazard/resource/barrier)
   - `--vital actorId,vital,current,max,regen`
-  - `--vital-default vital,current,max,regen`
+  - `--vital-default vital,current,max,regen` (repeatable): sets that one vital on every actor that has it; the others, and actors without it, are left alone. `--vital` for one actor wins over it.
   - `--tile-wall x,y`, `--tile-floor x,y` (repeatable terrain cells)
   - `--tile-barrier x,y` (repeatable barrier actors)
 
