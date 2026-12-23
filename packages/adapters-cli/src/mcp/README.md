@@ -353,6 +353,8 @@ Schema:
 | delverBudgetTokens | integer | no | Separate hard cap for delver-side authored objects, minimum 1 |
 | budget | string | no | Budget artifact path |
 | priceList | string | no | Price list artifact path |
+| checkWinnable | boolean | no | Report under `winnable` whether the delver can reach the exit alive; refuses nothing |
+| requireWinnable | boolean | no | Refuse the level unless that check says `winnable` (a level it cannot judge is refused too) |
 | emitIntermediates | boolean | no | Persist non-canonical sidecar artifacts |
 | outDir | string | no | Output directory override |
 | runId | string | no | Run id override |

@@ -289,3 +289,19 @@ export function checkLevelWinnable({ simConfig, initialState, delverId, withinTu
   return { status: "not_winnable", ...about, anyHorizon: !outcome.ranOut,
     ...(nameLimits ? nameBinding(ask, delver, outcome.ranOut) : {}) };
 }
+
+/**
+ * The guarantee a caller asked for: throws unless the report says `winnable`. A level that could not be
+ * judged carries no guarantee either, so it is refused with the reason.
+ */
+export function requireLevelWinnable(report) {
+  if (report.status === "winnable") return;
+  throw new Error(`${describeWinnable(report)} (a winnable level was required)`);
+}
+
+/** One sentence on a report that is not `winnable`. */
+export function describeWinnable({ status, withinTurns, anyHorizon, binding = [], bindingTogether, reason, detail }) {
+  if (status === "deferred") return `this level cannot be shown winnable: ${detail ?? reason}`;
+  const limits = binding.length > 0 ? `; what binds: ${binding.join(bindingTogether ? " and " : ", ")}` : "";
+  return `this level is not winnable within ${withinTurns} turns${anyHorizon ? ", or any number," : ""} by the moves searched${limits}`;
+}

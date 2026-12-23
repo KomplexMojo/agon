@@ -98,7 +98,7 @@ import { placeActors } from "./actor-placement.js";
 import { prepareObjectPlacement, completeObjectPlacement, levelObjectRequests } from "./object-placement.js";
 import { parsePlacementConstraint, normalizePlacementConstraints } from "./placement-constraints.js";
 import { checkLevelObjectives, parseObjectiveSpec, withLevelObjectives } from "./objective-authoring.js";
-import { checkLevelWinnable } from "./winnability.js";
+import { checkLevelWinnable, describeWinnable, requireLevelWinnable } from "./winnability.js";
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
 import { reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
 import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
@@ -498,6 +498,8 @@ export function attachConfiguratorServices({ fsm } = {}) {
     checkLevelObjectives,
     withLevelObjectives,
     checkLevelWinnable,
+    describeWinnable,
+    requireLevelWinnable,
     characterStateFromActor,
     seatArrivingCharacter,
     applyTorchActivation,
