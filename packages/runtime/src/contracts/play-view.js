@@ -38,7 +38,7 @@ export const PLAY_VIEW_PLAYER_FIELDS = Object.freeze({
 
 /** Each entry of `view().actors` and `view().hazards`. */
 export const PLAY_VIEW_ACTOR_FIELDS = Object.freeze({
-  required: Object.freeze(["id", "role", "position", "vitals", "affinities", "activeAffinityKey"]),
+  required: Object.freeze(["id", "role", "position", "blocksMovement", "vitals", "affinities", "activeAffinityKey"]),
   optional: Object.freeze(["label", "facing", "moved", "motivations", "condition", "fixture", "soaked", "affinityExhausted"]),
 });
 
