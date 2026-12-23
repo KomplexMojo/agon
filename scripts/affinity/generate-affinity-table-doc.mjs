@@ -74,7 +74,7 @@ export function renderAffinityTableDoc() {
     `- A breach kind multiplies ${AFFINITY_RECEIVER_RULES.amplifies.join(" and ")} by ${AFFINITY_RECEIVER_RULES.breachAmplification} against a receiver whose defeat vital is ${AFFINITY_RECEIVER_RULES.breachesDefeatVital}.`,
     `- A harmful kind's steal gives its caster the amount taken from the primary vital divided by ${AFFINITY_RECEIVER_RULES.harmfulStealCreditDivisor}, rounded down. A restoring kind's steal credits in full.`,
     `- A restoring kind changes no vital of a receiver without its primary vital: ${RESTORING.map((row) => `${row.kind} without ${row.primaryVital}`).join(", ")}. Hazards, resources and barriers are authored without health; a resource with no affinity and a barrier built with the level have no mana. A cast that lands still moves its target.`,
-    "- A pull of any kind takes a barrier down whole and steals nothing (#413), whatever the Inward column says. An emit or draw does nothing to a barrier that blocks sight: no field reaches its cell (#991).",
+    "- A pull of any kind takes a barrier down whole and steals nothing (#413), whatever the Inward column says. An emit or draw reaches a barrier as it does any receiver, and stops there (#991).",
     "- Elsewhere a draw steals as a pull does. A restoring kind's draw or pull takes at most what the source lacks of the vital, so it takes nothing when the source is already full (#537).",
     "",
     "## Formulas",

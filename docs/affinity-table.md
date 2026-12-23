@@ -83,7 +83,7 @@ The same for fields and casts:
 - A breach kind multiplies damage and drain by 2 against a receiver whose defeat vital is durability.
 - A harmful kind's steal gives its caster the amount taken from the primary vital divided by 2, rounded down. A restoring kind's steal credits in full.
 - A restoring kind changes no vital of a receiver without its primary vital: growth without health, fortify without durability, light without mana. Hazards, resources and barriers are authored without health; a resource with no affinity and a barrier built with the level have no mana. A cast that lands still moves its target.
-- A pull of any kind takes a barrier down whole and steals nothing (#413), whatever the Inward column says. An emit or draw does nothing to a barrier that blocks sight: no field reaches its cell (#991).
+- A pull of any kind takes a barrier down whole and steals nothing (#413), whatever the Inward column says. An emit or draw reaches a barrier as it does any receiver, and stops there (#991).
 - Elsewhere a draw steals as a pull does. A restoring kind's draw or pull takes at most what the source lacks of the vital, so it takes nothing when the source is already full (#537).
 
 ## Formulas
@@ -93,7 +93,7 @@ Every row names one formula per stack-driven quantity. Token prices are the Allo
 | Id | Quantity | Formula | Computed in |
 |---|---|---|---|
 | `expression_base_times_intensity_squared` | effect magnitude | expression base (push/pull 2, emit/draw 1) × intensity² | rules/actor-affinity.ts actorAffinityMagnitude |
-| `range_tiles` | field reach and cast range | casts Chebyshev ≤ stacks; fields Manhattan ≤ stacks, occluded by walls/sight-blockers | rules/actor-cast.ts actorCastRange; rules/actor-fields.ts projectedFalloff |
+| `range_tiles` | field reach and cast range | casts Chebyshev ≤ stacks; fields Manhattan ≤ stacks, stopped by walls and at the first sight-blocker | rules/actor-cast.ts actorCastRange; rules/actor-fields.ts projectedFalloff |
 | `cast_base_times_triangular_range` | cast mana (push, pull) | cast base × intensity² × range × (range + 1) / 2 | rules/actor-cast.ts actorCastManaPrice |
 | `one_plus_two_per_extra_stack` | raised barrier line width (#566) | 1 + 2 × (stacks − 1) barriers, centred on the aimed tile | rules/actor-cast.ts raisedBarrierWidth |
 | `twice_the_matching_cast` | upkeep (emit, draw), mana a turn | 2 × the matching cast (emit: push, draw: pull) at the same range and intensity: 2 × base × intensity² × range × (range + 1) / 2 | rules/actor-upkeep.ts affinityUpkeepMana |

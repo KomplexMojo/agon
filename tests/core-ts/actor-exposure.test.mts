@@ -18,7 +18,7 @@ function registry(actors: ActorRecord[]) {
   return createActorRegistry({ dimensions: { width: 1, height: 1 }, terrain: ['floor'], actors });
 }
 // #347: the emit's strength is no longer a pool its receivers share in id order. Each draw
-// receiver absorbs its own exposure, capped by that strength; this used to give `b` the 2 left over.
+// receiver absorbs its own exposure; this used to give `b` the 2 left over.
 test('each draw receiver absorbs its own exposure, not a share of one pool', () => {
   const state = registry([actor('source', emit), actor('a', draw), actor('b', draw)]);
   const result = resolveActorExposures(state, [{ sourceId: 'source', budget: 5,

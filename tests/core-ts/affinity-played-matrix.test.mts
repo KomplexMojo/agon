@@ -7,6 +7,7 @@
  */
 import { expect, test } from 'vitest';
 import { createActorRegistry } from '../../packages/core-ts/src/state/actor-registry.ts';
+import { previewActorFieldChanges, projectActorFields, resolveActorFields } from '../../packages/core-ts/src/rules/actor-fields.ts';
 import { createActorTurn } from '../../packages/core-ts/src/rules/actor-turn.ts';
 import type { ActorRecord, ActorVitalKind, AffinityExpression, AffinityKind } from '../../packages/core-ts/src/state/actor-types.ts';
 
@@ -105,16 +106,10 @@ for (const kind of Object.keys(KINDS) as AffinityKind[]) {
             expect({ target, source }, label).toEqual({ target: { ...spec.pools, durability: 0 }, source: SOURCE_POOLS });
             continue;
           }
-          if (type === 'barrier' && !isCast(expression)) {
-            // A field stops at whatever blocks sight, the barrier's own cell included (#991).
-            expect({ target, source }, label).toEqual({ target: spec.pools, source: SOURCE_POOLS });
-            continue;
-          }
           const scale = KINDS[kind].harms && spec.structure ? KINDS[kind].structureScale : 1;
           const magnitude = (isCast(expression) ? 2 : 1) * intensity * intensity;
-          // A field delivers at most its own strength, so it loses part of the breach doubling (#990).
-          const amount = isCast(expression) ? magnitude * scale
-            : Math.min(magnitude, Math.round(magnitude * falloffAt(RANGE, 1) * scale));
+          // Fields and casts meet the same receiver rules: breach doubles what arrives (#990).
+          const amount = isCast(expression) ? magnitude * scale : Math.round(magnitude * falloffAt(RANGE, 1) * scale);
           expect({ target, source }, label).toEqual(ruled(kind, expression, type, amount));
         }
       });
@@ -159,13 +154,18 @@ for (const kind of Object.keys(KINDS) as AffinityKind[]) {
     }
   });
 
-  test(`${kind} against an opposite slot: a cast's harm doubles, a field's is capped at its own strength`, () => {
+  test(`${kind} against an opposite slot: harm doubles, from a field at any distance as from a cast (#990)`, () => {
     const slots: ActorRecord['affinities'] = [{ kind: OPPOSITE[kind], expression: 'push', stacks: 1, intensity: 1 }];
-    const versus = (expression: AffinityExpression) => moved(play(kind, expression, 'warden', 4, { targetPools: EVEN, slots }));
-    // A restoring kind's push is not harm, so it is never doubled; its pull is a steal, and is.
-    expect([versus('push'), versus('pull')]).toEqual([harms ? 64 : 32, 64]);
-    // At 0.75 falloff 12 arrives; doubled it would be 24, but the slot's strength of 16 caps it (#990).
-    expect([versus('emit'), versus('draw')]).toEqual([harms ? 16 : 12, 16]);
+    const versus = (expression: AffinityExpression, distance: number, held = slots) =>
+      moved(play(kind, expression, 'warden', 4, { targetPools: EVEN, slots: held, distance }));
+    // A restoring kind's push and emit are not harm, so they are never doubled; its pull and draw are steals, and are.
+    expect([versus('push', 1), versus('pull', 1)]).toEqual([harms ? 64 : 32, 64]);
+    // Two blocking actors never share a tile; the forecast test below plays the source's own tile.
+    for (const distance of [1, 2, 3]) {
+      const plain = 16 * falloffAt(RANGE, distance);
+      expect([versus('emit', distance, []), versus('draw', distance, [])], `plain at ${distance}`).toEqual([plain, plain]);
+      expect([versus('emit', distance), versus('draw', distance)], `opposite at ${distance}`).toEqual([harms ? 2 * plain : plain, 2 * plain]);
+    }
   });
 
   if (!harms) {
@@ -187,6 +187,39 @@ test('water, wind and decay can defeat a hazard, though it has no stamina or hea
     for (const expression of ['push', 'pull', 'emit', 'draw'] as const) {
       const { target, lifecycle } = play(kind, expression, 'hazard', 3, { targetPools: { durability: 5, mana: 2 } });
       expect({ target, lifecycle }, `${kind} ${expression}`).toEqual({ target: { durability: 0, mana: 2 }, lifecycle: 'defeated' });
+    }
+  }
+});
+
+// #991: a field reaches the sight-blocking actor it meets and stops there; a wall gets none.
+test('a field reaches a sight-blocking barrier, and nothing behind it or in a wall', () => {
+  for (const kind of Object.keys(KINDS) as AffinityKind[]) {
+    for (const expression of ['emit', 'draw'] as const) {
+      const board = (second: 'floor' | 'wall') => createActorRegistry({ dimensions: { width: 5, height: 1 },
+        terrain: ['floor', 'floor', second, 'floor', 'floor'], actors: [
+          record('source', 0, 'external', 'health', SOURCE_POOLS, {}, [{ kind, expression, stacks: 4, intensity: 2 }]),
+          ...(second === 'floor' ? [record('barrier', 2, 'dungeon', 'durability', TARGETS.barrier.pools, TARGETS.barrier.capabilities)] : []),
+        ] });
+      const reached = (second: 'floor' | 'wall') => projectActorFields(board(second)).fields.map(cell => cell.position.x);
+      expect(reached('floor'), `${kind}:${expression} at a barrier`).toEqual([0, 1, 2]);
+      expect(reached('wall'), `${kind}:${expression} at a wall`).toEqual([0, 1]);
+    }
+  }
+});
+
+test('the forecast of a field on an opposite slot is what the tick does, at every distance (#990)', () => {
+  for (const kind of Object.keys(KINDS) as AffinityKind[]) {
+    for (const distance of [0, 1, 2, 3]) {
+      const pools = { health: 100, durability: 100, mana: 100, stamina: 100 };
+      const target = record('target', distance, 'dungeon', 'health', pools, {}, [{ kind: OPPOSITE[kind], expression: 'push', stacks: 1, intensity: 1 }]);
+      const registry = createActorRegistry({ dimensions: { width: 5, height: 1 }, terrain: Array(5).fill('floor'), actors: [
+        record('source', 0, 'external', 'health', SOURCE_POOLS, {}, [{ kind, expression: 'emit', stacks: 3, intensity: 3 }]), target] });
+      const here = projectActorFields(registry).fields.filter(cell => cell.position.x === distance);
+      const forecast = previewActorFieldChanges(target, here);
+      const applied = resolveActorFields(registry).changes.filter(change => change.actorId === 'target');
+      expect(forecast, `${kind} at ${distance}`).toEqual(applied);
+      const taken = applied.reduce((sum, change) => sum + Math.abs(change.delta), 0);
+      expect(taken, `${kind} at ${distance}`).toBe(Math.round(9 * falloffAt(3, distance) * (KINDS[kind].harms ? 2 : 1)));
     }
   }
 });
