@@ -1,0 +1,71 @@
+{
+  "schema": "agon/RunProof",
+  "schemaVersion": 1,
+  "meta": {
+    "id": "run_proof_basic",
+    "runId": "run_fixture",
+    "createdAt": "2026-12-23T00:00:00.000Z",
+    "producedBy": "cli-run"
+  },
+  "engineVersion": "0.15.0",
+  "seed": 7,
+  "simConfig": {
+    "schema": "agon/ContentRef",
+    "schemaVersion": 1,
+    "meta": {
+      "id": "sim_config_ref",
+      "runId": "run_fixture",
+      "createdAt": "2026-12-23T00:00:00.000Z",
+      "producedBy": "annotator"
+    },
+    "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "targetSchema": "agon/SimConfigArtifact",
+    "targetSchemaVersion": 1
+  },
+  "initialState": {
+    "schema": "agon/ContentRef",
+    "schemaVersion": 1,
+    "meta": {
+      "id": "initial_state_ref",
+      "runId": "run_fixture",
+      "createdAt": "2026-12-23T00:00:00.000Z",
+      "producedBy": "annotator"
+    },
+    "contentId": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "targetSchema": "agon/InitialStateArtifact",
+    "targetSchemaVersion": 1
+  },
+  "priceList": {
+    "schema": "agon/ContentRef",
+    "schemaVersion": 1,
+    "meta": {
+      "id": "price_list_ref",
+      "runId": "run_fixture",
+      "createdAt": "2026-12-23T00:00:00.000Z",
+      "producedBy": "annotator"
+    },
+    "contentId": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "targetSchema": "agon/PriceList",
+    "targetSchemaVersion": 1
+  },
+  "budgetReceipt": {
+    "schema": "agon/ContentRef",
+    "schemaVersion": 1,
+    "meta": {
+      "id": "budget_receipt_ref",
+      "runId": "run_fixture",
+      "createdAt": "2026-12-23T00:00:00.000Z",
+      "producedBy": "annotator"
+    },
+    "contentId": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+    "targetSchema": "agon/BudgetReceiptArtifact",
+    "targetSchemaVersion": 1
+  },
+  "ticks": 12,
+  "actionLogHash": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+  "finalStateHash": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+  "outcome": {
+    "status": "won",
+    "tick": 9
+  }
+}

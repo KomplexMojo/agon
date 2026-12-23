@@ -21,6 +21,12 @@ export const OBJECTIVE_KINDS = Object.freeze(["reach_exit", "defeat", "survive",
 export const OBJECTIVE_STATES = Object.freeze(["open", "met", "failed"]);
 export const OBJECTIVE_HOLDING_KINDS = Object.freeze(["vital", "affinity"]);
 
+/**
+ * The run's outcome, as the Moderator's verdict gives it: `playing` while it is undecided, `won` when
+ * every required objective is met, `lost` when the seat is defeated or a required objective failed.
+ */
+export const LEVEL_OUTCOMES = Object.freeze(["playing", "won", "lost"]);
+
 /** What a level with no `objectives` asks: reach the exit. */
 export const DEFAULT_OBJECTIVES = Object.freeze([
   Object.freeze({ id: "reach_exit", kind: "reach_exit", params: Object.freeze({}), required: true }),
