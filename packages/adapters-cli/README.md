@@ -590,6 +590,14 @@ Inputs/outputs:
   plus the kind's params, `role=<role>` or `actorIds=<a>,<b>` (defeat), `ticks=<n>` (survive, within), `count=<n>`
   and optional `holdingKind=vital|affinity` (collect), `actorId=<id>` (escort). The Configurator refuses an objective
   the built level cannot satisfy, naming it; the SimConfig carries the list and the play session reports it.
+  `--check-winnable` (`checkWinnable`; #304) reports under `winnable` whether the delver can reach the exit alive:
+  `winnable` with a `plan` of play commands, `not_winnable` with `binding` (`health`, `mana`, `stamina`, `blockers`,
+  `turns`, `walls`), or `deferred` with a reason, most often `other_actors_act`: a level with wardens or companions is
+  not judged. A level that cannot be won often comes back `deferred` (`search_bound`) rather than `not_winnable` when
+  the delver holds an attack and there are barriers to chip at, since every partial hit is one more state to try. The
+  check refuses nothing, and it is opt-in because it can add 5 to 15 seconds. `bindingTogether` marks limits that must
+  be lifted together; `bindingIncomplete` says the search for what binds ran out first.
+  `--require-winnable` (`requireWinnable`) refuses the level unless the answer is `winnable`, `deferred` included.
   `--seed N` (`seed` on `agon_create`) fixes the build seed; a tactic with no `--seed` draws one, and the result reports
   it as `seed`, so the same flags plus `--seed` rebuild the level exactly. `--place` also takes `outOfSight=room:<id>`:
   a cell no doorway of that room can see, by core's line of sight.

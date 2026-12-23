@@ -145,6 +145,7 @@ async function agentAuthoringCommand(argv, { commandName, action, allowDryRun = 
         spendProposal: buildResult.spendProposal,
         budgetTokens: resolvedBudgetTokens,
       }),
+      extra: { winnable: buildResult.winnable },
     }));
     return;
   }
