@@ -388,7 +388,23 @@ server.setRequestHandler(ListToolsRequestSchema, async () => enqueueCommand(() =
   })),
 })));
 
+// Every schema says additionalProperties: false, but the SDK does not check it, and a dropped
+// argument looks like a followed one (#1011).
+function refuseUnknownArguments(tool, args) {
+  const known = Object.keys(tool.inputSchema.properties ?? {});
+  const unknown = Object.keys(args).filter((name) => !known.includes(name));
+  if (unknown.length === 0) return null;
+  const refusal = {
+    ok: false,
+    command: tool.command ?? tool.name,
+    error: `${tool.name} does not take ${unknown.join(", ")}. It takes: ${known.join(", ") || "no arguments"}.`,
+  };
+  return { content: [{ type: "text", text: JSON.stringify(refusal, null, 2) }], structuredContent: refusal, isError: true };
+}
+
 async function executeToolRequest(tool, requestedArgs) {
+  const refused = refuseUnknownArguments(tool, requestedArgs);
+  if (refused) return refused;
   const rememberedResult = await maybeHandleRememberedTool(tool, requestedArgs);
   if (rememberedResult) {
     return {

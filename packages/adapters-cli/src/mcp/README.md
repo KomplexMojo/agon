@@ -313,13 +313,14 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 
 ### Common output fields
 
-Many tools accept these shared output controls:
+Many tools accept these shared output controls. A tool's schema lists the ones its command takes; an argument the
+schema does not name is refused with `ok: false`, naming it, and nothing runs.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | outDir | string | no | Output directory override |
 | out | string | no | Output file override for commands that support a single-file output |
-| runId | string | no | Run id override |
+| runId | string | no | Run id for the output; `agon_show` lists the output under it |
 | createdAt | string (date-time) | no | Created-at timestamp override |
 
 ### Authoring
