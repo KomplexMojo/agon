@@ -132,6 +132,12 @@ export function projectActorFieldsAt(actors: readonly ActorRecord[], position: A
   return projectSourcesAt(activeFieldSources(actors), position);
 }
 
+/** One cell's lasting fields on this board, stopped by its walls as the tick's own projection is (#1014). */
+export function projectLastingFieldsAt(snapshot: ActorRegistrySnapshot, position: ActorPosition): ActorFieldCell[] {
+  const actors = snapshot.actors.filter(actor => actor.lifecycle === 'alive');
+  return projectSourcesAt(activeFieldSources(actors), position, snapshotFieldOpaque(snapshot));
+}
+
 function sourceContributionsAt(
   sources: readonly FieldSource[],
   position: ActorPosition,
@@ -224,9 +230,13 @@ export function projectActorFieldsFromSnapshot(snapshot: ActorRegistrySnapshot):
     sourceId: actor.id, affinityKey: affinityKey(pair), budget: actorAffinityMagnitude(pair.expression, affinityIntensity(pair)), targets: [],
   } as ActorExposureSource]));
   for (const trail of trails) {
+    // One caster's trails and embers of a kind share a source, at the strongest one's strength; each
+    // receiver below is capped by the one it stands in (#1014).
     const slot = fieldSlotKey(trail.sourceId, trail);
-    if (!exposures.has(slot)) exposures.set(slot, { sourceId: trail.sourceId, affinityKey: affinityKey(trail),
-      budget: actorAffinityMagnitude(trail.expression, trail.intensity), targets: [] });
+    const budget = actorAffinityMagnitude(trail.expression, trail.intensity);
+    const shared = exposures.get(slot);
+    if (shared) shared.budget = Math.max(shared.budget, budget);
+    else exposures.set(slot, { sourceId: trail.sourceId, affinityKey: affinityKey(trail), budget, targets: [] });
   }
 
   const actorsByCell = new Map<string, ActorRecord[]>();
@@ -280,8 +290,13 @@ export function projectActorFieldsFromSnapshot(snapshot: ActorRegistrySnapshot):
       fields.push(...cells);
       for (const receiver of actorsByCell.get(`${x},${y}`) ?? []) {
         for (const cell of cells) {
-          const amount = actorFieldExposureAmount(receiver, cell, cells);
-          if (amount > 0) exposures.get(fieldSlotKey(cell.sourceId, cell))!.targets.push({ targetId: receiver.id, amount });
+          const slot = fieldSlotKey(cell.sourceId, cell);
+          let amount = actorFieldExposureAmount(receiver, cell, cells);
+          if (cell.expression === 'push') {
+            const strongest = Math.max(...local.filter(from => fieldSlotKey(from.sourceId, from) === slot).map(from => from.intensity));
+            amount = Math.min(amount, actorAffinityMagnitude('push', strongest));
+          }
+          if (amount > 0) exposures.get(slot)!.targets.push({ targetId: receiver.id, amount });
         }
       }
     }
