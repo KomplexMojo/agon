@@ -1707,7 +1707,7 @@ Expected output shape:
 
 #### `agon_sandbox_move`
 
-Composes a single-tile move for an actor and appends it to the ActionSequence at `actionsOut` (created if absent). Returns `ok: false` with `blockedByWall: true`, `actorNotFound: true`, or `outOfBounds: true` for the corresponding failure.
+Composes a single-tile move for an actor and appends it to the ActionSequence at `actionsOut` (created if absent). Core judges the move, so what stops an actor in a run stops it here. A refused move writes nothing and returns `ok: false` with core's `reason` and `blockedByWall`, `blockedByActor`, `outOfBounds` or `insufficientStamina: true`; an unknown actor returns `actorNotFound: true`.
 
 Schema:
 

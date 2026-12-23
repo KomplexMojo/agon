@@ -587,6 +587,37 @@ test("S3-06: agon_sandbox_move with insufficient stamina returns ok:false with i
   assert.match(result.error, /stamina/i);
 });
 
+// #1025: the tool judged walls and stamina itself and never looked at other actors.
+test("S3-06b: a move into another actor is core's collision; onto a trap or a resource it is legal", async () => {
+  const { executeSandboxMove, executeSandboxPlace } = await import(
+    "../../packages/adapters-cli/src/mcp/tools/sandbox.mjs?t=" + Date.now()
+  );
+  const outDir = mkdtempSync(join(os.tmpdir(), "agon-mcp-move-collision-"));
+  const session = await createSessionWithDelver(outDir, "id=mover;x=4;y=4;affinity=fire;motivation=exploring;staminaCurrent=20;staminaMax=20");
+  const place = async (entityType, spec) => {
+    const placed = await executeSandboxPlace({ session, entityType, spec });
+    assert.equal(placed.ok, true, placed.error);
+  };
+  await place("warden", "id=guard;x=5;y=4;affinity=water;motivation=stationary");
+  await place("hazard", "id=trap;x=3;y=4;affinity=fire;expression=push;stacks=1;proximityRadius=1");
+  await place("resource", "id=loot;x=2;y=4;permanenceMode=permanent;vital=health;delta=5");
+  const actionsOut = join(outDir, "actions.json");
+  const move = (direction) => executeSandboxMove({ session, actorId: "mover", direction, actionsOut });
+  const levelFile = join(outDir, "initial-state.json");
+  const before = readFileSync(levelFile, "utf8");
+  const refused = await move("east");
+  assert.deepEqual([refused.ok, refused.reason, refused.blockedByActor], [false, "ActorCollision", true]);
+  assert.equal(readFileSync(levelFile, "utf8"), before);
+  assert.equal(existsSync(actionsOut), false);
+  for (const x of [3, 2]) {
+    const moved = await move("west");
+    assert.equal(moved.ok, true, moved.error);
+    assert.deepEqual(moved.to, { x, y: 4 });
+  }
+  // The level still loads: core refused to place anything on it after an overlap.
+  await place("warden", "id=late;x=7;y=7;affinity=water;motivation=stationary");
+});
+
 test("S3-07: agon_sandbox_move with actor not in session returns ok:false with actorNotFound flag", async () => {
   const { executeSandboxMove } = await import(
     "../../packages/adapters-cli/src/mcp/tools/sandbox.mjs?t=" + Date.now()
