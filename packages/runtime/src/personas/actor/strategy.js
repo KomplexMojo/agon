@@ -218,27 +218,46 @@ function samePosition(left, right) {
 }
 
 /**
- * Walking distance to `to` from every cell that can reach it (eight-way, no corner
- * cutting), counted back from `to`. `to` and `from` count even when they read as
- * blocked (an actor stands there); other actors' cells are walked round.
+ * Walking distance to `to` (eight-way, no corner cutting), counted back from `to`, for `from` and
+ * every cell nearer than it. A step toward `to` only ever takes a nearer cell, so the search stops at
+ * `from`; a cell no nearer may or may not have a distance. `undefined` for `from` means no route. `to`
+ * and `from` count even when they read as blocked (an actor stands there); other actors' cells are
+ * walked round. Works on cell indexes, not a key per cell, which large maps pay for (#361).
  */
-function distancesTo(to, from, tileKinds, baseTiles) {
-  const key = (cell) => `${cell.x},${cell.y}`;
-  const distances = new Map([[key(to), 0]]);
-  const queue = [to];
-  for (let head = 0; head < queue.length; head += 1) {
-    const current = queue[head];
-    const next = distances.get(key(current)) + 1;
+export function distancesTo(to, from, tileKinds, baseTiles) {
+  const height = tileKinds?.length ?? baseTiles?.length ?? 0;
+  const width = tileKinds?.[0]?.length ?? String(baseTiles?.[0] ?? "").length;
+  // One cell of border: a strategy may name a place just off the map, which its edge cells can near.
+  const stride = width + 2;
+  const inReach = (x, y) => x >= -1 && y >= -1 && x <= width && y <= height;
+  const indexOf = (x, y) => (y + 1) * stride + x + 1;
+  if (!inReach(to.x, to.y)) return () => undefined;
+  const UNSEEN = -1;
+  const distances = new Int32Array(stride * (height + 2)).fill(UNSEEN);
+  const queue = new Int32Array(distances.length);
+  const start = inReach(from.x, from.y) ? indexOf(from.x, from.y) : UNSEEN;
+  queue[0] = indexOf(to.x, to.y);
+  distances[queue[0]] = 0;
+  let tail = 1;
+  for (let head = 0; head < tail && (start === UNSEEN || distances[start] === UNSEEN); head += 1) {
+    const at = queue[head];
+    const current = { x: (at % stride) - 1, y: Math.floor(at / stride) - 1 };
     for (const delta of DEFAULT_DELTAS) {
       const cell = { x: current.x + delta.dx, y: current.y + delta.dy };
+      if (!inReach(cell.x, cell.y)) continue;
+      const index = indexOf(cell.x, cell.y);
       // The mover's own cell reads as blocked (it stands there); it still counts.
-      if (distances.has(key(cell)) || (!samePosition(cell, from) && !isPassable(cell, tileKinds, baseTiles))
+      if (distances[index] !== UNSEEN || (index !== start && !isPassable(cell, tileKinds, baseTiles))
         || !isDiagonalStepAllowed(cell, current, tileKinds, baseTiles)) continue;
-      distances.set(key(cell), next);
-      queue.push(cell);
+      distances[index] = distances[at] + 1;
+      queue[tail] = index;
+      tail += 1;
     }
   }
-  return (cell) => distances.get(key(cell));
+  return ({ x, y }) => {
+    const distance = inReach(x, y) ? distances[indexOf(x, y)] : UNSEEN;
+    return distance === UNSEEN ? undefined : distance;
+  };
 }
 
 const squared = (left, right) => (left.x - right.x) ** 2 + (left.y - right.y) ** 2;

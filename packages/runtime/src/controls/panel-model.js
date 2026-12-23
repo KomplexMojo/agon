@@ -7,7 +7,8 @@
  * view in, fields out.
  */
 import { DEFAULT_MESSAGES, formatMessage, msg } from "./message-catalogue.js";
-import { castable, chebyshev, equippedKeys } from "./messages.js";
+import { castable, chebyshev, equippedKeys, LEVELS, runningLevel } from "./messages.js";
+import { affinityRole } from "../render/affinity-role.js";
 
 /**
  * @typedef {object} PanelModel
@@ -18,8 +19,9 @@ import { castable, chebyshev, equippedKeys } from "./messages.js";
  * @property {string[]} lines facts to read, one per line; empty when there are none
  * @property {{index: number, label: string}[]} choices what can be picked, in order; the item behind
  *   a choice is `frame().panel.items[index]`
- * @property {number|null} selected in a picker, the highlighted choice: `next_target` steps it, `pointAt`
- *   sets it and `cast` confirms it. Null in a list, where `select` with a choice's `index` picks at once
+ * @property {number|null} selected the highlighted choice, which `next_target` steps; null where nothing
+ *   is highlighted. In a target picker `pointAt` also sets it and `cast` confirms it. In the affinity list
+ *   the level intents act on it. In every list, `select` with a choice's `index` picks at once
  * @property {string} hint what picking or confirming does, with no key named; "" when nothing needs saying
  */
 
@@ -61,7 +63,29 @@ function target(panel, say, player) {
   };
 }
 
+/**
+ * The known affinities. Each choice adds `slot` (1 for the first slot, null when not equipped),
+ * `note` (the slot in words, and what it runs at when that is below what is held) and `role`.
+ */
+function affinities({ items, index }, say, player) {
+  const equipped = equippedKeys(player);
+  return {
+    title: say("panel.affinities.title"),
+    choices: items.map((pair) => {
+      const at = equipped.indexOf(`${pair.kind}:${pair.expression}`);
+      const slot = at >= 0 ? at + 1 : null;
+      const running = { stacks: runningLevel(player, pair, "stacks"), intensity: runningLevel(player, pair, "intensity") };
+      const lowered = Object.keys(running).some((field) => running[field] < LEVELS[field].held(pair));
+      return { label: say("panel.affinities.choice", { affinityKey: `${pair.kind}:${pair.expression}`, stacks: pair.stacks, intensity: pair.intensity ?? 1 }), slot, note: slot ? say("panel.affinities.slot", { slot, ...(lowered ? running : {}) }) : "",
+        role: affinityRole(pair.kind, pair.expression) ?? null };
+    }),
+    selected: index,
+    hint: say("panel.affinities.hint"),
+  };
+}
+
 const PANELS = {
+  affinities,
   aim,
   target,
   loot: (panel, say) => ({

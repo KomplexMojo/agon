@@ -67,6 +67,20 @@ describe("panel model", () => {
     expect(buildPanelModel({ panel: { type: "aim", cursor }, view: { player: null } }).lines).toEqual(["the tile under you (0 tiles away)"]);
   });
 
+  test("the affinity list: what is held, where it is equipped and what it runs at", () => {
+    const items = [{ kind: "fire", expression: "push", stacks: 3, intensity: 2 }, { kind: "light", expression: "emit", stacks: 1 }];
+    const model = buildPanelModel({ panel: { type: "affinities", items, index: 1 }, view: { player: { equippedAffinityKeys: ["fire:push"] } } });
+    expect(model).toMatchObject({ title: "Affinities", lines: [], selected: 1 });
+    expect(model.choices).toEqual([
+      { index: 0, label: "fire push r3 ×2", slot: 1, note: "slot 1", role: "attack" },
+      { index: 1, label: "light emit r1 ×1", slot: null, note: "", role: "support" },
+    ]);
+    const lowered = { equippedAffinityKeys: ["fire:push"], equippedAffinityStacks: { "fire:push": 1 } };
+    expect(buildPanelModel({ panel: { type: "affinities", items, index: 0 }, view: { player: lowered } }).choices[0].note).toBe("slot 1, running r1 ×2");
+    const reworded = buildPanelModel({ panel: { type: "affinities", items, index: 0 }, view: {}, catalogue: { "panel.affinities.choice": ({ affinityKey, stacks }) => `${affinityKey}/${stacks}` } });
+    expect(reworded.choices.map(({ label }) => label)).toEqual(["fire:push/3", "light:emit/1"]);
+  });
+
   test("the watch hint states core's upkeep", async () => {
     const { WATCH_MANA_UPKEEP } = await import("../../packages/core-ts/src/rules/actor-turn.ts");
     expect(DEFAULT_MESSAGES["panel.watch.hint"]({})).toContain(`${WATCH_MANA_UPKEEP} mana a turn`);
@@ -89,7 +103,7 @@ describe("panel model", () => {
   });
 
   test("no panel message names a key", () => {
-    const params = { targetId: "W1", item: LOOT[1], actorId: "pal", label: "D3", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, distance: 1, reach: 2, affinityKey: "fire:push", motivations: ["defending"] };
+    const params = { targetId: "W1", item: LOOT[1], actorId: "pal", label: "D3", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, distance: 1, reach: 2, affinityKey: "fire:push", slot: 1, stacks: 2, intensity: 1, motivations: ["defending"] };
     const ids = Object.keys(DEFAULT_MESSAGES).filter((id) => id.startsWith("panel."));
     expect(ids.length).toBeGreaterThan(0);
     for (const id of ids) expect(DEFAULT_MESSAGES[id](params), id).not.toMatch(KEY_WORDS);
