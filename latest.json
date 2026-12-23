@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-23T19-04-37-355Z-c2d9863e024f-a8bdfb7d15b8",
-    "key": "a8bdfb7d15b85c90321e81f0e37825d733c9ce2be8291c82ca7054d02f3bff75",
+    "id": "2026-12-23T19-45-26-898Z-e44260ec7d9f-a169bf6b151e",
+    "key": "a169bf6b151e031cf72cbd883644a7bb54fd24948992f588c975a2b1fef10329",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-23T19:04:37.355Z",
-    "completedAt": "2026-12-23T19:05:04.857Z",
-    "durationMs": 27502,
+    "startedAt": "2026-12-23T19:45:26.898Z",
+    "completedAt": "2026-12-23T19:45:52.206Z",
+    "durationMs": 25308,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "c2d9863e024fac9a26478a080d6f6d7dfc33b417",
-    "tree": "61f7143a711b7703004be4ad3b96c69b9762cef2"
+    "commit": "e44260ec7d9fcf51b589aea8204c6637827668f0",
+    "tree": "f0403c856a176d299d3b985e89f9949c888aa37d"
   },
   "harness": {
     "repository": "agon-ops",
@@ -103,6 +103,7 @@
       "packages/runtime/src/personas/configurator/configurator-services.js",
       "packages/runtime/src/personas/configurator/controller.js",
       "packages/runtime/src/personas/configurator/cost-model.js",
+      "packages/runtime/src/personas/configurator/field-condition.js",
       "packages/runtime/src/personas/configurator/input-preparation.js",
       "packages/runtime/src/personas/configurator/interior-barriers.js",
       "packages/runtime/src/personas/configurator/level-layout.js",
@@ -123,6 +124,7 @@
       "packages/runtime/src/personas/moderator/controller.js",
       "packages/runtime/src/personas/moderator/objective-evaluation.js",
       "packages/runtime/src/personas/orchestrator/README.md",
+      "packages/runtime/src/personas/orchestrator/harness-prompt.js",
       "packages/runtime/src/personas/orchestrator/tactic-prompt.js",
       "packages/runtime/src/render/board-draw-model.js",
       "packages/runtime/src/render/client-surface.js",
@@ -196,7 +198,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/a8bdfb7d15b85c90321e81f0e37825d733c9ce2be8291c82ca7054d02f3bff75"
+    "retentionId": "preflights/a169bf6b151e031cf72cbd883644a7bb54fd24948992f588c975a2b1fef10329"
   },
   "qualifies": false
 }
