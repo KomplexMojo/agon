@@ -9,7 +9,7 @@
  * What it covers: one delver, with walls, hazards, blockers and resources. A level where any other
  * actor acts (a warden, a companion, an AI) is `deferred`, since what they do is theirs to decide.
  * The delver may wait, step, sprint in a line, cast an equipped push or pull at an actor in reach
- * (itself included), equip, unequip and take. `not_winnable` is a claim about those actions: raising
+ * (itself included), equip at any level held, unequip and take. `not_winnable` is a claim about those actions: raising
  * barriers, watching and casts at an empty tile are not searched, nor is looting a defeated actor of
  * an affinity that lasts or tops up (see `steadyPair`).
  *
@@ -17,15 +17,16 @@
  * Z3 was measured against this search and not adopted: docs/design/winnability-solver-ledger.md.
  */
 import { createActorRegistry } from "../../../../core-ts/src/state/actor-registry.ts";
-import { affinityKey, affinityPayableMana, equippedActorAffinities } from "../../../../core-ts/src/state/actor-inventory.ts";
+import { affinityIntensity, affinityKey, affinityPayableMana, equippedActorAffinities } from "../../../../core-ts/src/state/actor-inventory.ts";
 import { actorHoldingsClaimableBy } from "../../../../core-ts/src/state/actor-holdings.ts";
 import { createActorTurn } from "../../../../core-ts/src/rules/actor-turn.ts";
 import { actorCastableAffinities } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { affinityRole } from "../../../../core-ts/src/state/affinity-table.ts";
 import { EXIT_DWELL_TICKS } from "../../../../core-ts/src/rules/actor-exit.ts";
 import { EIGHT_WAY_DELTAS } from "../_shared/movement-directions.js";
+import { chebyshev } from "./placement-constraints.js";
 
-/** Core turns one check may take, for the verdict and again for naming what binds. */
+/** Core turns the search for a way out may take, and each search that asks what binds. */
 export const WINNABLE_MAX_CORE_TURNS = 4000;
 /** The default horizon: this many turns for each step of the shortest walk, and never fewer than the floor. */
 const TURNS_PER_STEP = 3;
@@ -35,7 +36,6 @@ const LONGER_HORIZON = 4;
 /** A pool no level can spend, for asking which limit binds. */
 const AMPLE = 1_000_000;
 
-const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const alive = (actor) => actor.lifecycle === "alive";
 const motivationKinds = (actor) => (Array.isArray(actor?.motivations) ? actor.motivations : [])
   .map((entry) => (typeof entry === "string" ? entry : entry?.kind)).filter(Boolean);
@@ -81,6 +81,25 @@ function poolsComparable(snapshot, delverId) {
       && actor.holdings.every((holding) => holding.kind !== "affinity" || steadyPair(holdingPair(holding)))));
 }
 
+/** Every slot change: unequip, or equip any held affinity at any level it holds, over any slot when all are full. */
+function equipOptions(delver) {
+  const running = new Map(equippedActorAffinities(delver).map((pair) => [affinityKey(pair), pair]));
+  const list = [...running.keys()].map((key) => ({ kind: "unequip_affinity", params: { affinityKey: key } }));
+  const full = running.size >= (delver.affinitySlots ?? 1);
+  for (const held of delver.affinities) {
+    const key = affinityKey(held);
+    const now = running.get(key);
+    const replaced = full && !now ? [...running.keys()] : [undefined];
+    for (let stacks = held.stacks; stacks >= 1; stacks -= 1) for (let intensity = affinityIntensity(held); intensity >= 1; intensity -= 1) {
+      if (now && now.stacks === stacks && affinityIntensity(now) === intensity) continue;
+      for (const replaceKey of replaced) {
+        list.push({ kind: "equip_affinity", params: { affinityKey: key, ...(replaceKey ? { replaceKey } : {}), stacks, intensity } });
+      }
+    }
+  }
+  return list;
+}
+
 /** Everything worth trying from a state, as `{ command, action }`: the play command and core's action. */
 function options({ registry, snapshot, delver, prices, comparable }) {
   const list = [{ command: { kind: "wait" }, action: { kind: "wait" } }];
@@ -102,11 +121,7 @@ function options({ registry, snapshot, delver, prices, comparable }) {
     }
   }
   if (delver.capabilities.canEquip) {
-    const equipped = equippedActorAffinities(delver).map(affinityKey);
-    for (const pair of delver.affinities) {
-      const key = affinityKey(pair);
-      same({ kind: equipped.includes(key) ? "unequip_affinity" : "equip_affinity", params: { affinityKey: key } });
-    }
+    for (const command of equipOptions(delver)) same(command);
   }
   for (const source of snapshot.actors) {
     if (source.id === delver.id || chebyshev(delver.position, source.position) > 1 || !actorHoldingsClaimableBy(delver, source)) continue;
@@ -157,7 +172,7 @@ function remember(seen, { key, levels }, turn, prune) {
  */
 function search({ start, delverId, costs, seed, withinTurns, budget, prune }) {
   const stepsFrom = stepsToExit(start);
-  const comparable = prune && poolsComparable(start, delverId);
+  const comparable = poolsComparable(start, delverId);
   const seen = new Map();
   const buckets = [];
   let ranOut = false;
@@ -209,10 +224,9 @@ function withAmple(start, delverId, vitals) {
 function nameBinding(ask, delver, ranOut) {
   const { start, delverId } = ask;
   const pools = [delver.defeatVital, "mana", "stamina"];
-  const budget = { left: ask.maxCoreTurns };
   let incomplete = false;
   const lifts = (change) => {
-    const result = search({ ...ask, ...change, budget });
+    const result = search({ ...ask, ...change, budget: { left: ask.maxCoreTurns } });
     if (result.bounded) incomplete = true;
     return result.found === true;
   };
@@ -238,14 +252,14 @@ function chooseDelver({ actors, presentation, delverId }) {
  * @param {object} args.initialState   its InitialStateArtifact
  * @param {string} [args.delverId]     who must get out; by default the first playable delver, else the first delver
  * @param {number} [args.withinTurns]  the horizon; by default three turns a step of the shortest walk, at least 20
- * @param {number} [args.maxCoreTurns] how many core turns the search may take
+ * @param {number} [args.maxCoreTurns] how many core turns each search may take
  * @param {boolean} [args.nameLimits]  false skips the extra searches that name what binds (`binding` is then absent)
  * @param {boolean} [args.prune]       false keeps dominated states (a cross-check for tests; same verdict, slower)
  * @returns {{ status: "winnable", delverId: string, withinTurns: number, turns: number, plan: object[] }
  *   | { status: "not_winnable", delverId: string, withinTurns: number, anyHorizon: boolean, binding?: string[],
  *       bindingTogether?: true, bindingIncomplete?: true }
  *   | { status: "deferred", reason: string, detail?: string }}
- *   `plan` is play commands, one a turn. `anyHorizon`: no number of turns would do.
+ *   `plan` is play commands, one a turn. `anyHorizon`: no number of turns would do, with the actions searched.
  */
 export function checkLevelWinnable({ simConfig, initialState, delverId, withinTurns, maxCoreTurns = WINNABLE_MAX_CORE_TURNS, nameLimits = true, prune = true } = {}) {
   const data = simConfig?.layout?.data;

@@ -197,6 +197,50 @@ test("a later, healthier way to the same cell is kept", () => {
   }
 });
 
+test("a push too dear at full range is equipped at the range the mana allows", async () => {
+  const level = drawnLevel(["#######", "#@...E#", "#######"], {
+    delver: { vitals: { mana: pool(12) }, affinities: [{ kind: "decay", expression: "push", stacks: 3, intensity: 1 }] },
+    others: [blocker("gate", 3, 1, 4)],
+  });
+  const result = check(level);
+  assert.equal(result.status, "winnable");
+  assert.ok(result.plan.some(({ kind, params }) => kind === "equip_affinity" && params.stacks < 3));
+  assert.equal((await replays(level, result.plan)).exited, true);
+});
+
+test("with every slot full, the search says which slot gives way", async () => {
+  const pair = (kind, expression) => ({ kind, expression, stacks: 1, intensity: 1 });
+  const level = drawnLevel(["######", "#@..E#", "######"], {
+    // Core's own pick is the oldest slot; only turns enough for one swap and two casts.
+    delver: { affinities: [pair("growth", "push"), pair("fortify", "push"), pair("decay", "push")], affinitySlots: 2,
+      activeAffinityKey: "growth:push", equippedAffinityKeys: ["growth:push", "fortify:push"] },
+    others: [blocker("gate", 2, 1, 4)],
+  });
+  const result = check(level, { withinTurns: 6 });
+  assert.equal(result.status, "winnable");
+  assert.ok(result.plan.some(({ kind, params }) => kind === "equip_affinity" && params.affinityKey === "decay:push"));
+  assert.equal((await replays(level, result.plan)).exited, true);
+});
+
+test("one limit's search running long does not hide another that binds", () => {
+  const result = check(drawnLevel(["########", "#@.....#", "#......#", "#......#", "####.###", "#....E.#", "########"],
+    { others: [blocker("gate", 4, 4)] }));
+  assert.equal(result.status, "not_winnable");
+  assert.ok(result.binding.includes("blockers"), JSON.stringify(result));
+});
+
+test("keeping dominated states does not widen what the delver may loot", () => {
+  // Breaking the weak earth trap offers its emit; both modes leave it, since a lasting slot makes pools incomparable.
+  const level = drawnLevel(["######", "#@..E#", "######"], {
+    delver: { vitals: { health: pool(3) }, affinities: [{ kind: "wind", expression: "push", stacks: 1, intensity: 1 }] },
+    others: [hazard("weak", 2, 1, "earth", { durability: pool(2) })],
+  });
+  for (const prune of [true, false]) {
+    const plan = check(level, { prune }).plan;
+    assert.ok(!plan.some(({ kind }) => kind === "take"));
+  }
+});
+
 // ## TODO: Test Permutations
 // - each opposed pair: the delver holding the opposite kind takes doubled field harm and the verdict follows
 // - a shrine field (growth, fortify, light) on the way makes a level winnable that the bare walk is not

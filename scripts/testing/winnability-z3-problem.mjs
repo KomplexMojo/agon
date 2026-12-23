@@ -3,12 +3,17 @@
  * docs/design/winnability-solver-ledger.md holds the rule that decides whether it is adopted.
  *
  * Scope: one delver holding at most one push, at most one hazard with a field it can keep up, at most one
- * blocker (no regeneration), no resources. Every number (step cost, field harm, regeneration, cast effect and
- * price, soak) is read off one real core turn on a probe copy, so the encoding holds no rule of its own.
+ * blocker (no regeneration), no resources. Field harm, regeneration, cast effect and soak length are read off one
+ * real core turn on a probe copy; step cost, cast price, the soak surcharge and the exit dwell come from core's
+ * exports. The order of a turn (act, field, regenerate, leave) and the spill into health are written into the rows
+ * below, and `tests/scripts/winnability-ledger.test.mjs` checks the result against core.
  */
 import { createActorRegistry } from "../../packages/core-ts/src/state/actor-registry.ts";
 import { createActorTurn } from "../../packages/core-ts/src/rules/actor-turn.ts";
 import { computeActorMoveStaminaCost } from "../../packages/core-ts/src/rules/move.ts";
+import { actorCastManaPrice, SOAK_MOVE_STAMINA } from "../../packages/core-ts/src/rules/actor-cast.ts";
+import { EXIT_DWELL_TICKS } from "../../packages/core-ts/src/rules/actor-exit.ts";
+import { affinityIntensity } from "../../packages/core-ts/src/state/actor-inventory.ts";
 import { getActorAffinityEffect } from "../../packages/core-ts/src/rules/actor-affinity.ts";
 import { buildConstraintProblem, CONSTRAINT_DOMAINS } from "../../packages/runtime/src/contracts/constraint-problem.js";
 import { EIGHT_WAY_DELTAS } from "../../packages/runtime/src/personas/_shared/movement-directions.js";
@@ -19,6 +24,7 @@ const flat = (amount) => ({ current: amount, max: 2 * amount, regen: 0 });
 
 /** Build the problem and what is needed to read a plan back out of its model. */
 export function buildWinnableProblem({ simConfig, initialState, withinTurns: T }) {
+  if (EXIT_DWELL_TICKS !== 2) throw new Error("the rows below model leaving as two turns on the exit; core has changed");
   const { width, height, terrain } = simConfig.layout.data;
   const costs = simConfig.actionCosts;
   const roster = createActorRegistry({ dimensions: { width, height }, terrain, actors: initialState.actors }).snapshot().actors;
@@ -79,7 +85,7 @@ export function buildWinnableProblem({ simConfig, initialState, withinTurns: T }
   }));
   const selfRun = pair && probe({ cell: cells.find((cell) => !isGate(cell)), regen: false,
     action: { kind: "cast_affinity", params: { targetId: hero.id, affinityKey: key } } });
-  const price = pair ? costs.castManaBase[key] * pair.stacks * (pair.stacks + 1) / 2 * (pair.intensity ?? 1) ** 2 : 0;
+  const price = pair ? actorCastManaPrice(costs.castManaBase[key], pair.stacks, affinityIntensity(pair)) : 0;
   const selfGain = Object.fromEntries(POOLS.map((vital) => [vital, selfRun ? selfRun.acted[hero.id][vital] - HIGH + (vital === "mana" ? price : 0) : 0]));
   const selfHelps = POOLS.some((vital) => selfGain[vital] > 0);
 
@@ -156,7 +162,7 @@ export function buildWinnableProblem({ simConfig, initialState, withinTurns: T }
       row("<=", 0, go.filter(({ arc }) => arc.to === gateIndex || arc.via === gateIndex).map(({ id }) => [id, 1]), [[openAt(t - 1), -2]]);
     }
     // Moving: core's price, one more a step while soaked by a recent field.
-    const soaked = declare(`soaked_${t}`, 1); const extra = declare(`extra_${t}`, 2);
+    const soaked = declare(`soaked_${t}`, 1); const extra = declare(`extra_${t}`, 2 * SOAK_MOVE_STAMINA);
     tables.forEach(({ state, byCell }) => {
       for (let back = 1; back < t; back += 1) {
         const wet = [...byCell].filter(([, entry]) => entry.soak >= back).map(([index]) => [place(t - back, index), 1]);
@@ -164,7 +170,7 @@ export function buildWinnableProblem({ simConfig, initialState, withinTurns: T }
           [openAt(t - back), state.open ? 1 : -1], [bareAt(t - back), state.bare ? 1 : -1]]);
       }
     });
-    row("<=", 2, go.map(({ arc, id }) => [id, arc.steps]), [[soaked, 2], [extra, -1]]);
+    row("<=", 2 * SOAK_MOVE_STAMINA, go.map(({ arc, id }) => [id, arc.steps * SOAK_MOVE_STAMINA]), [[soaked, 2 * SOAK_MOVE_STAMINA], [extra, -1]]);
     row(">=", 0, [[v(t - 1, "stamina"), 1], [extra, -1]], go.map(({ arc, id }) => [id, -arc.cost]));
     // Pools: act, then the field (its own vital first, the rest spills into health), then regeneration.
     const spent = { stamina: [[extra, 1], ...go.map(({ arc, id }) => [id, arc.cost])], mana: [[castGate, price], [castTrap, price], [castSelf, price]] };

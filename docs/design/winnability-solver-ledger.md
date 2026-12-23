@@ -30,6 +30,9 @@ every solver problem to beat its deterministic fallback on the shared ledger (`t
 
 ## Result (2026-12-23): reject
 
+> **Being re-run.** The numbers below come from a run during which `winnability.js` was edited on purpose for a
+> perturbation check. One truth process gave an answer the unedited code does not, so they do not count.
+
 `node scripts/testing/winnability-ledger.mjs --limit-ms 60000 --jobs 3`, 70 cases, all with a settled truth. A Z3
 solve still running after 60 seconds is stopped and counts as no answer; the median and longest times below
 include starting its process.
@@ -46,9 +49,12 @@ include starting its process.
 - Where Z3 finishes, it agrees with core on every case, so this is a verdict on the solver and not on a wrong
   model. `tests/scripts/winnability-ledger.test.mjs` keeps that so.
 
-Why it loses: the question has one actor and one action a turn, and what a state is worth is mostly settled by
-"every pool at least as full, no later". The search uses that directly. The model has to rediscover it through
+Why it loses (unverified, read from the two designs and not measured): the question has one actor and one action a turn, and what a state is worth is mostly settled by
+"every pool at least as full, no later". The search uses that directly; the model does not state it and carries
 integer variables for every position on every turn: 342 of them for a corridor, 1,555 for a room.
+
+Truth is the same search without its bound and pruning, so the ledger cannot show an action both leave out.
+Every case holds its push at one stack and intensity 1, where there is no lower level to equip.
 
 What this does not show: other cell sizes and horizons, levels with several hazards or blockers (outside the
 model's scope), and the adapter's other engines. On three corridor problems Z3's plain solver with booleans took about

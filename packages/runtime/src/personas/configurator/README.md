@@ -501,13 +501,13 @@ level's delver can reach the exit alive within a bounded number of turns:
 | `status` | Carries |
 |---|---|
 | `winnable` | `plan`: one play command a turn, which the play session replays to the exit |
-| `not_winnable` | `binding`: each limit that alone would let the delver out if lifted (`health`, `mana`, `stamina`, `blockers`, `turns`, or `walls` when no route exists; `bindingTogether` when only the three pools together do, `bindingIncomplete` when the bound cut that question short), and `anyHorizon` when no number of turns would do |
+| `not_winnable` | `binding`: each limit that alone would let the delver out if lifted (`health`, `mana`, `stamina`, `blockers`, `turns`, or `walls` when no route exists; `bindingTogether` when only the three pools together do, `bindingIncomplete` when the bound cut that question short), and `anyHorizon` when no number of turns would do with the actions searched |
 | `deferred` | `reason`: `other_actors_act` (a warden, companion or AI), `objective_not_exit`, `search_bound`, `no_delver`, `unpriced_level`, `no_level` |
 
 It is a report: an unwinnable level is flagged, never refused. It holds no rule: `winnability.js` steps core's own
 turn (`createActorTurn`) on a detached copy of the level, so it neither ticks a live game nor changes its input.
 It covers one delver with walls, hazards, blockers and resources. `not_winnable` speaks for waiting, stepping,
-sprinting in a line, casting at an actor in reach, equipping, unequipping and taking; the actions it leaves out are
+sprinting in a line, casting at an actor in reach, equipping at any level held, unequipping and taking; the actions it leaves out are
 listed in the module's header. The bound counts core turns, never time. Z3 was measured against the search and
 the verdict is in `docs/design/winnability-solver-ledger.md`. Pinned by
 `tests/personas/configurator/configurator-winnable.test.mjs`.
