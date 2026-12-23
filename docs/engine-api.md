@@ -19,7 +19,7 @@ The public API is exactly the modules listed in `apiSurface` in `tests/architect
 | `packages/engine/src/terminal.js` | named entry `@agon-engine/engine/terminal`: the reference terminal client (createGame, screen, key decoding, ANSI to HTML) (#828) |
 | `packages/runtime/src/runner/character-sheet.js` | character configuration screen model and pipeline |
 | `packages/runtime/src/controls/intents.js` | the shared controls: intents, default key bindings as data (logical key names), help text (#505) |
-| `packages/runtime/src/controls/game-controller.js` | the shared game controller: intents to play-session commands, panels, `frame()` for any client to draw (it carries the call's turn `events` too, #895), `pointAt` for taps (#505) |
+| `packages/runtime/src/controls/game-controller.js` | the shared game controller: intents to play-session commands, panels, `panelModel()` for an open panel's words as fields with no key named (#822), `frame()` for any client to draw (it carries the call's turn `events` too, #895), `pointAt` for taps (#505) |
 | `packages/runtime/src/controls/messages.js` | the shared message wording and view readers every client uses (#505) |
 | `packages/runtime/src/contracts/sound-cues.js` | sound cue vocabulary for the play session's turn results (#757) |
 | `packages/runtime/src/contracts/game-elements.js` | skin: GAME_COLOR_PALETTE, element visuals, asset and icon ids (re-exports the vocabulary) |
