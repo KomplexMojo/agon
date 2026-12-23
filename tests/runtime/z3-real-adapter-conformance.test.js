@@ -280,6 +280,22 @@ test("solves asked for at once take turns, and one failure does not stop the nex
   assert.equal(seen.created, seen.deleted);
 });
 
+// The high-level API's finalizers freed nodes on this thread during a solve on another. On these two
+// problems, 6 of 6 processes then crashed, hung, answered `unknown` or gave differing models (#1017).
+test("solving the same hard problems again gives the same models", async () => {
+  const { createHybridConstraintSolverAdapter } = await loadAdapter();
+  const { winnableCases } = await import("../../scripts/testing/winnability-ledger.mjs");
+  const { buildWinnableProblem } = await import("../../scripts/testing/winnability-z3-problem.mjs");
+  const problems = winnableCases("small").filter(({ id }) => id.startsWith("small wind field, wind push, mana 30"))
+    .map(({ level, withinTurns }) => buildWinnableProblem({ ...level, withinTurns }).problem);
+  assert.equal(problems.length, 2);
+  const adapter = createHybridConstraintSolverAdapter();
+  const answers = [];
+  for (const problem of [...problems, ...problems]) answers.push(await adapter.solve({ problem }));
+  assert.deepEqual(answers.map(({ status }) => status), Array(4).fill("fulfilled"));
+  assert.deepEqual(answers.slice(2), answers.slice(0, 2));
+}, 120000);
+
 // ## TODO: Test Permutations
 //
 // - two candidates with equal tuples: stable input order picks the SAME one on

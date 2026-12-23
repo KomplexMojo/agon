@@ -28,10 +28,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 ### Fixed
 
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
-
-### Fixed
-
-- A process that builds many levels no longer runs out of solver memory (#1017). The MCP server stopped answering after about 180 `agon_create` calls, and a build could crash with `memory access out of bounds`.
+- A process that builds many levels no longer runs out of solver memory (#1017). The MCP server stopped answering after about 180 `agon_create` calls, and a hard placement could crash, hang, or answer differently for the same level and seed.
 
 ## 0.15.0
 
