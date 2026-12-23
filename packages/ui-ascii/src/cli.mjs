@@ -5,7 +5,7 @@
  * The terminal is the only thing this file owns: argument parsing, raw-mode
  * keypresses, redraws. See README.md for usage.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createGame } from "./game.js";
 import { legalMovementNote, listLegalPlayCommands } from "../../runtime/src/runner/legal-commands.js";
@@ -304,7 +304,9 @@ export async function main(argv = process.argv.slice(2)) {
     // #1062: nobody quits a browser game, so its record is kept current; a path that cannot be written says so now.
     if (options.recordPath) {
       try {
-        recordGame(game, options.recordPath);
+        // An earlier recording stays as it is until a key is played.
+        if (existsSync(options.recordPath)) closeSync(openSync(options.recordPath, "a"));
+        else recordGame(game, options.recordPath);
       } catch (error) {
         console.error(`Cannot write --record ${options.recordPath}: ${error.message}`);
         return 1;
@@ -355,6 +357,8 @@ async function session(options) {
   try {
     const recorded = exists ? readCapture(options.sessionPath) : null;
     source = recorded ? (recorded.source ?? (recorded.level ? { level: recorded.level } : null)) : levelSource(options);
+    // #1061: a bundled game may have gone on to a later level, and the capture names the one its moves are on.
+    if (source?.level && recorded?.level) source = { level: recorded.level };
     const levelOptions = { ...options, ...(source?.runDir ? { runDir: source.runDir } : {}),
       ...(source?.simConfigPath ? { simConfigPath: source.simConfigPath, initialStatePath: source.initialStatePath } : {}),
       ...(source?.level ? { level: source.level } : {}) };
@@ -374,7 +378,6 @@ async function session(options) {
   }
   const color = options.json ? options.color === "always" && "truecolor" : resolveColor(options, { isTTY: process.stdout.isTTY, env: process.env });
   const screen = await runScripted(game, options.keys ?? "", { color });
-  // #1061: a bundled game may have gone on to a later level, and the file holds that level's moves.
   recordGame(game, options.sessionPath, { source: source?.level ? { level: game.state().levelName } : source ?? undefined });
   if (!options.json) {
     console.log(screen);

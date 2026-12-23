@@ -6,7 +6,7 @@
  */
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
-const { existsSync, mkdtempSync, writeFileSync } = require("node:fs");
+const { existsSync, mkdtempSync, readFileSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
 
@@ -208,6 +208,15 @@ test("--session reopens the bundled level the game has reached, not the one it b
   assert.equal(third.json.turns, 2);
   const board = (result) => result.json.screen.split("\nTick")[0];
   assert.equal(board(third), board(second));
+
+  // A file saved before this fix named the first level as its source.
+  const saved = JSON.parse(readFileSync(session, "utf8"));
+  assert.equal(saved.source.request.source.level, "long-way-round");
+  saved.source.request.source.level = "first-steps";
+  writeFileSync(session, JSON.stringify(saved));
+  const older = cli(["--session", session, "--json", "--no-help"]);
+  assert.equal(older.json.level, "long-way-round");
+  assert.equal(older.json.turns, 2);
 });
 
 test("--session refuses level options once the game exists, and --actor needs --session", () => {

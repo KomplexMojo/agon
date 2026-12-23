@@ -115,6 +115,29 @@ test("--web refuses a --record path it cannot write before the game starts (#106
   assert.match(result.stderr, /^Cannot write --record /);
 });
 
+test("--web leaves an earlier recording alone until a key is played (#1062)", async () => {
+  const { spawn } = require("node:child_process");
+  const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join, resolve } = require("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "agon-web-record-"));
+  const file = join(dir, "game.json");
+  writeFileSync(file, "an earlier game");
+  const child = spawn(process.execPath, [resolve(__dirname, "../../packages/ui-ascii/src/cli.mjs"), "--web", "--port", "0", "--record", file]);
+  try {
+    const port = await new Promise((found, failed) => {
+      child.stdout.on("data", (text) => { const at = /localhost:(\d+)/.exec(text); if (at) found(at[1]); });
+      child.on("exit", (code) => failed(new Error(`the server stopped (${code})`)));
+    });
+    assert.equal(readFileSync(file, "utf8"), "an earlier game");
+    await fetch(`http://127.0.0.1:${port}/key`, { method: "POST", body: "." });
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).payload.commands.length, 1);
+  } finally {
+    child.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the page carries touch buttons that send the terminal's keys", async () => {
   const { base, stop } = await serve();
   try {
