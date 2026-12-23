@@ -2,9 +2,9 @@
  * The command kernel's `replay`, moved verbatim from kernel.js's closure (#862).
  * `createCommandKernel` passes the host functions it resolved as `ctx`.
  */
-import { runProofDifferences, validateRunProof } from "../../contracts/run-proof.js";
+import { RUN_PROOF_RESULT_FIELDS, runProofDifferences, validateRunProof } from "../../contracts/run-proof.js";
 import { createRuntime } from "../../runner/runtime.js";
-import { compareFrameSummaries, compareRuntimeDecisionCaptureSummaries, compareRuntimeDecisionSummaries, createDeterministicClock, resolveClockSeed, summarizeFrame } from "../run-helpers.js";
+import { compareRunFrames, compareRuntimeDecisionCaptureSummaries, compareRuntimeDecisionSummaries, createDeterministicClock, resolveClockSeed } from "../run-helpers.js";
 import { proveRun, readLevelPricing } from "./run-proof.js";
 import { SCHEMAS, assertSchema, buildAffinityEffectsFromInitialState, createCommandRuntimeCore } from "./helpers.js";
 
@@ -47,10 +47,9 @@ export function createReplayCommands(ctx) {
     }
 
     const expectedFrames = await readJson(tickFramesPath);
-    const expectedSummaries = expectedFrames.map(summarizeFrame);
     const ticks = args.ticks !== undefined
       ? Number(args.ticks)
-      : Math.max(0, ...expectedSummaries.map((frame) => frame.tick));
+      : Math.max(0, ...expectedFrames.map((frame) => frame.tick));
     if (!Number.isFinite(ticks) || ticks < 0) {
       throw new Error("replay requires a valid --ticks value.");
     }
@@ -64,8 +63,7 @@ export function createReplayCommands(ctx) {
     }
 
     const actualFrames = runtime.getTickFrames();
-    const actualSummaries = actualFrames.map(summarizeFrame);
-    const frameComparison = compareFrameSummaries(expectedSummaries, actualSummaries);
+    const frameComparison = compareRunFrames(expectedFrames, actualFrames);
     const runtimeDecisionComparison = compareRuntimeDecisionSummaries(expectedFrames, actualFrames);
     const runtimeDecisionCaptureComparison = compareRuntimeDecisionCaptureSummaries(expectedFrames, actualFrames);
 
@@ -75,17 +73,20 @@ export function createReplayCommands(ctx) {
       runtime, simConfig, initialState, runId: expectedFrames[0]?.meta?.runId || runId, createdAt: clock(), executionPolicy,
       pricing: await readLevelPricing(ctx, { simConfig, simConfigPath }),
     });
-    const differences = expectedProof ? runProofDifferences(expectedProof, runProof) : null;
+    // A receipt or a policy that was not supplied is named, but does not make the run a different one.
+    const differences = expectedProof ? runProofDifferences(expectedProof, runProof) : [];
+    const sameResult = !differences.some((field) => RUN_PROOF_RESULT_FIELDS.includes(field));
 
     const summary = {
-      match: frameComparison.match && runtimeDecisionComparison.match && runtimeDecisionCaptureComparison.match,
+      match: frameComparison.match && runtimeDecisionComparison.match && runtimeDecisionCaptureComparison.match
+        && sameResult,
       expectedFrames: frameComparison.expectedFrames,
       actualFrames: frameComparison.actualFrames,
       mismatches: frameComparison.mismatches,
       firstMismatch: frameComparison.firstMismatch,
       runtimeDecisions: runtimeDecisionComparison,
       runtimeDecisionCaptures: runtimeDecisionCaptureComparison,
-      runProof: differences && { match: differences.length === 0, differences },
+      runProof: expectedProof && { match: sameResult, differences },
     };
 
     await writeJson(join(outDir, "replay-summary.json"), summary);

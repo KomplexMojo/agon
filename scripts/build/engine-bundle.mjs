@@ -8,7 +8,7 @@
 //   node scripts/build/engine-bundle.mjs --out DIR  # build somewhere else
 //   node scripts/build/engine-bundle.mjs --write-exports   # rewrite packages/engine/package.json exports
 import { build } from "esbuild";
-import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync, copyFileSync, cpSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -24,6 +24,9 @@ export const EXECUTABLES = new Set([
   "packages/ui-ascii/src/character-cli.mjs",
 ]);
 
+/** Programs the built `agon` starts itself (`agon play`, #994). Built like the ones above, but not published as an entry. */
+const PRIVATE_EXECUTABLES = ["packages/ui-ascii/src/cli.mjs"];
+
 /**
  * `agon.mjs` is a two-line shim that awaits `main()`, and `agon-impl.mjs` also runs `main()` when it
  * is the entry file. Bundled together they would run twice, so the built `agon.mjs` is `agon-impl.mjs`.
@@ -32,6 +35,9 @@ const EXECUTABLE_SOURCE = { "packages/adapters-cli/src/cli/agon.mjs": "packages/
 
 /** Data files the built modules read from beside themselves, copied next to them. */
 const DATA_FILES = ["packages/adapters-cli/src/cli/playtest-scenarios.json"];
+
+/** The terminal client's bundled levels: `levels.js` reads `../levels` from its own file, built as `ui-ascii/cli.mjs`. */
+const LEVELS = { from: "packages/ui-ascii/levels", to: "levels" };
 
 /**
  * The named entry points (#828): `packages/engine/src/<name>.js`, published as `./<name>`. Each
@@ -114,9 +120,16 @@ export async function buildEngine({ outDir = path.join(root, "packages/engine/di
   const common = { bundle: true, format: "esm", platform: "node", target: "node22", logLevel: "warning", plugins: [optionalPeers], external: ["jsonrepair", "@modelcontextprotocol/sdk"] };
   const libraries = Object.fromEntries(all.filter((m) => !EXECUTABLES.has(m)).map((m) => [entryName(m), path.join(root, m)]));
   await build({ ...common, entryPoints: libraries, outdir: outDir, splitting: true, outExtension: { ".js": ".js" } });
-  const executables = Object.fromEntries(all.filter((m) => EXECUTABLES.has(m)).map((m) => [entryName(m), path.join(root, EXECUTABLE_SOURCE[m] ?? m)]));
-  // A shebang so the `agon` bin (#822) runs as a command once npm links it.
-  await build({ ...common, entryPoints: executables, outdir: outDir, outExtension: { ".js": ".mjs" }, banner: { js: "#!/usr/bin/env node" } });
+  const executables = Object.fromEntries([...all.filter((m) => EXECUTABLES.has(m)), ...PRIVATE_EXECUTABLES].map((m) => [entryName(m), path.join(root, EXECUTABLE_SOURCE[m] ?? m)]));
+  // A shebang so the `agon` bin (#822) runs as a command once npm links it. esbuild keeps the
+  // source's own, and a second one is a syntax error (#988), so it is written only where missing.
+  await build({ ...common, entryPoints: executables, outdir: outDir, outExtension: { ".js": ".mjs" } });
+  for (const name of Object.keys(executables)) {
+    const file = path.join(outDir, `${name}.mjs`);
+    const built = readFileSync(file, "utf8");
+    if (!built.startsWith("#!")) writeFileSync(file, `#!/usr/bin/env node\n${built}`);
+  }
+  cpSync(path.join(root, LEVELS.from), path.join(outDir, LEVELS.to), { recursive: true });
   for (const file of DATA_FILES) {
     const target = path.join(outDir, publicSubpath(file.replace(/\.json$/, ".mjs")).slice(2).replace(/\.js$/, ".json"));
     mkdirSync(path.dirname(target), { recursive: true });

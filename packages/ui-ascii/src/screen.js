@@ -254,8 +254,12 @@ export function goalLadder(view) {
   return {};
 }
 
+/** #989: a hazard in sight that can harm; one that only restores (a shrine) is not a trap. */
+const trapsInSight = (view) => (view.hazards || []).some((hazard) => hazard.restores !== true);
+
 export function statusLine(status, message, { traps = false, trapGlyph, immediate } = {}) {
   if (message) return message;
+  if (status?.endedBy === "won") return "You won the level! Press Enter for the next level, r to replay, q to quit.";
   if (status?.exited) return "You escaped! Press Enter for the next level, r to replay, q to quit.";
   if (status?.defeated) return "You were defeated. Press r to try the level again, q to quit.";
   if (status?.atExit) return "You reached the exit. Press . to step through.";
@@ -367,7 +371,7 @@ export function hudLine(view, { turns } = {}) {
   const player = view.player;
   const who = player ? `${player.label ? `${player.label} ` : ""}${player.id}` : "nobody seated";
   const vitals = presentVitals(player).map((vital) => `${vital.label} ${vitalAmount(vital)}`).join(" ") + soakedNote(player);
-  const state = view.status?.exited ? "escaped" : view.status?.defeated ? "defeated" : view.status?.atExit ? "at the exit" : "";
+  const state = view.status?.endedBy === "won" ? "won" : view.status?.exited ? "escaped" : view.status?.defeated ? "defeated" : view.status?.atExit ? "at the exit" : "";
   return [who, vitals, `tick ${view.tick}${Number.isInteger(turns) ? `, ${turns} ${turns === 1 ? "turn" : "turns"}` : ""}`, state].filter(Boolean).join(" · ");
 }
 
@@ -397,10 +401,10 @@ export function ordersLine(orders) {
   }).join("  ")}`;
 }
 
-/** #617: what a step, a diagonal step and a sprint cost in stamina; empty when the view does not say. */
+/** #617: what a step and a sprint cost in stamina, straight and diagonal; empty when the view does not say. */
 export function moveCostLine(player) {
   const cost = player?.moveStamina;
-  return cost ? `Move costs: step ${cost.step} · diagonal ${cost.diagonal} · sprint ${cost.sprint} stamina` : "";
+  return cost ? `Move costs: step ${cost.step} · diagonal ${cost.diagonal} · sprint ${cost.sprint} · diagonal sprint ${cost.sprintDiagonal} stamina` : "";
 }
 
 /** #420: ` soaked N` while an actor is soaked (each move costs more stamina); nothing when dry. */
@@ -590,7 +594,7 @@ export function renderScreen({
       info,
       log: battleLogLines(view, 30).reverse(),
       tick: tickLine,
-      status: statusLine(view.status, message, { traps: Array.isArray(view.hazards) && view.hazards.length > 0, trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }),
+      status: statusLine(view.status, message, { traps: trapsInSight(view), trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }),
       panel: Array.isArray(panel) ? panel : [],
       help: helpLines,
     };
@@ -602,7 +606,7 @@ export function renderScreen({
   if (moveCostLine(view.player)) lines.push(moveCostLine(view.player));
   for (const line of [partyLine(view.party), ordersLine(view.orders), inSightLine(view), ...inspectionLines(view), departuresLine(view), fieldHereLine(view)]) if (line) lines.push(line);
   lines.push(tickLine);
-  lines.push(statusLine(view.status, message, { traps: Array.isArray(view.hazards) && view.hazards.length > 0, trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }));
+  lines.push(statusLine(view.status, message, { traps: trapsInSight(view), trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }));
   lines.push(...battleLogLines(view));
   if (Array.isArray(panel) && panel.length > 0) {
     lines.push("");

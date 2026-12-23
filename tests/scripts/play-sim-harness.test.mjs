@@ -80,6 +80,16 @@ describe("the harness prototypes", () => {
     for (const change of report.harness.log.flatMap((entry) => entry.changes ?? [])) expect(change.kind).toBe("order");
   });
 
+  it("a strategist with nobody to order names the motivation it needs and what the actors have (#969)", async () => {
+    const { buildResult } = await authorLevel(["--room", "size=medium;count=1", "--delver", "count=1;id=hero;affinity=fire;motivation=exploring",
+      "--warden", "count=1;id=keeper;affinity=decay;motivation=defending", "--warden", "count=1;id=scout;affinity=wind;motivation=patrolling+goal_oriented",
+      "--budget-tokens", "8000", "--seed", "1", "--run-id", "h4none", "--created-at", CREATED_AT]);
+    const run = runHarnessSim({ level: buildResult, mode: "strategist", brain: FAKE_BRAINS.strategist(), tokenValueOf });
+    await expect(run).rejects.toThrow(/no actor with motivation ai_controlled/);
+    await expect(run).rejects.toThrow(/keeper-1 defending/);
+    await expect(run).rejects.toThrow(/scout-1 patrolling\+goal_oriented/);
+  });
+
   it("keeps to its cadence and its round budget", async () => {
     const report = await runHarnessSim({ level: party, mode: "narrative", brain: async () => ({ changes: [] }), lore: { passages: PASSAGES },
       maxTicks: 20, cadence: 4, rounds: 3, tokenValueOf });

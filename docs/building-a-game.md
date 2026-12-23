@@ -89,6 +89,8 @@ Token cost (#976): `tokenCost` on `view().player`, `view().actors`, `view().haza
 
 Pickups and minions (#977): a pickup in sight has `pickup` on its `view().actors` record (or `view().lootBodies`, for what a fallen actor left) and on its board entity: `{ yields: "vital", vital, permanence, spent }`, with `permanence` `"consumable"`, `"level"` or `"permanent"`, or `{ yields: "affinity", affinity, expression, spent }`. Pass `{ ...entity.sprite, ...entity.pickup }` to `resolveElementArt` to draw it. A pickup holding several things names the first still to be taken; `view().loot` lists them all once the player is beside it. An emptied vital pickup leaves the board; an emptied affinity one stays, with `spent: true`. A minion that a retinue composed has `minionRole`: `"shield"`, `"support"` or `"striker"`. A minion authored by hand has none. All of it shows on sight, never out of sight.
 
+Traps and shrines (#989): each `view().hazards` record has `restores`: `true` when everything it does gives a vital back (a shrine or a torch, lit or out of mana), `false` otherwise. It shows on sight, judged from the affinity the hazard is seen running; a second one counts once the hazard is revealed. The terminal client's `Mind the traps` counts only the `false` ones.
+
 Pocket lantern (#907): `createCharacterSheet()` with a blank spec starts the delver with `light:emit` range 1, intensity 1 (`DEFAULT_DELVER_LANTERN`) equipped in slot 1, about 47 tokens of the delver pool. Unequip it on the sheet or pass `lantern: false` for a dark or stealth build. A spec that is written, wardens, hazards and every other actor never get it.
 
 Under fog only what your party saw or took part in is listed. `session.eventsSince(seq)` returns the events after a
@@ -96,6 +98,10 @@ Under fog only what your party saw or took part in is listed. `session.eventsSin
 going: `outcome` is `playing`, `won` or `lost`, and `objectives` lists the level's objectives (#867), each
 `{ id, kind, required, state }` with `state` `open`, `met` or `failed` and, where something is counted, `progress`
 `{ done, of }`. A level with no `objectives` has one, `reach_exit`, so it is won on leaving and lost on defeat.
+`endedBy` says the seat has nothing left to play, and why: `"exited"`, `"defeated"`, `"won"` (a level won without leaving it,
+such as `survive`) or null. Test that rather than `exited` to show an end screen: once it is `"won"`, `advance` runs no more
+ticks (`stoppedBy: "won"`), and the game controller takes no more turns and lets `next_level` go on. In a party, a win by the
+exit ends the level only for who left.
 `view().status` carries the same report for a HUD. `captureInput()` records the commands, and `replayPlaySession` re-simulates them, which is how a run is
 verified or shared.
 
@@ -123,7 +129,7 @@ By default every level starts with the character it was authored with. To keep t
 level to the next, take it as it leaves and hand it to the next session:
 
 ```js
-const character = session.characterState({ meta });   // once status().exited
+const character = session.characterState({ meta });   // once status().endedBy is "exited" or "won"
 const next = await createPlaySession({ simConfig, initialState, arrivingCharacter: character });
 ```
 

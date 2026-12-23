@@ -63,11 +63,11 @@
  * reaches the same state. Writing the artifact to disk is the caller's job.
  */
 import { floorVariantAt, floorDecorAt } from "../render/floor-variants.js";
-import { AFFINITY_TABLE } from "../../../core-ts/src/state/affinity-table.ts";
+import { AFFINITY_TABLE, affinityRole } from "../../../core-ts/src/state/affinity-table.ts";
 import { ACTOR_COMMAND_KINDS, normalizeActorCommand, normalizeActorStrategy } from "../personas/actor/persona.js";
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
 import { createAllocatorPersona } from "../personas/allocator/persona.js";
-import { evaluateLevelObjectives } from "../personas/moderator/controller.js";
+import { evaluateLevelObjectives, seatEndedBy } from "../personas/moderator/controller.js";
 import { createObjectiveFacts, recordObjectiveFacts } from "./objective-facts.js";
 import { UNUSED_CLOCK } from "../personas/_shared/require-clock.js";
 import { EIGHT_WAY_DELTAS } from "../personas/_shared/movement-directions.js";
@@ -620,8 +620,14 @@ export async function createPlaySession({
     return evaluateLevelObjectives({ simConfig, tick: currentTick(), seatId: playerId, roles, ...structuredClone(objectiveFacts) });
   }
 
+  /**
+   * Where the seat stands and how the level is going. `endedBy` says the seat has nothing left to play,
+   * and why, as the Moderator judges it (#893): "exited", "defeated", or "won" for a level won in place.
+   */
   function status() {
-    return { ...statusOf(activeId), ...objectiveReport() };
+    const seat = statusOf(activeId);
+    const report = objectiveReport();
+    return { ...seat, ...report, endedBy: seatEndedBy({ outcome: report.outcome, playerExited: runtime.hasActorExited(playerId), seat }) };
   }
 
   /** Seat another party member. Free: no tick runs. */
@@ -725,7 +731,8 @@ export async function createPlaySession({
    * Let the world run (Phase 2b): up to `ticks` ticks in which the seated actor follows
    * its own strategy if it has one and otherwise waits. Stops early at `until`:
    * "orders_done" when every actor with a strategy is done, stalled or ignoring it;
-   * "contact" when a hostile comes into a party member's sight. Each tick is logged.
+   * "contact" when a hostile comes into a party member's sight. It also stops when the level
+   * has ended for the seat (`status().endedBy`). Each tick is logged.
    */
   async function advance({ ticks = 1, until } = {}) {
     if (!Number.isInteger(ticks) || ticks < 1) throw new Error("advance: ticks must be a positive integer");
@@ -739,9 +746,9 @@ export async function createPlaySession({
     departures = [];
     const mark = beginTurn();
     while (ran < ticks) {
-      const seat = statusOf(activeId);
-      if (seat.exited || seat.defeated) {
-        stoppedBy = seat.exited ? "exited" : "defeated";
+      const { endedBy } = status();
+      if (endedBy) {
+        stoppedBy = endedBy;
         break;
       }
       if (until && reached()) {
@@ -754,11 +761,15 @@ export async function createPlaySession({
         : { tick: currentTick(), actorId: activeId, command: { kind: "wait" } });
       ran += 1;
     }
-    if (ran === ticks && until && reached()) stoppedBy = until;
+    if (ran === ticks && status().endedBy === "won") stoppedBy = "won";
+    else if (ran === ticks && until && reached()) stoppedBy = until;
     return { ticks: ran, stoppedBy, tick: currentTick(), status: status(), cues: cuesSince(mark), events: eventsSince(mark) };
   }
 
-  /** Replay one logged tick the seated actor spent on its own strategy. */
+  /**
+   * Replay one logged tick the seated actor spent on its own strategy. It runs what was logged, even past
+   * a win: `advance` never logs such a tick now, but runs recorded before #893 did.
+   */
   async function autoTick(actorId) {
     departures = [];
     await stepWorld({});
@@ -1168,10 +1179,10 @@ export async function createPlaySession({
   /**
    * #868: the player's character as it leaves this level, an agon/CharacterState the next level
    * can seat (`createPlaySession({ arrivingCharacter })`). The Configurator writes it; only a
-   * player who has left by the exit has one to carry.
+   * player who has left by the exit, or won the level where it stood (#893), has one to carry.
    */
   function characterState({ meta } = {}) {
-    if (!runtime.hasActorExited(playerId)) throw new Error("characterState: the player has not left the level");
+    if (!runtime.hasActorExited(playerId) && status().endedBy !== "won") throw new Error("characterState: the player has not left the level");
     const actor = readSnapshot().actors.find((entry) => entry.id === playerId);
     return sessionConfigurator.characterStateFromActor({ actor, levelGrants: seatLevelGrants, meta,
       fromLevel: { simConfigId: simConfig.meta?.id ?? null, initialStateId: initialState.meta?.id ?? null } });
@@ -1300,6 +1311,8 @@ export function toViewActor(actor, presentation, labels, revealLevel, upkeepPric
     ...(labels?.has(actor.id) ? { label: labels.get(actor.id) } : {}),
     role: category,
     position: { ...actor.position },
+    // #1007: whether it stands in the way. A trap or a pickup does not: core lets you step onto it.
+    blocksMovement: actor.capabilities?.blocksMovement !== false,
     activeAffinityKey: actor.activeAffinityKey,
     ...(actor.affinityExhausted ? { affinityExhausted: true } : {}),
     ...(off ? { affinityOff: true } : {}),
@@ -1392,7 +1405,7 @@ function lootNextTo(snapshot, player) {
  * @param {object} args.status        { tick, exited, atExit, defeated }
  * @param {Map}    [args.labels]      actor id -> short label; worked out from the snapshot when absent
  */
-/** Stamina one step, one diagonal step and one sprint cost, on core's formula; null when the actor's price is unknown. */
+/** What a step and a sprint cost in stamina, straight and diagonal, on core's formula; null when the actor's price is unknown. */
 function moveStaminaCosts(cardinal, soaked) {
   if (!Number.isInteger(cardinal)) return null;
   const at = (x, y) => ({ x, y });
@@ -1400,6 +1413,7 @@ function moveStaminaCosts(cardinal, soaked) {
     step: computeActorMoveStaminaCost(at(0, 0), at(1, 0), undefined, cardinal, soaked),
     diagonal: computeActorMoveStaminaCost(at(0, 0), at(1, 1), undefined, cardinal, soaked),
     sprint: computeActorMoveStaminaCost(at(0, 0), at(2, 0), at(1, 0), cardinal, soaked),
+    sprintDiagonal: computeActorMoveStaminaCost(at(0, 0), at(2, 2), at(1, 1), cardinal, soaked),
   };
 }
 
@@ -1437,7 +1451,7 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
     status,
     // With fog, only traps in sight right now.
     hazards: others.filter((actor) => categoryOf(actor, presentation) === HAZARD_CATEGORY)
-      .map((actor) => toViewActor(actor, presentation, labels, reveal?.[actor.id], castPrices)),
+      .map((actor) => ({ ...toViewActor(actor, presentation, labels, reveal?.[actor.id], castPrices), restores: onlyRestores(actor, reveal?.[actor.id]) })),
     player: player
       ? {
         ...buildActorHudModel({ ...toViewActor(player, presentation, labels, undefined, castPrices), role: categoryOf(player, presentation) }),
@@ -1494,6 +1508,17 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
         role: RESOURCE_CATEGORY, position: { ...actor.position }, ...pickupOf(actor),
         claimable: Boolean(player && actorHoldingsClaimableBy(player, actor)) })),
   };
+}
+
+// #989: whether all a hazard does is restore (a shrine, a torch), so no client calls it a trap: every
+// slot emits a kind that supports. Lit or out of mana alike. Before it is revealed only the slot
+// already shown counts, so this never gives a hidden one away.
+function onlyRestores(actor, revealLevel) {
+  const keys = revealLevel === 0 ? [actor.activeAffinityKey].filter(Boolean) : equippedActorAffinityKeys(actor);
+  return keys.length > 0 && keys.every((key) => {
+    const [kind, expression] = key.split(":");
+    return expression === "emit" && affinityRole(kind, expression) === "support";
+  });
 }
 
 // #485: whether a field helps or harms, and which vital, from the one affinity table (never per kind).

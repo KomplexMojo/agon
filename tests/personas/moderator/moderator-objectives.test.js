@@ -121,6 +121,17 @@ test("the same facts always give the same verdict (replay)", async () => {
   assert.deepEqual(evaluateLevelObjectives(args), evaluateLevelObjectives(structuredClone(args)));
 });
 
+test("a seat is done when it left, fell, or the level was won where its player stands (#893)", async () => {
+  const { seatEndedBy } = await load();
+  const inside = { exited: false, defeated: false };
+  assert.equal(seatEndedBy({ outcome: "playing", playerExited: false, seat: inside }), null);
+  assert.equal(seatEndedBy({ outcome: "won", playerExited: false, seat: inside }), "won");
+  assert.equal(seatEndedBy({ outcome: "won", playerExited: true, seat: { exited: true, defeated: false } }), "exited");
+  assert.equal(seatEndedBy({ outcome: "won", playerExited: true, seat: inside }), null, "the rest of the party plays on");
+  assert.equal(seatEndedBy({ outcome: "lost", playerExited: false, seat: { exited: false, defeated: true } }), "defeated");
+  assert.equal(seatEndedBy({ outcome: "lost", playerExited: false, seat: inside }), null, "a missed deadline does not end play");
+});
+
 /**
  * ## TODO: Test Permutations
  *

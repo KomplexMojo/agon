@@ -134,7 +134,7 @@ export const playTools = [
     name: "agon_play_legal",
     description: "List the commands the seated actor can try right now in a live game, without playing anything: `legal` is [{ id, label, command }] ordered by id "
       + "(wait, move:<dir>, sprint:<dir>, cast:<affinity>@<target>, equip:<kind:expression> and unequip:<kind:expression> for held affinities, one turn each, take:...). Pass a listed `command` to agon_play_act. Read from what the seat can see (fog respected) and a candidate list: "
-      + "obvious refusals (walls, barriers, occupied tiles, unaffordable stamina or mana) are left out, but core still decides and a listed command can be refused. A step into a cell you cannot see right now (typically a diagonal past a corner, where a barrier can stand unseen) is listed with `unseen: true` and a label saying so; it may be refused with ActorCollision. When too little stamina is why no step is listed, `legalNote` says what a step costs (soak included) and what you have. "
+      + "obvious refusals (walls, barriers, tiles an actor blocks, unaffordable stamina or mana) are left out, but core still decides and a listed command can be refused. A trap or a pickup does not block: a move onto or across one is listed, and its label names it (\"step west onto H1 (hazard)\"). A step or sprint through a cell you cannot see right now (typically a diagonal past a corner, where a barrier can stand unseen) is listed with `unseen: true` and a label saying so; it may be refused with ActorCollision. When too little stamina is why no step is listed, `legalNote` says what a step costs (soak included) and what you have. "
       + SESSION_RESULT,
     command: "play-session",
     inputSchema: { properties: { session: sessionProperty } },
@@ -189,7 +189,7 @@ export const playTools = [
   createTool({
     name: "agon_play_advance",
     description: "Let a live game run several turns at once, for orders to play out: the seated actor follows its own strategy if it has one, else waits. "
-      + "Stops after `ticks`, or earlier at `until`: orders_done (every actor's strategy is done, stalled or ignored) or contact (a hostile comes into a party member's sight). "
+      + "Stops after `ticks`, or earlier at `until`: orders_done (every actor's strategy is done, stalled or ignored) or contact (a hostile comes into a party member's sight), or when the level ends for the seat (exited, defeated or won). "
       + "Use it as a bounded autopilot only when the player asks you to play on. Results give { ticks, stoppedBy }. " + SESSION_RESULT,
     command: "play-session",
     inputSchema: {

@@ -2,10 +2,11 @@
  * The commands a seat could try now, as `{ id, label, command }` ordered by id (moved here from the
  * play-sim T1 script, #653, so every front end shares one list). Read from the play view only, so
  * fog hides what it hides. It is a candidate list: wall, barrier, actor and stamina checks keep
- * obvious refusals out; core still decides, and a listed command can still be refused. A step into
+ * obvious refusals out; core still decides, and a listed command can still be refused. A move through
  * a cell the seat cannot see right now (fog on: typically a diagonal past a corner, where sight
  * never peeks) is listed but marked `unseen` in its label and entry, because a barrier or actor
- * may stand there; core refuses such a step with ActorCollision, as it should (#672).
+ * may stand there; core refuses such a step with ActorCollision, as it should (#672). A trap or a
+ * pickup does not block, so a move onto or across one is listed and its label says so (#1007).
  */
 import { PLAY_DIRECTION_STEPS, PLAY_SIGHT } from "./play-session.js";
 import { affinityRole } from "../render/affinity-role.js";
@@ -18,31 +19,41 @@ const vitalNow = (player, key) => (player?.vitals || []).find((vital) => vital.k
 
 export function listLegalPlayCommands(view) {
   const player = view?.player;
-  if (!player || view.status?.exited || view.status?.defeated) return [];
+  if (!player || view.status?.endedBy) return [];
   const actions = [{ id: "wait", label: "wait a turn", command: { kind: "wait" } }];
   const rows = view.rows || [];
   const legend = view.legend || {};
   const solid = new Set([legend.wall, legend.barrier, ...(legend.wallGlyphs || [])].filter(Boolean));
-  const occupied = new Set([...(view.actors || []), ...(view.hazards || [])].filter((actor) => actor.position).map((actor) => `${actor.position.x},${actor.position.y}`));
+  const placed = [...(view.actors || []), ...(view.hazards || [])].filter((actor) => actor.position);
+  const occupied = new Set(placed.filter((actor) => actor.blocksMovement !== false).map((actor) => `${actor.position.x},${actor.position.y}`));
+  const underfoot = (word, ...cells) => {
+    const things = placed.filter((actor) => actor.blocksMovement === false && cells.some((cell) => cell.x === actor.position.x && cell.y === actor.position.y));
+    return things.length ? ` ${word} ${things.map((actor) => `${actor.label ?? actor.id}${actor.role ? ` (${actor.role})` : ""}`).join(" and ")}` : "";
+  };
   const free = (x, y) => {
     const glyph = [...(rows[y] || "")][x];
     return glyph !== undefined && glyph !== legend.fog && !solid.has(glyph) && !occupied.has(`${x},${y}`);
   };
   const unseen = (x, y) => Array.isArray(view.sight) && view.sight[y] !== undefined && [...view.sight[y]][x] !== PLAY_SIGHT.VISIBLE;
+  const hiddenNote = (hidden) => (hidden ? " (cell not in sight; something unseen may block it)" : "");
   const stamina = vitalNow(player, "stamina");
   const costs = player.moveStamina;
   for (const [direction, { dx, dy }] of Object.entries(PLAY_DIRECTION_STEPS)) {
     const to = { x: player.position.x + dx, y: player.position.y + dy };
     if (!free(to.x, to.y)) continue;
-    const step = costs ? (dx !== 0 && dy !== 0 ? costs.diagonal : costs.step) : 0;
+    const diagonal = dx !== 0 && dy !== 0;
+    const step = costs ? (diagonal ? costs.diagonal : costs.step) : 0;
     if (step <= stamina) {
       const hidden = unseen(to.x, to.y);
-      actions.push({ id: `move:${direction}`, label: `step ${direction}${hidden ? " (cell not in sight; something unseen may block it)" : ""}`,
+      actions.push({ id: `move:${direction}`, label: `step ${direction}${underfoot("onto", to)}${hiddenNote(hidden)}`,
         command: { kind: "move", params: { direction } }, ...(hidden ? { unseen: true } : {}) });
     }
     const far = { x: to.x + dx, y: to.y + dy };
-    if (free(far.x, far.y) && (costs ? costs.sprint : 0) <= stamina) {
-      actions.push({ id: `sprint:${direction}`, label: `sprint ${direction}`, command: { kind: "move", params: { direction, sprint: true } } });
+    const sprint = costs ? (diagonal ? costs.sprintDiagonal : costs.sprint) : 0;
+    if (free(far.x, far.y) && sprint <= stamina) {
+      const hidden = unseen(to.x, to.y) || unseen(far.x, far.y);
+      actions.push({ id: `sprint:${direction}`, label: `sprint ${direction}${underfoot("across", to, far)}${hiddenNote(hidden)}`,
+        command: { kind: "move", params: { direction, sprint: true } }, ...(hidden ? { unseen: true } : {}) });
     }
   }
   const mana = vitalNow(player, "mana");
@@ -91,7 +102,7 @@ export function listLegalPlayCommands(view) {
 export function legalMovementNote(view) {
   const player = view?.player;
   const cost = player?.moveStamina?.step;
-  if (!player || view.status?.exited || view.status?.defeated || !Number.isInteger(cost)) return null;
+  if (!player || view.status?.endedBy || !Number.isInteger(cost)) return null;
   const stamina = (player.vitals || []).find((vital) => vital.key === "stamina");
   if (!stamina || stamina.current >= cost) return null;
   const soaked = Number.isInteger(player.soaked) && player.soaked > 0;

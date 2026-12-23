@@ -6,6 +6,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Added
 
+- `restores` on each `view().hazards` record (#989): `true` when all the hazard does is give a vital back, as a shrine or a torch does.
 - `panelModel()` on the game controller (and `createGame`) (#822): the open panel as `{ type, title, lines, choices, selected, hint }`, with no key named, so a client no longer strips terminal key hints out of the text. It covers the affinity, loot and order lists, the target, inspect and watch pickers, aiming a cast or a barrier, and the notebook, whose drawing is `map: { rows, legend }`. On the pickers and aiming, `action` says what confirming does (`cast`, `raise`, `inspect`, `watch`, `unwatch`). Affinity choices add `slot`, `note` and `role`. The words are `panel.*` ids in `DEFAULT_MESSAGES`. `panelChoices()` and the terminal's text are unchanged. Each `orderChoices()` entry also carries `message`, its label as `{ id, params }`.
 - `helpModel()` on the game controller and `buildHelpModel({ mode, catalogue })` on `/client` (#822): the help as `{ id, title, text, intents }` topics with no key named, for playing (`mode: "play"`) or watching a recorded run (`"watch"`). The words are `help.*` ids in `DEFAULT_MESSAGES`. `HELP_LINES` and `WATCH_HELP_LINES` are unchanged and stay the terminal's text.
 - `view().notes` and `help()` on the character sheet (#822): its rule notes by the row or label each explains (`motivation`, `affinities`, `pack`, `minions`, `mana` (for `manaPerTick`), `attack`, `defence`, `support`, `prices`), and its help as topics like `helpModel()`. `createCharacterSheet({ messages })` re-words both.
@@ -13,6 +14,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon run` and `agon replay` write `run-proof.json` (`agon/RunProof`, #924, #925): content ids of the level, the actions and the final state, with the seed, engine version and outcome, so someone else can replay a run and check its result. `replay-summary.json` reports `runProof: { match, differences }`.
 - `agon content-id --file <path>` and `--run-id <id>`, and the `agon_content_id` MCP tool (#923): local content ids of an artifact, or of a stored run's level and receipt.
 - TypeScript declarations for every module a game imports (#822). They name every export; an option or value the source does not describe is `any`. JavaScript games are not affected.
+- `blocksMovement` on `view().actors` and `view().hazards`, and `sprintDiagonal` on `view().player.moveStamina` (#1007).
+- `endedBy` on `status()` and `view().status` (#893): `"exited"`, `"defeated"`, `"won"` or null.
 
 ### Changed
 
@@ -20,6 +23,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A tick's `summarize` frame in `tick-frames.json` holds that tick's telemetry record only, not every earlier one again (#968). A 250-tick run of one test level writes 8.6 MB instead of 26.2 MB.
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
 - Four default messages no longer name a terminal key (#1001): `rejection.NoActiveAffinity`, `take.stillStanding`, `level.last` and `relevel.equipFirst`. `REJECTION_MESSAGES`, `rejectionMessage()` and `takeRefusal()` follow. `createGame()` keeps the old words through `TERMINAL_MESSAGES` (new on `/terminal`), since it is the terminal's; a client with no keys that runs it passes `messages: DEFAULT_MESSAGES`.
+- The `agon_create` schema, the harness author schema (`HARNESS_AUTHOR_PARAMETERS`) and `buildHarnessDesignPrompt` say that a delver the player moves needs `user_controlled`, and that a warden an AI is to control during play needs `ai_controlled` (#969).
+- A level won without leaving it, such as by a `survive` objective, now ends there (#893). `advance` stops with `stoppedBy: "won"`; the game controller refuses further turns (`reason: "won"`), says `level.won`, and `next_level` goes on; with `carry`, the character as it stands arrives in the next level. Before, play went on and the next level could not be reached without the exit. A client that waits for `status.exited` to offer the next level should test `endedBy`. Older saves still resume.
 
 ### Deprecated
 
@@ -27,7 +32,21 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
+- The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
+- `agon run --actor` and `--tile-barrier` work on a level with minions (#979). Each minion keeps its leader, its escort and its role.
+- `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.
+- `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
+- The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.
+- The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
+
+### Fixed
+
+- `agon play`, `agon play-session` and the drawn runs of `agon tick` work in the published package (#994). The terminal client they start, and its bundled levels, were not in it.
+- The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
+- `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
+- A process that builds many levels no longer runs out of solver memory (#1017). The MCP server stopped answering after about 180 `agon_create` calls, and a hard placement could crash, hang, or answer differently for the same level and seed.
 
 ## 0.15.0
 

@@ -40,6 +40,20 @@ test("a model that builds leaves one committed level in one round", async () => 
   assert.equal(result.rounds, 1);
 });
 
+test("the build tool's schema names the motivations a player and an AI need, and a level built that way can be ordered (#969)", async () => {
+  const { delver, warden } = defaultHarnessTools().find((tool) => tool.verb === "commit").parameters.properties;
+  assert.match(delver.description, /motivation=user_controlled/);
+  assert.match(warden.description, /motivation=ai_controlled/);
+  // The example in the schema is a real one: it builds, and the warden it makes can be seated.
+  const example = /motivation=(ai_controlled\+\w+)/.exec(warden.description)[1];
+  const { authorLevel } = await import("../../packages/runtime/src/commands/author-level.js");
+  const { createPlaySession } = await import("../../packages/runtime/src/runner/play-session.js");
+  const { buildResult } = await authorLevel(["--room", "size=medium;count=1", "--delver", "count=1;id=hero;affinity=fire;motivation=user_controlled",
+    "--warden", `count=1;id=keeper;affinity=decay;motivation=${example}`, "--budget-tokens", "8000", "--seed", "1", "--run-id", "motives", "--created-at", "2026-12-23T00:00:00.000Z"]);
+  const session = await createPlaySession({ simConfig: buildResult.simConfig, initialState: buildResult.initialState });
+  assert.equal(session.switchTo("keeper-1").ok, true);
+});
+
 test("an over-budget build is refused with the engine's words, and the corrected one builds", async () => {
   const { provider, session, now } = setup([call("agon_create", { ...LEVEL, budgetTokens: 10 }), call("agon_create", LEVEL)]);
   const result = await runHarnessAgent({ provider, session, tools: defaultHarnessTools(), request: "One small room.", now });

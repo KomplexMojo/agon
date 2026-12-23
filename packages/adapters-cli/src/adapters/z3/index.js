@@ -21,8 +21,9 @@ const ACTOR_DECISION_OBJECTIVE_CONTRACTS = new Set([
 const ALLOCATOR_DOMAIN = "allocator_budget_fit";
 const CONFIGURATOR_DOMAIN = "configurator_satisfiability";
 
-/** See createGenericZ3Solver: reuse a context this many solves, then replace it. */
-const MAX_SOLVES_PER_Z3_CONTEXT = 250;
+/** Z3_lbool, what `optimize_check` answers. */
+const Z3_TRUE = 1;
+const Z3_FALSE = -1;
 
 let sharedZ3Promise;
 
@@ -202,15 +203,40 @@ function readTerms(expression, variables) {
   });
 }
 
-function buildCompiler(context, definitions) {
+/**
+ * z3's low-level calls on one context. Every node made is referenced and never released one by
+ * one: deleting the context frees them all.
+ */
+function createProblemBuilder(Z3, ctx) {
+  const keep = (node) => {
+    Z3.inc_ref(ctx, node);
+    return node;
+  };
+  const integers = keep(Z3.mk_int_sort(ctx));
+  const integer = (value) => keep(Z3.mk_int64(ctx, BigInt(value), integers));
+  return {
+    integer,
+    variable: (id) => keep(Z3.mk_const(ctx, Z3.mk_string_symbol(ctx, id), integers)),
+    sum: (nodes) => keep(Z3.mk_add(ctx, nodes)),
+    times: (node, coefficient) => keep(Z3.mk_mul(ctx, [node, integer(coefficient)])),
+    atMost: (left, right) => keep(Z3.mk_le(ctx, left, right)),
+    atLeast: (left, right) => keep(Z3.mk_ge(ctx, left, right)),
+    equal: (left, right) => keep(Z3.mk_eq(ctx, left, right)),
+    choose: (condition, yes, no) => keep(Z3.mk_ite(ctx, condition, yes, no)),
+    evaluate: (model, node) => {
+      const value = Z3.model_eval(ctx, model, node, true);
+      if (value === null) throw new Error("model could not evaluate a variable");
+      return Number(Z3.get_numeral_string(ctx, keep(value)));
+    },
+  };
+}
+
+function buildCompiler(build, definitions) {
   const z3Variables = new Map(
-    [...definitions.keys()].map((id) => [id, context.Int.const(id)]),
+    [...definitions.keys()].map((id) => [id, build.variable(id)]),
   );
   function linear(terms) {
-    return terms.reduce(
-      (sum, term) => sum.add(z3Variables.get(term.variableId).mul(term.coefficient)),
-      context.Int.val(0),
-    );
+    return build.sum(terms.map((term) => build.times(z3Variables.get(term.variableId), term.coefficient)));
   }
   function expression(node) {
     if (!isObject(node)) throw new Error("objective expression must be an object");
@@ -220,7 +246,9 @@ function buildCompiler(context, definitions) {
     }
     const value = linear(readTerms(node, definitions));
     if (node.kind === "linear") return value;
-    if (node.kind === "absolute_linear") return context.If(value.ge(0), value, value.mul(-1));
+    if (node.kind === "absolute_linear") {
+      return build.choose(build.atLeast(value, build.integer(0)), value, build.times(value, -1));
+    }
     throw new Error(`unsupported expression kind: ${node.kind}`);
   }
   return { expression, linear, z3Variables };
@@ -236,78 +264,52 @@ function evaluateExpression(node, assignments) {
 }
 
 /**
- * A Z3 CONTEXT IS REUSED, AND RECYCLED ON A BOUND. Both halves are load-bearing,
- * because the two obvious policies each fail, in opposite directions.
+ * ONE CONTEXT PER SOLVE, DELETED WHEN THE SOLVE ENDS (#1017).
  *
- * ONE CONTEXT PER SOLVE (what this did before) leaks. A `new Context(...)` is a WASM
- * allocation that is never reclaimed -- forcing a full GC does not recover it. Measured
- * through the Allocator path: 10.45 MB per solve, RSS 101 MB -> 2170 MB across 200
- * solves, linear and unbounded. Solve TIME stayed flat at ~8ms the whole way, which is
- * why this was never noticed: it fails by exhausting memory, not by slowing down, and
- * every test in the repo solves too few times to reach it. `runLlmBudgetLoop` calls the
- * hosted layout fitter from inside its round loop, so a long budget loop under
- * AGON_SOLVER_ENGINE=z3-real grew without limit.
+ * This goes through z3's low-level API on purpose. The high-level one (`Context`, `Optimize`,
+ * `Int`) frees nothing itself: it leaves every node to a FinalizationRegistry, and both ways of
+ * using it failed.
  *
- * ONE CONTEXT FOREVER also fails, just later and harder. A context's ast_manager
- * accumulates every expression node built against it, and past a few thousand solves the
- * WASM heap aborts with `memory access out of bounds` -- a process-killing crash, not a
- * status this adapter could return. Observed between 2000 and 2500 solves at the wider
- * of the two ledger profiles, while the narrower profile completed 2800.
+ * - It leaks. Finalizers run when the garbage collector pleases, and it sees tiny JS wrappers, not
+ *   the WASM memory behind them. A placement problem kept 9 to 17 MB, so a long-lived process
+ *   (the MCP server) reached WASM's 2 GB limit after about 180 levels and hung.
+ * - It crashes. A finalizer releases nodes on this thread while `optimize_check` works on the same
+ *   context in another. Contexts are not thread-safe, and the process died with `memory access out
+ *   of bounds`, once after 35 solves.
  *
- * So the context is reused for a bounded run and then replaced. That amortizes the
- * unreclaimable per-context cost across MAX_SOLVES_PER_Z3_CONTEXT solves (~0.04 MB per
- * solve at the current bound) while keeping any single context far below the level where
- * accumulation becomes fatal. The bound is deliberately about 8x below the lowest
- * observed failure rather than tuned close to it: the failure mode is an abort that takes
- * the process with it, so the margin is worth more than the memory it costs.
+ * Here nothing is left to a finalizer: the context owns every node, and only this function deletes
+ * it, after the check has returned.
  *
- * Reuse is CORRECT, not merely cheap: nothing solve-specific lives on the context. Each
- * solve builds its own `Optimize` and adds its own bounds, constraints and objectives to
- * that, and `Int.const(id)` returning the same AST node for the same id across solves is
- * exactly why sharing is sound -- the bounds that differ between problems live on the
- * Optimize, never on the variable. Verified over 1280 solves through the real persona and
- * host path: zero disagreements with an exhaustive oracle, zero differences between
- * forward and reverse solve order, and the first problem re-solved after 640 others
- * returning an identical model.
- *
- * This is precisely the property `checkSolverConformance` gates -- identical problem,
- * identical model -- so `tests/runtime/z3-real-adapter-conformance.test.js` and the
- * Allocator/Configurator replay assertions are what must stay green when this changes.
+ * Solves take turns. z3's build runs one asynchronous call at a time and throws on a second.
  */
 function createGenericZ3Solver(getZ3) {
-  let contextPromise;
-  let solvesOnContext = 0;
-  let contextSerial = 0;
-  const getContext = () => {
-    if (!contextPromise || solvesOnContext >= MAX_SOLVES_PER_Z3_CONTEXT) {
-      contextSerial += 1;
-      solvesOnContext = 0;
-      const serial = contextSerial;
-      contextPromise = getZ3().then(({ Context }) => new Context(`hybrid_constraint_${serial}`));
-    }
-    solvesOnContext += 1;
-    return contextPromise;
-  };
-  return async function solveGeneric(problem) {
+  let lastSolve = Promise.resolve();
+
+  async function solveOnOwnContext(Z3, generic) {
+    const config = Z3.mk_config();
+    const ctx = Z3.mk_context_rc(config);
+    Z3.del_config(config);
     try {
-      const generic = readGenericProblem(problem);
-      const context = await getContext();
-      const compiler = buildCompiler(context, generic.variables);
-      const optimizer = new context.Optimize();
+      const build = createProblemBuilder(Z3, ctx);
+      const compiler = buildCompiler(build, generic.variables);
+      const optimizer = Z3.mk_optimize(ctx);
+      Z3.optimize_inc_ref(ctx, optimizer);
+      const add = (condition) => Z3.optimize_assert(ctx, optimizer, condition);
 
       for (const [id, variable] of generic.variables) {
         const z3Variable = compiler.z3Variables.get(id);
-        optimizer.add(z3Variable.ge(variable.min), z3Variable.le(variable.max));
+        add(build.atLeast(z3Variable, build.integer(variable.min)));
+        add(build.atMost(z3Variable, build.integer(variable.max)));
       }
       for (const constraint of generic.constraints) {
         if (!isObject(constraint) || constraint.kind !== "linear") {
           throw new Error("only linear constraints are supported");
         }
         const left = compiler.linear(readTerms(constraint, generic.variables));
-        const right = requireInteger(constraint.rightHandSide, "rightHandSide");
-        if (constraint.relation === "<=") optimizer.add(left.le(right));
-        else if (constraint.relation === ">=") optimizer.add(left.ge(right));
-        else if (constraint.relation === "=") optimizer.add(left.eq(right));
+        const right = build.integer(requireInteger(constraint.rightHandSide, "rightHandSide"));
+        if (constraint.relation === "<=") add(build.atMost(left, right));
+        else if (constraint.relation === ">=") add(build.atLeast(left, right));
+        else if (constraint.relation === "=") add(build.equal(left, right));
         else throw new Error(`unsupported constraint relation: ${constraint.relation}`);
       }
       for (const priority of generic.priorities) {
@@ -315,18 +317,25 @@ function createGenericZ3Solver(getZ3) {
           throw new Error("objective priority requires maximize or minimize");
         }
         const compiled = compiler.expression(priority.expression);
-        if (priority.sense === "maximize") optimizer.maximize(compiled);
-        else optimizer.minimize(compiled);
+        if (priority.sense === "maximize") Z3.optimize_maximize(ctx, optimizer, compiled);
+        else Z3.optimize_minimize(ctx, optimizer, compiled);
       }
+      // The low-level calls record an error instead of throwing it.
+      const errorCode = Z3.get_error_code(ctx);
+      if (errorCode !== 0) throw new Error(Z3.get_error_msg(ctx, errorCode));
 
-      const status = await optimizer.check();
-      if (status === "unsat") return { status: "unsat", reason: "constraint_unsatisfiable" };
-      if (status !== "sat") {
-        return { status: "error", reason: optimizer.reasonUnknown() || "constraint_optimize_unknown" };
+      const status = await Z3.optimize_check(ctx, optimizer, []);
+      if (status === Z3_FALSE) return { status: "unsat", reason: "constraint_unsatisfiable" };
+      if (status !== Z3_TRUE) {
+        return {
+          status: "error",
+          reason: Z3.optimize_get_reason_unknown(ctx, optimizer) || "constraint_optimize_unknown",
+        };
       }
-      const model = optimizer.model();
+      const model = Z3.optimize_get_model(ctx, optimizer);
+      Z3.model_inc_ref(ctx, model);
       const assignments = Object.fromEntries([...compiler.z3Variables].map(([id, variable]) => {
-        const value = Number(model.eval(variable, true).toString());
+        const value = build.evaluate(model, variable);
         if (!Number.isSafeInteger(value)) throw new Error("model produced a non-integer assignment");
         return [id, value];
       }));
@@ -339,13 +348,27 @@ function createGenericZ3Solver(getZ3) {
           )),
         },
       };
-    } catch (error) {
-      return {
-        status: "error",
-        reason: "constraint_compile_error",
-        message: error instanceof Error ? error.message : String(error),
-      };
+    } finally {
+      Z3.del_context(ctx);
     }
+  }
+
+  return async function solveGeneric(problem) {
+    const turn = lastSolve.then(async () => {
+      try {
+        const generic = readGenericProblem(problem);
+        const { Z3 } = await getZ3();
+        return await solveOnOwnContext(Z3, generic);
+      } catch (error) {
+        return {
+          status: "error",
+          reason: "constraint_compile_error",
+          message: error instanceof Error ? error.message : String(error),
+        };
+      }
+    });
+    lastSolve = turn;
+    return turn;
   };
 }
 

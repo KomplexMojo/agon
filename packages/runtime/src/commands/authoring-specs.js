@@ -1578,6 +1578,8 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       "run-id",
       "created-at",
       "emit-intermediates",
+      "check-winnable",
+      "require-winnable",
     ]);
     if (allowDryRun) {
       allowed.add("dry-run");
@@ -1595,7 +1597,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       unknown.push(...args._);
     }
     if (unknown.length > 0) {
-      throw new Error(`${command} only accepts --text, --room, --floor-tile, --hazard, --resource, --delver, --warden, --place, --tactic, --objective, --actors, --fixture, --model, --base-url, --seed, --goal, --dungeon-affinity, --budget-tokens, --dungeon-budget-tokens, --delver-budget-tokens, --grade, --budget, --price-list, --out-dir, --run-id, --created-at, --emit-intermediates${allowDryRun ? ", and --dry-run" : ""}. Unknown: ${unknown.join(", ")}`);
+      throw new Error(`${command} only accepts --text, --room, --floor-tile, --hazard, --resource, --delver, --warden, --place, --tactic, --objective, --actors, --fixture, --model, --base-url, --seed, --goal, --dungeon-affinity, --budget-tokens, --dungeon-budget-tokens, --delver-budget-tokens, --grade, --budget, --price-list, --out-dir, --run-id, --created-at, --emit-intermediates, --check-winnable, --require-winnable${allowDryRun ? ", and --dry-run" : ""}. Unknown: ${unknown.join(", ")}`);
     }
   }
 
@@ -2288,6 +2290,7 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       placement: placementConstraints,
       tactics,
       ...(objectives.length > 0 ? { objectives } : {}),
+      ...(args["require-winnable"] ? { winnable: "require" } : args["check-winnable"] ? { winnable: "check" } : {}),
       ...(buildSeed !== undefined ? { seed: buildSeed } : {}),
       },
     };

@@ -98,10 +98,12 @@ import { placeActors } from "./actor-placement.js";
 import { prepareObjectPlacement, completeObjectPlacement, levelObjectRequests } from "./object-placement.js";
 import { parsePlacementConstraint, normalizePlacementConstraints } from "./placement-constraints.js";
 import { checkLevelObjectives, parseObjectiveSpec, withLevelObjectives } from "./objective-authoring.js";
+import { checkLevelWinnable, describeWinnable, requireLevelWinnable } from "./winnability.js";
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
 import { reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
 import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
 import { fitTacticHazards, composeFieldHazard } from "./minefield.js";
+import { fieldConditionOptions, planFieldCondition } from "./field-condition.js";
 import { bossRoomBypassCells, finishBossRoom, fitBossRoom, planBossRoom } from "./boss-room.js";
 import { finishMaze, fitMaze, mazeOpenCells, planMaze } from "./maze.js";
 import { applyTorchActivation } from "./torch.js";
@@ -496,6 +498,9 @@ export function attachConfiguratorServices({ fsm } = {}) {
     parseObjectiveSpec,
     checkLevelObjectives,
     withLevelObjectives,
+    checkLevelWinnable,
+    describeWinnable,
+    requireLevelWinnable,
     characterStateFromActor,
     seatArrivingCharacter,
     applyTorchActivation,
@@ -518,6 +523,8 @@ export function attachConfiguratorServices({ fsm } = {}) {
     mazeOpenCells,
     finishMaze,
     composeFieldHazard,
+    fieldConditionOptions,
+    planFieldCondition,
     nameUnnamedHazardAffinities,
     normalizeMotivationRulesArtifact,
     resolveMotivationRules,

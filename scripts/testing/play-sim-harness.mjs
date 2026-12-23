@@ -142,7 +142,12 @@ export async function runHarnessSim({ level, mode, brain, author, cadence = HARN
   if (!delverId) throw new Error("harness sim: the level has no delver");
   const aiIds = initialState.actors.filter((actor) => actor.motivations?.includes(AI_MOTIVATION)).map((actor) => actor.id);
   const playerRun = initialState.actors.find((actor) => actor.id === delverId)?.motivations?.includes("user_controlled");
-  if (mode === "strategist" && aiIds.length === 0) throw new Error("harness sim: the level has no ai_controlled actors to order");
+  if (mode === "strategist" && aiIds.length === 0) {
+    // #969: say what is needed and what there is, so the level can be rebuilt right the first time.
+    const has = initialState.actors.filter((actor) => actor.motivations?.length > 0).map((actor) => `${actor.id} ${actor.motivations.join("+")}`);
+    throw new Error(`harness sim: the level has no actor with motivation ${AI_MOTIVATION}, the only kind a strategist can order. `
+      + `Its actors have: ${has.join(", ") || "no motivations"}. Rebuild it with, for example, --warden "...;motivation=${AI_MOTIVATION}+defending".`);
+  }
   const game = await createPlaySession({ simConfig, initialState, ...(mode === "strategist" ? { playerActorId: aiIds[0] } : {}), fog: true, seed });
   const authorHost = author ?? createInProcessAuthorHost({ adapter: await createSolverAdapter({}), seed });
   const open = (knowledgeLevel) => createHarnessSession({ author: authorHost, runId: `h4-${mode}`, createdAt: CREATED_AT, play: game, knowledgeLevel,
@@ -178,6 +183,8 @@ export async function runHarnessSim({ level, mode, brain, author, cadence = HARN
     const state = delver();
     if (state.lifecycle === "defeated") return "delver_defeated";
     if (state.exited || state.lifecycle === "exited") return "delver_exited";
+    // #893: a level won in place runs no more ticks, so the loop has to end with it.
+    if (game.status().endedBy === "won") return "level_won";
     if (mode === "strategist" && living().length === 0) return "harness_has_no_actors";
     return null;
   };

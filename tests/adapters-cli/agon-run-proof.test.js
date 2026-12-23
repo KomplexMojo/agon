@@ -58,8 +58,10 @@ test("a run writes a proof of its own files, lists it, and a replay proves it eq
   play("replay", level, at("seedless"), "--tick-frames", at("run", "tick-frames.json"));
   assert.deepEqual(readJson(at("seedless", "replay-summary.json")).runProof, { match: true, differences: [] });
   play("replay", level, at("wrong-seed"), "--tick-frames", at("run", "tick-frames.json"), "--seed", "4");
-  const { runProof } = readJson(at("wrong-seed", "replay-summary.json"));
-  assert.equal(runProof.match, false);
+  // Here the wrong seed moves a creeping ember and changes nothing it ends with: only the frames tell.
+  const { match, firstMismatch, runProof } = readJson(at("wrong-seed", "replay-summary.json"));
+  assert.equal(match, false);
+  assert.match(firstMismatch.difference.path, /^registry\.spreadEmbers/);
   assert.ok(runProof.differences.includes("seed"));
 });
 
@@ -96,6 +98,37 @@ test("a level with an incomplete meta still runs, and writes every file", () => 
   const proof = readJson(at("bare-run", "run-proof.json"));
   assert.deepEqual(validateRunProof(proof).errors, []);
   assert.equal("budgetReceipt" in proof, false);
+});
+
+test("a replay that lacks the level's receipt did the same thing, and says what it lacked", () => {
+  mkdirSync(at("moved-level"));
+  for (const file of ["sim-config.json", "initial-state.json"]) writeFileSync(at("moved-level", file), readFileSync(at("level", file)));
+  play("replay", [at("moved-level", "sim-config.json"), at("moved-level", "initial-state.json")], at("no-receipt"), "--tick-frames", at("run", "tick-frames.json"));
+  const { match, mismatches, runProof } = readJson(at("no-receipt", "replay-summary.json"));
+  assert.deepEqual([match, mismatches, runProof], [true, 0, { match: true, differences: ["budgetReceipt", "priceList"] }]);
+});
+
+test("replay says no when the recorded run did something else, and names the first difference (#1010)", () => {
+  const level = [at("level", "sim-config.json"), at("level", "initial-state.json")];
+  play("run", level, at("rec"), "--ticks", "5", "--run-id", "another-id");
+  const replayOf = (frames, name) => {
+    mkdirSync(at(name));
+    writeFileSync(at(name, "tick-frames.json"), JSON.stringify(frames));
+    play("replay", level, at(`${name}-replay`), "--tick-frames", at(name, "tick-frames.json"));
+    return readJson(at(`${name}-replay`, "replay-summary.json"));
+  };
+  const frames = readJson(at("rec", "tick-frames.json"));
+  const same = replayOf(frames, "untouched");
+  assert.deepEqual([same.match, same.mismatches, same.firstMismatch, same.runProof], [true, 0, null, null]);
+
+  const moved = structuredClone(frames);
+  const board = moved.find((frame) => frame.tick === 3 && frame.phaseDetail === "apply").emittedSnapshot.view.registry;
+  board.actors[0].position.x += 1;
+  const { match, mismatches, firstMismatch } = replayOf(moved, "moved");
+  assert.equal(match, false);
+  assert.equal(mismatches, 1);
+  assert.equal(firstMismatch.tick, 3);
+  assert.equal(firstMismatch.difference.path, "registry.actors[0].position.x");
 });
 
 // ## TODO: Test Permutations

@@ -10,7 +10,7 @@ import { planEffectFulfillment, FulfillmentDispositions } from "./effect-fulfill
 export { FulfillmentDispositions };
 export { describeActorOrdering, orderActorsByIntention, orderActorsForDecision } from "./actor-ordering.js";
 // #867: level objectives and the run outcome are end-of-run policy, so the Moderator's.
-export { RUN_OUTCOME_START, advanceRunOutcome, evaluateLevelObjectives } from "./objective-evaluation.js";
+export { RUN_OUTCOME_START, advanceRunOutcome, evaluateLevelObjectives, seatEndedBy } from "./objective-evaluation.js";
 // #933: a harness's injections land at the next tick boundary, withdrawals first, in commit order.
 export { INJECTION_OPS, planInjectionArrivals } from "./injection-arrivals.js";
 export {

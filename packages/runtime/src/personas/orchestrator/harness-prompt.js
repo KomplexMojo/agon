@@ -17,6 +17,8 @@ export function buildHarnessDesignPrompt({ tools, maxTurns = 3, addsToLevel = fa
     ` Build the level the user asks for with ${commit}. You have ${maxTurns} ${commit} attempts;`,
     " the engine checks each one first: if it refuses, read its errors, correct the arguments and call again.",
   ];
+  // #969: nothing else tells a model which motivation hands an actor to somebody.
+  lines.push(" A delver the player moves needs motivation user_controlled. Wardens play themselves; give one ai_controlled only when an AI is to control it during play.");
   // #953: said only when it applies, so a fresh design keeps its prompt.
   if (addsToLevel) lines.push(` A level is already built. What you ask for is added to it, so name only what is new; the budget covers the whole level.`);
   if (validate) lines.push(` ${validate} takes the same arguments and says whether the engine would accept them, at no cost to your attempts.`);
