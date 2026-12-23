@@ -79,6 +79,26 @@ export interface ContentAddressedRefV1 {
   mediaType?: string;
 }
 
+export const CONTENT_REF_SCHEMA = "agon/ContentRef";
+
+/**
+ * How one artifact points at another across a boundary (#922): by the target's content id, so
+ * whoever holds the target can check it is the one meant. `ArtifactRef` names an artifact by its
+ * `meta.id` inside one run; this names its bytes. Checked by `validateContentRef`
+ * (`contracts/content-refs.js`).
+ */
+export interface ContentRefV1 {
+  schema: typeof CONTENT_REF_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  /** `contentIdOf(target)`: `sha256:<64 lowercase hex>`. */
+  contentId: string;
+  targetSchema: string;
+  targetSchemaVersion: number;
+}
+
+export type ContentRef = ContentRefV1;
+
 /**
  * Lightweight cost traceability context attached to ArtifactMeta.
  * Every generated artifact may carry this to link back to the canonical
