@@ -1,4 +1,5 @@
 import { readdirSync, statSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 
@@ -25,6 +26,17 @@ function collectDuplicateJsWrappers(dir = "tests", results = []) {
 
 const duplicateJsWrappers = collectDuplicateJsWrappers();
 
+/**
+ * How many forks a machine with `cores` cores runs. Six at most: several test files spawn real
+ * subprocesses (pnpm install, git, agon.mjs builds), and single workers have been seen at ~3GB
+ * RSS; uncapped on a 12-core/36GB machine that ran the whole box out of memory. One core is left
+ * for Vitest's main process (#1046): with six forks on 4 cores, workers timed out reporting to it
+ * and the run exited 1 with every test passing.
+ */
+export function forkCap(cores) {
+  return Math.max(1, Math.min(6, cores - 1));
+}
+
 export default defineConfig({
   test: {
     include: [
@@ -44,13 +56,7 @@ export default defineConfig({
     pool: "forks",
     poolOptions: {
       forks: {
-        // Unbounded, this defaults to one forked process per CPU core. Several
-        // test files spawn real subprocesses (pnpm install, git, agon.mjs builds),
-        // and individual workers have been observed at ~3GB RSS -- uncapped on a
-        // 12-core/36GB machine that ran the whole box out of memory with zero
-        // swap configured. Capped well under core count so a full run can't get
-        // close to exhausting RAM.
-        maxForks: 6,
+        maxForks: forkCap(availableParallelism()),
       },
     },
     coverage: {

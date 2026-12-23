@@ -493,6 +493,25 @@ as it was. All three are on the controller. The vocabulary and shape check are
 `contracts/objectives.js`; judging them during play is the Moderator's. Objectives are not priced.
 Pinned by `tests/personas/configurator/configurator-objectives.test.js`.
 
+### Making a region favour a kind (#302, 2026-12-23)
+
+`planFieldCondition({ layout, actors, condition: { kind, by, cells }, quote, maxSteps? })` answers the inverse
+affinity question: the cheapest emitters that leave every cell of a region favouring a kind by at least `by`.
+
+| `status` | Carries |
+|---|---|
+| `met` | nothing to add |
+| `planned` | `emitters` (`x`, `y`, `kind`, `range`, `intensity`, `tokens`), their total `tokens`, and `exact` when no cheaper set exists |
+| `impossible` | `unreachable`: the cells no emitter can serve |
+| `stopped` | the step bound came before any answer |
+
+Core's field projection says what each emitter reaches and what survives on a cell, and `quote` is the Allocator's
+price for one composed emitter, so neither is restated in `field-condition.js`. The plan is for the level at rest: a
+sleeping or exhausted opposite emitter counts as lit, and one of the kind counts only if it stays put and can pay its
+upkeep. The bound counts steps, not time: a whole open room took about 2.5 s at 10x10 and 37 s at 18x18, so a caller
+should ask about a room, not a level. Z3 was measured and not adopted: `docs/design/field-condition-solver-ledger.md`.
+Pinned by `tests/personas/configurator/configurator-field-condition.test.mjs`.
+
 ### Is this level winnable? (#304, 2026-12-23)
 
 `checkLevelWinnable({ simConfig, initialState, delverId?, withinTurns?, maxCoreTurns? })` answers whether the

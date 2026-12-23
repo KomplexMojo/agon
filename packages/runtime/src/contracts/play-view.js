@@ -33,13 +33,21 @@ export const PLAY_VIEW_PLAYER_FIELDS = Object.freeze({
   ]),
   optional: Object.freeze([
     "label", "facing", "moved", "motivation", "affinity", "expression", "affinityExhausted", "soaked", "leader", "bondLapsed",
+    "tokenCost", "minionRole",
   ]),
 });
 
-/** Each entry of `view().actors` and `view().hazards`; `restores` is on every hazard and on nothing else (#989). */
+/**
+ * Each entry of `view().actors` and `view().hazards`. With fog, `revealed` is how much of it the light
+ * shows: at 0 its `vitals`, `affinities` and `motivations` are absent (#416), so read them only when present.
+ * `restores` (#989) is on every hazard and on nothing else.
+ */
 export const PLAY_VIEW_ACTOR_FIELDS = Object.freeze({
-  required: Object.freeze(["id", "role", "position", "blocksMovement", "vitals", "affinities", "activeAffinityKey"]),
-  optional: Object.freeze(["label", "facing", "moved", "motivations", "condition", "fixture", "soaked", "affinityExhausted", "restores"]),
+  required: Object.freeze(["id", "role", "position", "blocksMovement", "activeAffinityKey"]),
+  optional: Object.freeze([
+    "vitals", "affinities", "motivations", "revealed", "label", "facing", "moved", "condition", "fixture", "soaked",
+    "affinityExhausted", "affinityOff", "affinityUnpayable", "tokenCost", "pickup", "minionRole", "restores",
+  ]),
 });
 
 /** `view().status`: the level's state, from the Moderator's verdict. */

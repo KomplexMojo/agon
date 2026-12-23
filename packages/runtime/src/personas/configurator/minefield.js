@@ -112,11 +112,11 @@ function drawKinds(count, seed) {
 }
 
 /**
- * An ordinary emit hazard of `kind` at range `range`, intensity 1: the viability floor, and mana
+ * An ordinary emit hazard of `kind` at range `range` and `intensity` (1 unless asked): the viability floor, and mana
  * regen that covers its field's upkeep so the field stays lit. Minefields and shrines (#486) alike.
  */
-export function composeFieldHazard(id, kind, range) {
-  const upkeep = resolveAffinityUpkeep({ kind, expression: EXPRESSION, stacks: range, intensity: INTENSITY });
+export function composeFieldHazard(id, kind, range, intensity = INTENSITY) {
+  const upkeep = resolveAffinityUpkeep({ kind, expression: EXPRESSION, stacks: range, intensity });
   const mana = Math.max(ACTOR_VIABILITY_FLOOR.mana.max, upkeep);
   const { max: durability, regen: durabilityRegen } = ACTOR_VIABILITY_FLOOR.durability;
   return {
@@ -124,7 +124,7 @@ export function composeFieldHazard(id, kind, range) {
     affinity: kind,
     expression: EXPRESSION,
     proximityRadius: 0,
-    affinityStacks: [{ kind, expression: EXPRESSION, stacks: range, intensity: INTENSITY, targetType: "floor" }],
+    affinityStacks: [{ kind, expression: EXPRESSION, stacks: range, intensity, targetType: "floor" }],
     vitals: {
       // Regen covers the field's upkeep, so the field stays lit.
       mana: { kind: "regen", current: mana, max: mana, regen: Math.max(ACTOR_VIABILITY_FLOOR.mana.regen, upkeep) },
