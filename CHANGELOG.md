@@ -6,7 +6,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Added
 
-- `panelModel()` on the game controller (and `createGame`) (#822): the open panel as `{ type, title, lines, choices, selected, hint }`, with no key named, so a client no longer strips terminal key hints out of the text. It covers the affinity, loot and order lists, the target, inspect and watch pickers, and aiming a cast or a barrier; it is null for the notebook, which still reads `frame().panel`. On the pickers and aiming, `action` says what confirming does (`cast`, `raise`, `inspect`, `watch`, `unwatch`). Affinity choices add `slot`, `note` and `role`. The words are `panel.*` ids in `DEFAULT_MESSAGES`. `panelChoices()` and the terminal's text are unchanged. Each `orderChoices()` entry also carries `message`, its label as `{ id, params }`.
+- `panelModel()` on the game controller (and `createGame`) (#822): the open panel as `{ type, title, lines, choices, selected, hint }`, with no key named, so a client no longer strips terminal key hints out of the text. It covers the affinity, loot and order lists, the target, inspect and watch pickers, aiming a cast or a barrier, and the notebook, whose drawing is `map: { rows, legend }`. On the pickers and aiming, `action` says what confirming does (`cast`, `raise`, `inspect`, `watch`, `unwatch`). Affinity choices add `slot`, `note` and `role`. The words are `panel.*` ids in `DEFAULT_MESSAGES`. `panelChoices()` and the terminal's text are unchanged. Each `orderChoices()` entry also carries `message`, its label as `{ id, params }`.
 - `motivationNote` and `revealNote` on `@agon-engine/engine/client` (#822). They stay on `/terminal` too.
 
 ## 0.15.0

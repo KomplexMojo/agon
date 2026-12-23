@@ -8,6 +8,7 @@
  */
 import { DEFAULT_MESSAGES, formatMessage, msg } from "./message-catalogue.js";
 import { castable, chebyshev, equippedKeys, LEVELS, runningLevel } from "./messages.js";
+import { buildNotebook, PIE_GLYPHS, pieQuarters } from "../render/notebook.js";
 import { affinityRole } from "../render/affinity-role.js";
 
 /**
@@ -22,6 +23,8 @@ import { affinityRole } from "../render/affinity-role.js";
  * @property {number|null} selected the highlighted choice, which `next_target` steps; null where nothing
  *   is highlighted. In a target picker `pointAt` also sets it and `cast` confirms it. In the affinity list
  *   the level intents act on it. In every list, `select` with a choice's `index` picks at once
+ * @property {{ rows: {glyph: string, mark: "start"|"exit"|null}[][], legend: {glyph: string, label: string}[] }} [map]
+ *   the notebook only: its drawing cell by cell, and what each room mark means
  * @property {string} hint what picking or confirming does, with no key named; "" when nothing needs saying
  */
 
@@ -32,7 +35,7 @@ function castWith(panel, player) {
   return { ...(affinityKey ? { affinityKey } : {}), ...(reach !== undefined ? { reach } : {}) };
 }
 
-function aim(panel, say, player) {
+function aim(panel, say, { player }) {
   const from = player?.position ?? panel.cursor;
   const kind = panel.raise ? "raise" : "aim";
   return {
@@ -46,7 +49,7 @@ function aim(panel, say, player) {
 // #497: looking costs a turn, so a picker says what is plainly in view, never the target's state.
 const whoIs = ({ id, motivations, revealed }) => ({ targetId: id, motivations: motivations ?? [], ...(revealed !== undefined ? { revealed } : {}) });
 
-function target(panel, say, player) {
+function target(panel, say, { player }) {
   const { items, index } = panel;
   const picked = items[index];
   const kind = panel.inspect ? "inspect" : panel.watch ? (picked.watched ? "unwatch" : "watch") : "target";
@@ -67,7 +70,7 @@ function target(panel, say, player) {
  * The known affinities. Each choice adds `slot` (1 for the first slot, null when not equipped),
  * `note` (the slot in words, and what it runs at when that is below what is held) and `role`.
  */
-function affinities({ items, index }, say, player) {
+function affinities({ items, index }, say, { player }) {
   const equipped = equippedKeys(player);
   return {
     title: say("panel.affinities.title"),
@@ -84,10 +87,21 @@ function affinities({ items, index }, say, player) {
   };
 }
 
+function notebook(panel, say, { rows, legend, rooms, player }) {
+  const { cells, here } = buildNotebook({ rows, legend, rooms, player: player?.position });
+  return {
+    title: say("panel.map.title"),
+    lines: [...(here ? [say("panel.map.here", { quarters: pieQuarters(here) })] : []), ...(cells.length ? [] : [say("panel.map.empty")])],
+    map: { rows: cells, legend: PIE_GLYPHS.map((glyph, quarters) => ({ glyph, label: say("panel.map.mark", { quarters }) })) },
+    hint: say("panel.map.hint"),
+  };
+}
+
 const PANELS = {
   affinities,
   aim,
   target,
+  map: notebook,
   loot: (panel, say) => ({
     title: say("panel.loot.title"),
     choices: panel.items.map((item) => ({ label: say("panel.loot.choice", { targetId: item.targetId, item }) })),
@@ -106,14 +120,13 @@ const PANELS = {
 };
 
 /**
- * The model of an open panel, or null when none is open or its type has no model yet (read
- * `frame().panel` for those).
+ * The model of an open panel, or null when none is open.
  * @param {{ panel: object|null, view?: object, catalogue?: object }} args `panel` and `view` as `frame()` gives them
  * @returns {PanelModel|null}
  */
 export function buildPanelModel({ panel, view = null, catalogue = DEFAULT_MESSAGES } = {}) {
   if (!panel || !Object.hasOwn(PANELS, panel.type)) return null;
   const say = (id, params) => formatMessage(msg(id, params), catalogue);
-  const { action, title, lines = [], choices = [], selected = null, hint = "" } = PANELS[panel.type](panel, say, view?.player);
-  return { type: panel.type, ...(action ? { action } : {}), title, lines, choices: choices.map((choice, index) => ({ index, ...choice })), selected, hint };
+  const { action, title, lines = [], choices = [], selected = null, map, hint = "" } = PANELS[panel.type](panel, say, view ?? {});
+  return { type: panel.type, ...(action ? { action } : {}), title, lines, choices: choices.map((choice, index) => ({ index, ...choice })), selected, ...(map ? { map } : {}), hint };
 }
