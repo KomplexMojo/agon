@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-23T19-45-26-898Z-e44260ec7d9f-a169bf6b151e",
-    "key": "a169bf6b151e031cf72cbd883644a7bb54fd24948992f588c975a2b1fef10329",
+    "id": "2026-12-23T20-26-35-166Z-211391d6dbd2-f8506cdb2460",
+    "key": "f8506cdb24605b3c6e112aea8928bf032a0c8c78229d9493adcc01a2ec0d2cf4",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-23T19:45:26.898Z",
-    "completedAt": "2026-12-23T19:45:52.206Z",
-    "durationMs": 25308,
+    "startedAt": "2026-12-23T20:26:35.166Z",
+    "completedAt": "2026-12-23T20:27:01.479Z",
+    "durationMs": 26313,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "e44260ec7d9fcf51b589aea8204c6637827668f0",
-    "tree": "f0403c856a176d299d3b985e89f9949c888aa37d"
+    "commit": "211391d6dbd23d0ccf6b688ef55ced5e04393ab9",
+    "tree": "6a117ebba2749b5e2376b59070e1afd10a4c40e0"
   },
   "harness": {
     "repository": "agon-ops",
@@ -38,15 +38,22 @@
       "packages/adapters-cli/src/cli/agon-impl.mjs",
       "packages/adapters-cli/src/cli/commands/authoring-shared.mjs",
       "packages/adapters-cli/src/cli/commands/authoring.mjs",
+      "packages/adapters-cli/src/cli/commands/build.mjs",
       "packages/adapters-cli/src/cli/commands/inspection.mjs",
       "packages/adapters-cli/src/cli/commands/run-shared.mjs",
       "packages/adapters-cli/src/cli/commands/shared.mjs",
       "packages/adapters-cli/src/cli/play-ascii.mjs",
       "packages/adapters-cli/src/cli/playtest-scenarios.mjs",
       "packages/adapters-cli/src/mcp/README.md",
+      "packages/adapters-cli/src/mcp/server.mjs",
       "packages/adapters-cli/src/mcp/tools/authoring.mjs",
+      "packages/adapters-cli/src/mcp/tools/external.mjs",
       "packages/adapters-cli/src/mcp/tools/inspection.mjs",
+      "packages/adapters-cli/src/mcp/tools/llm.mjs",
       "packages/adapters-cli/src/mcp/tools/play.mjs",
+      "packages/adapters-cli/src/mcp/tools/sandbox.mjs",
+      "packages/adapters-cli/src/mcp/tools/shared.mjs",
+      "packages/adapters-cli/src/mcp/tools/simulation.mjs",
       "packages/core-ts/src/rules/actor-cast.ts",
       "packages/core-ts/src/rules/actor-turn.ts",
       "packages/core-ts/src/rules/actor-upkeep.ts",
@@ -58,6 +65,7 @@
       "packages/runtime/src/build/authoring-build.js",
       "packages/runtime/src/build/orchestrate-build.js",
       "packages/runtime/src/commands/authoring-specs.js",
+      "packages/runtime/src/commands/kernel/build.js",
       "packages/runtime/src/commands/kernel/configurator.js",
       "packages/runtime/src/commands/kernel/replay.js",
       "packages/runtime/src/commands/kernel/run-proof.js",
@@ -88,6 +96,8 @@
       "packages/runtime/src/personas/allocator/README.md",
       "packages/runtime/src/personas/allocator/allocator-services.js",
       "packages/runtime/src/personas/allocator/controller.js",
+      "packages/runtime/src/personas/allocator/default-price-list.js",
+      "packages/runtime/src/personas/allocator/spend-proposal.js",
       "packages/runtime/src/personas/allocator/validate-spend.js",
       "packages/runtime/src/personas/annotator/README.md",
       "packages/runtime/src/personas/annotator/annotator-services.js",
@@ -131,6 +141,7 @@
       "packages/runtime/src/render/notebook.js",
       "packages/runtime/src/render/resource-bundle.js",
       "packages/runtime/src/runner/character-sheet.js",
+      "packages/runtime/src/runner/core-facade.js",
       "packages/runtime/src/runner/core-setup.mjs",
       "packages/runtime/src/runner/harness-session.js",
       "packages/runtime/src/runner/legal-commands.js",
@@ -198,7 +209,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/a169bf6b151e031cf72cbd883644a7bb54fd24948992f588c975a2b1fef10329"
+    "retentionId": "preflights/f8506cdb24605b3c6e112aea8928bf032a0c8c78229d9493adcc01a2ec0d2cf4"
   },
   "qualifies": false
 }
