@@ -35,6 +35,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- `agon play`, `agon play-session` and the drawn runs of `agon tick` work in the published package (#994). The terminal client they start, and its bundled levels, were not in it.
 - The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
 - `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
 

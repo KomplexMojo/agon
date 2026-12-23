@@ -78,6 +78,22 @@ describe("engine bundle", () => {
     expect(JSON.parse(out).ok).toBe(true);
   }, 60000);
 
+  // #994: `agon play` starts the terminal client as a program of its own, which the package lacked.
+  it("the built agon plays a level it created, and a bundled one", async () => {
+    const outDir = path.join(mkdtempSync(path.join(tmpdir(), "agon-engine-")), "dist");
+    await buildEngine({ outDir });
+    const work = path.join(mkdtempSync(path.join(tmpdir(), "agon-engine-play-")), "level");
+    const agon = (...args) => execFileSync(process.execPath, [path.join(outDir, "adapters-cli/cli/agon.mjs"), ...args], { encoding: "utf8" });
+    agon("create", "--room", "size=medium;count=1", "--delver", "count=1;id=hero;motivation=user_controlled;affinity=fire",
+      "--budget-tokens", "20000", "--seed", "1", "--out-dir", work);
+    expect(agon("play", "--dir", work, "--keys", ".")).toContain("Find the exit");
+    const run = path.join(path.dirname(work), "run");
+    agon("run", "--sim-config", path.join(work, "sim-config.json"), "--initial-state", path.join(work, "initial-state.json"), "--ticks", "1", "--out-dir", run);
+    expect(agon("play", "--dir", run, "--watch", "--keys", "l")).toContain("Agon run"); // how `agon tick` draws a run too
+    expect(agon("play", "--level", "first-steps", "--keys", ".")).toContain("first-steps");
+    expect(Object.values(engineExports())).not.toContain("./dist/ui-ascii/cli.mjs"); // started by agon, never imported
+  }, 60000);
+
   // The optional-peer shim once imported itself instead of the installed package, so the published
   // `agon create` refused every level that needs the solver ("z3-solver is not installed") and the
   // game's deploy failed. `node_modules/z3-solver` is linked beside the build, so it resolves as it does
