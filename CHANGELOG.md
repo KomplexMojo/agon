@@ -13,6 +13,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon run` and `agon replay` write `run-proof.json` (`agon/RunProof`, #924, #925): content ids of the level, the actions and the final state, with the seed, engine version and outcome, so someone else can replay a run and check its result. `replay-summary.json` reports `runProof: { match, differences }`.
 - `agon content-id --file <path>` and `--run-id <id>`, and the `agon_content_id` MCP tool (#923): local content ids of an artifact, or of a stored run's level and receipt.
 - TypeScript declarations for every module a game imports (#822). They name every export; an option or value the source does not describe is `any`. JavaScript games are not affected.
+- `blocksMovement` on `view().actors` and `view().hazards`, and `sprintDiagonal` on `view().player.moveStamina` (#1007).
 
 ### Changed
 
@@ -30,6 +31,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
+- The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.
 
 ### Fixed
 
