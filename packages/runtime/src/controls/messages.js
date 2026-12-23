@@ -45,7 +45,8 @@ export function rejectionMessageData(reason, player, params) {
     const from = player.position;
     const to = params?.target;
     const diagonal = Boolean(from && to && to.x !== from.x && to.y !== from.y);
-    const cost = params?.via ? player.moveStamina.sprint : diagonal ? player.moveStamina.diagonal : player.moveStamina.step;
+    const { sprint, sprintDiagonal } = player.moveStamina;
+    const cost = params?.via ? (diagonal ? sprintDiagonal : sprint) : diagonal ? player.moveStamina.diagonal : player.moveStamina.step;
     return msg("rejection.staminaCost", { sprint: Boolean(params?.via), cost, have });
   }
   return REJECTION_MESSAGES[reason] ? msg(`rejection.${reason}`) : msg("rejection.unknown", { reason });

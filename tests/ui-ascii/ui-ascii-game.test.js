@@ -1206,7 +1206,7 @@ test("a move the stamina cannot pay names the cost and what you have; the HUD li
   const hall = buildUnifiedLevel({ id: "hall", tiles: ["############", "S..........E", "############"],
     actors: [{ category: "delver", id: "hero", position: { x: 1, y: 1 }, vitals: viableVitals({ stamina: 6 }), motivations: ["user_controlled"] }] });
   const game = await createGame({ levels: [{ name: "hall", ...hall }], fog: false });
-  assert.match(game.screen(), /Move costs: step \d+ · diagonal \d+ · sprint \d+ stamina/);
+  assert.match(game.screen(), /Move costs: step \d+ · diagonal \d+ · sprint \d+ · diagonal sprint \d+ stamina/);
   let refused = "";
   for (let i = 0; i < 12 && !refused; i += 1) {
     await press(game, "L");
