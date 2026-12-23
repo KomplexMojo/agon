@@ -175,7 +175,7 @@ export const COMPANION_MOTIVATION = "friendly";
  * @param {"proximity"|"room_enter"} [args.torchActivation] #906: light fixtures (torches) start dormant and light
  *                                     when a delver comes within 3 tiles (`proximity`) or enters their room
  *                                     (`room_enter`); omitted keeps today's always-on behaviour.
- * @param {boolean}  [args.fogMemory]  with fog, keep the cells seen before on the board as
+ * @param {boolean|"structure"} [args.fogMemory] with fog, keep the cells seen before on the board as
  *                                     `REMEMBERED` (default). false (#858): only what is in sight
  *                                     now shows, every other cell is `UNKNOWN`, so fog returns when
  *                                     the player leaves. The session still keeps what was seen for
