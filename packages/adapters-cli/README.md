@@ -261,9 +261,15 @@ level can be compared directly.
 
 Inputs/outputs:
 - Input: `--run-a <runId>` and `--run-b <runId>`.
-- Stdout: structured JSON including per-run tick totals, effect totals, damage totals,
-  per-actor presence/vitals/damage, and `divergesAtTick` with the first mismatched normalized
-  frame summary when the runs stop matching.
+- Stdout: structured JSON including per-run tick totals, effect totals and damage totals, and per
+  actor: whether it was present, `vitalsA`/`vitalsB` (as the level starts), `finalVitalsA`/`finalVitalsB`
+  (after the last tick, null when the run recorded no board) and `damageReceivedA`/`damageReceivedB`.
+- `divergesAtTick` is the first tick on which the runs did something different: an action, a refusal,
+  an effect, or anything on the board after it. `divergence.difference` names the first field, as
+  `{ path, a, b }`.
+- Damage is what others' casts and fields took from an actor, over all its vitals, net per tick and
+  before regeneration, as the battle log records it. What an actor spends itself is not damage. It is
+  null for a run that recorded no battle log.
 - Error: structured JSON error when either run directory is missing or no comparable run outputs
   can be found.
 
@@ -984,6 +990,12 @@ already priced.
 Replay a run deterministically from captured inputs and TickFrames without external IO,
 producing a replay summary and regenerated TickFrames.
 
+`replay-summary.json` has `match`: true only when every frame did the same thing (actions, refusals,
+effects and the board after the tick) and, when the run has a `run-proof.json`, the replay proves the
+same actions, final state, outcome and ticks. `firstMismatch` names the tick of the first frame that
+differs, and its `difference` the first field, as `{ path, expected, actual }`. A run can differ on
+the way and still end the same, so `match` may be false while `runProof.match` is true, never the reverse.
+
 ### `inspect`
 Summarize or extract telemetry snapshots for debugging and analysis.
 
@@ -1164,7 +1176,7 @@ Expected outputs (defaults when `--out-dir` is set):
 - solve: `solver-request.json`, `solver-result.json`; with `--question`, `solve-answer.json` (and the solver pair only when the adapter was asked)
 - run: `tick-frames.json`, `effects-log.json`, `runtime-decision-captures.json`, `run-summary.json`, `run-proof.json`, `action-log.json`, and `deferred-coordination.json` **only when the run deferred something** (P5.5)
 - replay: `replay-summary.json`, `replay-tick-frames.json`, `run-proof.json`
-- `run-proof.json` (`agon/RunProof`, #925) is what a third party needs to check a run: content ids of the level it played and of the actions and final state it reached, with the seed, engine version and outcome. `replay` proves the run again, and the two proofs are equal except for `meta` timestamps when it is given the run's own inputs: the same level files with their `budget-receipt.json` and `price-list.json` beside them (for a run with overrides, its `resolved-sim-config.json` and `resolved-initial-state.json`), the same ticks and the same `--execution-policy`. When `run-proof.json` lies beside `--tick-frames`, `replay` takes the seed from it unless `--seed` is given, and `replay-summary.json` reports `runProof: { match, differences }`, naming each field that differs; without one `runProof` is null.
+- `run-proof.json` (`agon/RunProof`, #925) is what a third party needs to check a run: content ids of the level it played and of the actions and final state it reached, with the seed, engine version and outcome. `replay` proves the run again, and the two proofs are equal except for `meta` timestamps when it is given the run's own inputs: the same level files with their `budget-receipt.json` and `price-list.json` beside them (for a run with overrides, its `resolved-sim-config.json` and `resolved-initial-state.json`), the same ticks and the same `--execution-policy`. When `run-proof.json` lies beside `--tick-frames`, `replay` takes the seed from it unless `--seed` is given, and `replay-summary.json` reports `runProof: { match, differences }`: `match` says whether the replay did what the proof claims, and `differences` names every field that differs, inputs such as a missing receipt or policy included. Without a proof `runProof` is null.
 - room-plan / hazard-plan / resource-plan / delver-plan / warden-plan: build handoff artifacts plus command-specific sidecars such as `hazard-<n>.json` and `resource-artifact-<n>.json`
 - configurator: `sim-config.json`, `initial-state.json` (plus `budget-receipt.json` when `--budget` + `--price-list` are provided)
 

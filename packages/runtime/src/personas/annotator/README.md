@@ -82,6 +82,9 @@ not every tick. Cast hits and field hurt lines carry a short affinity×mode flav
 `render/battle-log-lines.js` (`AFFINITY_ATTACK_FLAVOR`; AK-28) — deterministic observation wording,
 not how-to copy.
 
+`damageFromBattleLog` (#1012) sums a run's `vital` entries into what each actor lost to others, net per
+tick and before regeneration; `agon diff` reports it.
+
 **Build-scope `telemetry.json` is deliberately absent from this table.** It is glue-owned by charter
 rule 3 (the plane boundary): `build`/`llm-plan` run no tick, and the Annotator subscribes only to the
 EMIT/SUMMARIZE tick phases. That is a structural consequence, not a missing G1 entry.
