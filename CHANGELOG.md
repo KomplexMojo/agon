@@ -32,6 +32,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 - The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.
+- The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
 
 ### Fixed
 

@@ -22,6 +22,52 @@ async function liveView() {
   return session.view();
 }
 
+const ROOM = ["#########", "S.......#", "#.......#", "#.......#", "#.......E", "#########"];
+const LIGHT = { affinities: [{ kind: "light", expression: "emit", stacks: 2, intensity: 1 }], activeAffinityKey: "light:emit" };
+const FIRE = { affinities: [{ kind: "fire", expression: "push", stacks: 3, intensity: 1 }], activeAffinityKey: "fire:push" };
+const BOOST = { holdings: [{ id: "boost", kind: "vital", permanenceMode: "consumable", vitals: [{ key: "health", delta: 5 }], claimedBy: null }] };
+const actor = (category, id, x, y, extra = {}) => ({ category, id, position: { x, y }, vitals: viableVitals(), motivations: ["stationary"], ...extra });
+
+/**
+ * Views that between them carry every field an actor, a trap or the player can have (#1031): a priced
+ * level with a pickup, a minion, a torch and traps out of mana; the same seen from the minion's seat
+ * once its leader cannot pay; and a fogged one with a warden in the dark.
+ */
+async function variedViews() {
+  const { createPlaySession } = require("../../packages/runtime/src/runner/play-session.js");
+  const hero = (extra = {}) => actor("delver", "hero", 1, 1, { motivations: ["user_controlled"], ...extra });
+  const pal = actor("delver", "pal", 1, 3, { motivations: ["stationary", "friendly"], leader: "hero" });
+  const drained = (id, x, y, mana) => actor("hazard", id, x, y, { ...LIGHT, motivations: [], vitals: { ...viableVitals(), mana } });
+  const build = (actors, change = () => {}) => {
+    const level = buildUnifiedLevel({ id: "varied", tiles: ROOM, actors });
+    // What `agon create` and play write on a level: token costs, a minion's role, a running soak, an empty source.
+    for (const { id } of level.initialState.actors) level.initialState.presentation[id].tokenCost = 40;
+    level.initialState.presentation.pal && (level.initialState.presentation.pal.minionRole = "shield");
+    change(Object.fromEntries(level.initialState.actors.map((entry) => [entry.id, entry])));
+    return level;
+  };
+
+  const priced = build([
+    hero({ ...FIRE, vitals: viableVitals({ mana: 200 }) }), pal, actor("warden", "guard", 4, 1), actor("resource", "potion", 3, 3, { ...BOOST, motivations: [] }),
+    drained("dry", 6, 2, { current: 0, max: 40, regen: 1 }), drained("dead", 6, 3, { current: 0, max: 1, regen: 0 }),
+    { ...drained("torch", 6, 4, { current: 40, max: 40, regen: 40 }), fixture: "standing" },
+  ], (actors) => {
+    for (const id of ["dry", "dead"]) actors[id].affinityExhausted = true;
+    for (const id of ["hero", "guard"]) actors[id].soaked = 5;
+  });
+  const open = await createPlaySession({ ...priced, playerActorId: "hero" });
+  const cast = await open.act({ kind: "cast_affinity", params: { targetId: "guard", affinityKey: "fire:push" } });
+  assert.deepEqual(cast.rejected, [], "the cast lands, so the guard has a condition");
+
+  const broke = build([hero({ vitals: { ...viableVitals(), mana: { current: 0, max: 10, regen: 0 } } }),
+    { ...pal, ...LIGHT, vitals: { ...viableVitals(), mana: { current: 0, max: 10, regen: 0 } }, motivations: ["user_controlled"] }]);
+  const led = await createPlaySession({ ...broke, playerActorId: "pal" });
+  await led.advance({ ticks: 2 });
+
+  const fogged = await createPlaySession({ ...build([hero(), actor("warden", "shade", 2, 1), actor("hazard", "trap", 1, 2, { ...LIGHT, motivations: [], affinities: [{ kind: "water", expression: "push", stacks: 1 }], activeAffinityKey: "water:push" })]), playerActorId: "hero", fog: true });
+  return { open: open.view(), led: led.view(), fogged: fogged.view(), plain: await liveView() };
+}
+
 function pin(contract, value, where) {
   const listed = new Set([...contract.required, ...contract.optional]);
   const keys = Object.keys(value);
@@ -38,6 +84,26 @@ test("a live view carries exactly the fields the contract lists", async () => {
   assert.ok(view.actors.length > 0, "the fixture shows a warden");
   for (const actor of view.actors) pin(contracts.PLAY_VIEW_ACTOR_FIELDS, actor, `view().actors[${actor.id}]`);
   pin(contracts.PLAY_VIEW_STATUS_FIELDS, view.status, "view().status");
+});
+
+test("every field an actor, a trap or the player can carry is listed, and each listed one is real (#1031)", async () => {
+  const contracts = await import("../../packages/runtime/src/contracts/play-view.js");
+  const seen = { player: new Set(), actor: new Set() };
+  for (const [name, view] of Object.entries(await variedViews())) {
+    pin(contracts.PLAY_VIEW_FIELDS, view, `${name} view()`);
+    pin(contracts.PLAY_VIEW_PLAYER_FIELDS, view.player, `${name} view().player`);
+    Object.keys(view.player).forEach((key) => seen.player.add(key));
+    for (const entry of [...view.actors, ...view.hazards]) {
+      pin(contracts.PLAY_VIEW_ACTOR_FIELDS, entry, `${name} ${entry.id}`);
+      Object.keys(entry).forEach((key) => seen.actor.add(key));
+    }
+  }
+  // Under fog an actor's properties can be unreadable: the fields that hold them are then absent.
+  const shade = (await variedViews()).fogged.actors[0];
+  assert.equal(shade.revealed, 0);
+  for (const key of ["vitals", "affinities", "motivations"]) assert.equal(key in shade, false, key);
+  assert.deepEqual(contracts.PLAY_VIEW_ACTOR_FIELDS.optional.filter((key) => !seen.actor.has(key)), [], "optional actor fields no view here shows");
+  assert.deepEqual(contracts.PLAY_VIEW_PLAYER_FIELDS.optional.filter((key) => !seen.player.has(key)), [], "optional player fields no view here shows");
 });
 
 test("a required field is never also optional", async () => {
