@@ -118,6 +118,10 @@ export const HARNESS_EMPTY_STATE_ID = contentIdOf({ level: null });
  */
 const DEFAULT_CAPABILITY_PROFILE = Object.freeze({ nativeTools: true, forcedToolChoice: true, contextTokens: null, maxTurns: null });
 
+/**
+ * @param {any} [profile]
+ * @returns {{ nativeTools: boolean, forcedToolChoice: boolean, contextTokens: number|null, maxTurns: number|null }}
+ */
 export function resolveCapabilityProfile(profile = {}) {
   const resolved = { ...DEFAULT_CAPABILITY_PROFILE };
   for (const key of Object.keys(DEFAULT_CAPABILITY_PROFILE)) {

@@ -38,12 +38,8 @@ const PICKER_ENTER = Object.freeze({
 });
 
 /**
- * @param {object} args
- * @param {Array<{name: string, simConfig: object, initialState: object}>} args.levels
- * @param {number} [args.startIndex]
- * @param {Function} [args.createSession] injectable for tests
- * @param {boolean} [args.fog] fog of war: you see only what is in sight (default on)
- * @param {boolean} [args.showHelp] start with the key help shown (default)
+ * The shared controller plus this client's `screen()`. Takes the controller's options.
+ * @param {Parameters<typeof createGameController>[0]} [options]
  */
 export async function createGame(options = {}) {
   const controller = await createGameController({ createSession: createPlaySession, ...options });
@@ -71,6 +67,7 @@ export async function createGame(options = {}) {
   }
 
 
+  /** @param {{ color?: boolean|string, parts?: boolean }} [options] `color` and `parts` as `renderScreen` takes them */
   function screen({ color = false, parts = false } = {}) {
     const frame = controller.frame();
     return renderScreen({
