@@ -150,7 +150,7 @@ const game = await createGameController({ levels, messages: {
 ```
 
 An open panel comes as fields. `game.panelModel()` is `{ type, title, lines, choices, hint }`: `lines` are facts to read,
-each of `choices` has a `label` and the `index` the `select` intent takes, and `hint` says what picking or confirming
+each of `choices` has a `label` and the `index` the `select` intent takes (its item is `frame().panel.items[index]`), and `hint` says what picking or confirming
 does. No key is named in any of them, so draw your own buttons or add your own key hints. It is null when no panel is
 open, and for a panel that has no model yet: today the loot and order lists have one, and the rest read `frame().panel`.
 Its words are the `panel.*` ids of the same catalogue.

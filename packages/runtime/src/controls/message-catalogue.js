@@ -14,7 +14,7 @@
  * #554), which this catalogue does not own.
  */
 import { HUD_VITAL_LABELS } from "../render/actor-hud-model.js";
-import { aimLabel, grantLabel, keyLabel, LEVELS, signed } from "./messages.js";
+import { aimLabel, keyLabel, LEVELS, lootLabel, signed } from "./messages.js";
 
 /** Friendlier words for core's rejection codes; the raw name is the fallback. */
 export const REJECTION_MESSAGES = Object.freeze({
@@ -46,8 +46,7 @@ export const REJECTION_MESSAGES = Object.freeze({
 const vitalName = (vital) => HUD_VITAL_LABELS[vital] ?? vital;
 const changeWords = ({ vital, delta }) => `${vitalName(vital)} ${delta < 0 ? "−" : "+"}${Math.abs(delta)}`;
 const castWords = ({ affinityKey, changes = [] }) => `${keyLabel(affinityKey)}: ${changes.length ? changes.map(changeWords).join(", ") : "no effect"}`;
-const lootWords = (item = {}) => (item.kind === "affinity" ? `${item.affinity} ${item.expression}`
-  : item.vitals?.length ? grantLabel(item) : "a vital boost");
+const lootWords = (item = {}) => lootLabel(item);
 const levelName = (field) => LEVELS[field]?.name ?? field;
 const pairLevel = ({ stacks, intensity }) => `r${stacks} ×${intensity ?? 1}`;
 
@@ -120,6 +119,13 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "panel.orderActor.hint": () => "Choosing who is free; giving the order costs a turn.",
   "panel.orderGoal.title": ({ actorId, label }) => `Order ${label ?? actorId} to`,
   "panel.orderGoal.hint": () => "Giving the order costs a turn.",
+  "panel.orderGoal.follow": () => "follow you",
+  "panel.orderGoal.guard": () => "guard you",
+  "panel.orderGoal.lead": () => "lead you to the exit",
+  "panel.orderGoal.reachExit": () => "go to the exit",
+  "panel.orderGoal.defeat": ({ targetId, targetLabel }) => `defeat ${targetLabel ?? targetId}`,
+  "panel.orderGoal.hold": ({ ticks }) => `hold where it stands for ${ticks} turns`,
+  "panel.orderGoal.survive": () => "keep away from hostiles",
 });
 
 /** Every message id, as `MESSAGE_IDS[id] === id`. */

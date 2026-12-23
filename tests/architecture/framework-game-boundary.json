@@ -44,7 +44,7 @@
       "provides": "the shared controls: intents, default key bindings as data (logical key names), help text (#505)"
     },
     "packages/runtime/src/controls/game-controller.js": {
-      "provides": "the shared game controller: intents to play-session commands, panels, frame() for any client to draw, pointAt for taps (#505)"
+      "provides": "the shared game controller: intents to play-session commands, panels (panelModel() has their words as fields, #822), frame() for any client to draw, pointAt for taps (#505)"
     },
     "packages/runtime/src/controls/messages.js": {
       "provides": "the shared message wording and view readers every client uses (#505)"

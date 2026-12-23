@@ -62,7 +62,8 @@ export async function createGame(options = {}) {
     // #822: the words are the shared panel model's; which keys do it is this client's to add.
     const model = controller.panelModel();
     if (model) {
-      return [`${model.title} (${LIST_PANEL_KEYS[model.type]}):`, ...model.choices.map(({ index, label }) => `  ${index + 1}) ${label}`)];
+      return [`${model.title} (${LIST_PANEL_KEYS[model.type]}):`,
+        ...model.lines.map((line) => `  ${line}`), ...model.choices.map(({ index, label }) => `  ${index + 1}) ${label}`)];
     }
     const player = view.player;
     const key = panel.affinityKey ?? equippedKeys(player).find((k) => castable(player)[k]);

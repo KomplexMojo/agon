@@ -747,8 +747,9 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   function setWindow(tiles) { windowSize = Number.isInteger(tiles) && tiles > 0 ? tiles : null; }
   /**
    * What a client needs to draw the current frame: the session's view, the level, the turn count,
-   * the message, whether help shows, the window, the aim cursor and the open panel (raw: its words
-   * are `panelModel()`, layout is the client's).
+   * the message, whether help shows, the window, the aim cursor and the open panel (raw:
+   * layout is the client's; `panelModel()` has the words of the panels that have a model, and
+   * `panelChoices()` is the button form of a list).
    */
   function frame() {
     return {

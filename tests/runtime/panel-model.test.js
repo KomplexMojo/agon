@@ -2,6 +2,7 @@
 // phone or a graphical client never has to take terminal wording apart.
 import { describe, expect, test } from "vitest";
 import { buildPanelModel } from "../../packages/runtime/src/controls/panel-model.js";
+import { orderChoices } from "../../packages/runtime/src/controls/messages.js";
 import { DEFAULT_MESSAGES } from "../../packages/runtime/src/controls/message-catalogue.js";
 import { createGameController } from "../../packages/runtime/src/controls/game-controller.js";
 
@@ -22,7 +23,7 @@ describe("panel model", () => {
   test("loot: what can be taken and from whom", () => {
     expect(buildPanelModel({ panel: { type: "loot", items: LOOT } })).toEqual({
       type: "loot", title: "Take", lines: [],
-      choices: [{ index: 0, label: "HP +5 from pot_1", targetId: "pot_1" }, { index: 1, label: "fire push from W1", targetId: "W1" }],
+      choices: [{ index: 0, label: "HP +5 from pot_1" }, { index: 1, label: "fire push from W1" }],
       hint: "Taking one costs a turn.",
     });
   });
@@ -30,11 +31,21 @@ describe("panel model", () => {
   test("orders: who, then what", () => {
     const who = buildPanelModel({ panel: { type: "order_actor", items: [{ id: "hero-b", label: "D2" }, { id: "pal" }] } });
     expect(who.title).toBe("Order who?");
-    expect(who.choices).toEqual([{ index: 0, label: "D2 hero-b", actorId: "hero-b" }, { index: 1, label: "pal", actorId: "pal" }]);
-    const items = [{ label: "follow you", strategy: {} }];
+    expect(who.choices).toEqual([{ index: 0, label: "D2 hero-b" }, { index: 1, label: "pal" }]);
+    const items = orderChoices({ playerId: "me", actor: null, hostile: null }).slice(0, 1);
     expect(buildPanelModel({ panel: { type: "order_goal", target: { id: "pal", label: "D3" }, items } }))
       .toEqual({ type: "order_goal", title: "Order D3 to", lines: [], choices: [{ index: 0, label: "follow you" }], hint: "Giving the order costs a turn." });
     expect(buildPanelModel({ panel: { type: "order_goal", target: { id: "pal" }, items } }).title).toBe("Order pal to");
+  });
+
+  test("every order can be re-worded, and its default words are unchanged", () => {
+    const items = orderChoices({ playerId: "me", actor: { position: { x: 1, y: 1 } }, hostile: { id: "W1", label: "Old Warden" } });
+    const labels = ["follow you", "guard you", "lead you to the exit", "go to the exit", "defeat Old Warden", "hold where it stands for 10 turns", "keep away from hostiles"];
+    const panel = { type: "order_goal", target: { id: "pal" }, items };
+    expect(items.map(({ label }) => label)).toEqual(labels);
+    expect(buildPanelModel({ panel }).choices.map(({ label }) => label)).toEqual(labels);
+    const catalogue = Object.fromEntries(items.map(({ message }) => [message.id, () => `<${message.id}>`]));
+    expect(buildPanelModel({ panel, catalogue }).choices.map(({ label }) => label)).toEqual(items.map(({ message }) => `<${message.id}>`));
   });
 
   test("a catalogue re-words a panel, and the rest keeps its default", () => {
