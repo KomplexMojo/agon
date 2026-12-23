@@ -31,6 +31,11 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 
+### Fixed
+
+- The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
+- `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
+
 ## 0.15.0
 
 ### Added
