@@ -646,9 +646,9 @@ H4 (prototypes) extends the same verbs.
   remain compatibility names; the canonical factory is `createHybridConstraintSolverAdapter`, and
   `z3-real` now names the default rather than enabling it. Adapter or domain-capability absence,
   `deferred`, and `error` return control to the Allocator's exact characterized fallback.
-- A Z3 context is reused across a bounded run of solves and then replaced. One context per solve
-  leaks ~10.45 MB unreclaimably; one context forever aborts the process with a WASM out-of-bounds
-  once its ast_manager fills. Both bounds are measured, not assumed — see `createGenericZ3Solver`.
+- Every solve builds its own Z3 context through the low-level API and deletes it when the solve ends (#1017).
+  Nothing is left to z3-solver's finalizers: they leaked until the process hit WASM's 2 GB limit, and could free
+  nodes during a solve and crash it. See `createGenericZ3Solver`.
 - Z3 adapter code must not move into `runtime` or `core-ts`. The dependency direction remains `adapters-* / ui-ascii -> runtime -> core-ts`.
 
 ## Browser Playback (archived)
