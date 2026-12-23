@@ -63,7 +63,7 @@
  * reaches the same state. Writing the artifact to disk is the caller's job.
  */
 import { floorVariantAt, floorDecorAt } from "../render/floor-variants.js";
-import { AFFINITY_TABLE } from "../../../core-ts/src/state/affinity-table.ts";
+import { AFFINITY_TABLE, affinityRole } from "../../../core-ts/src/state/affinity-table.ts";
 import { ACTOR_COMMAND_KINDS, normalizeActorCommand, normalizeActorStrategy } from "../personas/actor/persona.js";
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
 import { createAllocatorPersona } from "../personas/allocator/persona.js";
@@ -1440,7 +1440,7 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
     status,
     // With fog, only traps in sight right now.
     hazards: others.filter((actor) => categoryOf(actor, presentation) === HAZARD_CATEGORY)
-      .map((actor) => toViewActor(actor, presentation, labels, reveal?.[actor.id], castPrices)),
+      .map((actor) => ({ ...toViewActor(actor, presentation, labels, reveal?.[actor.id], castPrices), restores: onlyRestores(actor, reveal?.[actor.id]) })),
     player: player
       ? {
         ...buildActorHudModel({ ...toViewActor(player, presentation, labels, undefined, castPrices), role: categoryOf(player, presentation) }),
@@ -1497,6 +1497,17 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
         role: RESOURCE_CATEGORY, position: { ...actor.position }, ...pickupOf(actor),
         claimable: Boolean(player && actorHoldingsClaimableBy(player, actor)) })),
   };
+}
+
+// #989: whether all a hazard does is restore (a shrine, a torch), so no client calls it a trap: every
+// slot emits a kind that supports. Lit or out of mana alike. Before it is revealed only the slot
+// already shown counts, so this never gives a hidden one away.
+function onlyRestores(actor, revealLevel) {
+  const keys = revealLevel === 0 ? [actor.activeAffinityKey].filter(Boolean) : equippedActorAffinityKeys(actor);
+  return keys.length > 0 && keys.every((key) => {
+    const [kind, expression] = key.split(":");
+    return expression === "emit" && affinityRole(kind, expression) === "support";
+  });
 }
 
 // #485: whether a field helps or harms, and which vital, from the one affinity table (never per kind).

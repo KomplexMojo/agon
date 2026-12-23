@@ -6,6 +6,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Added
 
+- `restores` on each `view().hazards` record (#989): `true` when all the hazard does is give a vital back, as a shrine or a torch does.
 - `panelModel()` on the game controller (and `createGame`) (#822): the open panel as `{ type, title, lines, choices, selected, hint }`, with no key named, so a client no longer strips terminal key hints out of the text. It covers the affinity, loot and order lists, the target, inspect and watch pickers, aiming a cast or a barrier, and the notebook, whose drawing is `map: { rows, legend }`. On the pickers and aiming, `action` says what confirming does (`cast`, `raise`, `inspect`, `watch`, `unwatch`). Affinity choices add `slot`, `note` and `role`. The words are `panel.*` ids in `DEFAULT_MESSAGES`. `panelChoices()` and the terminal's text are unchanged. Each `orderChoices()` entry also carries `message`, its label as `{ id, params }`.
 - `helpModel()` on the game controller and `buildHelpModel({ mode, catalogue })` on `/client` (#822): the help as `{ id, title, text, intents }` topics with no key named, for playing (`mode: "play"`) or watching a recorded run (`"watch"`). The words are `help.*` ids in `DEFAULT_MESSAGES`. `HELP_LINES` and `WATCH_HELP_LINES` are unchanged and stay the terminal's text.
 - `view().notes` and `help()` on the character sheet (#822): its rule notes by the row or label each explains (`motivation`, `affinities`, `pack`, `minions`, `mana` (for `manaPerTick`), `attack`, `defence`, `support`, `prices`), and its help as topics like `helpModel()`. `createCharacterSheet({ messages })` re-words both.
@@ -28,6 +29,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
 - `agon run --actor` and `--tile-barrier` work on a level with minions (#979). Each minion keeps its leader, its escort and its role.
 - `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.

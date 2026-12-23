@@ -36,10 +36,10 @@ export const PLAY_VIEW_PLAYER_FIELDS = Object.freeze({
   ]),
 });
 
-/** Each entry of `view().actors` and `view().hazards`. */
+/** Each entry of `view().actors` and `view().hazards`; `restores` is on every hazard and on nothing else (#989). */
 export const PLAY_VIEW_ACTOR_FIELDS = Object.freeze({
   required: Object.freeze(["id", "role", "position", "blocksMovement", "vitals", "affinities", "activeAffinityKey"]),
-  optional: Object.freeze(["label", "facing", "moved", "motivations", "condition", "fixture", "soaked", "affinityExhausted"]),
+  optional: Object.freeze(["label", "facing", "moved", "motivations", "condition", "fixture", "soaked", "affinityExhausted", "restores"]),
 });
 
 /** `view().status`: the level's state, from the Moderator's verdict. */
