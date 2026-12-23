@@ -26,6 +26,8 @@ import { PRICE_LIST_SCHEMA } from "../../contracts/artifacts.ts";
  *   "linear":    totalCost = unitCost × quantity
  *   "quadratic": totalCost = unitCost × quantity²
  *   "triangular": totalCost = unitCost × quantity(quantity+1)/2
+ * A receipt line for one of an actor's several emits or draws is then multiplied by its
+ * `detail.lastingRank` (#650, `lastingSlotRanks` in validate-spend.js).
  */
 
 /** Ids whose quantity scales quadratically. This is logic, not data. */

@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ASCII_TERRAIN_GLYPHS, createVisualizationSnapshot } from "../../runtime/src/render/visualization-snapshot.js";
-import { TICK_CURSOR_SCHEMA } from "../../runtime/src/contracts/artifacts.ts";
+import { INITIAL_STATE_SCHEMA, SIM_CONFIG_SCHEMA, TICK_CURSOR_SCHEMA } from "../../runtime/src/contracts/artifacts.ts";
 import { watchAsciiScripted } from "./cli/play-ascii.mjs";
 
 const DEFAULT_ARTIFACTS_DIR = "artifacts";
@@ -25,8 +25,13 @@ export function resolveRunDir(runId, runDirOverride) {
   return join(artifactsDir, "runs", runId);
 }
 
+// Where a run's record is: `runDir` itself for an `agon run` output directory, else its `run/`.
+function recordedRunDir(runDir) {
+  return existsSync(join(runDir, "tick-frames.json")) ? runDir : join(runDir, "run");
+}
+
 export async function readMaxTick(runDir) {
-  const summaryPath = join(runDir, "run", "run-summary.json");
+  const summaryPath = join(recordedRunDir(runDir), "run-summary.json");
   if (existsSync(summaryPath)) {
     try {
       const summary = JSON.parse(await readFile(summaryPath, "utf8"));
@@ -34,7 +39,7 @@ export async function readMaxTick(runDir) {
       if (Number.isFinite(ticks) && ticks > 0) return ticks;
     } catch {}
   }
-  const framesPath = join(runDir, "run", "tick-frames.json");
+  const framesPath = join(recordedRunDir(runDir), "tick-frames.json");
   if (existsSync(framesPath)) {
     try {
       const frames = JSON.parse(await readFile(framesPath, "utf8"));
@@ -83,7 +88,7 @@ export async function writeCursor(runDir, runId, tick, maxTick) {
 
 export async function readTickFrame(runDir, tick) {
   if (!tick || tick <= 0) return null;
-  const framesPath = join(runDir, "run", "tick-frames.json");
+  const framesPath = join(recordedRunDir(runDir), "tick-frames.json");
   if (!existsSync(framesPath)) return null;
   try {
     const frames = JSON.parse(await readFile(framesPath, "utf8"));
@@ -114,6 +119,25 @@ function resolveBuildArtifact(runDir, filename) {
   return null;
 }
 
+/** The level a run played: its build artifacts beside the run, else the copy in the run's own bundle. */
+async function readLevel(runDir) {
+  const simConfigPath = resolveBuildArtifact(runDir, "sim-config.json");
+  const initialStatePath = resolveBuildArtifact(runDir, "initial-state.json");
+  if (simConfigPath && initialStatePath) {
+    const [simConfig, initialState] = await Promise.all([
+      readFile(simConfigPath, "utf8").then(JSON.parse),
+      readFile(initialStatePath, "utf8").then(JSON.parse),
+    ]);
+    return { simConfig, initialState };
+  }
+  const bundlePath = join(recordedRunDir(runDir), "bundle.json");
+  if (!existsSync(bundlePath)) return null;
+  const artifacts = JSON.parse(await readFile(bundlePath, "utf8"))?.artifacts ?? [];
+  const simConfig = artifacts.find((artifact) => artifact?.schema === SIM_CONFIG_SCHEMA);
+  const initialState = artifacts.find((artifact) => artifact?.schema === INITIAL_STATE_SCHEMA);
+  return simConfig && initialState ? { simConfig, initialState } : null;
+}
+
 // #147 — this used to accept a single `tickFrame` (the last phase-frame for the requested tick,
 // i.e. `summarize`, which always carries acceptedActions: [] by construction) and hand it straight
 // to createVisualizationSnapshot/buildPngDataUri, which only overlaid that one frame. The actual
@@ -123,15 +147,11 @@ function resolveBuildArtifact(runDir, filename) {
 // (buildPngDataUri, via resolveActorPositionsAtTick) can accumulate every accepted move up to the
 // requested tick.
 export async function buildVisualizationSnapshot(runDir, runId, tick, mode) {
-  const simConfigPath = resolveBuildArtifact(runDir, "sim-config.json");
-  const initialStatePath = resolveBuildArtifact(runDir, "initial-state.json");
-  if (!simConfigPath || !initialStatePath) return null;
   try {
-    const [simConfig, initialState] = await Promise.all([
-      readFile(simConfigPath, "utf8").then(JSON.parse),
-      readFile(initialStatePath, "utf8").then(JSON.parse),
-    ]);
-    const framesPath = join(runDir, "run", "tick-frames.json");
+    const level = await readLevel(runDir);
+    if (!level) return null;
+    const { simConfig, initialState } = level;
+    const framesPath = join(recordedRunDir(runDir), "tick-frames.json");
     let frames = null;
     if (existsSync(framesPath)) {
       try {

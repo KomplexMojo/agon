@@ -22,7 +22,7 @@ export const externalTools = [
         gateway: stringSchema("IPFS gateway URL.", { default: DEFAULT_IPFS_GATEWAY }),
         json: booleanSchema("Write and return JSON output."),
         fixture: pathSchema("Fixture response path."),
-      }),
+      }, ["runId", "out"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "cid" },
@@ -45,7 +45,7 @@ export const externalTools = [
         path: stringSchema("Root path under the CID."),
         gateway: stringSchema("IPFS gateway URL.", { default: DEFAULT_IPFS_GATEWAY }),
         fixtureCid: stringSchema("Deterministic fixture CID."),
-      }),
+      }, ["runId", "out"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "artifactMap", flag: "artifact-map" },
@@ -68,7 +68,7 @@ export const externalTools = [
         file: stringArraySchema("Specific files to load."),
         gateway: stringSchema("IPFS gateway URL.", { default: DEFAULT_IPFS_GATEWAY }),
         fixtureMap: pathSchema("Fixture JSON map path."),
-      }),
+      }, ["runId", "out"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "cid" },
@@ -91,7 +91,7 @@ export const externalTools = [
         address: stringSchema("Address to inspect."),
         fixtureChainId: pathSchema("Fixture chain id response."),
         fixtureBalance: pathSchema("Fixture balance response."),
-      }),
+      }, ["runId", "out"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "rpcUrl", flag: "rpc-url" },
@@ -116,7 +116,7 @@ export const externalTools = [
         tokenId: stringSchema("Token identifier."),
         fixtureChainId: pathSchema("Fixture chain id response."),
         fixtureMint: pathSchema("Fixture mint response."),
-      }),
+      }, ["runId", "out"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "rpcUrl", flag: "rpc-url" },
@@ -143,7 +143,7 @@ export const externalTools = [
         contract: stringSchema("Contract address or alias."),
         fixtureChainId: pathSchema("Fixture chain id response."),
         fixtureLoad: pathSchema("Fixture load response."),
-      }),
+      }, ["runId", "out"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "rpcUrl", flag: "rpc-url" },
