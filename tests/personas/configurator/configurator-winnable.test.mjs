@@ -241,6 +241,20 @@ test("keeping dominated states does not widen what the delver may loot", () => {
   }
 });
 
+test("a required guarantee refuses every answer but winnable, saying why in one sentence", () => {
+  const refusal = (report) => { try { configurator.requireLevelWinnable(report); return null; } catch (error) { return error.message; } };
+  assert.equal(refusal({ status: "winnable" }), null);
+  assert.equal(refusal({ status: "deferred", reason: "search_bound", detail: "no way out found in 9 core turns" }),
+    "this level cannot be shown winnable: no way out found in 9 core turns (a winnable level was required)");
+  const lost = { status: "not_winnable", withinTurns: 20 };
+  assert.equal(configurator.describeWinnable({ ...lost, anyHorizon: false, binding: ["mana", "blockers"] }),
+    "this level is not winnable within 20 turns by the moves searched; what binds: mana, blockers");
+  assert.equal(configurator.describeWinnable({ ...lost, anyHorizon: true, binding: ["health", "mana"], bindingTogether: true }),
+    "this level is not winnable within 20 turns, or any number, by the moves searched; what binds: health and mana");
+  assert.equal(configurator.describeWinnable({ ...lost, anyHorizon: false, binding: [] }),
+    "this level is not winnable within 20 turns by the moves searched");
+});
+
 // ## TODO: Test Permutations
 // - each opposed pair: the delver holding the opposite kind takes doubled field harm and the verdict follows
 // - a shrine field (growth, fortify, light) on the way makes a level winnable that the bare walk is not

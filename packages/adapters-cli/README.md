@@ -337,7 +337,7 @@ agon play-session start --session g2 --load artifacts/games/g.json    # reopen a
 
 - Output: `{ ok, action, name, session, level, turns, status, active, party, aiControlled?, orders?, inSight, legal, battleLog, results?, hud, screen, saved?, ended? }`.
   `party` is every actor authored `user_controlled` (the actors a player may seat); an actor authored `ai_controlled` (any role, hazards too) may also be seated, commanded and ordered by an AI through the same tools and is listed under `aiControlled`. Both lists give each actor a short label
-  (`D1`, `D2`), position, motivations and status; `legal` is the commands the seat can try now (#653; a step into a cell out of sight carries `unseen: true`, since a barrier can stand there unseen and core refuses it with ActorCollision, #672), `legalNote` appears when stamina is why no step is offered (what a step costs, soak included, what you have, what waiting gives back, #671), `battleLog` the last 20 lines of the Annotator's battle log for the seat, newest last; `inSight` is every other actor and trap the seated actor sees now (an actor your side has hit adds `condition: { band, age, struckVital?, struckBand? }`, how hurt it looked (and the armour or other vital the hit wore down) and how many ticks ago, `unknown` once faded; never its vitals, #692),
+  (`D1`, `D2`), position, motivations and status; `legal` is the commands the seat can try now (#653; a step or sprint through a cell out of sight carries `unseen: true`, since a barrier can stand there unseen and core refuses it with ActorCollision, #672; a move onto or across a trap or a pickup is offered, and its label names it, #1007), `legalNote` appears when stamina is why no step is offered (what a step costs, soak included, what you have, what waiting gives back, #671), `battleLog` the last 20 lines of the Annotator's battle log for the seat, newest last; `inSight` is every other actor and trap the seated actor sees now (an actor your side has hit adds `condition: { band, age, struckVital?, struckBand? }`, how hurt it looked (and the armour or other vital the hit wore down) and how many ticks ago, `unknown` once faded; never its vitals, #692),
   with labels and motivations (the stack that explains how each acts on its own).
 - `--actor <id|label>` seats a party member before anything is played; a companion or warden answers `not_playable`
   in `results`. `--commands` is a JSON array of `{ kind, params?, actorId? }` (the play commands `move`, `wait`,
@@ -596,6 +596,14 @@ Inputs/outputs:
   plus the kind's params, `role=<role>` or `actorIds=<a>,<b>` (defeat), `ticks=<n>` (survive, within), `count=<n>`
   and optional `holdingKind=vital|affinity` (collect), `actorId=<id>` (escort). The Configurator refuses an objective
   the built level cannot satisfy, naming it; the SimConfig carries the list and the play session reports it.
+  `--check-winnable` (`checkWinnable`; #304) reports under `winnable` whether the delver can reach the exit alive:
+  `winnable` with a `plan` of play commands, `not_winnable` with `binding` (`health`, `mana`, `stamina`, `blockers`,
+  `turns`, `walls`), or `deferred` with a reason, most often `other_actors_act`: a level with wardens or companions is
+  not judged. A level that cannot be won often comes back `deferred` (`search_bound`) rather than `not_winnable` when
+  the delver holds an attack and there are barriers to chip at, since every partial hit is one more state to try. The
+  check refuses nothing, and it is opt-in because it can add 5 to 15 seconds. `bindingTogether` marks limits that must
+  be lifted together; `bindingIncomplete` says the search for what binds ran out first.
+  `--require-winnable` (`requireWinnable`) refuses the level unless the answer is `winnable`, `deferred` included.
   `--seed N` (`seed` on `agon_create`) fixes the build seed; a tactic with no `--seed` draws one, and the result reports
   it as `seed`, so the same flags plus `--seed` rebuild the level exactly. `--place` also takes `outOfSight=room:<id>`:
   a cell no doorway of that room can see, by core's line of sight.

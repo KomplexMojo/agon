@@ -25,9 +25,11 @@ export function createHarnessProvider({ provider, ...options } = {}) {
   throw new Error(`Unknown harness provider ${provider}; choose one of: ${HARNESS_PROVIDERS.join(", ")}.`);
 }
 
-// What the session fixes, not the model: where output goes, ids, time, file reads and live models.
+// What the session fixes, not the model: where output goes, ids, time, file reads and live models. The
+// winnable check too (#304): a verdict has no place for its report, and a required guarantee would stay
+// on every later layer.
 const HOST_OWNED = new Set(["outDir", "out", "runId", "createdAt", "dryRun", "budget", "priceList", "emitIntermediates",
-  "actorFixture", "tacticFixture", "model", "baseUrl"]);
+  "actorFixture", "tacticFixture", "model", "baseUrl", "checkWinnable", "requireWinnable"]);
 
 export const HARNESS_AUTHOR_PARAMETERS = Object.freeze({
   type: "object",

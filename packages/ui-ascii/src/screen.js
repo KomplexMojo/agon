@@ -397,10 +397,10 @@ export function ordersLine(orders) {
   }).join("  ")}`;
 }
 
-/** #617: what a step, a diagonal step and a sprint cost in stamina; empty when the view does not say. */
+/** #617: what a step and a sprint cost in stamina, straight and diagonal; empty when the view does not say. */
 export function moveCostLine(player) {
   const cost = player?.moveStamina;
-  return cost ? `Move costs: step ${cost.step} · diagonal ${cost.diagonal} · sprint ${cost.sprint} stamina` : "";
+  return cost ? `Move costs: step ${cost.step} · diagonal ${cost.diagonal} · sprint ${cost.sprint} · diagonal sprint ${cost.sprintDiagonal} stamina` : "";
 }
 
 /** #420: ` soaked N` while an actor is soaked (each move costs more stamina); nothing when dry. */
