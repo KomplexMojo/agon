@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const { buildNotebook, pieQuarters, PIE_GLYPHS } = require("../../packages/runtime/src/render/notebook.js");
 
 const legend = { wall: "#", floor: ".", fog: "~", wallGlyphs: [] };
+const paintMarks = (row) => row.map(({ glyph, mark }) => (mark ? `<${mark}:${glyph}>` : glyph)).join("");
 const room = (over = {}) => ({ id: "R1", x: 0, y: 0, width: 4, height: 4, seen: 0, done: 0, explored: false, ...over });
 
 test("pies count only what was seen, and full needs the room explored", () => {
@@ -130,7 +131,7 @@ test("a hallway outside the room footprint still meets the room mark", () => {
   assert.doesNotMatch(drawing, /[└┘┌┐├┤┬┴┼]/);
 });
 
-test("#593: S and E sit beside the pie, start then exit, painted when a painter is given", () => {
+test("#593: S and E sit beside the pie, start then exit, and their cells say which they are", () => {
   const fog = "~".repeat(16);
   const rows = [fog, fog, fog, fog];
   const both = buildNotebook({ rows, legend, rooms: [room({ start: true, exit: true })], player: null });
@@ -139,14 +140,14 @@ test("#593: S and E sit beside the pie, start then exit, painted when a painter 
   assert.deepEqual(start.lines, ["◌S"]);
   const none = buildNotebook({ rows, legend, rooms: [room()], player: null });
   assert.deepEqual(none.lines, ["◌"]);
-  const painted = buildNotebook({ rows, legend, rooms: [room({ exit: true })], player: null, paint: (glyph, mark) => `<${mark}:${glyph}>` });
-  assert.deepEqual(painted.lines, ["◌<exit:E>"]);
+  const painted = buildNotebook({ rows, legend, rooms: [room({ exit: true })], player: null });
+  assert.deepEqual(painted.cells.map(paintMarks), ["◌<exit:E>"]);
 });
 
 test("#593: with no blank cell beside the pie, the pie takes the colour and the exit wins", () => {
   const rows = ["~~~~~~~~~~~~~~~~", "................", "~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~~~"];
   const rooms = [room({ id: "A", x: 0, y: 0, width: 4, height: 4, start: true, exit: true }), room({ id: "B", x: 12, y: 0, width: 4, height: 4 })];
-  const { lines } = buildNotebook({ rows, legend, rooms, player: null, paint: (glyph, mark) => `<${mark}:${glyph}>` });
+  const lines = buildNotebook({ rows, legend, rooms, player: null }).cells.map(paintMarks);
   // The left of room A is free, the right is the hallway: start takes the left letter only when both fit, so the pie is coloured.
   assert.match(lines[0], /^<exit:◌>[─]+◌$/);
 });

@@ -55,7 +55,7 @@ A game can also spawn the command line from code. `playtest-scenarios.js` export
 
 ## 3. Play a level
 
-`@agon-engine/engine/client` is the one entry a client needs:
+`@agon-engine/engine/client` is the entry a client plays through; its art comes from `/skin` (section 4):
 
 ```js
 import { createPlaySession } from "@agon-engine/engine/client";
@@ -152,7 +152,8 @@ const game = await createGameController({ levels, messages: {
 An open panel comes as fields. `game.panelModel()` is `{ type, title, lines, choices, selected, hint }`: `lines` are facts to read,
 each of `choices` has an `index` and a `label` (its item is `frame().panel.items[index]`), and `hint` says what picking or confirming
 does. No key is named in any of them, so draw your own buttons or add your own key hints. It is null when no panel is
-open, and for a panel that has no model yet: today only the notebook, which reads `frame().panel`.
+open. The notebook adds `map`: `rows` of `{ glyph, mark }` cells (`mark` is `"start"`, `"exit"` or null, for you to
+colour) and a `legend` of what each room mark means.
 In a list (affinities, loot, orders) the `select` intent with a choice's `index` picks it at once. `selected` is the
 highlighted choice, or null where nothing is highlighted; `next_target` steps it. In a target picker `pointAt` also sets
 it and `cast` confirms; in the affinity list the `level_up`, `level_down`, `intensity_up` and `intensity_down` intents act
@@ -160,14 +161,21 @@ on it. An affinity choice also has its `slot` (null when not equipped), a `note`
 In a target picker and while aiming, `action` says what confirming does: `cast`, `raise`, `inspect`, `watch` or `unwatch`.
 Its words are the `panel.*` ids of the same catalogue.
 
-Ids you leave out keep `DEFAULT_MESSAGES`; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
+The help comes the same way: `game.helpModel()` is a list of `{ id, title, text, intents }` topics, worded by the `help.*`
+ids. `intents` are the ones a topic covers, so you can put its button or your own key beside it. The
+default keys are in `MOVE_BINDINGS` (for `move`), `INTENT_BINDINGS` and, for a recorded run, `WATCH_BINDINGS`; `select` is the digits 1 to 9. `buildHelpModel({ mode: "watch" })` is the help for stepping through a recorded run.
+The character sheet (on `/authoring`) has `sheet.help()`, topics of the same shape, and `sheet.view().notes`, its rule notes
+by the row or label each explains. `createCharacterSheet({ messages })` re-words both by their `help.sheet*` and `sheet.note.*` ids.
+
+Ids you leave out keep `DEFAULT_MESSAGES`, which name no key. The terminal's `createGame` words four of them with its keys, so
+a phone app that runs it passes `messages: DEFAULT_MESSAGES`, with its own words on top; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
 lines (`view().battleLog[].text`) are render's wording and not catalogued yet.
 
 ## 4. Draw it
 
 Agon never draws. `view()` and `buildBoardDrawModel` return data: what is on each cell, what the player can see, what
 is remembered, and which actors and resources are present. Everything visual comes from the **ResourceBundle**, the
-only art contract:
+only art contract, on `@agon-engine/engine/skin`:
 
 - `createDefaultResourceBundleArtifact` gives the engine's plain defaults.
 - `dressResourceBundle` lets the game layer its own sprites, palette and animation on top, validated by

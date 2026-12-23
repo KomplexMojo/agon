@@ -584,7 +584,7 @@ export function findExpressionRule(rules, kind, expression) {
  * Core owns the curve (`actorCastManaPrice`, base × intensity² × r(r+1)/2, #340, 2026-10-29) but not the base:
  * mana is campaign-tunable data, and this artifact is where it is authored.
  *
- * A push or pull costs the kind's tier-1 price times its intensity times r(r+1)/2
+ * A push or pull costs the kind's tier-1 price times its intensity squared times r(r+1)/2
  * of its range (`stacks`), with no cap (maintainer, 2026-10-13, #232; #340) — the
  * same curve core charges from
  * `castManaBase`. Emit and draw read their tier (1..5, clamped); their per-turn

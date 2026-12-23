@@ -353,6 +353,8 @@ function isPositiveInt(value) {
  * Check a game's painted dressing. With a bundle, every dressed id must already exist in it.
  * Variants are validated one by one: the framework never generates them, so they cannot be
  * required to pre-exist.
+ * @param {any} dressing
+ * @param {any} [bundle]
  */
 export function validateResourceBundleDressing(dressing, bundle) {
   const errors = [];
