@@ -26,7 +26,8 @@ export function listLegalPlayCommands(view) {
   const legend = view.legend || {};
   const solid = new Set([legend.wall, legend.barrier, ...(legend.wallGlyphs || [])].filter(Boolean));
   const placed = [...(view.actors || []), ...(view.hazards || [])].filter((actor) => actor.position);
-  const occupied = new Set(placed.filter((actor) => actor.blocksMovement !== false).map((actor) => `${actor.position.x},${actor.position.y}`));
+  const occupied = new Set([...placed.filter((actor) => actor.blocksMovement !== false).map((actor) => actor.position), ...(view.spentBlockers || [])]
+    .map((cell) => `${cell.x},${cell.y}`));
   const underfoot = (word, ...cells) => {
     const things = placed.filter((actor) => actor.blocksMovement === false && cells.some((cell) => cell.x === actor.position.x && cell.y === actor.position.y));
     return things.length ? ` ${word} ${things.map((actor) => `${actor.label ?? actor.id}${actor.role ? ` (${actor.role})` : ""}`).join(" and ")}` : "";

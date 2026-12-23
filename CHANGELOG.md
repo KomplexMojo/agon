@@ -17,6 +17,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `blocksMovement` on `view().actors` and `view().hazards`, and `sprintDiagonal` on `view().player.moveStamina` (#1007).
 - `endedBy` on `status()` and `view().status` (#893): `"exited"`, `"defeated"`, `"won"` or null.
 - `view().ownBarriers`, the barriers in sight that the seat raised, and `view().player.canMove` (#1044).
+- `view().spentBlockers`, the emptied resources in sight that still block (#1057). The legal-command list no longer offers a step onto one. Only a level written by hand can have such a resource.
 
 ### Changed
 

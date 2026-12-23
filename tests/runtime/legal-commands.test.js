@@ -48,6 +48,21 @@ describe("legal moves", () => {
     for (const id of ["move:north", "move:south", "sprint:north", "sprint:south"]) expect(listed).not.toContain(id);
   });
 
+  test("a resource authored to block still blocks once it is emptied, and the list says so (#1057)", async () => {
+    const built = level({ things: [thing("resource", "loot", at(1, 0), LOOT)] });
+    built.initialState.actors.find(({ id }) => id === "loot").capabilities.blocksMovement = true;
+    const session = await createPlaySession({ ...built, playerActorId: "hero", fog: true });
+    expect(named(session.view(), "move:east")).toBeUndefined();
+    expect(session.view().spentBlockers).toEqual([]);
+    expect((await session.act({ kind: "take", params: { targetId: "loot", holdingId: "heal" } })).rejected).toEqual([]);
+    expect(session.view().actors).toEqual([]);
+    expect(session.view().spentBlockers).toEqual([at(1, 0)]);
+    expect(named(session.view(), "move:east")).toBeUndefined();
+    expect(named(session.view(), "sprint:east")).toBeUndefined();
+    expect((await session.act({ kind: "move", params: { direction: "east" } })).rejected[0].reason).toBe("ActorCollision");
+    expect(named(session.view(), "move:west")).toBeDefined();
+  });
+
   test("a step onto a trap or a pickup says what is there, and a sprint names what it crosses", async () => {
     const view = (await open({ things })).view();
     expect(named(view, "move:west").label).toBe("step west onto H1 (hazard)");

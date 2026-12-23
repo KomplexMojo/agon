@@ -19,7 +19,7 @@ export const PLAY_VIEW_FIELDS = Object.freeze({
   required: Object.freeze([
     "tick", "rows", "sight", "wallMasks", "wallBlobMasks", "floorVariants", "floorDecor", "field", "drawField",
     "legend", "status", "hazards", "player", "loot", "actors", "lootBodies", "party", "rooms", "inspections",
-    "lastSeen", "ownBarriers", "casts", "vitalChanges", "departures", "defeatMarks", "orders", "orderable", "battleLog",
+    "lastSeen", "ownBarriers", "spentBlockers", "casts", "vitalChanges", "departures", "defeatMarks", "orders", "orderable", "battleLog",
   ]),
   optional: Object.freeze(["aiControlled"]),
 });

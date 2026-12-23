@@ -1495,6 +1495,9 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
     // #1044: the barriers in sight that this seat raised. They stop everyone else; core lets it through its own.
     ownBarriers: snapshot.actors.filter((actor) => player && actor.lifecycle === "alive" && actor.raisedBy === player.id && inSight(actor))
       .map((actor) => ({ ...actor.position })),
+    // #1057: an emptied resource leaves `actors`, but one authored to block still stands in the way.
+    spentBlockers: others.filter((actor) => isSpent(actor, presentation) && actor.capabilities?.blocksMovement)
+      .map((actor) => ({ ...actor.position })),
     // What the player could `take` this turn: unclaimed holdings of defeated actors and
     // intact resources next to it. Whether a take succeeds is still core's call.
     loot: player && player.lifecycle === "alive" ? lootNextTo(snapshot, player) : [],
