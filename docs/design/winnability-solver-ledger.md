@@ -40,7 +40,7 @@ include starting its process.
 | 14 rooms (16 open cells, T = 10) | 8 | 6 | 0 | 14 | 0 |
 
 - The solver was better on 0% of the cases (10% needed) and the search was better on 8 (0 allowed).
-- Median time: search 3.4 ms (longest 0.8 s), Z3 1.8 s (longest: the limit).
+- Median time: search 2.9 ms (longest 0.6 s), Z3 2.4 s (longest: the limit).
 - The six rooms the search defers are the ones where a win needs one more cast than the mana allows. Z3 answered
   none of them. The unbounded search settles them, so a larger `maxCoreTurns` is the remedy there, not a solver.
 - Where Z3 finishes, it agrees with core on every case, so this is a verdict on the solver and not on a wrong
@@ -57,9 +57,10 @@ What this does not show: other cell sizes and horizons, levels with several haza
 model's scope), and the adapter's other engines. On three corridor problems Z3's plain solver with booleans took about
 half the time of the adapter's optimizer, which is not enough to change any row.
 
-This is the second full run. The first is discarded: `winnability.js` was edited while it ran, and one truth answer
-did not match the unedited code. In it Z3 finished one room, in 53 s, so the limit is near what the easiest room needs
-and "0 of 14" is a statement about 60 seconds. The verdict was the same.
+This is the third full run, and all three gave the same verdict. The first is discarded because `winnability.js` was
+edited while it ran. In the first two, z3-solver's finalizers could also free nodes while a solve was running, which
+corrupts its memory: one identical problem crashed, hung or answered `unknown` at random (#1017). This run keeps them
+out. "0 of 14" is a statement about 60 seconds: in the first run one room finished, in 53.
 
 So `configurator_satisfiability` gains no problem kind for this question. The check is
 `packages/runtime/src/personas/configurator/winnability.js`, on the search alone.
