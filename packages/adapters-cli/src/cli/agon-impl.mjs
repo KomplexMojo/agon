@@ -131,8 +131,8 @@ const isDirectExecution = (() => {
     return false;
   }
   try {
-    // npm installs the command as a symlink; Node gives this module its real path (#988).
-    return realpathSync(scriptPath) === fileURLToPath(import.meta.url);
+    // npm installs the command as a symlink, so compare real paths (#988). ui-ascii's isEntryFile is the same check.
+    return realpathSync(scriptPath) === realpathSync(fileURLToPath(import.meta.url));
   } catch {
     return false; // argv[1] names no file, e.g. an argument to `node -e`
   }

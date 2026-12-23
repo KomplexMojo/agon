@@ -57,6 +57,8 @@ describe("engine bundle", () => {
     const agon = runLinked("adapters-cli/cli/agon.mjs", ["--help"]);
     expect(agon.status, agon.stderr).toBe(0);
     expect(agon.stdout.match(/^Usage:/gm)).toHaveLength(1);
+    const kept = spawnSync(process.execPath, ["--preserve-symlinks-main", path.join(bin, "agon"), "--help"], { encoding: "utf8" });
+    expect(kept.stdout).toMatch(/^Usage:/);
     // The character screen once started the terminal client as well, which refused its options.
     const character = runLinked("ui-ascii/character-cli.mjs", ["--spec", "count=1;id=hero;affinity=fire", "--keys", "d", "--json"]);
     expect(character.status, character.stderr).toBe(0);

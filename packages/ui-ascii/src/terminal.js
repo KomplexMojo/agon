@@ -8,12 +8,13 @@ import { fileURLToPath } from "node:url";
 
 /**
  * True when `moduleUrl` is the file Node was started with. npm installs a command as a symlink, so
- * the real path of `argv[1]` is compared: Node gives a module its real path too (#988).
+ * real paths are compared (#988); both sides, because `--preserve-symlinks-main` keeps the link in
+ * the module's own URL. `agon-impl.mjs` has the same check: neither package imports the other.
  */
 export function isEntryFile(moduleUrl, scriptPath = process.argv[1]) {
   if (!scriptPath) return false;
   try {
-    return realpathSync(scriptPath) === fileURLToPath(moduleUrl);
+    return realpathSync(scriptPath) === realpathSync(fileURLToPath(moduleUrl));
   } catch {
     return false; // argv[1] names no file, e.g. an argument to `node -e`
   }
