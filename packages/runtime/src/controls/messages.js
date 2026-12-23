@@ -81,6 +81,19 @@ export function keyLabel(affinityKey) {
   return String(affinityKey || "").replace(":", " ");
 }
 
+/** An actor's motivation stack, in brackets after its name (#310); nothing when it has none. */
+export function motivationNote(motivations) {
+  return Array.isArray(motivations) && motivations.length > 0 ? ` (${motivations.join(", ")})` : "";
+}
+
+/**
+ * What you can read of an actor you see (#416): its motivations once light reveals it, `(?)`
+ * while nothing does (the view leaves its properties out).
+ */
+export function revealNote(actor) {
+  return actor?.revealed === 0 ? " (?)" : motivationNote(actor?.motivations);
+}
+
 /** A vital change as the HUD names it: `HP −8`, `MP +3` (#463). */
 export function changeLabel({ vital, delta }) {
   return `${HUD_VITAL_LABELS[vital] ?? vital} ${delta < 0 ? "\u2212" : "+"}${Math.abs(delta)}`;

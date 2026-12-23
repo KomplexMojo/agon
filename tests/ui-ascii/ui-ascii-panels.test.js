@@ -19,6 +19,45 @@ describe("terminal panels", () => {
     expect(panel(g).slice(0, 3)).toEqual(["Order D3 to (a number gives the order, a turn; Esc closes):", "  1) follow you", "  2) guard you"]);
   });
 
+  const push = { affinities: [{ kind: "water", expression: "push", stacks: 3 }], activeAffinityKey: "water:push" };
+  const warden = (id, x) => ({ ...actor(id, x, ["defending"]), category: "warden" });
+
+  test("the target, inspect and watch pickers", async () => {
+    const g = await game([actor("hero", 1, ["user_controlled"], push), warden("w-near", 2), warden("w-far", 5)], { fog: false });
+    await g.handle({ type: "cast" });
+    expect(panel(g)).toEqual(["Target: w-near (defending) (1 tile away, reaches 3 tiles)   Tab next, Enter cast, Esc cancel"]);
+    await g.handle({ type: "next_target" });
+    expect(panel(g)).toEqual(["Target: w-far (defending) (4 tiles away, reaches 3 tiles)   Tab next, Enter cast, Esc cancel"]);
+    await g.handle({ type: "quit" });
+    await g.handle({ type: "select", index: 0 });
+    expect(panel(g)).toEqual(["Target: w-near (defending) with water push (1 tile away, reaches 3 tiles)   Tab next, Enter cast, Esc cancel"]);
+    await g.handle({ type: "inspect" });
+    expect(panel(g)).toEqual(["Inspect: w-near (defending) (1 tile away)   Tab next, Enter spend a turn looking, Esc cancel"]);
+    await g.handle({ type: "watch" });
+    expect(panel(g)).toEqual(["Watch: w-near (defending) (1 tile away)   Tab next, Enter to begin, 1 mana a turn, Esc cancel"]);
+    await g.handle({ type: "watch" });
+    await g.handle({ type: "watch" });
+    expect(panel(g)[0]).toMatch(/^Stop watching: w-near \(defending\) \(\d tiles? away\)   Tab next, Enter to stop, Esc cancel$/);
+  });
+
+  test("aiming a cast and raising a barrier", async () => {
+    const g = await game([actor("hero", 1, ["user_controlled"], push)], { fog: false });
+    await g.handle({ type: "cast" });
+    expect(panel(g)).toEqual(["Aim: the tile under you with water push (0 tiles away, reaches 3 tiles)",
+      "  Move keys aim, Enter casts along the line: it hits the first actor or wall, Tab targets, Esc cancels"]);
+    await g.handle({ type: "quit" });
+    await g.handle({ type: "raise" });
+    await g.handle({ type: "move", direction: "east" });
+    expect(panel(g)).toEqual(["Raise: the tile 1 east of you with water push (1 tile away, reaches 3 tiles)",
+      "  Move keys aim, Enter raises a barrier line there, Esc cancels"]);
+  });
+
+  test("aiming with nothing equipped names no affinity and no reach", async () => {
+    const g = await game([actor("hero", 1, ["user_controlled"])], { fog: false });
+    await g.handle({ type: "cast" });
+    expect(panel(g)[0]).toBe("Aim: the tile under you (0 tiles away)");
+  });
+
   test("the loot list", async () => {
     const loot = [
       { targetId: "pot_1", holdingId: "h1", kind: "vital", vitals: [{ key: "health", delta: 5 }], permanenceMode: "consumable" },

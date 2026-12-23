@@ -14,7 +14,7 @@
  * #554), which this catalogue does not own.
  */
 import { HUD_VITAL_LABELS } from "../render/actor-hud-model.js";
-import { aimLabel, keyLabel, LEVELS, lootLabel, signed } from "./messages.js";
+import { aimLabel, keyLabel, LEVELS, lootLabel, revealNote, signed } from "./messages.js";
 
 /** Friendlier words for core's rejection codes; the raw name is the fallback. */
 export const REJECTION_MESSAGES = Object.freeze({
@@ -47,6 +47,9 @@ const vitalName = (vital) => HUD_VITAL_LABELS[vital] ?? vital;
 const changeWords = ({ vital, delta }) => `${vitalName(vital)} ${delta < 0 ? "−" : "+"}${Math.abs(delta)}`;
 const castWords = ({ affinityKey, changes = [] }) => `${keyLabel(affinityKey)}: ${changes.length ? changes.map(changeWords).join(", ") : "no effect"}`;
 const lootWords = (item = {}) => lootLabel(item);
+const tiles = (count) => `${count} ${count === 1 ? "tile" : "tiles"}`;
+const awayWords = ({ distance, reach }) => ` (${tiles(distance)} away${reach !== undefined ? `, reaches ${tiles(reach)}` : ""})`;
+const withWords = ({ affinityKey }) => (affinityKey ? ` with ${keyLabel(affinityKey)}` : "");
 const levelName = (field) => LEVELS[field]?.name ?? field;
 const pairLevel = ({ stacks, intensity }) => `r${stacks} ×${intensity ?? 1}`;
 
@@ -114,6 +117,21 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "panel.loot.title": () => "Take",
   "panel.loot.choice": ({ targetId, item }) => `${lootWords(item)} from ${targetId}`,
   "panel.loot.hint": () => "Taking one costs a turn.",
+  "panel.aim.title": () => "Aim",
+  "panel.aim.tile": (p) => `the tile ${aimLabel(p.from, p.to)}${withWords(p)}${awayWords(p)}`,
+  "panel.aim.hint": () => "The cast runs along the line and hits the first actor or wall. It costs a turn.",
+  "panel.raise.title": () => "Raise",
+  "panel.raise.hint": () => "Raising a barrier line there costs a turn.",
+  "panel.target.title": () => "Target",
+  "panel.target.choice": ({ targetId, ...seen }) => `${targetId}${revealNote(seen)}`,
+  "panel.target.detail": ({ targetId, ...p }) => `${targetId}${revealNote(p)}${withWords(p)}${awayWords(p)}`,
+  "panel.target.hint": () => "Casting costs a turn.",
+  "panel.inspect.title": () => "Inspect",
+  "panel.inspect.hint": () => "Looking costs a turn.",
+  "panel.watch.title": () => "Watch",
+  "panel.watch.hint": () => "Starting costs a turn, and watching costs 1 mana a turn.",
+  "panel.unwatch.title": () => "Stop watching",
+  "panel.unwatch.hint": () => "Stopping costs a turn.",
   "panel.orderActor.title": () => "Order who?",
   "panel.orderActor.choice": ({ actorId, label }) => `${label ? `${label} ` : ""}${actorId}`,
   "panel.orderActor.hint": () => "Choosing who is free; giving the order costs a turn.",

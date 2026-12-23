@@ -697,8 +697,8 @@ export async function createGameController({ levels, startIndex = 0, createSessi
     panel = null;
   }
 
-  /** #822: the open panel as `{ type, title, lines, choices, hint }`, with no key named; null when it has no model. */
-  const panelModel = () => buildPanelModel({ panel, catalogue });
+  /** #822: the open panel as `{ type, title, lines, choices, selected, hint }`, with no key named; null when it has no model. */
+  const panelModel = () => buildPanelModel({ panel, view: panel ? session.view() : null, catalogue });
 
   /** What a list panel offers as buttons (loot, orders, the affinity list): one label each, picked by its number. */
   function panelChoices() {
