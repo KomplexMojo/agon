@@ -753,7 +753,7 @@ accept `motivation=random` (deterministic seed-derived movement), which `create`
 persists into the emitted initial state.
 
 ```bash
-agon.mjs create --room "size=medium;count=1" --delver "count=1;affinity=fire;motivation=attacking;vitals=health:10:10:0,mana:10:10:0,stamina:10:10:0" --warden "count=1;affinity=dark;motivation=defending;vitals=health:6:6:0,mana:6:6:0,stamina:6:6:0"
+node packages/adapters-cli/src/cli/agon.mjs create --room "size=medium;count=1" --delver "count=1;affinity=fire;motivation=attacking;vitals=health:10:10:0,mana:10:10:0,stamina:10:10:0" --warden "count=1;affinity=dark;motivation=defending;vitals=health:6:6:0,mana:6:6:0,stamina:6:6:0"
 ```
 
 Agent workflow notes:
@@ -1053,18 +1053,18 @@ Example usage:
 node packages/adapters-cli/src/cli/agon.mjs build --spec tests/fixtures/artifacts/build-spec-v1-basic.json --out-dir artifacts/build_demo
 node packages/adapters-cli/src/cli/agon.mjs llm-plan --scenario tests/fixtures/e2e/e2e-scenario-v1-basic.json --model fixture --fixture tests/fixtures/adapters/llm-generate-summary.json --run-id run_llm_plan_fixture --created-at 2025-01-01T00:00:00Z --out-dir artifacts/llm_plan_demo
 node packages/adapters-cli/src/cli/agon.mjs llm-plan --scenario tests/fixtures/e2e/e2e-scenario-v1-basic.json --model fixture --fixture tests/fixtures/adapters/llm-generate-summary-budget-loop.json --budget-loop --run-id run_llm_plan_loop --created-at 2025-01-01T00:00:00Z --out-dir artifacts/llm_plan_loop_demo
-node packages/adapters-cli/src/cli/agon.mjs llm-plan --text "a dungeon with two fire delvers" --catalog tests/fixtures/pool/catalog-basic.json --budget-tokens 200 --run-id run_llm_plan_text --created-at 2025-01-01T00:00:00Z --out-dir artifacts/llm_plan_text_demo
+node packages/adapters-cli/src/cli/agon.mjs llm-plan --text "a dungeon with two fire delvers" --catalog tests/fixtures/pool/catalog-basic.json --budget-tokens 800 --run-id run_llm_plan_text --created-at 2025-01-01T00:00:00Z --out-dir artifacts/llm_plan_text_demo
 node packages/adapters-cli/src/cli/agon.mjs llm-plan --prompt "Plan a small fire dungeon." --catalog tests/fixtures/pool/catalog-basic.json --model fixture --goal "Prompt-only goal" --budget-tokens 800 --fixture tests/fixtures/adapters/llm-generate-summary.json --run-id run_llm_plan_prompt --created-at 2025-01-01T00:00:00Z --out-dir artifacts/llm_plan_prompt_demo
 node packages/adapters-cli/src/cli/agon.mjs create --text "Create a fire room with a hazard, one delver, and one warden." --room "size=large;count=1" --floor-tile "count=18" --hazard "x=2;y=2;affinity=fire;expression=push;stacks=2" --delver "count=1;affinity=fire;motivation=attacking;setup-mode=user" --warden "count=1;affinity=fire;motivation=defending" --run-id run_create_demo --created-at 2026-04-08T00:00:00Z --out-dir artifacts/create_demo
 node packages/adapters-cli/src/cli/agon.mjs configure --text "Configure the hazard layout for the room." --room "size=small;count=1" --hazard "id=hazard_fire;x=1;y=1;affinity=fire;expression=emit;stacks=1" --run-id run_configure_demo --created-at 2026-04-08T00:00:00Z --out-dir artifacts/configure_demo
-node packages/adapters-cli/src/cli/agon.mjs room-plan --room "size=small;count=2;affinities=dark:emit:2,fire:push:1" --room "size=large;count=1" --run-id run_room_plan_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/room_plan_demo
-node packages/adapters-cli/src/cli/agon.mjs room-plan --room "size=small;count=1;affinities=fire:emit:2" --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-basic.json --run-id run_room_plan_budget_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/room_plan_budget_demo
+node packages/adapters-cli/src/cli/agon.mjs room-plan --room "size=small;count=2" --room "size=large;count=1" --run-id run_room_plan_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/room_plan_demo
+node packages/adapters-cli/src/cli/agon.mjs room-plan --room "size=small;count=1" --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-basic.json --run-id run_room_plan_budget_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/room_plan_budget_demo
 node packages/adapters-cli/src/cli/agon.mjs hazard-plan --hazard "affinity=fire;expression=emit;proximityRadius=2;mana=regen:4:4:1" --run-id run_hazard_plan_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/hazard_plan_demo
 node packages/adapters-cli/src/cli/agon.mjs hazard-plan --hazard "affinity=fire;expression=emit;proximityRadius=2;mana=regen:4:4:1" --budget-tokens 200 --run-id run_hazard_plan_budget_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/hazard_plan_budget_demo
 node packages/adapters-cli/src/cli/agon.mjs resource-plan --resource "permanenceMode=permanent;vital=mana;delta=6" --run-id run_resource_plan_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/resource_plan_demo
 node packages/adapters-cli/src/cli/agon.mjs resource-plan --resource "permanenceMode=permanent;vital=mana;delta=6" --budget-tokens 200 --run-id run_resource_plan_budget_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/resource_plan_budget_demo
 node packages/adapters-cli/src/cli/agon.mjs delver-plan --delver "count=2;affinity=fire;motivation=attacking" --delver "count=1;affinity=earth;motivation=patrolling" --run-id run_delver_plan_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/delver_plan_demo
-node packages/adapters-cli/src/cli/agon.mjs delver-plan --delver "count=1;affinity=fire" --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-basic.json --run-id run_delver_plan_budget_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/delver_plan_budget_demo
+node packages/adapters-cli/src/cli/agon.mjs delver-plan --delver "count=1;affinity=fire" --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-canonical.json --run-id run_delver_plan_budget_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/delver_plan_budget_demo
 node packages/adapters-cli/src/cli/agon.mjs delver-plan --delver "count=1;affinity=fire;motivation=attacking;setup-mode=user;affinities=fire:push:3,wind:emit:2;vitals=health:12:12:1,mana:7:7:2,stamina:6:6:1,durability:5:5:0" --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-basic.json --run-id run_delver_plan_advanced_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/delver_plan_advanced_demo
 node packages/adapters-cli/src/cli/agon.mjs warden-plan --warden "count=2;affinity=dark;motivation=defending" --warden "count=1;affinity=earth;motivation=stationary" --run-id run_warden_plan_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/warden_plan_demo
 node packages/adapters-cli/src/cli/agon.mjs warden-plan --warden "count=1;affinity=dark" --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-basic.json --run-id run_warden_plan_budget_demo --created-at 2025-01-01T00:00:00Z --out-dir artifacts/warden_plan_budget_demo
@@ -1077,7 +1077,7 @@ node packages/adapters-cli/src/cli/agon.mjs run --from-run run_fixture --ticks 5
 node packages/adapters-cli/src/cli/agon.mjs run --sim-config path/to/sim-config.json --initial-state path/to/initial-state.json --actions path/to/action-sequence.json --ticks 0
 node packages/adapters-cli/src/cli/agon.mjs configurator --level-gen path/to/level-gen.json --actors path/to/actors.json --out-dir path/to/out
 node packages/adapters-cli/src/cli/agon.mjs configurator --level-gen path/to/level-gen.json --actors path/to/actors.json --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-basic.json --out-dir path/to/out
-node packages/adapters-cli/src/cli/agon.mjs run --sim-config tests/fixtures/artifacts/sim-config-artifact-v1-configurator-hazard.json --initial-state tests/fixtures/artifacts/initial-state-artifact-v1-affinity-base.json --ticks 0 --affinity-presets tests/fixtures/artifacts/affinity-presets-artifact-v2-basic.json --affinity-loadouts tests/fixtures/artifacts/actor-loadouts-artifact-v1-basic.json --affinity-summary
+node packages/adapters-cli/src/cli/agon.mjs run --sim-config tests/fixtures/artifacts/sim-config-artifact-v1-unified-run.json --initial-state tests/fixtures/artifacts/initial-state-artifact-v1-unified-run.json --ticks 0 --affinity-presets tests/fixtures/artifacts/affinity-presets-artifact-v2-basic.json --affinity-loadouts tests/fixtures/artifacts/actor-loadouts-artifact-v1-basic.json --affinity-summary
 node packages/adapters-cli/src/cli/agon.mjs replay --sim-config path/to/sim-config.json --initial-state path/to/initial-state.json --tick-frames path/to/tick-frames.json
 node packages/adapters-cli/src/cli/agon.mjs inspect --tick-frames path/to/tick-frames.json --effects-log path/to/effects-log.json
 node packages/adapters-cli/src/cli/agon.mjs ipfs --cid bafy... --json
@@ -1093,7 +1093,7 @@ node packages/adapters-cli/src/cli/agon.mjs solve --scenario "two actors conflic
 UI-to-CLI parity recipes (Room/Hazard/Resource/Delver/Warden, AD1):
 ```
 # 1) Room parity recipe (RP1-RP4): author rooms, costs, then smoke-run with one actor override.
-node packages/adapters-cli/src/cli/agon.mjs room-plan --room "size=small;count=2;affinities=dark:emit:2,fire:push:1" --room "size=large;count=1;affinities=water:pull:1" --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-basic.json --run-id run_room_parity_recipe --created-at 2026-03-08T00:00:00Z --out-dir artifacts/parity-recipes/room
+node packages/adapters-cli/src/cli/agon.mjs room-plan --room "size=small;count=2" --room "size=large;count=1" --budget tests/fixtures/artifacts/budget-artifact-v1-basic.json --price-list tests/fixtures/artifacts/price-list-artifact-v1-basic.json --run-id run_room_parity_recipe --created-at 2026-03-08T00:00:00Z --out-dir artifacts/parity-recipes/room
 node packages/adapters-cli/src/cli/agon.mjs run --sim-config artifacts/parity-recipes/room/sim-config.json --initial-state artifacts/parity-recipes/room/initial-state.json --actor room_probe,1,1,delver --ticks 0 --run-id run_room_parity_recipe_playback --created-at 2026-03-08T00:00:00Z --out-dir artifacts/parity-recipes/room-run
 
 # 2) Hazard parity recipe: direct hazard authoring + sidecar artifact.
@@ -1122,7 +1122,7 @@ node packages/adapters-cli/src/cli/agon.mjs blockchain-load --rpc-url http://loc
 node packages/adapters-cli/src/cli/agon.mjs llm --model fixture --prompt "hello" --fixture tests/fixtures/adapters/llm-generate.json
 node packages/adapters-cli/src/cli/agon.mjs llm-plan --scenario tests/fixtures/e2e/e2e-scenario-v1-basic.json --model fixture --fixture tests/fixtures/adapters/llm-generate-summary.json --run-id run_llm_plan_fixture --created-at 2025-01-01T00:00:00Z
 node packages/adapters-cli/src/cli/agon.mjs llm-plan --scenario tests/fixtures/e2e/e2e-scenario-v1-basic.json --model fixture --fixture tests/fixtures/adapters/llm-generate-summary-budget-loop.json --budget-loop --run-id run_llm_plan_loop --created-at 2025-01-01T00:00:00Z
-node packages/adapters-cli/src/cli/agon.mjs llm-plan --text "a dungeon with two fire delvers" --catalog tests/fixtures/pool/catalog-basic.json --budget-tokens 200 --run-id run_llm_plan_text --created-at 2025-01-01T00:00:00Z
+node packages/adapters-cli/src/cli/agon.mjs llm-plan --text "a dungeon with two fire delvers" --catalog tests/fixtures/pool/catalog-basic.json --budget-tokens 800 --run-id run_llm_plan_text --created-at 2025-01-01T00:00:00Z
 node packages/adapters-cli/src/cli/agon.mjs llm-plan --prompt "Plan a small fire dungeon." --catalog tests/fixtures/pool/catalog-basic.json --model fixture --goal "Prompt-only goal" --budget-tokens 800 --fixture tests/fixtures/adapters/llm-generate-summary.json --run-id run_llm_plan_prompt --created-at 2025-01-01T00:00:00Z
 node packages/adapters-cli/src/cli/agon.mjs room-plan --room "size=small;count=1" --run-id run_room_plan_fixture --created-at 2025-01-01T00:00:00Z
 node packages/adapters-cli/src/cli/agon.mjs hazard-plan --hazard "affinity=fire;expression=emit;proximityRadius=2" --run-id run_hazard_plan_fixture --created-at 2025-01-01T00:00:00Z
@@ -1130,7 +1130,8 @@ node packages/adapters-cli/src/cli/agon.mjs resource-plan --resource "permanence
 node packages/adapters-cli/src/cli/agon.mjs delver-plan --delver "count=1;affinity=fire" --run-id run_delver_plan_fixture --created-at 2025-01-01T00:00:00Z
 node packages/adapters-cli/src/cli/agon.mjs warden-plan --warden "count=1;affinity=dark" --run-id run_warden_plan_fixture --created-at 2025-01-01T00:00:00Z
 node packages/adapters-cli/src/cli/agon.mjs solve --scenario "two actors conflict" --solver-fixture tests/fixtures/artifacts/solver-result-v1-basic.json
-node packages/adapters-cli/src/cli/agon.mjs run --sim-config tests/fixtures/artifacts/sim-config-artifact-v1-configurator-hazard.json --initial-state tests/fixtures/artifacts/initial-state-artifact-v1-configurator-affinity.json --ticks 0
+node packages/adapters-cli/src/cli/agon.mjs create --room "size=small;count=1" --delver "count=1;affinity=fire" --run-id run_level_fixture --created-at 2025-01-01T00:00:00Z --out-dir artifacts/level_fixture
+node packages/adapters-cli/src/cli/agon.mjs run --sim-config artifacts/level_fixture/sim-config.json --initial-state artifacts/level_fixture/initial-state.json --ticks 0
 ```
 
 `run` always writes the final `world-state.json`. Supplying
@@ -1221,8 +1222,8 @@ Expected outputs (defaults when `--out-dir` is set):
 - Run action log: `--actions` path to an ActionSequence artifact, copied to `action-log.json`. The run does not play it.
 - Configurator budget inputs: `--budget`, `--price-list`, optional `--receipt-out` to write the receipt elsewhere.
 - Agent authoring contract discovery: run `schemas` and inspect the `agon/AgentCommandRequestArtifact` entry for the canonical taxonomy and field list.
-- Room authoring (`room-plan`): repeat `--room` with `size=<small|medium|large>;count=<n>;affinities=<kind>:<expression>:<stacks>,...`.
-  If `affinities` is omitted, the command applies `dark:emit:2`.
+- Room authoring (`room-plan`): repeat `--room` with `size=<small|medium|large>;count=<n>`.
+  A room carries no affinity (`affinities=` is refused); place a hazard in it with `create --hazard`.
   Use `--budget` + `--price-list` together to emit `budget-receipt.json` from the same run.
 - Hazard authoring (`hazard-plan`): repeat `--hazard` with `affinity=<kind>;expression=<push|pull|emit|draw>;proximityRadius=<n>[;mana=one-time:<amount>|regen:<current>:<max>:<regen>]`.
   Use `--budget-tokens` or `--budget` + `--price-list` to enforce a hazards-only allocation receipt.
@@ -1298,7 +1299,7 @@ Affinity summary output (resolved from presets + loadouts):
 
 Example:
 ```
-node packages/adapters-cli/src/cli/agon.mjs run --sim-config tests/fixtures/artifacts/sim-config-artifact-v1-configurator-hazard.json --initial-state tests/fixtures/artifacts/initial-state-artifact-v1-affinity-base.json --ticks 0 --affinity-presets tests/fixtures/artifacts/affinity-presets-artifact-v2-basic.json --affinity-loadouts tests/fixtures/artifacts/actor-loadouts-artifact-v1-basic.json --affinity-summary
+node packages/adapters-cli/src/cli/agon.mjs run --sim-config tests/fixtures/artifacts/sim-config-artifact-v1-unified-run.json --initial-state tests/fixtures/artifacts/initial-state-artifact-v1-unified-run.json --ticks 0 --affinity-presets tests/fixtures/artifacts/affinity-presets-artifact-v2-basic.json --affinity-loadouts tests/fixtures/artifacts/actor-loadouts-artifact-v1-basic.json --affinity-summary
 ```
 Expected outputs in `--out-dir`:
 - `affinity-summary.json`
