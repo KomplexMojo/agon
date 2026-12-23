@@ -1,7 +1,7 @@
 // The published engine bundle (@agon-engine/engine) must cover exactly the public API and
 // load as plain Node ESM with no TypeScript stripping (Node never strips types in node_modules).
 import { describe, it, expect } from "vitest";
-import { readFileSync, mkdtempSync, existsSync, rmSync, symlinkSync } from "node:fs";
+import { readFileSync, mkdirSync, mkdtempSync, existsSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -80,10 +80,14 @@ describe("engine bundle", () => {
 
   // The optional-peer shim once imported itself instead of the installed package, so the published
   // `agon create` refused every level that needs the solver ("z3-solver is not installed") and the
-  // game's deploy failed. Built beside packages/engine so `z3-solver` resolves as it does for a game.
+  // game's deploy failed. `node_modules/z3-solver` is linked beside the build, so it resolves as it does
+  // for a game. Built outside the repo: the source guards scan packages/ in parallel (#967).
   it("the built agon command line reaches an installed z3-solver (optional peer)", async () => {
-    const outDir = mkdtempSync(path.join(root, "packages/engine/dist-peer-test-"));
+    const app = mkdtempSync(path.join(tmpdir(), "agon-engine-app-"));
+    const outDir = path.join(app, "dist");
     try {
+      mkdirSync(path.join(app, "node_modules"));
+      symlinkSync(realpathSync(path.join(root, "packages/engine/node_modules/z3-solver")), path.join(app, "node_modules/z3-solver"));
       await buildEngine({ outDir });
       const work = mkdtempSync(path.join(tmpdir(), "agon-engine-peer-"));
       const cli = path.join(outDir, "adapters-cli/cli/agon.mjs");
@@ -97,7 +101,7 @@ describe("engine bundle", () => {
       expect(out).not.toMatch(/is not installed|placement_constraints_need_solver/);
       expect(JSON.parse(out.trim().split("\n").at(-1)).ok).toBe(true);
     } finally {
-      rmSync(outDir, { recursive: true, force: true });
+      rmSync(app, { recursive: true, force: true });
     }
   }, 90000);
 });
