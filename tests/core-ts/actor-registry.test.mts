@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createActorRegistry } from '../../packages/core-ts/src/state/actor-registry.ts';
+import { copyJsonState, createActorRegistry } from '../../packages/core-ts/src/state/actor-registry.ts';
 import type { ActorRecord, ActorRegistrySnapshot } from '../../packages/core-ts/src/state/actor-types.ts';
 
 function actor(id: string, x = 1, blocking = true): ActorRecord {
@@ -196,6 +196,25 @@ describe('actor registry: arrivals and withdrawals', () => {
     expect(registry.withdrawActor('a')).toBe(false);
     expect(registry.withdrawActor('missing')).toBe(false);
     expect(createActorRegistry(registry.snapshot()).snapshot()).toEqual(registry.snapshot());
+  });
+});
+
+describe('copyJsonState (#361)', () => {
+  test('gives what a JSON round trip gives, detached at every depth', () => {
+    const state = { ...actor('a'), exitDwell: undefined, position: { x: -0, y: 1 }, nested: [[1, null], { deep: ['x', false] }] };
+    const copied = copyJsonState(state);
+    expect(copied).toStrictEqual(JSON.parse(JSON.stringify(state)));
+    expect(Object.keys(copied)).toEqual(Object.keys(JSON.parse(JSON.stringify(state))));
+    copied.vitals.durability!.current = 0;
+    (copied.nested[1] as { deep: unknown[] }).deep.push('y');
+    expect(state.vitals.durability!.current).toBe(3);
+    expect(state.nested[1]).toEqual({ deep: ['x', false] });
+  });
+
+  test('keeps an own __proto__ key, so the loader still refuses it', () => {
+    const vitals = JSON.parse('{"durability":{"current":3,"max":3,"regen":0},"__proto__":{"current":1,"max":1,"regen":0}}');
+    expect(Object.keys(copyJsonState(vitals))).toEqual(['durability', '__proto__']);
+    expect(() => createActorRegistry(world([{ ...actor('a'), vitals }]))).toThrow();
   });
 });
 
