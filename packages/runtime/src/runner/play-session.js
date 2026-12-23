@@ -959,7 +959,7 @@ export async function createPlaySession({
     departures = [];
     const mark = beginTurn();
     await stepWorld({ actorCommands });
-    commandLog.push({ tick: currentTick(), actorCommands: structuredClone(Object.fromEntries(ids.map((id) => [id, actorCommands[id]]))) });
+    commandLog.push({ tick: currentTick(), seat: activeId, actorCommands: structuredClone(Object.fromEntries(ids.map((id) => [id, actorCommands[id]]))) });
     const applyFrame = runtime.getTickFrames().filter((frame) => frame?.phaseDetail === "apply").at(-1) || {};
     accepted.push(...(applyFrame.acceptedActions || [])
       .filter((action) => ids.includes(action?.actorId) && isGameplayAction(action)).map(toPlayAction));
@@ -1661,7 +1661,7 @@ export async function replayPlaySession({ simConfig, initialState, capturedInput
   const session = await createPlaySession({ simConfig, initialState, playerActorId, ...options });
   for (const entry of commands) {
     let result;
-    // Orders and auto ticks depend on who was seated, so the replay reseats first.
+    // Orders, auto ticks and shared ticks depend on who was seated, so the replay reseats first.
     // #933: an injection queued between ticks is queued again at the same point; it runs no tick.
     if (entry.inject !== undefined) {
       session.inject(entry.inject);
@@ -1674,6 +1674,8 @@ export async function replayPlaySession({ simConfig, initialState, capturedInput
       session.switchTo(entry.actorId);
       result = await session.autoTick(entry.actorId);
     } else if (entry.actorCommands !== undefined) {
+      // #1023: the seated actor waits out this tick. Older captures do not say who that was.
+      if (entry.seat !== undefined) session.switchTo(entry.seat);
       result = await session.actTick(entry.actorCommands);
     }
     else result = await session.act(entry.command, { actorId: entry.actorId ?? playerActorId });
