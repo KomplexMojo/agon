@@ -27,3 +27,33 @@ every solver problem to beat its deterministic fallback on the shared ledger (`t
 - The cases cover every harmful kind in core's affinity table and both sides of each opposed pair, a blocker on
   the only route, a mana pool on both sides of what breaking it costs, and a health pool on both sides of what
   the field takes.
+
+## Result (2026-12-23): reject
+
+`node scripts/testing/winnability-ledger.mjs --limit-ms 60000 --jobs 3`, 70 cases, all with a settled truth. A Z3
+solve still running after 60 seconds is stopped and counts as no answer; the median and longest times below
+include starting its process.
+
+| Cases | Search right | Search `deferred` | Z3 right | Z3 stopped at 60 s | Wrong, either side |
+|---|---|---|---|---|---|
+| 56 corridors (4 open cells, T = 7) | 56 | 0 | 56 | 0 | 0 |
+| 14 rooms (16 open cells, T = 10) | 8 | 6 | 1 | 13 | 0 |
+
+- The solver was better on 0% of the cases (10% needed) and the search was better on 7 (0 allowed).
+- Median time: search 3.5 ms (longest 0.8 s), Z3 1.9 s (longest: the limit).
+- The six rooms the search defers are the ones where a win needs one more cast than the mana allows. Z3 answered
+  none of them. The unbounded search settles them, so a larger `maxCoreTurns` is the remedy there, not a solver.
+- Where Z3 finishes, it agrees with core on every case, so this is a verdict on the solver and not on a wrong
+  model. `tests/scripts/winnability-ledger.test.mjs` keeps that so.
+
+Why it loses: the question has one actor and one action a turn, and what a state is worth is mostly settled by
+"every pool at least as full, no later". The search uses that directly. The model has to rediscover it through
+integer variables for every position on every turn: 342 of them for a corridor, 1,555 for a room.
+
+What this does not show: other cell sizes and horizons, levels with several hazards or blockers (outside the
+model's scope), and the adapter's other engines. On three corridor problems Z3's plain solver with booleans took about
+half the time of the adapter's optimizer, which is not enough to change any row. Some room solves shared the
+machine with a test run; the last six did not, and one of those finished, in 53 s.
+
+So `configurator_satisfiability` gains no problem kind for this question. The check is
+`packages/runtime/src/personas/configurator/winnability.js`, on the search alone.
