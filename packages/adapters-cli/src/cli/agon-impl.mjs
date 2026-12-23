@@ -8,7 +8,7 @@ import { blockchainCommand, blockchainLoadCommand, blockchainMintCommand, ipfsCo
 import { llmCommand, llmPlanCommand } from "./commands/llm.mjs";
 import { delverPlanCommand, hazardPlanCommand, resourcePlanCommand, roomPlanCommand, wardenPlanCommand } from "./commands/plans.mjs";
 import { scenarioCommand } from "./commands/scenario.mjs";
-import { diffCommand, runsCommand, showCommand } from "./commands/inspection.mjs";
+import { contentIdCommand, diffCommand, runsCommand, showCommand } from "./commands/inspection.mjs";
 import { sandboxCreateCommand, sandboxMoveCommand, sandboxPlaceCommand } from "./commands/sandbox.mjs";
 import { playCommand, playSessionCommand } from "./commands/play.mjs";
 import { harnessCommand } from "./commands/harness.mjs";
@@ -39,6 +39,7 @@ const STRUCTURED_STDOUT_COMMANDS = new Set([
   "llm-plan",
   "scenario",
   "show",
+  "content-id",
   "diff",
   "runs",
   "tick",
@@ -75,6 +76,7 @@ export const COMMANDS = {
   "llm-plan": llmPlanCommand,
   scenario: scenarioCommand,
   show: showCommand,
+  "content-id": contentIdCommand,
   diff: diffCommand,
   runs: runsCommand,
   tick: tickCommand,

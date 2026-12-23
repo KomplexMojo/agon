@@ -39,14 +39,14 @@ export function compareFromRunStagePriority(left, right) {
   return left.localeCompare(right);
 }
 
-export async function resolveFromRunArtifactPaths(runId) {
+export async function resolveFromRunArtifactPaths(runId, { flag = "--from-run" } = {}) {
   if (!isNonEmptyString(runId)) {
-    throw new Error("--from-run requires a non-empty run id.");
+    throw new Error(`${flag} requires a non-empty run id.`);
   }
 
   const runDir = defaultRunDir(runId);
   if (!existsSync(runDir)) {
-    throw new Error(`--from-run could not find artifacts for run ${runId} under ${runDir}.`);
+    throw new Error(`${flag} could not find artifacts for run ${runId} under ${runDir}.`);
   }
 
   const dirents = await readdir(runDir, { withFileTypes: true });
@@ -84,7 +84,7 @@ export async function resolveFromRunArtifactPaths(runId) {
   }
 
   if (!simConfigPath || !initialStatePath) {
-    throw new Error(`--from-run requires sim-config.json and initial-state.json under ${runDir}.`);
+    throw new Error(`${flag} requires sim-config.json and initial-state.json under ${runDir}.`);
   }
 
   return {
