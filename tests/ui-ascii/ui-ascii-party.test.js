@@ -192,6 +192,24 @@ test("--session keeps one game across calls and reopens its own level", () => {
   assert.equal(third.json.active, "hero-b", "the seat is saved with the game");
 });
 
+test("--session reopens the bundled level the game has reached, not the one it began on (#1061)", () => {
+  const session = join(mkdtempSync(join(tmpdir(), "agon-session-")), "game.json");
+  const toExit = JSON.stringify([{ kind: "order", actorId: "D1", strategy: { goals: [{ kind: "reach", place: "exit" }] } },
+    { kind: "advance", ticks: 60, until: "orders_done" }]);
+  const first = cli(["--session", session, "--level", "first-steps", "--commands", toExit, "--json", "--no-help"]);
+  assert.equal(first.json.status.exited, true, first.stderr);
+
+  const second = cli(["--session", session, "--keys", "\rdd", "--json", "--no-help"]);
+  assert.equal(second.json.level, "long-way-round");
+  assert.equal(second.json.turns, 2);
+
+  const third = cli(["--session", session, "--json", "--no-help"]);
+  assert.equal(third.json.level, "long-way-round");
+  assert.equal(third.json.turns, 2);
+  const board = (result) => result.json.screen.split("\nTick")[0];
+  assert.equal(board(third), board(second));
+});
+
 test("--session refuses level options once the game exists, and --actor needs --session", () => {
   const dir = levelFiles();
   const session = join(dir, "game.json");

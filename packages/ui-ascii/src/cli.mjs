@@ -364,7 +364,8 @@ async function session(options) {
   }
   const color = options.json ? options.color === "always" && "truecolor" : resolveColor(options, { isTTY: process.stdout.isTTY, env: process.env });
   const screen = await runScripted(game, options.keys ?? "", { color });
-  recordGame(game, options.sessionPath, { source: source ?? undefined });
+  // #1061: a bundled game may have gone on to a later level, and the file holds that level's moves.
+  recordGame(game, options.sessionPath, { source: source?.level ? { level: game.state().levelName } : source ?? undefined });
   if (!options.json) {
     console.log(screen);
     return 0;
