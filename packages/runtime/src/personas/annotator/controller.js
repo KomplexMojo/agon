@@ -51,6 +51,8 @@ export function createAnnotatorPersona({ initialState = AnnotatorStates.IDLE, cl
     if (observations.length > 0) {
       telemetry = buildTelemetry({
         observations,
+        // SUMMARIZE is handed the run's whole log; only its latest entry is this tick's (#968).
+        newObservations: phase === TickPhases.SUMMARIZE ? observations.slice(-1) : observations,
         runId: payload.runId || "run",
         clock,
         personaRef: "annotator",

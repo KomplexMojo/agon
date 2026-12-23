@@ -52,6 +52,10 @@ refusal to add here because the tick loop drives the Annotator itself: unlike `s
 glue-side call exists to intercept. **If one is ever added** — an out-of-band emit for a run someone
 else ticked — it needs CR.8's refusal, and this ablation will not catch it.
 
+**A frame records its own tick only (#968).** SUMMARIZE is handed every observation so far, for the
+running totals in its summary (`ticksObserved`, `totalEffects`), but adds a record for the latest one
+alone. Repeating the earlier records made `tick-frames.json` grow with the square of the run length.
+
 **The battle log (#554) is the same shape as per-tick telemetry.** On the EMIT phase the Annotator
 turns what the tick applied (casts, takes, lifecycle changes, exits; supplied on the observation as
 `battle`) into `agon/BattleLogEntry` artifacts, carried on the tick's telemetry as
