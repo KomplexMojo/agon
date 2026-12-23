@@ -21,6 +21,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A tick's `summarize` frame in `tick-frames.json` holds that tick's telemetry record only, not every earlier one again (#968). A 250-tick run of one test level writes 8.6 MB instead of 26.2 MB.
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
 - Four default messages no longer name a terminal key (#1001): `rejection.NoActiveAffinity`, `take.stillStanding`, `level.last` and `relevel.equipFirst`. `REJECTION_MESSAGES`, `rejectionMessage()` and `takeRefusal()` follow. `createGame()` keeps the old words through `TERMINAL_MESSAGES` (new on `/terminal`), since it is the terminal's; a client with no keys that runs it passes `messages: DEFAULT_MESSAGES`.
+- The `agon_create` schema, the harness author schema (`HARNESS_AUTHOR_PARAMETERS`) and `buildHarnessDesignPrompt` say that a delver the player moves needs `user_controlled`, and that a warden an AI is to control during play needs `ai_controlled` (#969).
 
 ### Deprecated
 
@@ -40,6 +41,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon play`, `agon play-session` and the drawn runs of `agon tick` work in the published package (#994). The terminal client they start, and its bundled levels, were not in it.
 - The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
 - `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
+- A process that builds many levels no longer runs out of solver memory (#1017). The MCP server stopped answering after about 180 `agon_create` calls, and a hard placement could crash, hang, or answer differently for the same level and seed.
 
 ## 0.15.0
 

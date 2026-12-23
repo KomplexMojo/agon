@@ -875,6 +875,7 @@ Inputs/outputs:
 - `--warden` format: `count=<n>;affinity=<kind>;motivation=<kind>[+<kind>...][;id=<id>][;affinities=<kind>[:<expression>[:<range>[:<intensity>]]],...][;vitals=<vital>:<max>:<regen>,...|<vital>:<current>:<max>:<regen>,...][;slots=<n>][;equip=<kind>:<expression>[:<stacks>],...][;strategy=<goals>|<json>|<file.json>][;escort=<id>[:<distance>]][;leader=<id>][;temperament=<n>][;recipe=<name>[;kind=<kind>]][;strategy-recipe=<name>]`
 - If `affinity` is omitted, it falls back to `--dungeon-affinity`; with neither, the actor has no affinity (#263).
 - If `motivation` is omitted, default is `defending`.
+- For a warden an AI is to seat, command or give orders to during play, include `ai_controlled` in its `motivation` (e.g. `ai_controlled+defending`); it costs more tokens (#969). A seated actor can also order a `friendly` ally on its own side.
 - `motivation` follows the same one-per-family `+` rule as `--delver`; the `motivation=` key itself is given once per spec.
 - `--budget` and `--price-list` can be supplied together to emit `budget-receipt.json`
   from warden-plan runs.
