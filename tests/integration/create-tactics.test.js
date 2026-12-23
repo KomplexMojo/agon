@@ -3,7 +3,7 @@
 // #418 minefield, #486 shrine) and names the build seed so the level can be rebuilt exactly.
 
 const assert = require("node:assert/strict");
-const { spawnSync } = require("node:child_process");
+const { execFile } = require("node:child_process");
 const { mkdtempSync, readFileSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
@@ -11,15 +11,22 @@ const { join, resolve } = require("node:path");
 const ROOT = resolve(__dirname, "../..");
 const AGON_CLI = join(ROOT, "packages/adapters-cli/src/cli/agon.mjs");
 
+// Not spawnSync: that freezes the worker, and vitest fails the whole run when one goes 60 seconds without
+// answering, which two slow builds in a row can take on a busy machine.
+function runCreate(args) {
+  return new Promise((done) => {
+    execFile(process.execPath, [AGON_CLI, "create", ...args], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 },
+      (error, stdout, stderr) => done({ status: error ? error.code ?? 1 : 0, stdout, stderr }));
+  });
+}
+
 async function create(payload) {
   const { buildArgv } = await import("../../packages/adapters-cli/src/mcp/tools/shared.mjs");
   const { authoringSpec } = await import("../../packages/adapters-cli/src/mcp/tools/authoring.mjs");
   const outDir = mkdtempSync(join(tmpdir(), "agon-tactic-"));
   try {
-    const result = spawnSync(process.execPath, [
-      AGON_CLI, "create",
-      ...buildArgv({ ...payload, outDir, runId: "tactic_probe", createdAt: "2026-10-18T00:00:00.000Z" }, authoringSpec),
-    ], { cwd: ROOT, encoding: "utf8" });
+    const result = await runCreate(
+      buildArgv({ ...payload, outDir, runId: "tactic_probe", createdAt: "2026-10-18T00:00:00.000Z" }, authoringSpec));
     const read = (name) => JSON.parse(readFileSync(join(outDir, name), "utf8"));
     return {
       status: result.status,
@@ -133,8 +140,7 @@ test("an unknown tactic or a bad seed is refused with a reason", async () => {
   const unknown = await create({ ...level, tactics: ["flank"] });
   assert.notEqual(unknown.status, 0);
   assert.match(unknown.output, /unknown tactic "flank".*ambush, retinue, minefield/);
-  const cli = spawnSync(process.execPath, [AGON_CLI, "create", ...["--room", "size=small;count=1", "--seed", "-3"]],
-    { cwd: ROOT, encoding: "utf8" });
+  const cli = await runCreate(["--room", "size=small;count=1", "--seed", "-3"]);
   assert.notEqual(cli.status, 0);
   assert.match(`${cli.stderr}${cli.stdout}`, /--seed/);
 });
@@ -233,9 +239,8 @@ test("tactic-seated emitters keep their fields off resources and hazards (#473)"
   for (const seed of [1, 6]) {
     const outDir = mkdtempSync(join(tmpdir(), "agon-tactic-reach-"));
     try {
-      const result = spawnSync(process.execPath, [AGON_CLI, "create", "--out-dir", outDir, "--run-id", "reach",
-        "--created-at", "2026-10-24T00:00:00.000Z", ...withoutTactics(scenarioArgs(scenario, seed)), "--tactic", "auto", "--seed", String(seed)],
-      { cwd: ROOT, encoding: "utf8" });
+      const result = await runCreate(["--out-dir", outDir, "--run-id", "reach",
+        "--created-at", "2026-10-24T00:00:00.000Z", ...withoutTactics(scenarioArgs(scenario, seed)), "--tactic", "auto", "--seed", String(seed)]);
       assert.equal(result.status, 0, `${result.stderr}${result.stdout}`);
       const { actors, presentation = {} } = JSON.parse(readFileSync(join(outDir, "initial-state.json"), "utf8"));
       // Resources and hazards only: barriers are actors too now, but a field reaching a
