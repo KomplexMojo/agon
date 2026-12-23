@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-23T14-58-34-863Z-3ff69c26e948-a5d0ba15d514",
-    "key": "a5d0ba15d5141ee1f0f18faf5a48e19d0a59c619be1eb2b01acde3174908056e",
+    "id": "2026-12-23T15-39-32-779Z-c2d9863e024f-a8bdfb7d15b8",
+    "key": "a8bdfb7d15b85c90321e81f0e37825d733c9ce2be8291c82ca7054d02f3bff75",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-23T14:58:34.863Z",
-    "completedAt": "2026-12-23T14:59:02.519Z",
-    "durationMs": 27656,
+    "startedAt": "2026-12-23T15:39:32.779Z",
+    "completedAt": "2026-12-23T15:40:00.684Z",
+    "durationMs": 27905,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "3ff69c26e948444e7555ee62d3ab4258a751aead",
-    "tree": "eaf738bb91a3b816d54795d1c61ed4b79fc48dc8"
+    "commit": "c2d9863e024fac9a26478a080d6f6d7dfc33b417",
+    "tree": "61f7143a711b7703004be4ad3b96c69b9762cef2"
   },
   "harness": {
     "repository": "agon-ops",
@@ -36,14 +36,17 @@
     ],
     "relevantPaths": [
       "packages/adapters-cli/src/cli/agon-impl.mjs",
+      "packages/adapters-cli/src/cli/commands/authoring-shared.mjs",
       "packages/adapters-cli/src/cli/commands/authoring.mjs",
       "packages/adapters-cli/src/cli/commands/inspection.mjs",
       "packages/adapters-cli/src/cli/commands/run-shared.mjs",
       "packages/adapters-cli/src/cli/commands/shared.mjs",
+      "packages/adapters-cli/src/cli/play-ascii.mjs",
       "packages/adapters-cli/src/cli/playtest-scenarios.mjs",
       "packages/adapters-cli/src/mcp/README.md",
       "packages/adapters-cli/src/mcp/tools/authoring.mjs",
       "packages/adapters-cli/src/mcp/tools/inspection.mjs",
+      "packages/adapters-cli/src/mcp/tools/play.mjs",
       "packages/core-ts/src/rules/actor-cast.ts",
       "packages/core-ts/src/rules/actor-turn.ts",
       "packages/core-ts/src/rules/actor-upkeep.ts",
@@ -52,6 +55,7 @@
       "packages/core-ts/src/state/actor-registry.ts",
       "packages/core-ts/src/state/actor-types.ts",
       "packages/core-ts/src/state/affinity-table.ts",
+      "packages/runtime/src/build/authoring-build.js",
       "packages/runtime/src/build/orchestrate-build.js",
       "packages/runtime/src/commands/authoring-specs.js",
       "packages/runtime/src/commands/kernel/configurator.js",
@@ -59,14 +63,17 @@
       "packages/runtime/src/commands/kernel/run-proof.js",
       "packages/runtime/src/commands/kernel/run.js",
       "packages/runtime/src/commands/recipe-catalogue.js",
+      "packages/runtime/src/commands/run-helpers.js",
       "packages/runtime/src/contracts/README.md",
       "packages/runtime/src/contracts/artifacts.ts",
+      "packages/runtime/src/contracts/constraint-problem.js",
       "packages/runtime/src/contracts/content-id.js",
       "packages/runtime/src/contracts/content-refs.js",
       "packages/runtime/src/contracts/engine-version.js",
       "packages/runtime/src/contracts/harness.js",
       "packages/runtime/src/contracts/objectives.js",
       "packages/runtime/src/contracts/persona-stamps.js",
+      "packages/runtime/src/contracts/play-view.js",
       "packages/runtime/src/contracts/run-proof.js",
       "packages/runtime/src/contracts/schema-catalog.js",
       "packages/runtime/src/controls/game-controller.js",
@@ -84,6 +91,7 @@
       "packages/runtime/src/personas/allocator/validate-spend.js",
       "packages/runtime/src/personas/annotator/README.md",
       "packages/runtime/src/personas/annotator/annotator-services.js",
+      "packages/runtime/src/personas/annotator/battle-log.js",
       "packages/runtime/src/personas/annotator/controller.js",
       "packages/runtime/src/personas/annotator/run-proof.js",
       "packages/runtime/src/personas/configurator/README.md",
@@ -123,6 +131,7 @@
       "packages/runtime/src/runner/character-sheet.js",
       "packages/runtime/src/runner/core-setup.mjs",
       "packages/runtime/src/runner/harness-session.js",
+      "packages/runtime/src/runner/legal-commands.js",
       "packages/runtime/src/runner/objective-facts.js",
       "packages/runtime/src/runner/play-session.js",
       "packages/runtime/src/runner/runtime-fsm.mjs",
@@ -187,7 +196,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/a5d0ba15d5141ee1f0f18faf5a48e19d0a59c619be1eb2b01acde3174908056e"
+    "retentionId": "preflights/a8bdfb7d15b85c90321e81f0e37825d733c9ce2be8291c82ca7054d02f3bff75"
   },
   "qualifies": false
 }
