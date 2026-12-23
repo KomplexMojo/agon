@@ -436,21 +436,25 @@ Inputs/outputs:
 
   Produces a `ResourceArtifact` (schemaVersion 4) written to `resource-<n>.json` in the output directory.
 
-  Any actor — delver or warden — that passes over a resource consumes it automatically. There is
-  no claim step and no decline path: entering the tile is the whole trigger.
+  **Taking.** Walking onto a resource takes nothing. A living delver or warden spends its turn on a
+  `take` action, from the resource's tile or any of the eight around it. Each payload is a separate
+  holding with its own `take`, and the first actor to claim one gets it.
 
-  **Affinity payload.** The actor gains the affinity, and `manaRegen` alone decides for how long:
-  - `manaRegen=0` (or omitted) — **temporary**. The actor holds the affinity until that grant's
-    mana is spent, then loses it. Other grants of the same affinity are unaffected.
-  - `manaRegen>0` — **permanent**. Regen refills the pool, so the grant never empties and the
-    affinity never expires.
+  **Affinity payload.** The affinity goes into the actor's pack; using it takes an `equip`. What it
+  brings depends on what the actor already holds of the same affinity and expression:
+  - **Nothing:** it gains the affinity at the payload's `stacks`, with `mana` as a charge of its own.
+    Casts and upkeep pay from that charge, not from the actor's mana. With `manaRegen=0` (or omitted)
+    the grant is **temporary**: it is gone once its charge cannot pay for another use. With
+    `manaRegen>0` it is **permanent**: the charge refills, up to `mana`.
+  - **One from an earlier pickup, with its charge:** stacks, charge and regen add up in one entry, which
+    lasts or runs out as a whole.
+  - **One of its own, paid from its mana:** it gains the stacks only, and keeps them. The payload's
+    `mana` and `manaRegen` are not used. An actor at water+1 that takes a water+2 resource stays at water+3.
 
-  There is no tier or permanence flag on the affinity payload; `manaRegen > 0` is the single
-  source of truth. Grants stack additively: an actor at water+1 consuming a water+2 resource
-  reads as water+3, and drops back to water+1 when the temporary grant expires.
+  There is no tier or permanence flag on the affinity payload.
 
-  **Vital payload.** `permanenceMode` governs the `delta` only (`consumable` raises the actor's
-  current vital; `level`/`permanent` raise its max). `regen` is a third, independent grant handed
+  **Vital payload.** It applies at once. `permanenceMode` governs the `delta` only (`consumable` raises
+  the actor's current vital; `level`/`permanent` raise its max). `regen` is a third, independent grant handed
   over on top, whatever the mode — `vital=health;delta=5;regen=2` means "+5 health now and +2
   health per tick from now on". A granted vital regen is permanent, and `delta` may be omitted
   when `regen` is given (a regen-only resource).
@@ -463,7 +467,7 @@ Inputs/outputs:
   what limits how many a level can afford; there is deliberately no hard per-level cap.
 
   ```bash
-  # Temporary water affinity — held until its 50 mana is spent
+  # Temporary water affinity — held until its 50 mana cannot pay for another use
   node packages/adapters-cli/src/cli/agon.mjs resource-plan \
     --resource "affinity=water;expression=emit;stacks=2;mana=50" --budget-tokens 5000
 
