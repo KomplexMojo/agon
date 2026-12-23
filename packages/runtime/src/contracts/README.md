@@ -98,7 +98,8 @@ direct vital effects and
 actual-amount transfers. `actor-exposure.ts` applies
 preprojected effects with a per-slot strength that caps what each receiver takes
 (every receiver in range takes its own exposure, never a share consumed in id order,
-#347) and capped mana absorption. Every pull and draw steals its kind's primary vital (a harmful kind credits its caster half of it, #832), and a
+#347) and capped mana absorption. Every pull and draw steals its kind's primary vital (a harmful kind credits its caster half of it, #832; a
+restoring kind takes at most what its source lacks, #537; a pull takes a barrier down instead, #413), and a
 harmful kind spills the rest into the target's defeat vital; nothing is suppressed (#354). `actor-fields.ts` uses existing radius, intensity and
 local opposition arithmetic to project active living equipment. It retains
 light/dark field observations and re-observes defeat without another pulse.
