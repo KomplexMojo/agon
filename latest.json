@@ -1,12 +1,12 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-22T23-22-05-947Z-4f0b933573da-398013b557df",
+    "id": "2026-12-23T00-06-20-781Z-4f0b933573da-398013b557df",
     "key": "398013b557df8b13bf8e3e4e23fdced0575c8019838d6c86cf8aba4ff1d40d5c",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-22T23:22:05.947Z",
-    "completedAt": "2026-12-22T23:26:49.292Z",
-    "durationMs": 283345,
+    "startedAt": "2026-12-23T00:06:20.781Z",
+    "completedAt": "2026-12-23T00:07:31.879Z",
+    "durationMs": 71098,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
@@ -144,12 +144,12 @@
     "infrastructure": {
       "count": 1,
       "reasons": [
-        "execution catalog identity mismatch"
+        "preflight tests failed"
       ]
     }
   },
   "artifacts": {
-    "retentionId": null
+    "retentionId": "preflights/398013b557df8b13bf8e3e4e23fdced0575c8019838d6c86cf8aba4ff1d40d5c"
   },
   "qualifies": false
 }
