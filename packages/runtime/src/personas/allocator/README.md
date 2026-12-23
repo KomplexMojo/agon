@@ -163,6 +163,15 @@ the base and expression. Receipt lines for both carry `detail.affinity` (`kind:e
 with two affinities pays each entry's square, never the square of their sum. An entry without an
 intensity is priced at 1.
 
+**Several always-on affinities (#650, #1051).** An emit or a draw stays on every turn, so an actor's k-th one,
+cheapest first, costs k times its price: the second twice, the third three times. Casts (push, pull) never pay
+this, and neither does an actor's only emit or draw, or a hazard. `lastingSlotRanks` (`validate-spend.js`) is the
+one rule, used by an actor's quote and by the receipt, so the character sheet and a built level charge the same
+(`tests/personas/allocator/allocator-sheet-and-receipt-agree.test.js`). On a receipt those affinities have their own
+base and expression lines, and each line's `detail` says `lasting: true` and its `lastingRank`; the line's
+`totalCost` is already multiplied by it. An actor holds each kind and expression once: the Configurator merges repeats
+before anything is priced.
+
 `calculateObjectCardUnitCost({ card, priceList })`, published from `controller.js`, prices one hazard or
 resource design card from the same spend items its build receipt charges (`hazard_basic`, affinity base,
 range, intensity and expression, vital points and regen; `resource_base`/`level`/`permanent` and grants), against
