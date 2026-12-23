@@ -7,6 +7,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { createRequire } = require("node:module");
 
 async function loadConformance() {
   return import("../../packages/runtime/src/ports/solver-conformance.js");
@@ -158,39 +159,47 @@ test("an envelope missing the runtime-decision-v1 contract defers cleanly instea
 });
 
 /**
- * A Z3 Context is a WASM allocation z3-solver never frees, so constructing one per
- * solve leaks unreclaimably: 10.45 MB per solve measured through the Allocator path,
- * with solve TIME flat throughout, so nothing gets slower and no existing test notices.
- * The Allocator's hosted fitter is called from inside `runLlmBudgetLoop`'s round loop,
- * which is where that became unbounded growth in a real run.
+ * #1017 — a Z3 context is WASM memory the garbage collector cannot see, so the adapter must
+ * delete each one itself. Left to z3-solver's finalizers it leaked (the MCP server ran out of
+ * memory after about 180 levels) and crashed (a finalizer freed nodes during a solve).
  *
- * These two tests forbid the CAPABILITY rather than measuring the symptom. An RSS
- * threshold would be environment-dependent and would pass on a fast machine with a
- * small heap; counting constructions is exact, and it fails the moment someone moves
- * `new Context` back inside the solve. The stub below never solves anything -- it
- * answers `unsat` immediately -- because what is under test is context lifecycle, not
- * arithmetic.
+ * These tests count the real binding's calls rather than measure memory: an RSS threshold
+ * depends on the machine, a count does not.
  */
-function countingZ3Stub() {
-  let contexts = 0;
-  const value = {};
-  for (const method of ["add", "mul", "sub", "ge", "le", "eq", "neg"]) value[method] = () => value;
-  class Optimize {
-    add() {}
-    maximize() {}
-    minimize() {}
-    async check() { return "unsat"; }
-    reasonUnknown() { return "stub"; }
-  }
+async function countingZ3() {
+  // Only the CLI adapter package depends on z3-solver, so it is resolved from there.
+  const { init } = createRequire(require.resolve("../../packages/adapters-cli/package.json"))("z3-solver");
+  const real = await init();
+  const live = new Set();
+  const seen = { created: 0, deleted: 0, mostLive: 0, highLevelContexts: 0 };
+  const Z3 = new Proxy(real.Z3, {
+    get(target, name) {
+      if (name === "mk_context_rc" || name === "mk_context") {
+        return (...args) => {
+          const ctx = target[name](...args);
+          live.add(ctx);
+          seen.created += 1;
+          seen.mostLive = Math.max(seen.mostLive, live.size);
+          return ctx;
+        };
+      }
+      if (name === "del_context") {
+        return (ctx) => {
+          assert.ok(live.delete(ctx), "deleted a context twice, or one it did not create");
+          seen.deleted += 1;
+          return target.del_context(ctx);
+        };
+      }
+      return target[name];
+    },
+  });
   class Context {
     constructor() {
-      contexts += 1;
-      this.Int = { const: () => value, val: () => value };
-      this.Optimize = Optimize;
-      this.If = () => value;
+      seen.highLevelContexts += 1;
+      throw new Error("the high-level API leaves memory to finalizers");
     }
   }
-  return { init: async () => ({ Context }), contextCount: () => contexts };
+  return { init: async () => ({ ...real, Z3, Context }), seen };
 }
 
 function budgetFitProblem(budget) {
@@ -232,42 +241,43 @@ function budgetFitProblem(budget) {
   };
 }
 
-test("many solves do not construct many Z3 contexts", async () => {
+test("every solve deletes its own Z3 context, whatever the outcome", async () => {
   const { createHybridConstraintSolverAdapter } = await loadAdapter();
-  const stub = countingZ3Stub();
-  const adapter = createHybridConstraintSolverAdapter({ init: stub.init });
+  const { init, seen } = await countingZ3();
+  const adapter = createHybridConstraintSolverAdapter({ init });
 
-  for (let index = 0; index < 60; index += 1) {
-    const result = await adapter.solve({ problem: budgetFitProblem(2 + (index % 7)) });
-    assert.equal(result.status, "unsat", "the stub answers unsat; a compile error would mask the count");
-  }
+  const solved = budgetFitProblem(7);
+  const impossible = budgetFitProblem(7);
+  impossible.constraints.push({ ...impossible.constraints[0], id: "too_many", relation: ">=", rightHandSide: 1000 });
+  const malformed = budgetFitProblem(7);
+  malformed.constraints.push({ ...malformed.constraints[0], id: "odd", relation: "!=" });
 
-  assert.equal(
-    stub.contextCount(),
-    1,
-    "60 solves constructed more than one Z3 context. A context is never freed, so one per "
-      + "solve leaks ~10MB every time a persona poses a problem — see createGenericZ3Solver.",
-  );
+  assert.equal((await adapter.solve({ problem: solved })).status, "fulfilled");
+  assert.equal((await adapter.solve({ problem: impossible })).status, "unsat");
+  assert.deepEqual(await adapter.solve({ problem: malformed }), {
+    status: "error", reason: "constraint_compile_error", message: "unsupported constraint relation: !=",
+  });
+  assert.deepEqual(seen, { created: 3, deleted: 3, mostLive: 1, highLevelContexts: 0 });
 });
 
-test("context reuse is bounded, so one context cannot accumulate without limit", async () => {
+test("solves asked for at once take turns, and one failure does not stop the next", async () => {
   const { createHybridConstraintSolverAdapter } = await loadAdapter();
-  const stub = countingZ3Stub();
-  const adapter = createHybridConstraintSolverAdapter({ init: stub.init });
+  const { init, seen } = await countingZ3();
+  const adapter = createHybridConstraintSolverAdapter({ init });
 
-  // One past the bound: the second context proves recycling actually happens. Reusing a
-  // single context forever aborts the PROCESS with a WASM out-of-bounds once its
-  // ast_manager fills, which is not a failure this adapter could report as a status.
-  for (let index = 0; index < 251; index += 1) {
-    await adapter.solve({ problem: budgetFitProblem(2 + (index % 7)) });
-  }
+  const budgets = [0, 3, 9, 14, 50];
+  const alone = [];
+  for (const budget of budgets) alone.push(await adapter.solve({ problem: budgetFitProblem(budget) }));
+  const [broken, ...together] = await Promise.all([
+    adapter.solve({ problem: { ...budgetFitProblem(1), variables: null } }),
+    ...budgets.map((budget) => adapter.solve({ problem: budgetFitProblem(budget) })),
+  ]);
 
-  assert.equal(
-    stub.contextCount(),
-    2,
-    "the context is never recycled, so a long-running process accumulates AST nodes in one "
-      + "context until Z3 aborts. Reuse must be bounded, not unlimited.",
-  );
+  assert.equal(broken.status, "error");
+  assert.ok(alone.every((answer) => answer.status === "fulfilled"));
+  assert.deepEqual(together, alone);
+  assert.equal(seen.mostLive, 1);
+  assert.equal(seen.created, seen.deleted);
 });
 
 // ## TODO: Test Permutations
