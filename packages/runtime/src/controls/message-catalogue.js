@@ -193,6 +193,31 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "help.ends.text": () => "Jump to the first or the last tick.",
   "help.leave.title": () => "Quit",
   "help.leave.text": () => "Stops watching the run.",
+  "help.sheetCursor.title": () => "Choose",
+  "help.sheetCursor.text": () => "Move between the rows and the fields of a row.",
+  "help.sheetChange.title": () => "Change",
+  "help.sheetChange.text": () => "Raise or lower a value by one or by five, or step a choice to the next one.",
+  "help.sheetRecipe.title": () => "Recipes",
+  "help.sheetRecipe.text": () => "Load a ready-made character into the sheet. Everything stays editable.",
+  "help.sheetClear.title": () => "Empty a slot",
+  "help.sheetClear.text": () => "Sets the slot to none.",
+  "help.sheetReset.title": () => "Reset",
+  "help.sheetReset.text": () => "Goes back to the character the sheet opened with.",
+  "help.sheetConfirm.title": () => "Play",
+  "help.sheetConfirm.text": () => "Takes this character into the level, once nothing is wrong with it.",
+  "help.sheetCancel.title": () => "Back",
+  "help.sheetCancel.text": () => "Leaves the sheet.",
+
+  // #822: the character sheet's rule notes (`view().notes`), each explaining the row or label it is named for.
+  "sheet.note.motivation": () => "the playable right",
+  "sheet.note.affinities": () => "equip one in play for a turn; none is not bought",
+  "sheet.note.pack": () => "carried, not equipped",
+  "sheet.note.minions": () => "each follows you and takes orders",
+  "sheet.note.mana": () => "what every emit and draw costs together each tick; mana regen pays some of it back",
+  "sheet.note.attack": () => "harms a target",
+  "sheet.note.defence": () => "tops up your own vital",
+  "sheet.note.support": () => "heals whoever it reaches",
+  "sheet.note.prices": () => "Every price is the Allocator's.",
 });
 
 /** Every message id, as `MESSAGE_IDS[id] === id`. */
