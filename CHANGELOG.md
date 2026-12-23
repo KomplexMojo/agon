@@ -4,6 +4,11 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Fixed
+
+- The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
+- `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
+
 ## 0.15.0
 
 ### Added

@@ -1,5 +1,5 @@
 
-import { resolve } from "node:path";
+import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildCommand, schemasCommand, solveCommand } from "./commands/build.mjs";
 import { inspectCommand, narrateCommand, replayCommand, runCommand, tickCommand } from "./commands/run.mjs";
@@ -130,7 +130,12 @@ const isDirectExecution = (() => {
   if (!scriptPath) {
     return false;
   }
-  return resolve(scriptPath) === fileURLToPath(import.meta.url);
+  try {
+    // npm installs the command as a symlink; Node gives this module its real path (#988).
+    return realpathSync(scriptPath) === fileURLToPath(import.meta.url);
+  } catch {
+    return false; // argv[1] names no file, e.g. an argument to `node -e`
+  }
 })();
 
 if (isDirectExecution) {

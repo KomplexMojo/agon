@@ -1,8 +1,8 @@
 // The published engine bundle (@agon-engine/engine) must cover exactly the public API and
 // load as plain Node ESM with no TypeScript stripping (Node never strips types in node_modules).
 import { describe, it, expect } from "vitest";
-import { readFileSync, mkdtempSync, existsSync, rmSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { readFileSync, mkdtempSync, existsSync, rmSync, symlinkSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,7 +23,7 @@ describe("engine bundle", () => {
       if (target === "./package.json") continue;
       const file = path.join(outDir, target.replace("./dist/", ""));
       expect(existsSync(file), file).toBe(true);
-      if (!/\.m?js$/.test(file) || /\.mjs$/.test(file)) continue; // executables run below; data files are not modules
+      if (!/\.m?js$/.test(file)) continue; // data files are not modules
       const mod = await import(pathToFileURL(file).href);
       expect(Object.keys(mod).length, target).toBeGreaterThan(0);
     }
@@ -40,6 +40,28 @@ describe("engine bundle", () => {
     for (const key of Object.keys(pkg.exports).filter((k) => /^\.\/[a-z]+(\/browser)?$/.test(k))) {
       expect(readme, key).toContain(`@agon-engine/engine/${key.slice(2)}`);
     }
+  }, 60000);
+
+  // #988: npm installs a command as a symlink, and the built command then did nothing and exited 0.
+  it("each built executable runs through a symlink, once, with one shebang line", async () => {
+    const outDir = path.join(mkdtempSync(path.join(tmpdir(), "agon-engine-")), "dist");
+    await buildEngine({ outDir });
+    const bin = mkdtempSync(path.join(tmpdir(), "agon-engine-bin-"));
+    const runLinked = (built, args) => {
+      const file = path.join(outDir, built);
+      expect(readFileSync(file, "utf8").match(/^#!.*$/gm), built).toEqual(["#!/usr/bin/env node"]);
+      const link = path.join(bin, path.basename(built, ".mjs"));
+      symlinkSync(file, link);
+      return spawnSync(process.execPath, [link, ...args], { encoding: "utf8" });
+    };
+    const agon = runLinked("adapters-cli/cli/agon.mjs", ["--help"]);
+    expect(agon.status, agon.stderr).toBe(0);
+    expect(agon.stdout.match(/^Usage:/gm)).toHaveLength(1);
+    // The character screen once started the terminal client as well, which refused its options.
+    const character = runLinked("ui-ascii/character-cli.mjs", ["--spec", "count=1;id=hero;affinity=fire", "--keys", "d", "--json"]);
+    expect(character.status, character.stderr).toBe(0);
+    expect(character.stderr).toBe("");
+    expect(JSON.parse(character.stdout).ok).toBe(true);
   }, 60000);
 
   it("the playtest module finds its data file and a working agon command line (#796)", async () => {

@@ -7,7 +7,6 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { createGame } from "./game.js";
 import { legalMovementNote, listLegalPlayCommands } from "../../runtime/src/runner/legal-commands.js";
 import { HELP_LINES, WATCH_HELP_LINES, intentForKey, splitKeys, watchIntentForKey } from "./keymap.js";
@@ -20,6 +19,7 @@ import {
   loadRunFromDir,
 } from "./levels.js";
 import { battleLogLines, hudLine } from "./screen.js";
+import { isEntryFile, resolveColor } from "./terminal.js";
 import { createWatch } from "./watch.js";
 import { DEFAULT_REALTIME_MS, REALTIME_TOGGLE_KEY, parseRealtimeMs, realtimeBeat, realtimeLine } from "./realtime.js";
 import { DEFAULT_WEB_PORT, lanAddresses, startWebGame } from "./web.mjs";
@@ -142,33 +142,6 @@ export function parseArgs(argv) {
     }
   }
   return options;
-}
-
-/**
- * Colour by default on a terminal; never when NO_COLOR is set (no-color.org)
- * or --no-color is passed; --color forces it, e.g. for a piped --keys demo.
- */
-export function shouldUseColor(options, { isTTY = false, env = {} } = {}) {
-  if (options.color === false) return false;
-  if (options.color === "always") return true;
-  if (env.NO_COLOR !== undefined && env.NO_COLOR !== "") return false;
-  return Boolean(isTTY);
-}
-
-/**
- * How many colours to write (#286). 24-bit when the terminal says it takes it
- * (`COLORTERM=truecolor|24bit`) or when the output is captured rather than shown
- * (not a terminal); otherwise xterm-256, which every colour terminal reads —
- * macOS Terminal does not set COLORTERM and misreads 24-bit codes.
- */
-export function colorDepth({ isTTY = false, env = {} } = {}) {
-  if (/^(truecolor|24bit)$/i.test(String(env.COLORTERM || ""))) return "truecolor";
-  return isTTY ? "256" : "truecolor";
-}
-
-/** The `color` a screen takes: false, or the depth to write it at. */
-export function resolveColor(options, terminal) {
-  return shouldUseColor(options, terminal) ? colorDepth(terminal) : false;
 }
 
 export function resolveLevels(options) {
@@ -444,7 +417,7 @@ async function watch(options) {
   return null;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+if (isEntryFile(import.meta.url)) {
   main().then((code) => {
     if (code !== null) process.exitCode = code;
   });

@@ -108,8 +108,14 @@ export async function buildEngine({ outDir = path.join(root, "packages/engine/di
   const libraries = Object.fromEntries(all.filter((m) => !EXECUTABLES.has(m)).map((m) => [entryName(m), path.join(root, m)]));
   await build({ ...common, entryPoints: libraries, outdir: outDir, splitting: true, outExtension: { ".js": ".js" } });
   const executables = Object.fromEntries(all.filter((m) => EXECUTABLES.has(m)).map((m) => [entryName(m), path.join(root, EXECUTABLE_SOURCE[m] ?? m)]));
-  // A shebang so the `agon` bin (#822) runs as a command once npm links it.
-  await build({ ...common, entryPoints: executables, outdir: outDir, outExtension: { ".js": ".mjs" }, banner: { js: "#!/usr/bin/env node" } });
+  // A shebang so the `agon` bin (#822) runs as a command once npm links it. esbuild keeps the
+  // source's own, and a second one is a syntax error (#988), so it is written only where missing.
+  await build({ ...common, entryPoints: executables, outdir: outDir, outExtension: { ".js": ".mjs" } });
+  for (const name of Object.keys(executables)) {
+    const file = path.join(outDir, `${name}.mjs`);
+    const built = readFileSync(file, "utf8");
+    if (!built.startsWith("#!")) writeFileSync(file, `#!/usr/bin/env node\n${built}`);
+  }
   for (const file of DATA_FILES) {
     const target = path.join(outDir, publicSubpath(file.replace(/\.json$/, ".mjs")).slice(2).replace(/\.js$/, ".json"));
     mkdirSync(path.dirname(target), { recursive: true });
