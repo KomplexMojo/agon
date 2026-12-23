@@ -71,14 +71,16 @@ function inRoom(room, { x, y }) {
 /**
  * Compose shrines in `room`. Returns `{ hazards, placement, row }`: the new hazards, a placement
  * constraint seating each on its chosen cell, and the report row fields; or `{ row }` alone when
- * the room has no cell clear of other hazards.
+ * the room has no free cell clear of other hazards. `held` are the cells the placement search will not
+ * give away (#1002): skipped when seating, so a level none of them touched is built as before.
  */
-export function composeShrines({ layout, room, params, seed = 0, takenIds = new Set(), occupied = new Set() }) {
+export function composeShrines({ layout, room, params, seed = 0, takenIds = new Set(), occupied = new Set(), held = new Set() }) {
   const clear = terrainPositions(layout).filter((cell) => inRoom(room, cell) && [...occupied].every((entry) => {
     const [x, y] = entry.split(",").map(Number);
     return chebyshev(cell, { x, y }) > 1;
   }));
-  if (clear.length === 0) return { row: { applied: false, note: `${room.id} has no cell clear of other hazards for a shrine` } };
+  const none = { row: { applied: false, note: `${room.id} has no free cell clear of other hazards for a shrine` } };
+  if (clear.length === 0) return none;
   // Nearest the room's centre first (the seed picks among equals), never two seats touching.
   const centre = { x: room.x + (room.width - 1) / 2, y: room.y + (room.height - 1) / 2 };
   const offset = (cell) => Math.max(Math.abs(cell.x - centre.x), Math.abs(cell.y - centre.y));
@@ -88,8 +90,9 @@ export function composeShrines({ layout, room, params, seed = 0, takenIds = new 
   const seats = [];
   [...clear].sort((left, right) => chebyshev(left, first) - chebyshev(right, first) || left.y - right.y || left.x - right.x)
     .forEach((cell) => {
-      if (seats.length < params.count && seats.every((seat) => chebyshev(seat, cell) > 1)) seats.push(cell);
+      if (seats.length < params.count && !held.has(key(cell)) && seats.every((seat) => chebyshev(seat, cell) > 1)) seats.push(cell);
     });
+  if (seats.length === 0) return none;
   const rows = restoringRows();
   const start = Math.abs(Math.trunc(seed)) % rows.length;
   const kinds = seats.map((_, index) => (params.kinds

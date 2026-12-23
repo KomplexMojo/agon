@@ -44,6 +44,7 @@ import { hiddenRoomCells } from "./doorway-sight.js";
 import { composeRetinue, leaderKind, readRetinueParams } from "./retinue.js";
 import { readTacticKind, readTacticRoom } from "./tactic-params.js";
 import { composeFieldHazard, composeMinefield, pickMinefieldRoom, readMinefieldParams } from "./minefield.js";
+import { heldPlacementCells } from "./object-placement.js";
 import { composeShrines, pickShrineRoom, readShrineParams } from "./shrine.js";
 import { composeTorches, readTorchParams } from "./torch.js";
 import { leftoverCategory } from "./unified-actors.js";
@@ -186,6 +187,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
     .map((hazard) => hazard?.id).filter((id) => typeof id === "string"));
   const hazardCells = new Set((Array.isArray(data.hazards) ? data.hazards : [])
     .filter((hazard) => Number.isFinite(hazard?.x) && Number.isFinite(hazard?.y)).map(({ x, y }) => `${x},${y}`));
+  const held = heldPlacementCells(layout, { actors, hazards, resources });
   // #983: the boss room takes its leader, loot and room before the rest; the others pick elsewhere.
   const bossIndex = tactics.findIndex((entry) => entry?.tactic === BOSS_ROOM_TACTIC);
   const boss = bossIndex >= 0 ? focal ?? planBossRoom({ tactics, layout, seed }) : null;
@@ -221,7 +223,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
       const room = readTacticRoom("minefield", layout, params.room) ?? pickMinefieldRoom(layout, rooms, seed, index);
       if (!room) return { tactic: "minefield", ...withParams(entry), applied: false, note: "this level has no room with two doorways for a minefield" };
       const reward = take(loot, 1)[0] ?? null;
-      const minefield = composeMinefield({ layout, room, params, seed, reward, takenIds: hazardIds, occupied: hazardCells });
+      const minefield = composeMinefield({ layout, room, params, seed, reward, takenIds: hazardIds, occupied: hazardCells, held });
       if (reward && minefield.row.reward !== reward) claimed.delete(reward);
       addedHazards.push(...(minefield.hazards || []));
       compiled.push(...(minefield.placement || []));
@@ -233,7 +235,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
       const params = readTorchParams(entry.params || {});
       const room = readTacticRoom("torch", layout, params.room) ?? pickRoom(rooms, data, seed, index);
       if (!room) return { tactic: "torch", ...withParams(entry), applied: false, note: "this level has no room for a torch" };
-      const torch = composeTorches({ layout, room, params, takenIds: hazardIds, occupied: hazardCells });
+      const torch = composeTorches({ layout, room, params, takenIds: hazardIds, occupied: hazardCells, held });
       addedHazards.push(...(torch.hazards || []));
       compiled.push(...(torch.placement || []));
       (torch.placement || []).forEach((constraint) => constraint.near.target.cells.forEach(({ x, y }) => hazardCells.add(`${x},${y}`)));
@@ -243,7 +245,7 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
       const params = readShrineParams(entry.params);
       const room = readTacticRoom("shrine", layout, params.room) ?? pickShrineRoom(layout, rooms, seed, index);
       if (!room) return { tactic: "shrine", ...withParams(entry), applied: false, note: "this level has no room for a shrine" };
-      const shrine = composeShrines({ layout, room, params, seed, takenIds: hazardIds, occupied: hazardCells });
+      const shrine = composeShrines({ layout, room, params, seed, takenIds: hazardIds, occupied: hazardCells, held });
       addedHazards.push(...(shrine.hazards || []));
       compiled.push(...(shrine.placement || []));
       (shrine.placement || []).forEach((constraint) => constraint.near.target.cells.forEach(({ x, y }) => hazardCells.add(`${x},${y}`)));

@@ -676,6 +676,11 @@ its own upkeep, so it lights for a couple of turns, goes dark, and refills (#412
 viability floor, so no exemption is needed; the Allocator prices it through the hazard path at far less than a
 `composeFieldHazard` hazard. `fitTacticHazards` drops torches the hazard share cannot afford. Not in the Director's auto plan.
 
+A torch, shrine or minefield asks the placement search for one exact cell each, so it never picks one the
+search will find taken: the spawn and exit approaches, what is already in the layout, and whatever was
+authored with a position (`heldPlacementCells`, `object-placement.js`, #1002). A room that cannot seat them all seats what fits
+and its `placementReport` row says so.
+
 ### Configuration recipes (#713, tracker #726)
 
 `recipes.js` reads `recipes/configuration-recipes.json`, the one catalogue of named actor

@@ -117,6 +117,18 @@ function existingPlacementState(layout, actors = [], placedActorIds = new Set())
   return { occupied, blocking };
 }
 
+/**
+ * The cells a tactic must not ask for, as `"x,y"` keys: what the placement search will find taken. The
+ * spawn and exit approaches, whatever is already in the layout, and every actor, hazard and resource
+ * authored with a position. A tactic that asks for one exact cell reads this first, or the whole level
+ * is refused (#1002). An actor that a constraint will move still counts here; its cell is only avoided.
+ */
+export function heldPlacementCells(layout, { actors = [], hazards = [], resources = [] } = {}) {
+  const { occupied } = existingPlacementState(layout, actors);
+  [...hazards, ...resources].map(normalizePoint).filter(Boolean).forEach((point) => occupied.add(pointKey(point)));
+  return occupied;
+}
+
 function pathExists(cells, spawn, exit, blocking = new Set()) {
   if (!spawn || !exit) return false;
   const allowed = new Set(cells.map(pointKey).filter((key) => !blocking.has(key)));

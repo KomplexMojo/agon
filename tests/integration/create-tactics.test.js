@@ -139,6 +139,19 @@ test("an unknown tactic or a bad seed is refused with a reason", async () => {
   assert.match(`${cli.stderr}${cli.stdout}`, /--seed/);
 });
 
+// #1002: these were refused on every seed, because a torch or shrine asked for the exit approach.
+test("torch, two shrines and auto build in a level of one small room", async () => {
+  const small = { room: ["size=small;count=1"], delver: ["count=1;affinity=fire;motivation=user_controlled"], budgetTokens: 60000 };
+  for (const tactic of ["torch", "shrine;count=2", "auto"]) {
+    for (const seed of [0, 1, 2]) {
+      const result = await create({ ...small, tactics: [tactic], seed });
+      assert.equal(result.status, 0, `${tactic}, seed ${seed}: ${result.output}`);
+      const rows = result.summary.placementReport.filter((row) => ["torch", "shrine"].includes(row.tactic));
+      assert.ok(rows.length > 0 && rows.every((row) => row.applied && row.hazards.length > 0), `${tactic}, seed ${seed}`);
+    }
+  }
+});
+
 // ## TODO: Test Permutations
 // - `agon configure --tactic` carries the same list
 // - --dry-run with a tactic still validates the tactic list
