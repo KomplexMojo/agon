@@ -4,6 +4,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Added
+
+- `panelModel()` on the game controller (and `createGame`) (#822): the open panel as `{ type, title, lines, choices, hint }`, with no key named, so a client no longer strips terminal key hints out of the text. It covers the loot list and both order lists; it is null for the other panels, which still read `frame().panel`. The words are `panel.*` ids in `DEFAULT_MESSAGES`. `panelChoices()` and the terminal's text are unchanged.
+
 ## 0.15.0
 
 ### Added

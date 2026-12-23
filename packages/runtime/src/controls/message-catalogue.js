@@ -110,6 +110,16 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "move.sprint": () => "You sprint.",
   "sprint.armed": () => "Sprint armed.",
   "sprint.off": () => "Sprint off.",
+
+  // #822: an open panel's words (`panel-model.js`). No key is named: which key does it is the client's.
+  "panel.loot.title": () => "Take",
+  "panel.loot.choice": ({ targetId, item }) => `${lootWords(item)} from ${targetId}`,
+  "panel.loot.hint": () => "Taking one costs a turn.",
+  "panel.orderActor.title": () => "Order who?",
+  "panel.orderActor.choice": ({ actorId, label }) => `${label ? `${label} ` : ""}${actorId}`,
+  "panel.orderActor.hint": () => "Choosing who is free; giving the order costs a turn.",
+  "panel.orderGoal.title": ({ actorId, label }) => `Order ${label ?? actorId} to`,
+  "panel.orderGoal.hint": () => "Giving the order costs a turn.",
 });
 
 /** Every message id, as `MESSAGE_IDS[id] === id`. */
