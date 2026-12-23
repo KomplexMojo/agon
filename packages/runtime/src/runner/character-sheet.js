@@ -15,6 +15,8 @@ import { AFFINITY_EXPRESSIONS, AFFINITY_KINDS, ACTOR_VIABILITY_FLOOR, DEFAULT_DE
 import { GAME_VITAL_KEYS } from "../contracts/game-vocabulary.js";
 import { createAllocatorPersona } from "../personas/allocator/persona.js";
 import { createConfiguratorPersona } from "../personas/configurator/persona.js";
+import { DEFAULT_MESSAGES, formatMessage, msg } from "../controls/message-catalogue.js";
+import { helpTopics, wordHelpTopics } from "../controls/help-model.js";
 import { UNUSED_CLOCK } from "../personas/_shared/require-clock.js";
 import { MAX_AFFINITY_SLOTS } from "../../../core-ts/src/state/actor-inventory.ts";
 import { affinityRole, hasAttackOption } from "../../../core-ts/src/state/affinity-table.ts";
@@ -27,6 +29,19 @@ export const SHEET_INTENT = Object.freeze({
   // #717: step through the Configurator's configuration recipes; each loads into the sheet.
   NEXT_RECIPE: "nextRecipe", PREV_RECIPE: "prevRecipe",
 });
+
+/** #822: what each intent does, for `help()`. */
+const SHEET_HELP_TOPICS = helpTopics({
+  sheetCursor: [SHEET_INTENT.UP, SHEET_INTENT.DOWN, SHEET_INTENT.LEFT, SHEET_INTENT.RIGHT],
+  sheetChange: [SHEET_INTENT.INC, SHEET_INTENT.DEC, SHEET_INTENT.INC_BIG, SHEET_INTENT.DEC_BIG],
+  sheetRecipe: [SHEET_INTENT.NEXT_RECIPE, SHEET_INTENT.PREV_RECIPE],
+  sheetClear: [SHEET_INTENT.CLEAR_SLOT],
+  sheetReset: [SHEET_INTENT.RESET],
+  sheetConfirm: [SHEET_INTENT.CONFIRM],
+  sheetCancel: [SHEET_INTENT.CANCEL],
+});
+/** #822: the rule notes `view().notes` words, by the row or label each explains. */
+const SHEET_NOTES = Object.freeze(["motivation", "affinities", "pack", "minions", "mana", "attack", "defence", "support", "prices"]);
 
 const BIG_STEP = 5;
 // Every slot you hold starts equipped (Darren, 2026-10-29): emits are on, casts are ready.
@@ -92,13 +107,16 @@ function allowanceFor(requested, allocator) {
 }
 
 /**
- * @param {{ spec?: string, budgetTokens?: number, id?: string }} options
+ * @param {{ spec?: string, budgetTokens?: number, id?: string, lantern?: boolean, messages?: object }} options
  *   `spec` is the starting character (a scenario's own delver, `minions=` included); `budgetTokens`
  *   is what the Allocator allots this character and its minions (the delver pool of the level it
  *   joins); `id` is the actor id written into the spec; `lantern: false` (#907) starts a blank sheet
- *   without the default pocket lantern (`DEFAULT_DELVER_LANTERN`).
+ *   without the default pocket lantern (`DEFAULT_DELVER_LANTERN`); `messages` re-words the notes and the help (#822), as for the
+ *   game controller.
  */
-export function createCharacterSheet({ spec = "", budgetTokens: requested, id = "hero", lantern = true } = {}) {
+export function createCharacterSheet({ spec = "", budgetTokens: requested, id = "hero", lantern = true, messages = null } = {}) {
+  const catalogue = messages ? { ...DEFAULT_MESSAGES, ...messages } : DEFAULT_MESSAGES;
+  const notes = Object.freeze(Object.fromEntries(SHEET_NOTES.map((id) => [id, formatMessage(msg(`sheet.note.${id}`), catalogue)])));
   const configurator = createConfiguratorPersona({ clock: UNUSED_CLOCK });
   const allocator = createAllocatorPersona({ clock: UNUSED_CLOCK, normalizeMotivations: configurator.normalizeMotivations });
   // What the Allocator allots a delver: the caller's figure (a level's own delver pool), else the
@@ -311,6 +329,8 @@ export function createCharacterSheet({ spec = "", budgetTokens: requested, id = 
         edited: JSON.stringify({ slots: choices.slots, vitals: choices.vitals }) !== recipeChoices,
       },
       recipes: recipeNames,
+      // #822: the rules behind the rows, in words with no key named, by the row or label each explains.
+      notes,
     };
   }
 
@@ -453,5 +473,8 @@ export function createCharacterSheet({ spec = "", budgetTokens: requested, id = 
     return parts.join(";");
   }
 
-  return { view, apply, select, tap, choose, loadRecipe, spec: spec_, minions: () => [...choices.minions] };
+  /** #822: the sheet's help as `{ id, title, text, intents }` topics, with no key named. */
+  const help = () => wordHelpTopics(SHEET_HELP_TOPICS, catalogue);
+
+  return { view, help, apply, select, tap, choose, loadRecipe, spec: spec_, minions: () => [...choices.minions] };
 }

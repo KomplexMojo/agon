@@ -164,6 +164,8 @@ Its words are the `panel.*` ids of the same catalogue.
 The help comes the same way: `game.helpModel()` is a list of `{ id, title, text, intents }` topics, worded by the `help.*`
 ids. `intents` are the ones a topic covers, so you can put its button or your own key beside it. The
 default keys are in `MOVE_BINDINGS` (for `move`), `INTENT_BINDINGS` and, for a recorded run, `WATCH_BINDINGS`; `select` is the digits 1 to 9. `buildHelpModel({ mode: "watch" })` is the help for stepping through a recorded run.
+The character sheet (on `/authoring`) has `sheet.help()`, topics of the same shape, and `sheet.view().notes`, its rule notes
+by the row or label each explains. `createCharacterSheet({ messages })` re-words both by their `help.sheet*` and `sheet.note.*` ids.
 
 Ids you leave out keep `DEFAULT_MESSAGES`; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
 lines (`view().battleLog[].text`) are render's wording and not catalogued yet.

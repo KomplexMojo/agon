@@ -7,11 +7,12 @@
 import { INTENT, WATCH_INTENT } from "./intents.js";
 import { DEFAULT_MESSAGES, formatMessage, msg } from "./message-catalogue.js";
 
-const topics = (table) => Object.freeze(Object.entries(table).map(([id, intents]) => Object.freeze({ id, intents: Object.freeze(intents) })));
+/** `{ id: intents[] }` as frozen topics, in the order written. */
+export const helpTopics = (table) => Object.freeze(Object.entries(table).map(([id, intents]) => Object.freeze({ id, intents: Object.freeze(intents) })));
 
 /** The help topics in reading order, per mode: playing a level, and stepping through a recorded run. */
 const HELP_TOPICS = Object.freeze({
-  play: topics({
+  play: helpTopics({
     move: [INTENT.MOVE],
     sprint: [INTENT.SPRINT],
     wait: [INTENT.WAIT],
@@ -29,7 +30,7 @@ const HELP_TOPICS = Object.freeze({
     help: [INTENT.HELP],
     quit: [INTENT.QUIT],
   }),
-  watch: topics({
+  watch: helpTopics({
     tick: [WATCH_INTENT.NEXT, WATCH_INTENT.PREVIOUS],
     ends: [WATCH_INTENT.FIRST, WATCH_INTENT.LAST],
     help: [WATCH_INTENT.HELP],
@@ -38,12 +39,22 @@ const HELP_TOPICS = Object.freeze({
 });
 
 /**
+ * Topics in words: `help.<id>.title` and `help.<id>.text` from the catalogue.
+ * @param {readonly { id: string, intents: readonly string[] }[]} topics
+ * @param {any} [catalogue]
+ * @returns {{ id: string, title: string, text: string, intents: string[] }[]}
+ */
+export function wordHelpTopics(topics, catalogue = DEFAULT_MESSAGES) {
+  const say = (id) => formatMessage(msg(id), catalogue);
+  return topics.map(({ id, intents }) => ({ id, title: say(`help.${id}.title`), text: say(`help.${id}.text`), intents: [...intents] }));
+}
+
+/**
  * @param {{ mode?: "play"|"watch", catalogue?: object }} [options] `catalogue` re-words it, as for every message
  * @returns {{ id: string, title: string, text: string, intents: string[] }[]} `intents` is empty for a topic
  *   that only explains something
  */
 export function buildHelpModel({ mode = "play", catalogue = DEFAULT_MESSAGES } = {}) {
   if (!Object.hasOwn(HELP_TOPICS, mode)) throw new Error(`buildHelpModel: unknown mode "${mode}"`);
-  const say = (id) => formatMessage(msg(id), catalogue);
-  return HELP_TOPICS[mode].map(({ id, intents }) => ({ id, title: say(`help.${id}.title`), text: say(`help.${id}.text`), intents: [...intents] }));
+  return wordHelpTopics(HELP_TOPICS[mode], catalogue);
 }
