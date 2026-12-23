@@ -55,7 +55,7 @@ A game can also spawn the command line from code. `playtest-scenarios.js` export
 
 ## 3. Play a level
 
-`@agon-engine/engine/client` is the one entry a client needs:
+`@agon-engine/engine/client` is the entry a client plays through; its art comes from `/skin` (section 4):
 
 ```js
 import { createPlaySession } from "@agon-engine/engine/client";
@@ -174,7 +174,7 @@ lines (`view().battleLog[].text`) are render's wording and not catalogued yet.
 
 Agon never draws. `view()` and `buildBoardDrawModel` return data: what is on each cell, what the player can see, what
 is remembered, and which actors and resources are present. Everything visual comes from the **ResourceBundle**, the
-only art contract:
+only art contract, on `@agon-engine/engine/skin`:
 
 - `createDefaultResourceBundleArtifact` gives the engine's plain defaults.
 - `dressResourceBundle` lets the game layer its own sprites, palette and animation on top, validated by

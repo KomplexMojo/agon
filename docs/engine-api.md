@@ -39,6 +39,19 @@ The public API is exactly the modules listed in `apiSurface` in `tests/architect
 
 `tests/architecture/engine-api-doc.test.js` fails if this table and `apiSurface` disagree, so the list cannot drift.
 
+### One home per name
+
+Some names can be imported from two entries. They are the same value, but only one entry is the home; the other is a **deprecated alias**, kept so nothing breaks. No alias is removed until the first game has moved off it, as the stability policy below says. New code imports from the home.
+
+| Home | Deprecated alias on | Names |
+|---|---|---|
+| `/client` | `/terminal` | `HOLD_ORDER_TICKS`, `INTENT`, `WATCH_INTENT`, `affinityLabel`, `allyWarningLines`, `battleLines`, `motivationNote`, `revealNote`, `slotLevelLabel`, `vitalChangeLine` |
+| `/terminal` | `/client` | `HELP_LINES`, `WATCH_HELP_LINES` (they name keys; another client draws `helpModel()`) |
+| `/skin` | `/client` | `ENTITY_SPRITE_ROLES`, `RESOURCE_BUNDLE_DRESSING_SCHEMA`, `RESOURCE_BUNDLE_SCHEMA`, `createDefaultResourceBundleArtifact`, `dressResourceBundle`, `elementArtCoverage`, `elementKeyFor`, `listResourceBundleAssetFiles`, `normalizeEntitySpriteState`, `resolveElementArt`, `validateResourceBundleArtifact`, `validateResourceBundleDressing` |
+| `/vocabulary` | `/skin` | `GAME_AFFINITY_EXPRESSIONS`, `GAME_AFFINITY_KINDS`, `GAME_MOTIVATION_DISPLAY_GROUPS`, `GAME_MOTIVATION_FAMILIES`, `GAME_MOTIVATION_KINDS`, `GAME_MOTIVATION_KIND_IDS`, `GAME_VITAL_KEYS` |
+
+`/authoring/browser` is a subset of `/authoring` on purpose, so its names are not aliases. `traitKinds` on `/authoring` is an older name for `affinityTraitKinds` on `/client`; use the latter. `tests/architecture/engine-name-homes.test.js` fails when two entries share a name this table does not list, or when the two are not the same value.
+
 ## Installing
 
 The published package is `@agon-engine/engine` (public npm, built JavaScript). The named entries are importable as `@agon-engine/engine/<name>`, e.g. `@agon-engine/engine/client`; each other module above as `@agon-engine/engine/<package>/<path under src>`, e.g. `@agon-engine/engine/runtime/render/client-surface.js`. The two command lines are built as single files you spawn with `node`: `@agon-engine/engine/adapters-cli/cli/agon.mjs` and `@agon-engine/engine/ui-ascii/character-cli.mjs` (`playtest-scenarios.js` exports `AGON_CLI`, the resolved path of the first). `z3-solver` is an optional peer dependency for solver commands. The bundle carries type declarations for every module above except the two command lines (#822): `scripts/build/engine-types.mjs` reads them from the source and its JSDoc, so a better JSDoc line is a better type, and `tests/architecture/engine-types.test.js` compiles a strict game against them. Where the source says nothing, the type is `any`. In development the unbuilt workspace packages are used directly; `pnpm run build:engine` builds the bundle, and `tests/architecture/engine-bundle.test.js` keeps its exports equal to `apiSurface`.
