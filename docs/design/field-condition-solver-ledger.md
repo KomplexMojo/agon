@@ -36,3 +36,30 @@ Both start from the same candidate list, built by projecting each emitter with c
 - The cases cover all ten kinds, so both sides of every opposed pair; k from 1 to 3; rooms from 4x4 to 9x9 with
   interior walls; with and without an opposite emitter already in the room.
 - The greedy answer alone is reported too, but does not decide the verdict.
+
+## Result (2026-12-23): reject
+
+`node scripts/testing/field-condition-ledger.mjs --jobs 3 --limit-ms 60000`, 120 cases. "Proven" counts the search's
+answers that are proven cheapest.
+
+| Room | Cases | Search proven | Same cost | Z3 cheaper | Z3 stopped at 60 s | Z3 dearer |
+|---|---|---|---|---|---|---|
+| 4x4 to 6x6 | 60 | 59 | 59 | 1 | 0 | 0 |
+| 7x7 | 20 | 10 | 16 | 4 | 0 | 0 |
+| 8x8 | 20 | 0 | 1 | 9 | 10 | 0 |
+| 9x9 | 20 | 0 | 1 | 10 | 9 | 0 |
+
+- The solver was cheaper on 24 of 120 (20%, above the 10% asked), but gave no answer on 19 (0 allowed). The rule
+  needs both, so it is rejected, no problem kind is added, and the feature ships on the plain search.
+- Where Z3 is cheaper it saves 0.9% to 19.4%, 9.7% in the middle. It is never dearer when it answers.
+- Median time: search 0.27 s (longest 4.2 s); Z3 0.70 s over the 101 solves that finished (longest 55.9 s).
+- The search beats greedy alone on 100 of the 120.
+
+This is a closer call than #304's. The solver finds real savings in rooms of 8x8 and up, and fails on one thing: it
+does not reliably finish there, and nothing stops it but a clock, which the tracker rules out for deciding outcomes. If
+the adapter gains a deterministic limit (#1004 suggests Z3's `rlimit`), a solve that hits it could fall back to the
+search's answer, and this ledger is worth running again under a rule written for that arrangement.
+
+An earlier full run gave the same verdict (23 cheaper, 19 unanswered). It was repeated because the search then changed
+how it proves an answer cheapest. Not shown: regions smaller than a room, several opposite emitters, and rooms joined by
+corridors.
