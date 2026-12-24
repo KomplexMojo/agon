@@ -2460,15 +2460,19 @@ function attackReaches(record, distance) {
 /**
  * #1121, #1096 — what an actor does on its way to an exit it adopted, without leaving its route: with
  * an attacking or defending posture it casts at the nearest threat in its reach that a cast still
- * hurts (or sets its range for one its mana will pay for), and it takes what it stands beside unless
- * that costs it a vital. Never a step, and never a wait: with nothing of the kind to do it walks on.
+ * hurts (or sets its range for one its mana will pay for); a stealthy or friendly one answers whoever
+ * struck it (#1098). It takes what it stands beside unless that costs it a vital. Never a step, and
+ * never a wait: with nothing of the kind to do it walks on.
  * `fight` is the goal's own (`fightTarget`).
  */
-function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, fight }) {
+function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, payload, simConfig, spentCasts, fight }) {
   const harmful = ({ targetId, holdingId }) => view.actors.find((other) => other?.id === targetId)?.holdings
     ?.find((holding) => holding.id === holdingId)?.vitals?.some((grant) => grant.delta < 0) ?? false;
   const takes = buildTakingProposals(record, view, { lastTurn, tick }).filter((proposal) => !harmful(proposal.params));
-  if (!kinds.some(motivationHasCombatRole)) return takes;
+  if (!kinds.some(motivationHasCombatRole)) {
+    const answer = answerAttacker({ kinds, record, view, payload, simConfig, spentCasts });
+    return answer ? [answer] : takes;
+  }
   for (const { actor: threat, distance } of resolveThreats(view, actorId)) {
     if (!attackReaches(record, distance)) break;
     const attacks = (fight(threat) ?? []).filter((proposal) => proposal.kind === "equip_affinity"
@@ -2517,7 +2521,7 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   };
   const turn = resolveStrategyTurn({ ...rest, payload, observation, observationView, simConfig, actorId, tick, personaSeed, spentCasts,
     entry: sameGoal ? entry : {}, adopted: { goals: [goal] }, walker,
-    actOnWay: (fight) => actionsOnWay({ kinds, record, view: observationView, actorId, lastTurn, tick, fight }) });
+    actOnWay: (fight) => actionsOnWay({ kinds, record, view: observationView, actorId, lastTurn, tick, payload, simConfig, spentCasts, fight }) });
   if (!turn) return null;
   const safe = turn.proposals && guardLethalFields(turn.proposals, { record, observation, view: observationView, payload, simConfig });
   const blocked = safe && safe.every((proposal) => proposal.kind === "wait") && turn.proposals.some((proposal) => proposal.kind !== "wait");
