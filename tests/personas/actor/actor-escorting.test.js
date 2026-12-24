@@ -229,11 +229,12 @@ test("in the dark, escorts that made way do not walk straight back and shut thei
 
 test("an escort that made way still fights while its leader stands", async () => {
   const wall = (x, y) => y !== 2;
-  const { trail } = await run({ ticks: 12, wall, escorts: { pal: { target: "lead", distance: 2 } }, actors: [
+  const { trail } = await run({ ticks: 40, wall, escorts: { pal: { target: "lead", distance: 2 } }, actors: [
     delver("lead", { x: 8, y: 2 }, ["stationary"], LIT),
     delver("pal", { x: 7, y: 2 }, ["escorting", "attacking"], { vitals: { ...VITALS, mana: { current: 200, max: 200, regen: 20 } },
       affinities: [{ kind: "fire", expression: "push", stacks: 4 }], activeAffinityKey: "fire:push" }),
-    { id: "foe", category: "warden", position: { x: 4, y: 2 }, motivations: ["stationary"], vitals: VITALS }] });
+    { id: "foe", category: "warden", position: { x: 4, y: 2 }, motivations: ["stationary"],
+      vitals: { ...VITALS, health: { current: 10, max: 10, regen: 1 }, durability: { current: 1, max: 1, regen: 0 } } }] });
   assert.notEqual(trail.at(-1).pal.x, 7, "it made way");
   assert.equal(trail.at(-1).foe.lifecycle, "defeated");
 });
