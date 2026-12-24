@@ -198,7 +198,8 @@ test("#1093: an ordered defeat that can never be met is stalled: no casting, too
   const kinds = ["stationary", "goal_oriented"];
   assert.equal(ordered(delver({ kinds, capabilities: { canCast: false } }), beside).entry.reason, "no_effect");
   assert.equal(ordered(delver({ kinds, vitals: { mana: vital(2, 2) } }), beside).entry.reason, "no_effect");
-  const pull = ordered(delver({ kinds, push: "light", expression: "pull" }), beside, { dealt: [took("light", "w1", false, "pull")] });
+  // Short of mana: at full mana the first pull only makes room for the next, and says nothing (#1100).
+  const pull = ordered(delver({ kinds, push: "light", expression: "pull", vitals: { mana: vital(40, 50) } }), beside, { dealt: [took("light", "w1", false, "pull")] });
   assert.equal(pull.first.kind, "cast_affinity");
   assert.equal(pull.entry.reason, "no_effect");
 });

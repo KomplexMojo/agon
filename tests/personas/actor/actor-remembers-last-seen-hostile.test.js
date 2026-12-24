@@ -21,7 +21,8 @@ function actor({ kind = "fire", motivations = ["attacking"], ...overrides } = {}
     id: "self", category: "warden", alignment: "dungeon", lifecycle: "alive", position: { x: 1, y: 1 },
     capabilities: { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: false },
     motivations, affinities: [{ kind, expression, stacks: 3 }], activeAffinityKey: `${kind}:${expression}`,
-    vitals: { mana: { current: 40, max: 40, regen: 0 } }, ...overrides,
+    // Short of every pool, so a restoring pull has something to fill (#1100).
+    vitals: { mana: { current: 39, max: 40, regen: 0 }, health: { current: 9, max: 10, regen: 0 }, durability: { current: 9, max: 10, regen: 0 } }, ...overrides,
   };
 }
 const delver = (x) => ({ id: "delver", category: "delver", alignment: "external", lifecycle: "alive",
