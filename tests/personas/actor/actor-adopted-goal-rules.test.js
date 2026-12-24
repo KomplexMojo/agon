@@ -83,11 +83,12 @@ for (const thinking of ["goal_oriented", "strategy_focused"]) {
   });
 
   test(`${thinking}: the adopted walk keeps its posture's step, away from the hostile (#311)`, () => {
-    const self = (kinds) => delver({ kinds, position: { x: 5, y: 3 }, alignment: "external" });
-    const hostile = warden("w1", { x: 4, y: 1 });
-    const plain = turn(persona(), self(["stealthy"]), [hostile], 0);
-    const thought = turn(persona(), self(["stealthy", "exploring", thinking]), [hostile], 0);
-    assert.deepEqual(thought.params.target, plain.params.target);
+    // Three steps keep to a shortest route; the one furthest from the hostile depends on its side.
+    for (const [hostileY, stepY] of [[1, 4], [5, 2]]) {
+      const self = delver({ kinds: ["stealthy", "exploring", thinking], position: { x: 5, y: 3 } });
+      const action = turn(persona(), self, [warden("w1", { x: 4, y: hostileY })], 0);
+      assert.deepEqual(action.params.target, { x: 4, y: stepY });
+    }
   });
 }
 
