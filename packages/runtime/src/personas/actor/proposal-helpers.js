@@ -414,28 +414,48 @@ export function wallsNear(position, tileKinds, baseTiles) {
 }
 
 /**
- * When actors plug every route (wardens seated around the exit), walk the terrain
- * route as far as it is free: the actor closes in on whoever holds the way instead
- * of waiting out the run. Null when terrain itself has no route or the first step
- * is occupied.
+ * When no route to the goal is open (wardens hold a corridor, barriers seal it), walk to the open
+ * cell the terrain puts nearest the goal: the actor closes in on whoever or whatever holds the way
+ * instead of waiting out the run. The cell is the same from every step on the way there, so the
+ * walk ends beside the holder rather than pacing between two cells. Null when terrain itself has
+ * no route, or the actor already stands on that cell.
  */
 function findTerrainRoute(start, goal, tileKinds, baseTiles) {
-  if (!tileKinds || !baseTiles) return null;
-  const route = findPath(start, goal, null, baseTiles);
-  if (!route || route.length < 2) return null;
-  if (isPassable(route[1], tileKinds, baseTiles)) return route;
-  // #368: the shortest route's next tile is taken (a partner stands on it). Another free
-  // first step keeps the actor moving round it: one that closes in if there is one, else a
-  // sidestep that loses no ground.
-  let sidestep = null;
-  for (const delta of DEFAULT_DELTAS) {
-    const next = { x: start.x + delta.dx, y: start.y + delta.dy };
-    if (!isPassable(next, tileKinds, baseTiles) || !isDiagonalStepAllowed(start, next, tileKinds, baseTiles)) continue;
-    const rest = findPath(next, goal, null, baseTiles);
-    if (rest && rest.length < route.length) return [start, ...rest];
-    if (rest && rest.length === route.length && !sidestep) sidestep = [start, ...rest];
+  if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles) || !findPath(start, goal, null, baseTiles)) return null;
+  const reachable = stepsFrom(start, tileKinds, baseTiles);
+  // Ties go to the cell nearer by terrain alone, so an actor still steps round a partner (#368), then to the nearest.
+  const facing = stepsFrom(goal, null, baseTiles, tileKinds);
+  const byTerrain = stepsFrom(goal, null, baseTiles);
+  let best = null;
+  reachable.forEach((row, y) => row.forEach((steps, x) => {
+    if (steps < 0 || facing[y][x] < 0) return;
+    const rank = [facing[y][x], byTerrain[y][x], steps];
+    const slot = best ? rank.findIndex((value, index) => value !== best.rank[index]) : 0;
+    if (slot >= 0 && (!best || rank[slot] < best.rank[slot])) best = { x, y, rank, steps };
+  }));
+  return best && best.steps > 0 ? findPath(start, { x: best.x, y: best.y }, tileKinds, baseTiles) : null;
+}
+
+/**
+ * Steps from `origin` to each cell a walk can reach, as rows; -1 where it cannot. `cornerKinds` says
+ * what closes a diagonal: with the live grid there, a cell round the corner from a holder counts as
+ * further than the one facing it, since no one can cut that corner.
+ */
+function stepsFrom(origin, tileKinds, baseTiles, cornerKinds = tileKinds) {
+  const grid = baseTiles.map((row) => new Int32Array(String(row).length).fill(-1));
+  if (grid[origin.y]?.[origin.x] === undefined) return grid;
+  grid[origin.y][origin.x] = 0;
+  const queue = [{ x: origin.x, y: origin.y }];
+  for (const cell of queue) {
+    for (const delta of DEFAULT_DELTAS) {
+      const next = { x: cell.x + delta.dx, y: cell.y + delta.dy };
+      if (grid[next.y]?.[next.x] !== -1 || !isPassable(next, tileKinds, baseTiles)
+        || !isDiagonalStepAllowed(cell, next, cornerKinds, baseTiles)) continue;
+      grid[next.y][next.x] = grid[cell.y][cell.x] + 1;
+      queue.push(next);
+    }
   }
-  return sidestep;
+  return grid;
 }
 
 export function roomPerimeterRing(room, tileKinds, baseTiles) {

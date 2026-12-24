@@ -262,6 +262,10 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
     }
     return { intentClass: ACTOR_INTENT_CLASS.MOBILE_LATERAL, intentTag: "mobile_lateral" };
   }
+  if (action.kind === "equip_affinity" && motivationProfile.combatTier > 0
+    && equipReachesHostile(action, actorPosition, actorRecord, seen)) {
+    return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "readies_cast" };
+  }
   if (action.kind === "equip_affinity" || action.kind === "take" || action.kind === "watch") {
     return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
   }
@@ -636,6 +640,19 @@ function actionCanReachTarget(action, origin, target, actorRecord) {
     : equippedSlots(actorRecord).find(entry => `${entry.kind}:${entry.expression}` === named);
   return actorRecord?.capabilities?.canCast !== false
     && Boolean(pair && ["push", "pull"].includes(pair.expression) && distance <= pair.stacks);
+}
+
+/**
+ * Whether this equip readies an attack on a hostile already in its reach: drawing a weapon from the
+ * pack, or setting a slot's range to the target (#830). It closes on the hostile as a step towards it
+ * does, so it is ranked as one; ranked with waiting, it lost to every step to the exit.
+ */
+function equipReachesHostile(action, origin, actorRecord, visibleActors) {
+  if (!actorRecord || actorRecord.capabilities?.canCast === false) return false;
+  const nearest = nearestHostile(origin, visibleActors.filter((entry) => entry.remembered !== true));
+  const slot = castableSlots(recordAfterEquip(actorRecord, action.params))
+    .find((entry) => `${entry.kind}:${entry.expression}` === action.params?.affinityKey);
+  return Boolean(nearest && slot && !restoresTarget(slot) && nearest.distance <= slot.stacks);
 }
 
 /**
