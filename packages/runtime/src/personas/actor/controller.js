@@ -2023,12 +2023,13 @@ function fightTarget({ target, futile = [], prefer = [], record, actor, actorId,
   const armed = weapons(record).length > 0;
   const left = weaponsLeft(record, target.id, spent);
   if (armed && left.length === 0) return null;
+  // It waits, or sets its range, only for a cast its mana will pay for, not for one it can never afford.
+  const payable = left.some((slot) => canEverCast(record, slot, hostile.distance, simConfig?.actionCosts?.castManaBase));
   const proposals = takeableSteps(buildCombatProposals({ observation, payload, simConfig, view, actor, actorId, kinds: ["attacking"],
     holdsPosition: record?.capabilities?.canMove === false, rememberedContact: null, spentCasts: spent, target: hostile, prefer }),
-  { record, view, simConfig });
+  { record, view, simConfig }).filter((proposal) => proposal.kind !== "equip_affinity" || payable);
   if (proposals.length > 0) return proposals;
-  // It waits only for mana that will pay for a cast, not for one it can never afford.
-  return left.some((slot) => canEverCast(record, slot, hostile.distance, simConfig?.actionCosts?.castManaBase)) ? [{ kind: "wait" }] : null;
+  return payable ? [{ kind: "wait" }] : null;
 }
 
 /** Whether an equipped push or pull that attacks reaches that far, at the range the actor holds it at (#1096). */
@@ -2040,11 +2041,14 @@ function attackReaches(record, distance) {
 /**
  * #1121, #1096 — what an actor does on its way to an exit it adopted, without leaving its route: with
  * an attacking or defending posture it casts at the nearest threat in its reach that a cast still
- * hurts (or sets its range for one), and it takes what it stands beside. Never a step, and never a
- * wait: with no cast it can pay for it walks on. `fight` is the goal's own (`fightTarget`).
+ * hurts (or sets its range for one its mana will pay for), and it takes what it stands beside unless
+ * that costs it a vital. Never a step, and never a wait: with nothing of the kind to do it walks on.
+ * `fight` is the goal's own (`fightTarget`).
  */
 function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, fight }) {
-  const takes = buildTakingProposals(record, view, { lastTurn, tick });
+  const harmful = ({ targetId, holdingId }) => view.actors.find((other) => other?.id === targetId)?.holdings
+    ?.find((holding) => holding.id === holdingId)?.vitals?.some((grant) => grant.delta < 0) ?? false;
+  const takes = buildTakingProposals(record, view, { lastTurn, tick }).filter((proposal) => !harmful(proposal.params));
   if (!kinds.some(motivationHasCombatRole)) return takes;
   for (const { actor: threat, distance } of resolveThreats(view, actorId)) {
     if (!attackReaches(record, distance)) break;

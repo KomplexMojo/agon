@@ -22,8 +22,8 @@ const walker = (posture, thinking, attack = "fire:push") => actor("delver", "sel
 // No lantern, so it is out of sight when the walker sets out and adopts the exit.
 const idle = (vitals) => ({ ...actor("warden", "foe", { x: 6, y: 3 }, ["stationary"], "earth:push", vitals),
   affinities: [{ kind: "earth", expression: "push", stacks: 2, intensity: 1 }], equippedAffinityKeys: undefined, affinitySlots: undefined });
-const chest = { category: "resource", id: "chest", position: { x: 5, y: 2 }, vitals: { durability: pool(1) }, affinities: [],
-  holdings: [{ id: "cache", kind: "vital", permanenceMode: "consumable", claimedBy: null, vitals: [{ key: "health", delta: 5 }] }] };
+const chest = (delta = 5) => ({ category: "resource", id: "chest", position: { x: 5, y: 2 }, vitals: { durability: pool(1) }, affinities: [],
+  holdings: [{ id: "cache", kind: "vital", permanenceMode: "consumable", claimedBy: null, vitals: [{ key: "health", delta }] }] });
 
 async function play(actors, ticks = 40) {
   const runtime = createRuntime({ core: createRuntimeCore(), adapters: {}, runId: "test", clock: () => "fixed" });
@@ -55,10 +55,24 @@ test("a posture that does not fight walks past", async () => {
 
 test("a thinking walker takes loot beside its way once, and leaves", async () => {
   for (const thinking of ["goal_oriented", "strategy_focused"]) {
-    const { takes, end } = await play([walker("stealthy", thinking), chest]);
+    const { takes, end } = await play([walker("stealthy", thinking), chest()]);
     assert.equal(takes, 1, thinking);
     assert.equal(end.lifecycle, "exited", thinking);
   }
+});
+
+test("loot that would cost it a vital is left where it is", async () => {
+  const { takes, end } = await play([walker("stealthy", "goal_oriented"), chest(-40)]);
+  assert.equal(takes, 0);
+  assert.equal(end.lifecycle, "exited");
+});
+
+test("with mana that never pays for a cast it does not spend a turn setting its range", async () => {
+  const spent = { ...walker("attacking", "goal_oriented"), position: { x: 5, y: 2 } };
+  spent.vitals = { ...spent.vitals, mana: { current: 0, max: 50, regen: 0 } };
+  const { kinds, end } = await play([spent, idle()]);
+  assert.ok(!kinds.includes("equip_affinity"), kinds.join());
+  assert.equal(end.lifecycle, "exited");
 });
 
 test("a target it cannot bring down, or cannot hurt at all, does not keep it from the exit", async () => {

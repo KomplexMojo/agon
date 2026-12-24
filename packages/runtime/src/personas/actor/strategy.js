@@ -612,7 +612,7 @@ function tacticProposal(action, context, goal) {
  * @returns {{ proposals: object[] | null, keepNear?: object, entry: object }}
  */
 // What a goal remembers between turns, kept in its progress entry until the goal changes:
-// when a hold began, where a target was last seen, since when an ally has been out of sight.
+// when a hold began, where a target was last seen, since when an ally has been out of sight,
 // and for how many turns in a row an adopted exit walk has acted instead of stepping (#1121).
 const GOAL_MEMORY = Object.freeze(["heldSince", "lastSeen", "unseenSince", "actingOnWay"]);
 const goalMemory = (from) => Object.fromEntries(GOAL_MEMORY.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]));
