@@ -60,7 +60,7 @@ Taking candidates enumerate unclaimed holdings on the sources core lets this rec
 (`actorHoldingsOpen` + `actorHoldingsClaimableBy`: an enemy corpse, or an intact one that
 cannot move, #435 / AK-7 — same-side corpses stay sealed) in the same
 or an adjacent cell for living actors with `canTake`. They use the stationary
-intent class and existing tuple. Source and holding IDs determine stable ordering;
+intent class and existing tuple, except loot worth a stop (#1115, below), which ranks as closing on a hostile does. Source and holding IDs determine stable ordering;
 solver candidate IDs distinguish separate holdings. Core owns atomic claims,
 one-stack affinity rewards and authored vital grants. Newly acquired pairs remain
 unequipped. Defeated/exited sources are excluded from combat targeting, and solver
@@ -179,6 +179,8 @@ Dynamic actors express behavior through **stackable motivations** organised into
 - **Who:** an actor on its own side, with motivations, that can use all the push would give it, by core's receiver rules: one whose own slot of that kind cancels the push is passed over. The one with the smallest share of that vital left comes first, then the nearest. An ally's vitals are read for its own side only.
 - **Range:** it sets the push to the ally's distance first, which takes a turn. A push shoves what it hits, but never past its own range (#482), so the ally stays where it stands, and the cast costs less mana. The turn after setting it, the healer casts if it reaches at all, so an ally stepping in and out is still healed.
 - **Line:** it does not cast when any living actor, a trap included, is on the line between them, since that actor would take the heal.
+
+**Loot on the way (#1115).** An actor that can leave by the exit stops for loot beside it before it walks on. The loot must be of use: an affinity, a raised maximum or regeneration, or a vital it lacks, and nothing that costs it a vital. No hostile that fights may be in reach (next to it, or as far as its own attack goes), and no field may be wounding it. Orders, retreating, healing an ally and an attack in reach come first. Each item costs a turn, and it never steps aside for one. An actor that cannot leave, such as a warden, takes loot only when it has nothing else to do.
 
 **A guard leaves its bait (#1097).** An actor does not take from a resource that `InitialState.baits` lists for it: the loot an ambush seated it to guard. It takes from anything else as before, and other wardens may take that loot.
 
@@ -392,7 +394,7 @@ play by accident.
   classed by **what it does**, whatever the actor's motivations (#1128): a cast at a hostile in reach (by
   name, or as the first actor on the line to a tile) is combat, and so is a cast at a named actor it cannot see itself, since its commander
   may (a party shares its sight); a step towards the nearest hostile, or an equip that brings one into reach, is pursuit, a step towards the exit is
-  exit progress, any other step a sidestep or a retreat, and everything else ranks with waiting.
+  exit progress, any other step a sidestep or a retreat, a take worth a stop (#1115) ranks with pursuit, and everything else ranks with waiting.
 
 The runner only routes `actorCommands` to the named actor's payload (an unknown id throws); it does not
 interpret them; it does call this persona's exported `normalizeActorCommand` first, so a malformed command
