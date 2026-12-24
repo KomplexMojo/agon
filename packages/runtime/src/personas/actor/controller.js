@@ -26,6 +26,7 @@ import {
 } from "../../../../core-ts/src/index.ts";
 import { projectActorEquipmentFields, projectActorFieldsAt, previewActorFieldChanges } from "../../../../core-ts/src/rules/actor-fields.ts";
 import { actorCastManaPrice, isCastableExpression } from "../../../../core-ts/src/rules/actor-cast.ts";
+import { affinityUpkeepMana, isLastingAffinityExpression } from "../../../../core-ts/src/rules/actor-upkeep.ts";
 import { computeActorMoveStaminaCost } from "../../../../core-ts/src/rules/move.ts";
 import { equipActorAffinity, equippedActorAffinityKeys } from "../../../../core-ts/src/state/actor-inventory.ts";
 import { VitalKind } from "../../../../core-ts/src/state/vitals.ts";
@@ -2244,7 +2245,8 @@ function resolveCognitionTurn({ entry, payload, observationView, actorId, ...res
     && ![STRATEGY_STATUS.DONE, STRATEGY_STATUS.STALLED].includes(entry.status);
   const goal = keeps
     ? entry.adopted
-    : defaultCognitionGoal(kinds, resolveNearestHostile(observationView, actorId)?.actor);
+    : defaultCognitionGoal(kinds, holdsAnAttack(resolveActorRecord(observationView, actorId, rest.observation), rest.simConfig?.actionCosts?.castManaBase)
+      ? resolveNearestHostile(observationView, actorId)?.actor : null);
   if (!goal) return null;
   const sameGoal = Boolean(entry?.adopted) && JSON.stringify(entry.adopted) === JSON.stringify(goal);
   const turn = resolveStrategyTurn({ ...rest, payload, observationView, actorId,
@@ -2505,6 +2507,35 @@ function keepProposalsNear(proposals, { center, distance }) {
     || chebyshevDistance(proposal.params.target, center) <= distance);
 }
 
+/** Whether a pool can pay this price, now or once it has refilled. */
+const canEverPay = (pool, price) => (pool?.current ?? 0) >= price || ((pool?.regen ?? 0) > 0 && (pool?.max ?? 0) >= price);
+
+/**
+ * #1141: whether this actor holds an attack it could ever use, now or after waiting for mana:
+ * - an equipped push or pull that does not restore its target, at the intensity it runs at and the
+ *   shortest range it can be set to (the one it runs at, for an actor that cannot equip);
+ * - a packed one, at all it holds, as that is how it would be drawn;
+ * - an equipped emit or draw that attacks and whose upkeep it can pay (#441 keeps a dearer one off for good).
+ */
+function holdsAnAttack(actorRecord, castManaBase) {
+  if (actorRecord?.capabilities?.canCast === false) return false;
+  const running = new Map(equippedSlots(actorRecord).map((slot) => [`${slot.kind}:${slot.expression}`, slot]));
+  const canEquip = Boolean(actorRecord?.capabilities?.canEquip);
+  return (actorRecord?.affinities ?? []).some((held) => {
+    const key = `${held.kind}:${held.expression}`;
+    const slot = running.get(key);
+    // #971: a grant with its own charge pays from it.
+    const pool = Number.isFinite(held.mana) ? { current: held.mana, max: held.manaMax, regen: held.manaRegen } : actorRecord.vitals?.mana;
+    if (isLastingAffinityExpression(held.expression)) {
+      return Boolean(slot) && affinityRole(held.kind, held.expression) === "attack" && canEverPay(pool, affinityUpkeepMana({ castManaBase }, slot));
+    }
+    if (restoresTarget(held) || (!slot && !canEquip)) return false;
+    const base = castManaBase?.[key];
+    const { stacks = 1, intensity = 1 } = slot ?? held;
+    return !Number.isFinite(base) || canEverPay(pool, actorCastManaPrice(base, slot && canEquip ? 1 : stacks, intensity));
+  });
+}
+
 function buildCombatProposals({
   observation,
   payload,
@@ -2524,6 +2555,7 @@ function buildCombatProposals({
   const castManaBase = simConfig?.actionCosts?.castManaBase;
   const baseTiles = resolveBaseTiles(payload, view, simConfig);
   const tileKinds = resolveTileKinds(view, payload);
+  if (!holdsAnAttack(record, castManaBase)) return [];
   const pursues = !holdsPosition && combatKinds.some(motivationPursues);
   // The slots it saw take nothing from `target` (learnSpentCasts).
   const spentOn = (target) => Object.keys(spentCasts?.[target.id] ?? {});

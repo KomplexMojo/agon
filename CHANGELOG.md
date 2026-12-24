@@ -77,6 +77,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - An actor walking to the exit breaks a barrier that shuts the only way out, if it holds a cast that can (#1116). It used to wait there for ever.
 - An actor with a restoring push heals an ally in reach that can use the whole heal, on its own, support minions included (#1117). It used to need a strategy or an order.
 - An attacker keeps at a target its own push or pull knocked out of its sight: it walks to where that cast sends it (#1102). It used to forget the target and stand still.
+- An attacker that holds no attack it could ever pay for no longer walks up to a hostile (#1141), except with runtime decisioning on. It paced beside it and never left.
 - An attacker with an emit or draw stays where that reaches its target when it has nothing to cast (#1103). It used to walk back and forth beside it.
 - A `friendly` character remembers where it last saw its ally and goes back there (#1099). In the dark it used to lose its ally at the first gap and leave alone.
 - A cast that names an actor strikes that actor when it shares a tile with a trap or a resource, or stands on the caster's own (#999). It struck whichever id sorted first, or the caster. Saves with such a cast replay differently and are refused.

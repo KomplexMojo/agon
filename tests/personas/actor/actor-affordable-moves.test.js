@@ -26,12 +26,12 @@ async function propose({ self, others = [], movementStamina }) {
     .filter((action) => action.kind !== "emit_log" && action.kind !== "emit_telemetry");
 }
 
-// An attacker with no cast, two tiles from a hostile on the diagonal: its only way in is a step.
+// An attacker whose push falls one short, two tiles from a hostile on the diagonal: its only way in is a step.
 function attacker({ stamina, soaked, position = { x: 1, y: 2 } } = {}) {
   return {
     id: "self", category: "delver", alignment: "external", lifecycle: "alive", position,
     capabilities: { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: false },
-    motivations: ["attacking"], affinities: [], ...(soaked ? { soaked } : {}),
+    motivations: ["attacking"], affinities: [{ kind: "fire", expression: "push", stacks: 1 }], activeAffinityKey: "fire:push", ...(soaked ? { soaked } : {}),
     vitals: { stamina: { current: stamina, max: 10, regen: 1 } },
   };
 }
