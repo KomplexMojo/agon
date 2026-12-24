@@ -11,7 +11,7 @@ import { createHybridConstraintSolverAdapter } from "../../packages/adapters-cli
  * plan reaches the Actor, its estimate treats every kind alike, and Z3 solves the problem as stated. The full run is
  * `node scripts/testing/strategy-plan-ledger.mjs`.
  */
-const NUMBERS = [2000, 2002, 2003, 2005, 2008];
+const NUMBERS = [2000, 2002, 2003, 2005, 2007];
 const actorsOf = (number) => encounter(number).level.initialState.actors;
 
 // A subset: over the whole verdict set 11 of 140 end differently (see the page).
@@ -24,13 +24,14 @@ test("the greedy rule dealt through the plan's channel ends a sample of encounte
   }
 }, 60_000);
 
-// Encounter 2001 was in the sample until #1119: a badly hurt companion on its own goal retreats, and one
-// under the plan's orders does not. The same side wins either way; retreating costs it a companion and three turns.
-test("retreating is one place the two part: encounter 2001 ends worse on the companions' own goals", async () => {
-  const own = outcomeRank(await play(encounter(2001)));
-  const dealt = outcomeRank(await play(encounter(2001), async (actors) => greedyAsPlan(actors), { everyTick: true }));
-  assert.deepEqual(own, [1, 2, 2, 31]);
-  assert.deepEqual(dealt, [1, 3, 2, 34]);
+// Since #1119 a badly hurt companion on its own goal retreats, and one under the plan's orders does not. The
+// same side wins either way; retreating costs it a companion and a turn. Which encounters part moves with the
+// order actors resolve in (#1129): 2008 left the sample above, and 2001 no longer parts.
+test("retreating is one place the two part: encounter 2028 ends worse on the companions' own goals", async () => {
+  const own = outcomeRank(await play(encounter(2028)));
+  const dealt = outcomeRank(await play(encounter(2028), async (actors) => greedyAsPlan(actors), { everyTick: true }));
+  assert.deepEqual(own, [1, 1, 2, 31]);
+  assert.deepEqual(dealt, [1, 2, 2, 32]);
 }, 60_000);
 
 test("Z3 answers the assignment as a plain loop over it does, and the Actor follows the answer", async () => {
