@@ -82,6 +82,7 @@ import {
   strategyConditionHolds,
   strategyDepth,
 } from "./strategy.js";
+import { afterStall, nextObjectiveStep } from "./objective-goals.js";
 import { createStrategyRecipeCatalogue } from "./strategy-recipes.js";
 
 export { LAST_ATTACKER, NEAREST_ALLY, NEAREST_HOSTILE, RETREAT, ROUTE_STRUCTURE, STRATEGY_DEPTH, STRATEGY_GOAL_KINDS, STRATEGY_STATUS };
@@ -795,6 +796,34 @@ function restoresTarget(entry) {
   return String(entry?.expression).trim().toLowerCase() === "push"
     && affinityTableRow(String(entry?.kind).trim().toLowerCase())?.outward === "restore";
 }
+
+/**
+ * #1100 (Darren, 2026-12-24): whether this slot is a restoring kind's pull (growth, fortify, light) that would
+ * take nothing now. It fills its caster, so it takes nothing while that pool is full (#537). The exception is
+ * a cast whose own price makes room for the next one: paid after the effect from the very pool it fills, and
+ * more than a turn gives back. Only light fills mana, so only its pull can be that.
+ */
+function takesNothingNow(actorRecord, entry, castManaBase) {
+  return fillsFullPool(actorRecord, entry) && !paysForRoom(actorRecord, entry, castManaBase);
+}
+
+function fillsFullPool(actorRecord, entry) {
+  const row = affinityTableRow(String(entry?.kind).trim().toLowerCase());
+  if (String(entry?.expression).trim().toLowerCase() !== "pull" || row?.outward !== "restore") return false;
+  const pool = actorRecord?.vitals?.[row.primaryVital];
+  return !pool || pool.current >= pool.max;
+}
+
+function paysForRoom(actorRecord, entry, castManaBase) {
+  const base = castManaBase?.[`${entry.kind}:${entry.expression}`];
+  const held = (actorRecord?.affinities ?? []).find((pair) => pair.kind === entry.kind && pair.expression === entry.expression);
+  // #971: a grant with its own charge pays from that, not from the caster's mana.
+  if (affinityTableRow(entry.kind)?.primaryVital !== "mana" || !Number.isFinite(base) || Number.isFinite(held?.mana)) return false;
+  return actorCastManaPrice(base, entry.stacks ?? 1, entry.intensity ?? 1) > (actorRecord?.vitals?.mana?.regen ?? 0);
+}
+
+/** Whether this push or pull, cast at a hostile now, is worth casting. */
+const attacksNow = (actorRecord, entry, castManaBase) => !restoresTarget(entry) && !takesNothingNow(actorRecord, entry, castManaBase);
 
 function castableSlots(actorRecord) {
   return equippedSlots(actorRecord).filter((entry) =>
@@ -1651,7 +1680,7 @@ function buildAffinityCastProposal({ actor, actorRecord, hostile, castManaBase, 
     : [...slots.filter((entry) => prefer.includes(String(entry.kind).trim().toLowerCase())),
       ...slots.filter((entry) => !prefer.includes(String(entry.kind).trim().toLowerCase()))];
   const reaching = ordered.find((entry) => distance <= (Number.isInteger(entry.stacks) && entry.stacks > 0 ? entry.stacks : 1)
-    && !restoresTarget(entry) && !skip.includes(keyOf(entry)) && canAffordCast(actorRecord, entry, castManaBase));
+    && attacksNow(actorRecord, entry, castManaBase) && !skip.includes(keyOf(entry)) && canAffordCast(actorRecord, entry, castManaBase));
   if (!reaching) return null;
   if (reaching === slots[0]) return { kind: "cast_affinity", params: { targetId: hostile.actor.id } };
   return { kind: "cast_affinity", params: { targetId: hostile.actor.id, affinityKey: keyOf(reaching) } };
@@ -1673,7 +1702,7 @@ function buildCastRangeProposal({ actorRecord, distance, castManaBase, skip = []
     const key = `${slot.kind}:${slot.expression}`;
     const base = castManaBase?.[key];
     const held = actorRecord.affinities.find((pair) => `${pair.kind}:${pair.expression}` === key);
-    if (!Number.isFinite(base) || restoresTarget(slot) || skip.includes(key)
+    if (!Number.isFinite(base) || !attacksNow(actorRecord, slot, castManaBase) || skip.includes(key)
       || distance > held.stacks || distance === slot.stacks) continue;
     const pool = castPool(actorRecord, held);
     const intensity = Number.isInteger(slot.intensity) ? slot.intensity : 1;
@@ -1696,9 +1725,9 @@ function weapons(actorRecord) {
 }
 
 /** Those it has not seen take nothing from `targetId` lately. */
-function weaponsLeft(actorRecord, targetId, spentCasts) {
+function weaponsLeft(actorRecord, targetId, spentCasts, castManaBase) {
   const spent = spentSlots(spentCasts, targetId);
-  return weapons(actorRecord).filter((slot) => !spent.includes(`${slot.kind}:${slot.expression}`));
+  return weapons(actorRecord).filter((slot) => !spent.includes(`${slot.kind}:${slot.expression}`) && !takesNothingNow(actorRecord, slot, castManaBase));
 }
 
 /** What pays for a cast of the held pair: its own charge when it has one (#971), else the actor's mana. */
@@ -1776,10 +1805,9 @@ const SPENT_CAST_TURNS = 8;
  * #830: the casts this actor saw take nothing at all from a target (a same-kind slot cancelled
  * them, say), as `{ targetId: { "kind:expression": tick } }`. A cast that takes any vital clears
  * its slot, and an entry lapses after SPENT_CAST_TURNS: what cancelled it may have been unequipped.
- * Nothing is learned from a restoring kind's pull: it also takes nothing while its caster is full
- * (#537) or the target's pool is empty, and neither says the next one will fail.
+ * `primer` is the pull cast last turn only to make room in a full pool (#1100): it was bound to take nothing.
  */
-function learnSpentCasts(known, dealt, tick) {
+function learnSpentCasts(known, dealt, tick, primer = null) {
   const now = Number.isFinite(tick) ? tick : 0;
   const learned = {};
   for (const [targetId, slots] of Object.entries(known ?? {})) {
@@ -1787,7 +1815,7 @@ function learnSpentCasts(known, dealt, tick) {
     if (kept.length > 0) learned[targetId] = Object.fromEntries(kept);
   }
   for (const cast of Array.isArray(dealt) ? dealt : []) {
-    if (affinityTableRow(cast.kind)?.outward === "restore") continue;
+    if (primer === `${cast.kind}:${cast.expression}` && cast.took === false) continue;
     const { [`${cast.kind}:${cast.expression}`]: _, ...others } = learned[cast.targetId] ?? {};
     const slots = cast.took !== false ? others : { ...others, [`${cast.kind}:${cast.expression}`]: now };
     if (Object.keys(slots).length > 0) learned[cast.targetId] = slots;
@@ -2186,8 +2214,8 @@ function buildWayOutProposal({ steps, actorRecord, view, payload, simConfig, spe
   const skip = Object.keys(spentCasts?.[structure.id] ?? {});
   const strike = buildAffinityCastProposal({ actor: actorRecord, actorRecord, hostile: { actor: structure, distance: 1 }, castManaBase, skip })
     ?? buildCastRangeProposal({ actorRecord, distance: 1, castManaBase, skip });
-  if (strike || !actorRecord.capabilities?.canEquip || castableSlots(actorRecord).some((slot) => !restoresTarget(slot))) return strike;
-  const packed = (actorRecord.affinities ?? []).find((pair) => isCastableExpression(pair.expression) && !restoresTarget(pair)
+  if (strike || !actorRecord.capabilities?.canEquip || castableSlots(actorRecord).some((slot) => attacksNow(actorRecord, slot, castManaBase))) return strike;
+  const packed = (actorRecord.affinities ?? []).find((pair) => isCastableExpression(pair.expression) && attacksNow(actorRecord, pair, castManaBase)
     && !skip.includes(`${pair.kind}:${pair.expression}`));
   return packed ? { kind: "equip_affinity", params: { affinityKey: `${packed.kind}:${packed.expression}` } } : null;
 }
@@ -2479,18 +2507,15 @@ function takeableSteps(proposals, { record, view, simConfig }) {
 /**
  * #1093 — a goal's turn against `target`, by the attacker rules of #830: it sets its range, clears
  * structures in the way and passes over casts that took nothing. `prefer` are the kinds that counter
- * what it has read of the target. A restoring kind's pull is never learned as spent, so here the
- * slots in `futile` (#758) stand in for it. Null when it has nothing left to hurt the target with.
+ * what it has read of the target. Null when it has nothing left to hurt the target with.
  */
-function fightTarget({ target, futile = [], prefer = [], record, actor, actorId, view, observation, payload, simConfig, spentCasts }) {
-  const restoring = futile.filter((key) => affinityTableRow(key.split(":")[0])?.outward === "restore");
-  const spent = { ...spentCasts, [target.id]: { ...spentCasts[target.id], ...Object.fromEntries(restoring.map((key) => [key, 0])) } };
+function fightTarget({ target, prefer = [], record, actor, actorId, view, observation, payload, simConfig, spentCasts }) {
   const hostile = { actor: target, distance: chebyshev(actor.position, target.position) };
   const armed = weapons(record).length > 0;
-  const left = weaponsLeft(record, target.id, spent);
+  const left = weaponsLeft(record, target.id, spentCasts, simConfig?.actionCosts?.castManaBase);
   if (armed && left.length === 0) return null;
   const proposals = takeableSteps(buildCombatProposals({ observation, payload, simConfig, view, actor, actorId, kinds: ["attacking"],
-    holdsPosition: record?.capabilities?.canMove === false, rememberedContact: null, spentCasts: spent, target: hostile, prefer }),
+    holdsPosition: record?.capabilities?.canMove === false, rememberedContact: null, spentCasts, target: hostile, prefer }),
   { record, view, simConfig });
   if (proposals.length > 0) return proposals;
   // It waits only for mana that will pay for a cast, not for one it can never afford.
@@ -2538,7 +2563,7 @@ function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, payload, s
  * that of its posture (stealthy, friendly, #311) or of `exploring`, held ways included (#645). Like every
  * motivated actor it leaves a lethal field first (#622), and a goal whose every step is lethal stalls.
  */
-function resolveCognitionTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, personaSeed, contact, rememberedAlly, lastTurn, spentCasts, ...rest }) {
+function resolveCognitionTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, personaSeed, contact, rememberedAlly, lastTurn, spentCasts, paused = false, ...rest }) {
   const kinds = resolveActorMotivationKinds(observationView, actorId, payload);
   if (kinds.includes("user_controlled") || kinds.includes("ai_controlled")) return null;
   const depth = strategyDepth(kinds);
@@ -2553,8 +2578,21 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
     && ![STRATEGY_STATUS.DONE, STRATEGY_STATUS.STALLED].includes(entry.status);
   // #1141: no hostile is prey to an actor with nothing it could ever harm one with.
   const prey = holdsAnAttack(record, simConfig?.actionCosts?.castManaBase) && resolveThreats(observationView, actorId).find((threat) => weapons(record).length === 0
-    || weaponsLeft(record, threat.actor.id, spentCasts).length > 0);
-  const goal = keeps ? entry.adopted : defaultCognitionGoal(kinds, prey ? prey.actor : null, actorCanExit(record));
+    || weaponsLeft(record, threat.actor.id, spentCasts, simConfig?.actionCosts?.castManaBase).length > 0);
+  // #1118: one that walks out by itself first does what the level asks for. Its step is read anew each
+  // turn, so a search stops at what it finds; only an attacker's fight with whoever is in sight comes first.
+  const answersLevel = actorCanExit(record) && !mobilityPlacesActor(kinds) && !kinds.every((kind) => motivationHoldsPosition(kind));
+  const asked = answersLevel ? nextObjectiveStep({ simConfig, presentation: payload?.initialState?.presentation, record, view: observationView,
+    tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles,
+    dealtCasts: payload?.dealtCasts, visibleCells: payload?.visibleCells, memory: entry?.level }) : null;
+  const fightsFirst = kinds.includes("attacking") && prey && asked?.goal && !(asked.goal.target === prey.actor.id);
+  // A turn spent on something else (a fight, a retreat, a rest) costs its step nothing.
+  const followsStep = Boolean(asked?.goal) && !fightsFirst && !paused;
+  const level = asked && !followsStep && asked.goal ? { ...asked.level, budgets: entry?.level?.budgets ?? {}, step: entry?.level?.step }
+    : asked?.level ?? null;
+  const wasAsked = Boolean(entry?.level?.step) && !fightsFirst;
+  const goal = asked?.goal && !fightsFirst ? asked.goal
+    : keeps && !wasAsked ? entry.adopted : defaultCognitionGoal(kinds, prey?.actor, actorCanExit(record));
   if (!goal) return null;
   const sameGoal = Boolean(entry?.adopted) && JSON.stringify(entry.adopted) === JSON.stringify(goal);
   const walker = () => {
@@ -2570,8 +2608,11 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   if (!turn) return null;
   const safe = turn.proposals && guardLethalFields(turn.proposals, { record, observation, view: observationView, payload, simConfig });
   const blocked = safe && safe.every((proposal) => proposal.kind === "wait") && turn.proposals.some((proposal) => proposal.kind !== "wait");
-  return { ...turn, proposals: blocked ? null : safe,
-    entry: { ...turn.entry, adopted: goal, ...(blocked ? { status: STRATEGY_STATUS.STALLED, reason: "no_step" } : {}) } };
+  // A step that stalls waits rather than leaving the turn to a motivation that walks out of the level.
+  const proposals = blocked ? null : safe;
+  return { ...turn, proposals: proposals ?? (followsStep ? [{ kind: "wait" }] : null),
+    entry: { ...turn.entry, adopted: goal, ...(level ? { level: followsStep && turn.entry.status === STRATEGY_STATUS.STALLED
+      ? afterStall(level, turn.entry.reason) : level } : {}), ...(blocked ? { status: STRATEGY_STATUS.STALLED, reason: "no_step" } : {}) } };
 }
 
 /** #675: the salt of the temperament coin, apart from the actor's other seeded draws. */
@@ -2683,28 +2724,50 @@ function resolveEscortTurn({ entry, payload, observationView, actorId, ...rest }
   return turn;
 }
 
+/** #1120: how many turns a reflexive actor plays on before the same field source makes it flinch again. */
+const FLINCH_CALM_TURNS = 8;
+
+/** The sources a reflexive actor flinched from lately, as `{ sourceId: tick }`; an entry lapses after FLINCH_CALM_TURNS. */
+function recentFlinches(known, tick) {
+  const now = Number.isFinite(tick) ? tick : 0;
+  return Object.fromEntries(Object.entries(known ?? {}).filter(([, at]) => now - at <= FLINCH_CALM_TURNS));
+}
+
 /**
- * #308 — `reflexive` reacts to what touches it this tick: standing in a field that harms
- * it, it steps to the adjacent free cell that harms it least (the first in direction order
- * on a tie), or holds when no step is better. Unharmed, it has no reflex to add.
+ * #308, #1120 (Darren, 2026-12-24) — `reflexive` reacts to what touches it this tick: standing in a
+ * field that harms it, it steps to the adjacent free cell that harms it least (the first in direction
+ * order on a tie), or holds when no step is better. It flinches once per source: for the eight turns
+ * after, that source leaves it to its other motivations, so it gets past a field on its way instead of
+ * pacing at the edge. Unharmed, or harmed only by sources in `flinched`, it has no reflex to add.
+ * Returns `{ proposals, flinched }`, the second with the sources of this flinch added.
  */
-function buildReflexProposals({ record, observation, view, payload, baseTiles }) {
-  if (!record?.position || record.lifecycle === "defeated") return [];
-  const evaluate = (endPosition) => fieldUtilityRanks({ endPosition, actorRecord: record,
-    affinityFields: observation?.affinityFields, affinityContributions: observation?.affinityContributions }).safety;
-  const here = evaluate(record.position);
-  if (here >= 0) return [];
-  if (record.capabilities?.canMove === false) return [{ kind: "wait" }];
+function resolveReflex({ record, observation, view, payload, baseTiles, tick, flinched }) {
+  const none = { proposals: [], flinched };
+  if (!record?.position || record.lifecycle === "defeated") return none;
+  const evaluate = (endPosition, felt = () => true) => {
+    const from = (cells) => (Array.isArray(cells) ? cells.filter((cell) => cell.sourceId === record.id || felt(cell.sourceId)) : cells);
+    return fieldUtilityRanks({ endPosition, actorRecord: record,
+      affinityFields: from(observation?.affinityFields), affinityContributions: from(observation?.affinityContributions) }).safety;
+  };
+  const isNew = (sourceId) => !Object.hasOwn(flinched, sourceId);
+  if (evaluate(record.position, isNew) >= 0) return none;
+  const cells = observation?.affinityContributions ?? observation?.affinityFields ?? [];
+  const here = cells.filter((cell) => cell.position?.x === record.position.x && cell.position?.y === record.position.y
+    && cell.sourceId !== record.id && isNew(cell.sourceId)).map((cell) => cell.sourceId);
+  const remembered = { ...flinched, ...Object.fromEntries(here.filter((id) => evaluate(record.position, (source) => source === id) < 0)
+    .map((id) => [id, Number.isFinite(tick) ? tick : 0])) };
+  if (record.capabilities?.canMove === false) return { proposals: [{ kind: "wait" }], flinched: remembered };
   const tileKinds = resolveTileKinds(view, payload);
+  const harm = evaluate(record.position);
   let best = null;
   for (const delta of DEFAULT_DELTAS) {
     const cell = { x: record.position.x + delta.dx, y: record.position.y + delta.dy };
     if (!isPassable(cell, tileKinds, baseTiles) || isOccupied(cell, view, record.id)
       || !isDiagonalStepAllowed(record.position, cell, tileKinds, baseTiles)) continue;
     const safety = evaluate(cell);
-    if (safety > here && (!best || safety > best.safety)) best = { cell, safety };
+    if (safety > harm && (!best || safety > best.safety)) best = { cell, safety };
   }
-  return best ? [{ kind: "move", params: { target: best.cell } }] : [{ kind: "wait" }];
+  return { proposals: [best ? { kind: "move", params: { target: best.cell } } : { kind: "wait" }], flinched: remembered };
 }
 
 /** #1119: a badly hurt actor that broke off a fight goes back to it once it has this share of its defeat vital again. */
@@ -2809,8 +2872,9 @@ function moveWasRefused(entry, position, tick) {
     && entry.from.x === position.x && entry.from.y === position.y);
 }
 
-/** What next turn needs: whether this turn's move (#457) or take (#478) was refused, or that it set a heal's range (#1117); else null. */
-function lastTurnEntry(action, position, tick, fromBack) {
+/** What next turn needs: whether this turn's move (#457) or take (#478) was refused, that it set a heal's range (#1117), or cast a pull into its own full pool to make room there (#1100); else null. */
+function lastTurnEntry(action, record, tick, fromBack) {
+  const position = record?.position;
   if (action?.kind === "equip_affinity" && Number.isInteger(action.params?.stacks)) {
     const [kind, expression] = String(action.params.affinityKey).split(":");
     return restoresTarget({ kind, expression }) ? { tick, setsHeal: true } : null;
@@ -2818,8 +2882,15 @@ function lastTurnEntry(action, position, tick, fromBack) {
   if (action?.kind === "move" && position) return { tick, from: { x: position.x, y: position.y } };
   if (action?.kind === "take") return { tick, take: { targetId: action.params.targetId, holdingId: action.params.holdingId,
     ...(fromBack ? { fromBack } : {}) } };
+  if (action?.kind === "cast_affinity") {
+    const slot = castableSlots(record).find((entry) => !action.params?.affinityKey || `${entry.kind}:${entry.expression}` === action.params.affinityKey);
+    return slot && fillsFullPool(record, slot) ? { tick, primes: `${slot.kind}:${slot.expression}` } : null;
+  }
   return null;
 }
+
+/** #1100: the pull this actor cast last turn into its own full pool, or null. */
+const primerCast = (entry, tick) => (entry?.primes && entry.tick === tick - 1 ? entry.primes : null);
 
 function keepProposalsNear(proposals, { center, distance }) {
   return proposals.filter((proposal) => proposal?.kind !== "move" || !proposal.params?.target
@@ -2898,6 +2969,11 @@ function buildCombatProposals({
 
   // An adopted `defeat` goal names whom it fights (#1092); otherwise every threat in sight.
   const threats = target ? [target] : resolveThreats(view, actorId);
+  const armed = weapons(record).length > 0;
+  // #1100: holding only pulls that would take nothing now, it does not chase; a lit emit or draw it keeps on.
+  if (armed && weapons(record).every((slot) => takesNothingNow(record, slot, castManaBase))) {
+    return threats.length > 0 && pursues ? holdFieldOn({ record, view, hostile: threats[0], tileKinds, baseTiles }) : [];
+  }
   if (threats.length === 0) {
     // #516 — out of sight is not out of mind: an attacker walks to where it last saw one.
     return rememberedContact && pursues ? approach(rememberedContact.position) : [];
@@ -2905,8 +2981,7 @@ function buildCombatProposals({
 
   // #830: it goes for the nearest threat it has a weapon left for. A target it saw every one of
   // its casts take nothing from is passed over until it tries again.
-  const armed = weapons(record).length > 0;
-  const hostile = threats.find((threat) => !armed || weaponsLeft(record, threat.actor.id, spentCasts).length > 0);
+  const hostile = threats.find((threat) => !armed || weaponsLeft(record, threat.actor.id, spentCasts, castManaBase).length > 0);
   if (!hostile) return [];
 
   const proposals = [];
@@ -3007,7 +3082,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     const strategyActorId = payload.actorId || observation?.actorId;
     // #830 — what its casts did last turn, folded in on the turn it proposes.
     const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
-      ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick)
+      ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick, primerCast(view().context.moves?.[strategyActorId], tick))
       : null;
     let strategyEntry = null;
     let strategyTurn = null;
@@ -3078,7 +3153,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       && !escortTurn && payload.strategyOrder === undefined
       ? resolveCognitionTurn({ entry: view().context.cognition?.[strategyActorId], payload: walkPayload, observation,
         observationView, simConfig, actorId: strategyActorId, tick, baseTiles, personaSeed,
-        contact: view().context.contacts?.[strategyActorId], lastTurn: view().context.moves?.[strategyActorId] ?? null, rememberedAlly, spentCasts: spentCasts ?? {} })
+        contact: view().context.contacts?.[strategyActorId], lastTurn: view().context.moves?.[strategyActorId] ?? null, rememberedAlly, spentCasts: spentCasts ?? {},
+        paused: Boolean(retreatTurn?.proposals || rest) })
       : null;
     // #1105 — a patroller keeps the ring cell it is heading for until it gets there. So does a warden roaming its room (#1098).
     const mobilityKinds = shouldEmitActions && strategyActorId && !commandProposals
@@ -3091,6 +3167,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           && resolveNearestHostile(observationView, strategyActorId) ? null : view().context.patrols?.[strategyActorId] ?? null })
       : undefined;
     let derivedProposals = [];
+    // #1120 — the field sources a reflexive actor flinched from lately.
+    let flinches = shouldEmitActions && strategyActorId ? recentFlinches(view().context.flinches?.[strategyActorId], tick) : null;
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
     // may yield this turn: in a crowd the cells it wants are taken first, turn after turn.
     // A seeded coin, not always, so two actors yielding to each other don't fall in step.
@@ -3110,12 +3188,13 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       else {
         const reflex = strategyActorId
           && resolveActorMotivationKinds(observationView, strategyActorId, payload).includes("reflexive")
-          ? buildReflexProposals({ record: resolveActorRecord(observationView, strategyActorId, observation),
-            observation, view: observationView, payload, baseTiles })
-          : [];
-        if (reflex.length > 0) healsAllies = false;
-        derivedProposals = reflex.length > 0
-          ? reflex
+          ? resolveReflex({ record: resolveActorRecord(observationView, strategyActorId, observation),
+            observation, view: observationView, payload, baseTiles, tick, flinched: flinches })
+          : { proposals: [], flinched: flinches };
+        flinches = reflex.flinched;
+        if (reflex.proposals.length > 0) healsAllies = false;
+        derivedProposals = reflex.proposals.length > 0
+          ? reflex.proposals
           : resting(buildMotivatedProposals({ observation, payload: { ...walkPayload, tick }, simConfig, personaSeed, rememberedContact, rememberedAlly, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null }));
         if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
@@ -3268,6 +3347,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(shouldEmitActions && strategyActorId ? { retreatEntry: { actorId: strategyActorId, entry: retreatTurn?.entry ?? null } } : {}),
       ...(allyEntry ? { allyEntry } : {}),
       ...(patrolHeading !== undefined ? { patrolEntry: { actorId: strategyActorId, entry: patrolHeading } } : {}),
+      ...(flinches ? { flinchEntry: { actorId: strategyActorId, entry: flinches } } : {}),
       ...(shouldEmitActions && strategyActorId ? { fieldEntry: { actorId: strategyActorId,
         entry: { ...(Object.keys(rememberedHarm).length > 0 ? { harm: rememberedHarm } : {}), ...(rest ? { rest } : {}) } } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
@@ -3275,7 +3355,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       // turn can tell it was refused.
       ...(shouldEmitActions && strategyActorId && !commandProposals ? { moveEntry: { actorId: strategyActorId,
         entry: lastTurnEntry(runtimeDecisionEffect ? transitionProposals?.[0]
-          : actions.find((action) => action.actorId === strategyActorId), decidingActor?.position, tick,
+          : actions.find((action) => action.actorId === strategyActorId), decidingActor, tick,
         takesFromBack(view().context.moves?.[strategyActorId], strategyActorId, observationView, tick)) } } : {}),
     };
     const result = fsm.advance(event, fsmPayload);
@@ -3336,10 +3416,15 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (action.kind === "emit_log" || action.kind === "emit_telemetry") continue;
       if (!chosenByActor.has(actorId)) chosenByActor.set(actorId, action);
     }
+    // A cast made for a goal is an attack whatever the actor's posture, as a commanded one is (#1128), so it
+    // resolves with the others; classed by a posture that does not fight, it came after them and missed.
+    const followsGoal = Boolean((followsStrategy && strategyTurn.proposals) || cognitionTurn?.proposals);
+    const castsForGoal = (action) => followsGoal && action.kind === "cast_affinity"
+      && !isInertStructure((observationView?.actors ?? []).find((other) => other?.id === action.params?.targetId));
     // A command and effect-only output have no selected row; the same classifier reads them.
     const intentions = [...chosenByActor.entries()].map(([actorId, action]) => buildActorIntention({
       actorId,
-      ...(selectedRanks.has(actorId) ? {
+      ...(selectedRanks.has(actorId) && !castsForGoal(action) ? {
         intentClass: selectedRanks.get(actorId).rank[0],
         intentTag: selectedRanks.get(actorId).rationaleTags[0],
         ...castTargetOf(selectedRanks.get(actorId)),
@@ -3350,7 +3435,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         motivationProfile: buildMotivationProfile(observationView, actorId, payload),
         visibleActors: resolveVisibleActors(observationView, actorId),
         exit,
-        commanded: commandProposals !== null,
+        commanded: commandProposals !== null || castsForGoal(action),
       })),
       tick,
     }));

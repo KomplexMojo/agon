@@ -37,6 +37,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- A `goal_oriented` or `strategy_focused` actor that walks out by itself first takes on the level's required objectives (#1118): it searches the rooms for what it is to defeat or collect, gives up what it cannot find or do, and then leaves. It used to walk straight out and lose the level. Saves with such an actor on a level with objectives replay differently and are refused.
+- A `reflexive` actor flinches once from each field that harms it, then plays on for eight turns (#1120). It used to pace at the edge of a harmful field on its way, or stand in it, and never leave the level. Saves with such an actor replay differently and are refused.
 - Actors that do the same kind of thing in one turn no longer go in name order (#1129). First comes a caster its target could not see when the turn started, then whoever has more stamina, then a coin from the run's seed, so a replay still matches. A recorded play session with such a tie plays out differently.
 - An actor walking to the exit by itself goes round harmful fields when that costs up to four more steps, and rests after leaving a lethal one until its health is full or stops rising (#1109). It walked straight through, or stepped in and out for ever. Saves with such an actor near a harmful field replay differently and are refused.
 - The `ping_pong` and `random_walk` patrol patterns are gone (#1111). No level could be authored with them; `random` does what `random_walk` did. An older level that names one still loads, and its patroller walks the circuit.
@@ -55,6 +57,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- An actor following a goal walks over a fallen actor (#1118). It waited behind the body for good when that was the only way. A cast made for a goal by an actor without a fighting posture resolves with the other casts, so it is no longer pushed out of range first.
 - A `goal_oriented` or `strategy_focused` actor carries out the goal it adopts by the rules of the motivations it came from (#1092): it leaves lethal fields, sets its range to its target, lets go of a target its casts take nothing from, and turns on whoever holds its way. It used to wait beside such a target for good. A warden no longer adopts the exit it cannot use.
 - An ordered or authored goal that fights (`defeat`, `guard`, `take`) does so by the same rules as an attacker (#1093), so a water or dark push fights on. It used to cast once and wait. Goals report `stalled` with the new reasons `no_effect`, `no_step` and `cannot_exit`.
 - A minion returns to its leader once an order is finished, stalled or ignored, and a thinking actor adopts goals again after one (#1094).
@@ -92,6 +95,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A guard that the `ambush` tactic seats no longer takes the loot it guards (#1097). `InitialState` gains an optional `baits` map from guard to loot. Other wardens loot as before.
 - A warden with only `exploring`, `stealthy` or `friendly` to move it walks the edge of its own room (#1098). It used to stand still, because all three walk to the exit and a warden cannot use one.
 - A `stealthy` or `friendly` character casts back at a hostile whose cast struck it last turn, when that hostile is in reach (#1098). It used to take hits without answering. It still never starts a fight.
+- An actor no longer casts a growth, fortify or light pull that would take nothing: the vital it fills is full, and paying for the cast does not make room in it (#1100). Only light fills mana, which casts are paid from, so a light puller still starts at full mana. An attacker with nothing else to throw turns to its other motivations until it is short again.
 - A cast that names an actor strikes that actor when it shares a tile with a trap or a resource, or stands on the caster's own (#999). It struck whichever id sorted first, or the caster. Saves with such a cast replay differently and are refused.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 - The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.
