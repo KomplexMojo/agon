@@ -492,6 +492,9 @@ function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals 
  * than by coincidence. `hostile` is always present and always a boolean:
  * unknown alignments resolve to `true`, never to a missing field, because a consumer
  * defaulting an absent flag has to guess and half of them would guess "allied".
+ *
+ * `hostile` is allegiance alone, so a barrier carries it too and may be cast at when it is in the
+ * way; `nearestHostile` and `resolveNearestHostile` both leave inert structures out (#830).
  */
 function decisionActorRecord(actor) {
   return projectRuntimeDecisionActor(actor);
@@ -563,7 +566,8 @@ function nearestHostile(position, visibleActors) {
   let nearest = null;
   let distance = Infinity;
   for (const actor of visibleActors) {
-    if (actor?.hostile !== true || !actor.position) continue;
+    // #830: furniture is not something to close on; it may still be cast at when it is in the way.
+    if (actor?.hostile !== true || !actor.position || isInertStructure(actor)) continue;
     const nextDistance = chebyshevDistance(position, actor.position);
     if (Number.isFinite(nextDistance) && nextDistance < distance) {
       nearest = actor;
@@ -1232,6 +1236,10 @@ function resolveActorMotivationParams(view, actorId, payload, kind) {
  * Before DS.2 this took "any actor other than self", which was not merely
  * imprecise — it was wrong: with two delvers on the board, delver A closed on
  * and attacked delver B whenever B was nearer than a warden.
+ *
+ * #830: a structure that only stands there (`isInertStructure`) is not a hostile either, as #731
+ * settled for strategies. Barriers and empty-handed resources carry the dungeon's alignment and
+ * levels are unlit, so the furniture beside an attacker was the one "hostile" it saw.
  */
 const chebyshev = (from, to) => Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
 
@@ -1242,27 +1250,22 @@ function isInertStructure(other) {
   return !(Array.isArray(other.affinities) && other.affinities.length > 0);
 }
 
-function resolveNearestHostile(view, actorId) {
-  if (!view?.actors || !Array.isArray(view.actors)) return null;
+/** Every threat in sight as `{ actor, distance }`, nearest first; ties keep the observation's order. */
+function resolveThreats(view, actorId) {
+  if (!view?.actors || !Array.isArray(view.actors)) return [];
   const selfActor = view.actors.find((a) => a && a.id === actorId);
-  if (!selfActor?.position) return null;
+  if (!selfActor?.position) return [];
+  return view.actors
+    .filter((other) => other && other.id !== actorId && other.position
+      && !["defeated", "exited"].includes(other.lifecycle)
+      && !alignmentsAreAllied(selfActor.alignment, other.alignment)
+      && !isInertStructure(other))
+    .map((other) => ({ actor: other, distance: chebyshev(selfActor.position, other.position) }))
+    .sort((left, right) => left.distance - right.distance);
+}
 
-  let nearest = null;
-  let nearestDist = Infinity;
-  for (const other of view.actors) {
-    if (!other || other.id === actorId || !other.position) continue;
-    if (["defeated", "exited"].includes(other.lifecycle)) continue;
-    if (alignmentsAreAllied(selfActor.alignment, other.alignment)) continue;
-    const dist = Math.max(
-      Math.abs(other.position.x - selfActor.position.x),
-      Math.abs(other.position.y - selfActor.position.y),
-    );
-    if (dist < nearestDist) {
-      nearestDist = dist;
-      nearest = { actor: other, distance: dist };
-    }
-  }
-  return nearest;
+function resolveNearestHostile(view, actorId) {
+  return resolveThreats(view, actorId)[0] ?? null;
 }
 
 /**
@@ -1450,6 +1453,63 @@ function buildAffinityCastProposal({ actor, actorRecord, hostile, castManaBase, 
 
 
 /**
+ * #830: with a hostile in the reach it holds but no slot it can cast at it now, an actor sets its
+ * first harmful push or pull to the hostile's distance. Range prices a cast by r(r+1)/2 and adds
+ * nothing to the hit, so an attacker beside its target otherwise waits dozens of turns for mana to
+ * pay for reach it does not use. Intensity stays. Setting it takes the turn, so when the next turn's
+ * mana pays for the level it runs at, it waits for that instead; and it sets a longer range only when
+ * that mana pays for it, so a target stepping in and out does not have it setting ranges for ever.
+ * Null when no slot qualifies.
+ */
+function buildCastRangeProposal({ actorRecord, distance, castManaBase, skip = [] }) {
+  if (actorRecord?.capabilities?.canCast === false || !actorRecord?.capabilities?.canEquip || !(distance >= 1)) return null;
+  for (const slot of castableSlots(actorRecord)) {
+    const key = `${slot.kind}:${slot.expression}`;
+    const base = castManaBase?.[key];
+    const held = actorRecord.affinities.find((pair) => `${pair.kind}:${pair.expression}` === key);
+    if (!Number.isFinite(base) || restoresTarget(slot) || skip.includes(key)
+      || distance > held.stacks || distance === slot.stacks) continue;
+    // #971: a grant with its own charge pays from it.
+    const pool = Number.isFinite(held.mana) ? { current: held.mana, max: held.manaMax, regen: held.manaRegen }
+      : actorRecord.vitals?.mana;
+    const intensity = Number.isInteger(slot.intensity) ? slot.intensity : 1;
+    const nextTurn = Math.min(pool?.max ?? 0, (pool?.current ?? 0) + (pool?.regen ?? 0));
+    const price = actorCastManaPrice(base, distance, intensity);
+    if (distance > slot.stacks ? nextTurn < price
+      : price > (pool?.max ?? 0) || nextTurn >= actorCastManaPrice(base, slot.stacks, intensity)) continue;
+    return { kind: "equip_affinity", params: { affinityKey: key, stacks: distance, intensity } };
+  }
+  return null;
+}
+
+/** #830: how many turns an actor passes over a cast it saw take nothing before it tries it again. */
+const SPENT_CAST_TURNS = 8;
+
+/**
+ * #830: the casts this actor saw take nothing at all from a target (a same-kind slot cancelled
+ * them, say), as `{ targetId: { "kind:expression": tick } }`. A cast that takes any vital clears
+ * its slot, and an entry lapses after SPENT_CAST_TURNS: what cancelled it may have been unequipped.
+ * Nothing is learned from a restoring kind's pull: it also takes nothing while its caster is full
+ * (#537) or the target's pool is empty, and neither says the next one will fail.
+ */
+function learnSpentCasts(known, dealt, tick) {
+  const now = Number.isFinite(tick) ? tick : 0;
+  const learned = {};
+  for (const [targetId, slots] of Object.entries(known ?? {})) {
+    const kept = Object.entries(slots).filter(([, at]) => now - at < SPENT_CAST_TURNS);
+    if (kept.length > 0) learned[targetId] = Object.fromEntries(kept);
+  }
+  for (const cast of Array.isArray(dealt) ? dealt : []) {
+    if (affinityTableRow(cast.kind)?.outward === "restore") continue;
+    const { [`${cast.kind}:${cast.expression}`]: _, ...others } = learned[cast.targetId] ?? {};
+    const slots = cast.took !== false ? others : { ...others, [`${cast.kind}:${cast.expression}`]: now };
+    if (Object.keys(slots).length > 0) learned[cast.targetId] = slots;
+    else delete learned[cast.targetId];
+  }
+  return learned;
+}
+
+/**
  * #478: a take refused last turn (the holding went to another taker) works through the source's
  * holdings from the other end this turn. Two takers beside one source otherwise propose the same
  * first holding every turn, and the one that resolves second is refused turn after turn; takers
@@ -1578,7 +1638,7 @@ function buildMotivatedProposals(args) {
     simConfig: args.simConfig });
 }
 
-function composeMotivatedProposals({ observation, payload, simConfig, personaSeed, rememberedContact = null, lastTurn = null }) {
+function composeMotivatedProposals({ observation, payload, simConfig, personaSeed, rememberedContact = null, lastTurn = null, spentCasts = {} }) {
   const view = resolveObservationView(observation);
   if (!view) return buildMoveProposal({ observation, payload, simConfig });
 
@@ -1638,18 +1698,30 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
       actorId,
       kinds,
       holdsPosition,
-      hasCombatRole,
       rememberedContact,
+      spentCasts,
     }));
   }
 
   const filtered = holdsPosition
     ? composed.filter((proposal) => proposal.kind !== "move")
     : composed;
-  if (filtered.length > 0) return filtered;
+  if (filtered.length > 0) return withoutStepsIntoHostiles(filtered, view, record);
   if (holdsPosition) return [];
 
-  return buildMoveProposal({ observation, payload, simConfig });
+  return withoutStepsIntoHostiles(buildMoveProposal({ observation, payload, simConfig }), view, record);
+}
+
+/**
+ * #830: core refuses a step into the cell of a living actor that blocks movement. An ally may have
+ * moved on by the time the step resolves, so a queue still steps up behind it; a hostile holding
+ * the way (on the exit, say) is not stepped into turn after turn. With nothing else to do it waits.
+ */
+function withoutStepsIntoHostiles(proposals, view, record) {
+  const holds = (cell) => (view?.actors ?? []).some((other) => other?.id !== record?.id && other?.lifecycle === "alive"
+    && other.capabilities?.blocksMovement && other.position?.x === cell.x && other.position?.y === cell.y
+    && !alignmentsAreAllied(record?.alignment, other.alignment));
+  return proposals.filter((proposal) => proposal?.kind !== "move" || !proposal.params?.target || !holds(proposal.params.target));
 }
 
 export const ACTOR_COMMAND_KINDS = Object.freeze(["move", "wait", "equip_affinity", "unequip_affinity", "cast_affinity", "raise_barrier", "take", "watch"]);
@@ -1835,11 +1907,7 @@ function resolveStrategyTurn({ entry, payload, observation, observationView, sim
   // there (a barrier, or a resource with no affinity). Those carry the dungeon's alignment, so
   // `kite` stepped away from the barrier beside its path every turn. Structures in the way have
   // their own condition and selector (structureOnRoute, route_structure).
-  const threats = hostiles.filter((other) => !isInertStructure(other));
-  const nearestThreat = threats.reduce((best, other) => {
-    const distance = chebyshev(actor.position, other.position);
-    return !best || distance < best.distance ? { actor: other, distance } : best;
-  }, null);
+  const nearestThreat = resolveNearestHostile(observationView, actorId);
   const configured = Array.isArray(payload?.initialState?.actors) ? payload.initialState.actors : allActors;
   const context = {
     actorId,
@@ -2007,50 +2075,82 @@ function buildCombatProposals({
   actorId,
   kinds,
   holdsPosition,
-  hasCombatRole,
   rememberedContact,
+  spentCasts,
 }) {
   const combatKinds = kinds.filter((kind) => motivationHasCombatRole(kind));
   if (combatKinds.length === 0) return [];
 
-  const hostile = resolveNearestHostile(view, actorId);
-  if (!hostile) {
+  const record = resolveActorRecord(view, actorId, observation);
+  const castManaBase = simConfig?.actionCosts?.castManaBase;
+  const baseTiles = resolveBaseTiles(payload, view, simConfig);
+  const tileKinds = resolveTileKinds(view, payload);
+  const pursues = !holdsPosition && combatKinds.some(motivationPursues);
+  // The slots it saw take nothing from `target` (learnSpentCasts).
+  const spentOn = (target) => Object.keys(spentCasts?.[target.id] ?? {});
+  // The step toward `place`, or what clears the way there when only a structure is in it (#830).
+  const approach = (place) => {
+    const path = findPath(actor.position, place, tileKinds, baseTiles);
+    if (path && path.length < 2) return [];
+    const structure = structureInTheWay({ view, actor, place, path, tileKinds, baseTiles });
+    if (!structure) return path ? [{ kind: "move", params: { target: path[1] } }] : [];
+    const distance = chebyshev(actor.position, structure.position);
+    const skip = spentOn(structure);
+    const clearing = pursues
+      ? buildAffinityCastProposal({ actor, actorRecord: record, hostile: { actor: structure, distance }, castManaBase, skip })
+        ?? buildCastRangeProposal({ actorRecord: record, distance, castManaBase, skip })
+      : null;
+    if (clearing) return [clearing];
+    const toStructure = distance > 1 ? findPath(actor.position, structure.position, tileKinds, baseTiles) : null;
+    return toStructure ? [{ kind: "move", params: { target: toStructure[1] } }] : [];
+  };
+
+  const threats = resolveThreats(view, actorId);
+  if (threats.length === 0) {
     // #516 — out of sight is not out of mind: an attacker walks to where it last saw one.
-    if (!rememberedContact || holdsPosition || !combatKinds.some(motivationPursues)) return [];
-    const path = findPath(actor.position, rememberedContact.position,
-      resolveTileKinds(view, payload), resolveBaseTiles(payload, view, simConfig));
-    return path && path.length >= 2 ? [{ kind: "move", params: { target: path[1] } }] : [];
+    return rememberedContact && pursues ? approach(rememberedContact.position) : [];
   }
 
-  const adjacent = hostile.distance <= 1;
-  const proposals = [];
+  // #830: it goes for the nearest threat it has a weapon left for. A target it saw every one of
+  // its casts take nothing from is passed over until it tries again.
+  const weapons = castableSlots(record).filter((slot) => !restoresTarget(slot)).map((slot) => `${slot.kind}:${slot.expression}`);
+  const hostile = threats.find((threat) => weapons.length === 0 || weapons.some((key) => !spentOn(threat.actor).includes(key)));
+  if (!hostile) return [];
 
+  const proposals = [];
   if (combatKinds.some((kind) => kind === "attacking" || kind === "defending")) {
-    const record = resolveActorRecord(view, actorId, observation);
+    const skip = spentOn(hostile.actor);
     const cast = buildAffinityCastProposal({
       actor,
       actorRecord: record,
       hostile,
-      castManaBase: simConfig?.actionCosts?.castManaBase,
-      // #564: no memory on this path, so only what it reads of this hostile now.
+      castManaBase,
+      skip,
+      // #564: readings are not remembered on this path, so only what it reads of this hostile now.
       prefer: counterKinds({ kinds: (payload?.readings?.[hostile.actor.id] ?? []).map((item) => String(item.kind)) }),
-    });
+    }) ?? buildCastRangeProposal({ actorRecord: record, distance: hostile.distance, castManaBase, skip });
     if (cast) proposals.push(cast);
   }
-
-  if (!adjacent && hasCombatRole && !holdsPosition) {
-    const baseTiles = resolveBaseTiles(payload, view, simConfig);
-    const tileKinds = resolveTileKinds(view, payload);
-    const path = findPath(actor.position, hostile.actor.position, tileKinds, baseTiles);
-    if (path && path.length >= 2) {
-      const to = path[1];
-      proposals.push({ kind: "move", params: { target: to } });
-    }
-  }
-
+  if (hostile.distance > 1 && !holdsPosition) proposals.push(...approach(hostile.actor.position));
   return proposals;
 }
 
+/**
+ * #830: the structure that closes every way to `place` for this actor, or null while a way is open.
+ * `path` is the route it planned: none when structures shut it out, or one through a raised barrier
+ * (`findPath` routes through those when nothing else is open). Only a structure standing on a cell
+ * closed to this actor counts: it walks over a chest, and through a barrier it raised itself.
+ */
+function structureInTheWay({ view, actor, place, path, tileKinds, baseTiles }) {
+  if (!Array.isArray(tileKinds)) return null;
+  const closed = (view?.actors ?? []).filter((other) => isInertStructure(other) && other.lifecycle === "alive"
+    && other.capabilities.blocksMovement && other.position && (tileKinds[other.position.y]?.[other.position.x] ?? 0) !== 0);
+  if (closed.length === 0) return null;
+  const at = (cell) => closed.find(({ position }) => position.x === cell.x && position.y === cell.y);
+  const opened = tileKinds.map((row, y) => (Array.isArray(row) ? row.map((kind, x) => (at({ x, y }) ? 0 : kind)) : row));
+  const route = path ?? findPath(actor.position, place, opened, baseTiles) ?? [];
+  return route.map(at).find(Boolean) ?? null;
+}
 
 export function createActorPersona({ initialState = ActorStates.IDLE, clock, seed: personaSeed, admitProposals, from } = {}) {
   const fsm = createActorStateMachine({ initialState, clock, from });
@@ -2135,6 +2235,10 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ? resolveCognitionTurn({ entry: view().context.cognition?.[strategyActorId], payload, observation,
         observationView, simConfig, actorId: strategyActorId, tick, baseTiles })
       : null;
+    // #830 — what its casts did last turn, folded in on the turn it proposes.
+    const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
+      ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick)
+      : null;
     let derivedProposals = [];
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
     // may yield this turn: in a crowd the cells it wants are taken first, turn after turn.
@@ -2156,7 +2260,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           : [];
         derivedProposals = reflex.length > 0
           ? reflex
-          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact,
+          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {},
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null });
         if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
         if (escortTurn?.keepNear) derivedProposals = keepProposalsNear(derivedProposals, escortTurn.keepNear);
@@ -2296,6 +2400,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(cognitionTurn ? { cognitionEntry: { actorId: strategyActorId, entry: cognitionTurn.entry } } : {}),
       ...(escortTurn ? { escortEntry: { actorId: strategyActorId, entry: escortTurn.entry } } : {}),
       ...(contactEntry ? { contactEntry } : {}),
+      ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
       // #457 — where a move was proposed from, and #478 which holding a take claimed, so next
       // turn can tell it was refused.
       ...(shouldEmitActions && strategyActorId && !commandProposals ? { moveEntry: { actorId: strategyActorId,
