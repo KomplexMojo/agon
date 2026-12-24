@@ -2638,28 +2638,50 @@ function resolveEscortTurn({ entry, payload, observationView, actorId, ...rest }
   return turn;
 }
 
+/** #1120: how many turns a reflexive actor plays on before the same field source makes it flinch again. */
+const FLINCH_CALM_TURNS = 8;
+
+/** The sources a reflexive actor flinched from lately, as `{ sourceId: tick }`; an entry lapses after FLINCH_CALM_TURNS. */
+function recentFlinches(known, tick) {
+  const now = Number.isFinite(tick) ? tick : 0;
+  return Object.fromEntries(Object.entries(known ?? {}).filter(([, at]) => now - at <= FLINCH_CALM_TURNS));
+}
+
 /**
- * #308 — `reflexive` reacts to what touches it this tick: standing in a field that harms
- * it, it steps to the adjacent free cell that harms it least (the first in direction order
- * on a tie), or holds when no step is better. Unharmed, it has no reflex to add.
+ * #308, #1120 (Darren, 2026-12-24) — `reflexive` reacts to what touches it this tick: standing in a
+ * field that harms it, it steps to the adjacent free cell that harms it least (the first in direction
+ * order on a tie), or holds when no step is better. It flinches once per source: for the eight turns
+ * after, that source leaves it to its other motivations, so it gets past a field on its way instead of
+ * pacing at the edge. Unharmed, or harmed only by sources in `flinched`, it has no reflex to add.
+ * Returns `{ proposals, flinched }`, the second with the sources of this flinch added.
  */
-function buildReflexProposals({ record, observation, view, payload, baseTiles }) {
-  if (!record?.position || record.lifecycle === "defeated") return [];
-  const evaluate = (endPosition) => fieldUtilityRanks({ endPosition, actorRecord: record,
-    affinityFields: observation?.affinityFields, affinityContributions: observation?.affinityContributions }).safety;
-  const here = evaluate(record.position);
-  if (here >= 0) return [];
-  if (record.capabilities?.canMove === false) return [{ kind: "wait" }];
+function resolveReflex({ record, observation, view, payload, baseTiles, tick, flinched }) {
+  const none = { proposals: [], flinched };
+  if (!record?.position || record.lifecycle === "defeated") return none;
+  const evaluate = (endPosition, felt = () => true) => {
+    const from = (cells) => (Array.isArray(cells) ? cells.filter((cell) => cell.sourceId === record.id || felt(cell.sourceId)) : cells);
+    return fieldUtilityRanks({ endPosition, actorRecord: record,
+      affinityFields: from(observation?.affinityFields), affinityContributions: from(observation?.affinityContributions) }).safety;
+  };
+  const isNew = (sourceId) => !Object.hasOwn(flinched, sourceId);
+  if (evaluate(record.position, isNew) >= 0) return none;
+  const cells = observation?.affinityContributions ?? observation?.affinityFields ?? [];
+  const here = cells.filter((cell) => cell.position?.x === record.position.x && cell.position?.y === record.position.y
+    && cell.sourceId !== record.id && isNew(cell.sourceId)).map((cell) => cell.sourceId);
+  const remembered = { ...flinched, ...Object.fromEntries(here.filter((id) => evaluate(record.position, (source) => source === id) < 0)
+    .map((id) => [id, Number.isFinite(tick) ? tick : 0])) };
+  if (record.capabilities?.canMove === false) return { proposals: [{ kind: "wait" }], flinched: remembered };
   const tileKinds = resolveTileKinds(view, payload);
+  const harm = evaluate(record.position);
   let best = null;
   for (const delta of DEFAULT_DELTAS) {
     const cell = { x: record.position.x + delta.dx, y: record.position.y + delta.dy };
     if (!isPassable(cell, tileKinds, baseTiles) || isOccupied(cell, view, record.id)
       || !isDiagonalStepAllowed(record.position, cell, tileKinds, baseTiles)) continue;
     const safety = evaluate(cell);
-    if (safety > here && (!best || safety > best.safety)) best = { cell, safety };
+    if (safety > harm && (!best || safety > best.safety)) best = { cell, safety };
   }
-  return best ? [{ kind: "move", params: { target: best.cell } }] : [{ kind: "wait" }];
+  return { proposals: [best ? { kind: "move", params: { target: best.cell } } : { kind: "wait" }], flinched: remembered };
 }
 
 /** #1119: a badly hurt actor that broke off a fight goes back to it once it has this share of its defeat vital again. */
@@ -3046,6 +3068,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           && resolveNearestHostile(observationView, strategyActorId) ? null : view().context.patrols?.[strategyActorId] ?? null })
       : undefined;
     let derivedProposals = [];
+    // #1120 — the field sources a reflexive actor flinched from lately.
+    let flinches = shouldEmitActions && strategyActorId ? recentFlinches(view().context.flinches?.[strategyActorId], tick) : null;
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
     // may yield this turn: in a crowd the cells it wants are taken first, turn after turn.
     // A seeded coin, not always, so two actors yielding to each other don't fall in step.
@@ -3065,12 +3089,13 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       else {
         const reflex = strategyActorId
           && resolveActorMotivationKinds(observationView, strategyActorId, payload).includes("reflexive")
-          ? buildReflexProposals({ record: resolveActorRecord(observationView, strategyActorId, observation),
-            observation, view: observationView, payload, baseTiles })
-          : [];
-        if (reflex.length > 0) healsAllies = false;
-        derivedProposals = reflex.length > 0
-          ? reflex
+          ? resolveReflex({ record: resolveActorRecord(observationView, strategyActorId, observation),
+            observation, view: observationView, payload, baseTiles, tick, flinched: flinches })
+          : { proposals: [], flinched: flinches };
+        flinches = reflex.flinched;
+        if (reflex.proposals.length > 0) healsAllies = false;
+        derivedProposals = reflex.proposals.length > 0
+          ? reflex.proposals
           : resting(buildMotivatedProposals({ observation, payload: { ...walkPayload, tick }, simConfig, personaSeed, rememberedContact, rememberedAlly, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null }));
         if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
@@ -3223,6 +3248,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(shouldEmitActions && strategyActorId ? { retreatEntry: { actorId: strategyActorId, entry: retreatTurn?.entry ?? null } } : {}),
       ...(allyEntry ? { allyEntry } : {}),
       ...(patrolHeading !== undefined ? { patrolEntry: { actorId: strategyActorId, entry: patrolHeading } } : {}),
+      ...(flinches ? { flinchEntry: { actorId: strategyActorId, entry: flinches } } : {}),
       ...(shouldEmitActions && strategyActorId ? { fieldEntry: { actorId: strategyActorId,
         entry: { ...(Object.keys(rememberedHarm).length > 0 ? { harm: rememberedHarm } : {}), ...(rest ? { rest } : {}) } } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
