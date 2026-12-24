@@ -11,6 +11,8 @@ ranking reads shared actor mana. Ordinary walls and floors remain terrain.
 When other actors plug every route to the exit (wardens seated around it), the
 exit walk follows the terrain route as far as it is free instead of waiting, so
 the actor closes in on whoever holds the way.
+That route goes round actors that cannot move, such as barriers (#1106); when
+they alone shut the way, the actor walks up to them and waits.
 
 An attacker remembers where it last saw a hostile (#516), per actor in the view's
 `contacts` (`{ targetId, position, tick }`). Levels are unlit, so a push or pull of
@@ -143,6 +145,8 @@ Dynamic actors express behavior through **stackable motivations** organised into
 | **Cognition** | `reflexive`, `goal_oriented`, `strategy_focused` | How the actor thinks |
 
 `escorting` (#251) keeps near one ally: the one named in `initialState.escorts`, else the playable delver (the first `user_controlled` actor). It runs the `follow` goal on that ally whatever the actor's thinking, before motivations are asked: further than its distance (default 2 tiles, `ESCORT_DEFAULT_DISTANCE`) it steps toward the ally; within it, it holds, and any other motivation's moves are kept within reach. Out of sight it walks to where it last saw the ally and holds there, looking again, rather than wandering off on its other motivations; with no ally, or the ally gone, the turn goes to its other motivations. Its affinities play no part. Bare sight in an unlit level is one tile, so an escort keeps sight of an ally further off only where the ally stands in light.
+
+**A patrol's circuit (#1105).** `patrolling` walks its room's edge clockwise. Barriers and other actors stand on that edge, so the way to the next free cell can leave it. The Actor keeps, per actor, the edge cell it is heading for (`context.patrols`, plain data) until it arrives or the cell is taken, then takes the next free one clockwise that it can reach without leaving the room. An edge cell it cannot reach is skipped; with none, or outside any room, it waits.
 
 **Yielding in a crowd (#457).** The Actor keeps, per actor, where it last proposed a move from (`context.moves`). If the actor still stands there next turn, core refused the move (another actor took the cell first); on a seeded coin (`deterministicRandom`, salt 457) it waits this turn instead of trying again, so a crowd sorts itself out and two actors yielding to each other don't fall in step. It is the chosen move that yields, wherever it stood among the candidates (#1000); when a solver chooses, only a move listed first does. A commanded actor never yields.
 

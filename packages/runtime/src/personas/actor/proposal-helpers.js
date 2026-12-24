@@ -289,7 +289,7 @@ export function buildMoveProposal({ observation, payload, simConfig }) {
     return [{ kind: "move", params: { target: portal } }];
   }
   const path = findPath(actor.position, exit, tileKinds, baseTiles)
-    ?? findTerrainRoute(actor.position, exit, tileKinds, baseTiles);
+    ?? findTerrainRoute(actor.position, exit, tileKinds, baseTiles, fixtureCells(tileKinds, view, payload));
   if (!path || path.length < 2) return [];
   const to = path[1];
   return [{ kind: "move", params: { target: to } }];
@@ -414,31 +414,47 @@ export function wallsNear(position, tileKinds, baseTiles) {
 }
 
 /**
+ * The cells still taken by actors that cannot move (barrier furniture, cages): those in sight and
+ * those the level was authored with. A cell that is open again (the barrier broke) is not listed.
+ */
+function fixtureCells(tileKinds, view, payload) {
+  const actors = [...(view?.actors ?? []), ...(payload?.initialState?.actors ?? [])];
+  return actors.filter((other) => other?.position && other.id !== payload?.actorId
+    && other.capabilities?.canMove === false && !isPassable(other.position, tileKinds, null)).map((other) => other.position);
+}
+
+/**
  * When actors plug every route (wardens seated around the exit), walk the terrain
  * route as far as it is free: the actor closes in on whoever holds the way instead
- * of waiting out the run. Null when terrain itself has no route or the first step
- * is occupied.
+ * of waiting out the run. `fixtures` (actors that cannot move) will not clear the way,
+ * so the route goes round them (#1106); when only fixtures shut it, the walk goes up to
+ * them and stops, since a sidestep that gains nothing would be undone next turn. Null when terrain itself has no route or the first step is occupied.
  */
-function findTerrainRoute(start, goal, tileKinds, baseTiles) {
-  if (!tileKinds || !baseTiles) return null;
+function findTerrainRoute(start, goal, tileKinds, authoredTiles, fixtures = []) {
+  if (!tileKinds || !authoredTiles) return null;
+  const furnished = authoredTiles.map((row, y) => [...String(row)].map((cell, x) =>
+    (fixtures.some((at) => at.x === x && at.y === y) ? "#" : cell)).join(""));
+  const baseTiles = findPath(start, goal, null, furnished) ? furnished : authoredTiles;
   const route = findPath(start, goal, null, baseTiles);
   if (!route || route.length < 2) return null;
   if (isPassable(route[1], tileKinds, baseTiles)) return route;
   // #368: the shortest route's next tile is taken (a partner stands on it). Another free
   // first step keeps the actor moving round it: one that closes in if there is one, else a
   // sidestep that loses no ground.
+  const shutByFixture = fixtures.some((at) => at.x === route[1].x && at.y === route[1].y);
   let sidestep = null;
   for (const delta of DEFAULT_DELTAS) {
     const next = { x: start.x + delta.dx, y: start.y + delta.dy };
     if (!isPassable(next, tileKinds, baseTiles) || !isDiagonalStepAllowed(start, next, tileKinds, baseTiles)) continue;
     const rest = findPath(next, goal, null, baseTiles);
     if (rest && rest.length < route.length) return [start, ...rest];
-    if (rest && rest.length === route.length && !sidestep) sidestep = [start, ...rest];
+    if (rest && rest.length === route.length && !sidestep && !shutByFixture) sidestep = [start, ...rest];
   }
   return sidestep;
 }
 
-export function roomPerimeterRing(room, tileKinds, baseTiles) {
+/** Every cell on a room's edge, clockwise from its top-left corner. */
+function roomPerimeterCells(room) {
   const x0 = room.x;
   const y0 = room.y;
   const x1 = room.x + room.width - 1;
@@ -449,9 +465,13 @@ export function roomPerimeterRing(room, tileKinds, baseTiles) {
   for (let y = y0 + 1; y <= y1; y += 1) ring.push({ x: x1, y });
   for (let x = x1 - 1; x >= x0; x -= 1) ring.push({ x, y: y1 });
   for (let y = y1 - 1; y >= y0 + 1; y -= 1) ring.push({ x: x0, y });
+  return ring;
+}
+
+export function roomPerimeterRing(room, tileKinds, baseTiles) {
   // A room may be carved so part of its rectangle is wall. Patrolling the walkable
   // subset keeps the circuit legal rather than proposing moves core will refuse.
-  return ring.filter((cell) => isPassable(cell, tileKinds, baseTiles));
+  return roomPerimeterCells(room).filter((cell) => isPassable(cell, tileKinds, baseTiles));
 }
 
 export function roomContaining(position, rooms) {
@@ -477,55 +497,87 @@ export function resolveRooms(payload, view, simConfig) {
   return Array.isArray(fromView) ? fromView : [];
 }
 
-/**
- * Resolve the next ring cell for a patrol pattern.
- * `loop` (default): clockwise circuit — the historical behaviour.
- * `ping_pong`: reverse at the ring ends (triangle wave over tick).
- * `random_walk`: not handled here — the patrolling module delegates to random.
- */
-function resolvePatrolRingTarget(at, ring, pattern, tick) {
-  if (at < 0) return null;
-  const normalized = typeof pattern === "string" ? pattern.trim().toLowerCase() : "loop";
-  if (normalized === "ping_pong") {
-    const span = ring.length - 1;
-    if (span <= 0) return ring[0];
-    const period = span * 2;
-    const phase = ((Number.isFinite(tick) ? tick : 0) % period + period) % period;
-    const index = phase <= span ? phase : period - phase;
-    return ring[index];
-  }
-  // loop (default)
-  return ring[(at + 1) % ring.length];
+/** `ping_pong`: the ring cell of this tick, reversing at the ring's ends (a triangle wave over tick). */
+function pingPongRingTarget(ring, tick) {
+  const span = ring.length - 1;
+  const period = span * 2;
+  const phase = ((tick % period) + period) % period;
+  return ring[phase <= span ? phase : period - phase];
 }
 
-export function buildPatrolProposals({ observation, payload, simConfig, params = null }) {
+/** The actor's room and the walkable cells of its perimeter, clockwise; null when there is no circuit to walk. */
+function patrolCircuit({ observation, payload, simConfig }) {
   const view = resolveObservationView(observation);
-  if (!view) return [];
-  const actor = resolveActor(view, payload?.actorId, observation);
-  if (!actor?.position) return [];
+  const actor = view ? resolveActor(view, payload?.actorId, observation) : null;
+  if (!actor?.position) return null;
   const baseTiles = resolveBaseTiles(payload, view, simConfig);
   const tileKinds = resolveTileKinds(view, payload);
-  const rooms = resolveRooms(payload, view, simConfig);
-  const room = roomContaining(actor.position, rooms);
-  if (!room) return [];
-  const ring = roomPerimeterRing(room, tileKinds, baseTiles);
-  if (ring.length < 2) return [];
+  const room = roomContaining(actor.position, resolveRooms(payload, view, simConfig));
+  if (!room) return null;
+  // The actor's own cell counts as taken in the runner's tiles; it is still where it stands.
+  const { x, y } = actor.position;
+  const kinds = tileKinds ? tileKinds.map((row, at) => (at === y ? row.map((kind, column) => (column === x ? 0 : kind)) : row)) : null;
+  const ring = roomPerimeterRing(room, kinds, baseTiles);
+  return ring.length < 2 ? null : { position: actor.position, room, ring, tileKinds: kinds, baseTiles };
+}
 
-  const at = ring.findIndex((cell) => cell.x === actor.position.x && cell.y === actor.position.y);
-  // On the ring: take the next cell for the active pattern. Inside the room: walk out
-  // to the nearest ring cell first, so an actor that spawned in the middle joins the
-  // patrol instead of standing still — which would look exactly like the defect this replaces.
+/** A route that stays inside `room`: a patrol does not leave it to get round something. */
+function findPathInRoom(start, goal, room, tileKinds, baseTiles) {
+  const inside = (x, y) => x >= room.x && x < room.x + room.width && y >= room.y && y < room.y + room.height;
+  const height = tileKinds?.length ?? baseTiles?.length ?? 0;
+  const width = tileKinds?.[0]?.length ?? String(baseTiles?.[0] ?? "").length;
+  const kinds = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) =>
+    (inside(x, y) && isPassable({ x, y }, tileKinds, baseTiles) ? 0 : 1)));
+  return findPath(start, goal, kinds, baseTiles);
+}
+
+/**
+ * #1105: the ring cell a looping patroller is heading for this turn, or null when it can reach none.
+ *
+ * Room furniture and other actors stand on the ring, so the way to the next free ring cell can leave
+ * it. Judged from the current cell alone, an actor off the ring went back to the nearest ring cell,
+ * the one it had just left, for ever. It therefore keeps its heading (`previous`, from the Actor's
+ * context) until it arrives, then takes the next free ring cell clockwise that it can walk to.
+ */
+export function resolvePatrolHeading({ observation, payload, simConfig, previous = null }) {
+  const circuit = patrolCircuit({ observation, payload, simConfig });
+  if (!circuit) return null;
+  const { position, room, ring, tileKinds, baseTiles } = circuit;
+  const same = (a, b) => a.x === b.x && a.y === b.y;
+  const reachable = (cell) => (findPathInRoom(position, cell, room, tileKinds, baseTiles)?.length ?? 0) > 1;
+  const from = previous && roomContaining(previous, [room]) ? previous : null;
+  // The whole perimeter, walls and occupied cells included, so a heading that has since been taken
+  // still says where on the circuit the actor was.
+  const order = roomPerimeterCells(room);
+  const indexOf = (cell) => order.findIndex((entry) => same(entry, cell));
+  if (from && !same(from, position) && ring.some((cell) => same(cell, from)) && reachable(from)) return { ...from };
+  let at = from ? indexOf(from) : indexOf(position);
+  if (at < 0) {
+    const nearest = nearestRingCell(position, ring.filter(reachable));
+    return nearest ? { ...nearest } : null;
+  }
+  for (let step = 1; step <= order.length; step += 1) {
+    const cell = order[(at + step) % order.length];
+    if (!same(cell, position) && ring.some((entry) => same(entry, cell)) && reachable(cell)) return { ...cell };
+  }
+  return null;
+}
+
+export function buildPatrolProposals({ observation, payload, simConfig, params = null, heading = undefined }) {
+  const circuit = patrolCircuit({ observation, payload, simConfig });
+  if (!circuit) return [];
+  const { position, room, ring, tileKinds, baseTiles } = circuit;
   const pattern = params?.pattern || "loop";
   const tick = Number.isFinite(payload?.tick) ? payload.tick : 0;
-  const target = at >= 0
-    ? resolvePatrolRingTarget(at, ring, pattern, tick)
-    : nearestRingCell(actor.position, ring);
+  const onRing = ring.some((cell) => cell.x === position.x && cell.y === position.y);
+  // Inside the room, `ping_pong` walks out to the ring first, as a loop does.
+  const target = pattern === "ping_pong"
+    ? (onRing ? pingPongRingTarget(ring, tick) : nearestRingCell(position, ring))
+    : heading === undefined ? resolvePatrolHeading({ observation, payload, simConfig }) : heading;
   if (!target) return [];
-
-  const path = findPath(actor.position, target, tileKinds, baseTiles);
+  const path = findPathInRoom(position, target, room, tileKinds, baseTiles);
   if (!path || path.length < 2) return [];
-  const to = path[1];
-  return [{ kind: "move", params: { target: to } }];
+  return [{ kind: "move", params: { target: path[1] } }];
 }
 
 export function nearestRingCell(position, ring) {

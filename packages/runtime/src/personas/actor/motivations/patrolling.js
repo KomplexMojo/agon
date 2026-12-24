@@ -6,13 +6,13 @@ export default {
    * @returns {Array<{kind: string, params: object}>} candidates, never a decision.
    * Patterns (Configurator vocabulary): loop | ping_pong | random_walk.
    */
-  propose({ observation, payload, simConfig, personaSeed, params }) {
+  propose({ observation, payload, simConfig, personaSeed, params, patrolHeading }) {
     const pattern = typeof params?.pattern === "string"
       ? params.pattern.trim().toLowerCase()
       : "loop";
     if (pattern === "random_walk") {
       return buildRandomMoveProposals({ observation, payload, simConfig, personaSeed });
     }
-    return buildPatrolProposals({ observation, payload, simConfig, params: { pattern } });
+    return buildPatrolProposals({ observation, payload, simConfig, params: { pattern }, heading: patrolHeading });
   },
 };

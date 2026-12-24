@@ -51,6 +51,7 @@ import {
   alignmentsAreAllied,
   deterministicRandom,
   resolveActorRandomSeed,
+  resolvePatrolHeading,
 } from "./proposal-helpers.js";
 import { getMotivationModule } from "./motivations/index.js";
 import {
@@ -1638,7 +1639,7 @@ function buildMotivatedProposals(args) {
     simConfig: args.simConfig });
 }
 
-function composeMotivatedProposals({ observation, payload, simConfig, personaSeed, rememberedContact = null, lastTurn = null, spentCasts = {} }) {
+function composeMotivatedProposals({ observation, payload, simConfig, personaSeed, rememberedContact = null, lastTurn = null, spentCasts = {}, patrolHeading }) {
   const view = resolveObservationView(observation);
   if (!view) return buildMoveProposal({ observation, payload, simConfig });
 
@@ -1679,6 +1680,7 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
       simConfig,
       personaSeed,
       params,
+      patrolHeading,
     }));
   }
 
@@ -2239,6 +2241,11 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
       ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick)
       : null;
+    // #1105 — a patroller keeps the ring cell it is heading for until it gets there.
+    const patrolHeading = shouldEmitActions && strategyActorId && !commandProposals
+      && resolveActorMotivationKinds(observationView, strategyActorId, payload).includes("patrolling")
+      ? resolvePatrolHeading({ observation, payload, simConfig, previous: view().context.patrols?.[strategyActorId] ?? null })
+      : undefined;
     let derivedProposals = [];
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
     // may yield this turn: in a crowd the cells it wants are taken first, turn after turn.
@@ -2260,7 +2267,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           : [];
         derivedProposals = reflex.length > 0
           ? reflex
-          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {},
+          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null });
         if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
         if (escortTurn?.keepNear) derivedProposals = keepProposalsNear(derivedProposals, escortTurn.keepNear);
@@ -2400,6 +2407,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(cognitionTurn ? { cognitionEntry: { actorId: strategyActorId, entry: cognitionTurn.entry } } : {}),
       ...(escortTurn ? { escortEntry: { actorId: strategyActorId, entry: escortTurn.entry } } : {}),
       ...(contactEntry ? { contactEntry } : {}),
+      ...(patrolHeading !== undefined ? { patrolEntry: { actorId: strategyActorId, entry: patrolHeading } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
       // #457 — where a move was proposed from, and #478 which holding a take claimed, so next
       // turn can tell it was refused.

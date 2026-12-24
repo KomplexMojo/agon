@@ -46,6 +46,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- A `patrolling` actor walks a full circuit of its room (#1105). With a barrier on the edge, as on every generated level, it stepped back and forth between two cells. Saves with a patrolling actor replay differently and are refused.
+- An actor heading for the exit no longer bounces beside a barrier while others hold the way out, or when barriers shut it (#1106).
 - Tactics that ask for more things than a small level has tiles for are shortened, and `placementReport` says so (#1041). The whole level was refused, `--tactic auto` included.
 - `agon create` lists a vital regen written as 0 in `vitalsReport` when it raises it to 1 (#1018). It raised it without saying so.
 - `agon create` with the `retinue`, `boss_room` or `auto` tactic builds large levels in seconds (#1004). One four-room level took over five minutes. Levels come out the same.
