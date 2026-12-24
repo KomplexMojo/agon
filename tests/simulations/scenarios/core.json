@@ -266,6 +266,25 @@
       ]
     },
     {
+      "id": "ambush-sprung",
+      "note": "a delver told to fetch the loot walks into the room and both hidden guards strike it; neither takes the bait (#1097)",
+      "ticks": 40,
+      "args": [
+        "--room",
+        "size=medium;count=3",
+        "--resource",
+        "permanenceMode=consumable;vital=health;delta=5;id=loot",
+        "--delver",
+        "count=1;id=ex;affinity=fire;affinities=light:emit:5:1,fire:push:2:2;equip=light:emit,fire:push;slots=2;motivation=exploring+attacking+goal_oriented;strategy=reach:15/12,take:loot,reach:exit;vitals=health:60:2,mana:60:6,stamina:10:2,durability:10:1",
+        "--warden",
+        "count=2;id=guard;affinity=water;affinities=water:push:2:2;equip=water:push;motivation=defending;vitals=health:30:2,mana:60:6,stamina:10:2,durability:10:1",
+        "--tactic",
+        "ambush;guards=2",
+        "--seed",
+        "3"
+      ]
+    },
+    {
       "id": "minefield",
       "note": "an exploring delver crosses a room of overlapping hazard fields with a safe line along its edge (#418)",
       "ticks": 40,

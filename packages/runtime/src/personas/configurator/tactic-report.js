@@ -68,6 +68,13 @@ export function reportTactics(tactics) {
     .map((entry) => ({ tactic: entry.tactic, ...withParams(entry), applied: false, note: NOT_APPLIED_NOTE }));
 }
 
+/** #1097: `{ [guard id]: resource ids }` for the ambushes in a tactic report: the loot each guard was seated to guard. */
+export function baitsOf(report) {
+  return Object.fromEntries((Array.isArray(report) ? report : [])
+    .filter((row) => row?.tactic === "ambush" && row.applied && row.resources.length > 0)
+    .flatMap((row) => row.guards.map((id) => [id, [...row.resources]])));
+}
+
 function isWarden(actor) {
   const category = leftoverCategory(actor);
   if (category) return category === "warden";
