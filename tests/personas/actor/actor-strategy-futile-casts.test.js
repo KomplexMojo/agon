@@ -43,7 +43,7 @@ function turn({ dealt = [], entry = {} } = {}) {
     },
     exitStep: () => [{ kind: "move", params: { target: { x: 5, y: 4 } } }],
     exitPlace: () => ({ x: 5, y: 1 }),
-    onExit: () => false,
+    onExit: () => false, canExit: true, canAffordCast: () => true,
     commandProposal: (command) => command,
   };
   return { ...followStrategy({ strategy: normalizeActorStrategy(FIGHT), depth: FULL, entry, context }), skipped };
