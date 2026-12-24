@@ -1,4 +1,5 @@
 import { EIGHT_WAY_DELTAS } from "../_shared/movement-directions.js";
+import { deterministicRandom, hashRandomInputs } from "../_shared/seeded-random.js";
 import { ASCII_TERRAIN_GLYPHS } from "../../render/visualization-snapshot.js";
 import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
@@ -709,24 +710,7 @@ export function resolveActorRandomSeed(view, actorId, payload, personaSeed) {
   return 0;
 }
 
-export function hashRandomInputs(seed, actorId, tick) {
-  const text = `${String(seed)}:${String(actorId)}:${String(Number.isFinite(tick) ? tick : 0)}`;
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  // Final mix (mulberry32-style) so nearby hashes decorrelate before use.
-  hash ^= hash << 13;
-  hash ^= hash >>> 17;
-  hash ^= hash << 5;
-  return hash >>> 0;
-}
-
-export function deterministicRandom(seed, actorId, tick, salt = 0) {
-  const hashed = hashRandomInputs(seed, actorId, (Number.isFinite(tick) ? tick : 0) * 2654435761 + salt);
-  return hashed / 4294967296;
-}
+export { deterministicRandom, hashRandomInputs };
 
 export function isOccupied(position, view, actorId) {
   if (!view?.actors || !Array.isArray(view.actors)) return false;
