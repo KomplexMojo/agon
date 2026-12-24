@@ -49,6 +49,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon create` lists a vital regen written as 0 in `vitalsReport` when it raises it to 1 (#1018). It raised it without saying so.
 - `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
 - The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
+- The winnable check settles levels where a field slowly wears down a barrier (#1066). Most of them came back `deferred`, so `--require-winnable` refused some that can be won, and the report did not say why the others cannot.
 - `agon run --actor` and `--tile-barrier` change only the actors they name (#1039). They raised the vitals of every trap and pickup in the level, up to ten times. An actor moved with `--actor` keeps its vitals too.
 - `agon run` with an override keeps charging for each actor's temperament, and files hazards and pickups under their own share of the budget (#1069). The new receipt left temperament out and filed both under wardens.
 - In a browser (`agon play --web`), Shift+arrow sprints as it does in the terminal, and `--record` writes the game (#1062). It stepped, and no file was written.
