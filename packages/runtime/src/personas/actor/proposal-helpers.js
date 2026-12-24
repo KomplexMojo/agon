@@ -1,6 +1,7 @@
 import { EIGHT_WAY_DELTAS } from "../_shared/movement-directions.js";
 import { ASCII_TERRAIN_GLYPHS } from "../../render/visualization-snapshot.js";
 import { RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
+import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
 
 /**
  * Proposal geometry helpers for Actor motivation modules.
@@ -621,6 +622,30 @@ export function isOccupied(position, view, actorId) {
     (other) => other && other.id !== actorId && other.position
       && other.position.x === position.x && other.position.y === position.y,
   );
+}
+
+/**
+ * Where a landed push or pull of `slot` from `caster` sends what stood at `struck` (core's rule, #482,
+ * #536): its intensity times its kind's `displaceSteps` cells along the line, a push never past the
+ * caster's own range, none into a wall or an actor in sight. For an actor whose own cast knocked its
+ * target out of its sight. It reads the terrain and not the movement grid, which marks the cell of
+ * every actor, unseen ones and the target itself included.
+ */
+export function knockedTo({ caster, struck, slot, baseTiles, view, actorId }) {
+  const away = slot.expression === "push" ? 1 : -1;
+  const step = { x: Math.sign(struck.x - caster.x) * away, y: Math.sign(struck.y - caster.y) * away };
+  if (step.x === 0 && step.y === 0) return { ...struck };
+  const intensity = Number.isInteger(slot.intensity) && slot.intensity > 0 ? slot.intensity : 1;
+  const steps = intensity * (affinityTableRow(slot.kind)?.displaceSteps ?? 1);
+  let at = { x: struck.x, y: struck.y };
+  for (let moved = 0; moved < steps; moved += 1) {
+    const next = { x: at.x + step.x, y: at.y + step.y };
+    if (chebyshevDistance(caster, next) > slot.stacks || (next.x === caster.x && next.y === caster.y)
+      || !isPassable(next, null, baseTiles) || !isDiagonalStepAllowed(at, next, null, baseTiles)
+      || isOccupied(next, view, actorId)) break;
+    at = next;
+  }
+  return at;
 }
 
 export function isReserved(position, reservedTargets) {

@@ -14,9 +14,11 @@ whatever holds the way, and waits there (#1113). A threat it can reach from ther
 the usual rules; a barrier that only shuts the exit is not broken.
 
 An attacker remembers where it last saw a hostile (#516), per actor in the view's
-`contacts` (`{ targetId, position, tick }`). Levels are unlit, so a push or pull of
-two or more tiles takes the target out of sight; the attacker then walks to the
-sighting and looks again. It forgets once that tile is back in sight with no one
+`contacts` (`{ targetId, position, tick, from }`, `from` being where it stood). Levels are
+unlit, so a push or pull of two or more tiles takes the target out of sight; when its own
+cast did that, the sighting moves to where that cast sends what it hits (#1102: the slot's
+intensity times its kind's displacement along the line, stopping at walls; terrain and its own
+slot only). The attacker then walks to the sighting and looks again. It forgets once that tile is back in sight with no one
 there, once it sees that actor defeated or gone, or when a new sighting replaces
 it. A sighting is never cast at, and a defender still holds. Moves are proposed
 only when the actor can pay core's stamina price for them (diagonal, sprint and
@@ -155,11 +157,12 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Nothing to do (#522).** An actor with a motivation of its own (anything but `user_controlled` or `ai_controlled`) that finds nothing it can do, boxed into a dead end for instance, proposes `wait` rather than nothing, so its turn and the telemetry say it waited. Objects and the player's actor still propose nothing. On the solver route every wait is the candidate `wait_here`.
 
-**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`), as in strategies (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Four rules follow:
+**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`), as in strategies (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Five rules follow:
 
 - **Structures are struck only in the way.** When structures shut every route to the threat (or to where it was last seen), an attacker casts at the first one on the route, and walks up to it first if it is out of reach. A structure it can walk over (a chest) or through (a barrier it raised) is not in the way.
 - **No step into a hostile's cell.** Core refuses it, so the actor waits beside a hostile that holds the way. A step up behind an ally is still proposed, since the ally may have moved on by then.
 - **Range is set to the target.** When it cannot cast at the level a slot runs at, the actor re-equips its first harmful push or pull at the target's distance, keeping its intensity: range multiplies the price and adds nothing to the hit. It waits instead when the next turn's mana pays for the cast anyway, and sets a longer range only when that mana pays for it.
+- **An emit or draw is kept on its target** (#1103). Beside its target with nothing to cast, an attacker with a lit emit or draw that attacks waits where that field reaches, or takes the one step from which it does, instead of walking on.
 - **A cast that took nothing is passed over** for eight turns (`SPENT_CAST_TURNS`), and the next nearest threat is attacked meanwhile; with none, its other motivations and the way out get the turn. This reads `took` in `payload.dealtCasts` (any vital lost, so a drain that has not spilled yet still counts as working) and is kept per actor in the view's `spentCasts` (`{ targetId: { "kind:expression": tick } }`). The table's restoring kinds (growth, fortify, light) are the exception: their pull teaches nothing, because it also takes nothing while its caster is full or the target's pool is empty, so those attackers do keep casting at an immune target.
 
 **Sharing a source (#478).** The same memory keeps which holding a take claimed. If another actor holds it next turn, the take was refused, and the actor switches ends: it works through the sources and their holdings from the other end of id order, and stays there until refused again. Two takers beside one source, who often cannot see each other, then split its holdings from both ends instead of one being refused turn after turn. A taker never refused takes holdings in id order.

@@ -879,7 +879,8 @@ export function createFsmRuntime({
     const receivedHits = actorRegistry && actorObservation?.actors
       ? readActorReceivedHits(lastActorTurn, observingActorId, actorObservation) : [];
     // #758: what this actor's own casts did last turn to what they struck, as it saw them land.
-    const dealtCasts = actorRegistry ? readActorDealtCasts(lastActorTurn, observingActorId) : [];
+    const dealtCasts = actorRegistry ? readActorDealtCasts(lastActorTurn, observingActorId,
+      (id) => actorRegistry.getActor(id)?.lifecycle) : [];
     // #564: the affinities revealing fields let this actor read, by actor id (same cap as the
     // player's view); only actors in its scoped view, and nothing else about them leaks.
     const fullObservation = actorRegistry ? readCachedObservation() : null;

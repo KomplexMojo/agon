@@ -72,7 +72,7 @@ test("a remembered hostile is not cast at, even within reach", async () => {
 test("back in sight of where it last saw the hostile and seeing no one, the attacker forgets it", async () => {
   const { turn, view } = await createTurns();
   turn(1, actor(), [delver(4)]);
-  assert.deepEqual(view().context.contacts, { self: { targetId: "delver", position: { x: 4, y: 1 }, tick: 1 } });
+  assert.deepEqual(view().context.contacts, { self: { targetId: "delver", position: { x: 4, y: 1 }, tick: 1, from: { x: 1, y: 1 } } });
   turn(2, actor({ position: { x: 3, y: 1 } }));
   assert.equal(view().context.contacts, undefined);
   assert.deepEqual(moveTargets(turn(3, actor({ position: { x: 3, y: 1 } }))), [], "nothing left to walk to");
@@ -90,7 +90,7 @@ test("a new sighting replaces the old one", async () => {
   const { turn, view } = await createTurns();
   turn(1, actor(), [delver(4)]);
   turn(2, actor({ position: { x: 2, y: 1 } }), [delver(3)]);
-  assert.deepEqual(view().context.contacts.self, { targetId: "delver", position: { x: 3, y: 1 }, tick: 2 });
+  assert.deepEqual(view().context.contacts.self, { targetId: "delver", position: { x: 3, y: 1 }, tick: 2, from: { x: 2, y: 1 } });
 });
 
 test("a defender that loses sight of a hostile holds its ground", async () => {

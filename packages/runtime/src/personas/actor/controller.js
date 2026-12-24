@@ -23,13 +23,13 @@ import {
   getMotivationMobilityTier,
   getMotivationReasoningClass,
 } from "../../../../core-ts/src/index.ts";
-import { projectActorEquipmentFields, previewActorFieldChanges } from "../../../../core-ts/src/rules/actor-fields.ts";
+import { projectActorEquipmentFields, projectActorFieldsAt, previewActorFieldChanges } from "../../../../core-ts/src/rules/actor-fields.ts";
 import { actorCastManaPrice } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { computeActorMoveStaminaCost } from "../../../../core-ts/src/rules/move.ts";
 import { equipActorAffinity, equippedActorAffinityKeys } from "../../../../core-ts/src/state/actor-inventory.ts";
 import { VitalKind } from "../../../../core-ts/src/state/vitals.ts";
 import { actorHoldingsClaimableBy, actorHoldingsOpen } from "../../../../core-ts/src/state/actor-holdings.ts";
-import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
+import { affinityRole, affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
 import { actorConditionBand } from "../../../../core-ts/src/rules/actor-condition.ts";
 import {
   DEFAULT_DELTAS,
@@ -47,6 +47,7 @@ import {
   actorCanExit,
   isDiagonalStepAllowed,
   isOccupied,
+  knockedTo,
   isPassable,
   alignmentsAreAllied,
   deterministicRandom,
@@ -1388,13 +1389,33 @@ function resolveContactEntry({ entry, observationView, observation, actorId, pay
   const hostile = resolveNearestHostile(observationView, actorId);
   if (hostile) {
     const { x, y } = hostile.actor.position;
-    return { targetId: hostile.actor.id, position: { x, y }, tick: Number.isFinite(tick) ? tick : null };
+    return { targetId: hostile.actor.id, position: { x, y }, tick: Number.isFinite(tick) ? tick : null,
+      from: { x: self.position.x, y: self.position.y } };
   }
+  // #1102: a target its own cast felled is not pursued, though the body may lie out of sight.
+  if (entry && (payload?.dealtCasts ?? []).some((dealt) => dealt.targetId === entry.targetId && dealt.defeated)) return null;
+  const knocked = entry && knockedOutOfSight({ entry, self, observationView, payload, simConfig: payload?.simConfig, actorId, tick });
+  if (knocked) return { targetId: entry.targetId, position: knocked, tick };
   // Next to the sighting it sees that tile again; an actor it remembers that is in sight and
   // not hostile now (defeated, gone) is no longer pursued either.
   if (!entry?.position || chebyshevDistance(self.position, entry.position) <= 1) return null;
   if ((observationView?.actors ?? []).some((other) => other?.id === entry.targetId)) return null;
   return entry;
+}
+
+/**
+ * #1102 — an attacker's own push or pull often moves its target past its sight, one tile in an unlit level.
+ * When the actor it saw last turn is gone from sight and its own cast struck it then, it knows
+ * which way and how far that cast sends what it hits, so that is where it looks. Null otherwise.
+ */
+function knockedOutOfSight({ entry, self, observationView, payload, simConfig, actorId, tick }) {
+  if (!entry.from || !Number.isFinite(tick) || entry.tick !== tick - 1) return null;
+  const cast = (payload?.dealtCasts ?? []).find((dealt) => dealt.targetId === entry.targetId && dealt.took !== false);
+  const slot = cast && equippedSlots(self).find((pair) => pair.kind === cast.kind && pair.expression === cast.expression);
+  if (!slot) return null;
+  const landed = knockedTo({ caster: entry.from, struck: entry.position, slot, view: observationView, actorId,
+    baseTiles: resolveBaseTiles(payload, observationView, simConfig) });
+  return landed.x === entry.position.x && landed.y === entry.position.y ? null : landed;
 }
 
 /**
@@ -2168,7 +2189,25 @@ function buildCombatProposals({
     if (cast) proposals.push(cast);
   }
   if (hostile.distance > 1 && !holdsPosition) proposals.push(...approach(hostile.actor.position));
+  // #1103: beside its target with nothing to cast, one that attacks by emit or draw keeps its field on it.
+  if (proposals.length === 0 && pursues) return holdFieldOn({ record, view, hostile, tileKinds, baseTiles });
   return proposals;
+}
+
+/**
+ * #1103 — an emit or draw attacks for as long as its target stands in it, so an attacker fighting with one
+ * stays where it reaches: `wait` there, else the step to a neighbouring cell from which it does.
+ * Nothing when no lit slot attacks, or no cell beside it would do.
+ */
+function holdFieldOn({ record, view, hostile, tileKinds, baseTiles }) {
+  if (!record?.capabilities?.canCast || !record.position) return [];
+  const reaches = (position) => projectActorFieldsAt([{ ...record, position }], hostile.actor.position)
+    .some((field) => affinityRole(field.kind, field.expression) === "attack");
+  if (reaches(record.position)) return [{ kind: "wait" }];
+  const step = DEFAULT_DELTAS.map(({ dx, dy }) => ({ x: record.position.x + dx, y: record.position.y + dy }))
+    .find((cell) => isPassable(cell, tileKinds, baseTiles) && !isOccupied(cell, view, record.id)
+      && isDiagonalStepAllowed(record.position, cell, tileKinds, baseTiles) && reaches(cell));
+  return step ? [{ kind: "move", params: { target: step } }] : [];
 }
 
 /**
