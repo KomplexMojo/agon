@@ -37,6 +37,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- The `ping_pong` and `random_walk` patrol patterns are gone (#1111). No level could be authored with them; `random` does what `random_walk` did. An older level that names one still loads, and its patroller walks the circuit.
 - An escort that loses sight of its ally goes on the way it was heading for up to 8 turns (#1108). It stopped at the first corner, even with a lit ally. An escort standing in a doorway its ally needs also gets out of it.
 - An escort steps aside when it and others wall in the ally it follows (#1107). A computer-controlled leader with three minions often never moved. Saves with an escort replay differently and are refused.
 - `stealthy` and `friendly` no longer walk a `stationary`, `patrolling`, `random` or `escorting` actor to the exit (#1110). They only rank the steps the mobility motivation offers. An escort, such as a minion, whose ally has left the level now stays in it. With `exploring`, or with no mobility motivation, nothing changes. Saves with such an actor replay differently and are refused.

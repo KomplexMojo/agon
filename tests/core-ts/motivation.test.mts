@@ -92,14 +92,14 @@ describe("core-ts motivation codebook", () => {
   });
 
   test("pattern metadata", () => {
-    expect(getMotivationPatternCount(MotivationKind.Patrolling)).toBe(3);
+    expect(getMotivationPatternCount(MotivationKind.Patrolling)).toBe(1);
     expect(getMotivationPatternCount(MotivationKind.Attacking)).toBe(3);
     expect(getMotivationPatternCount(MotivationKind.Defending)).toBe(2);
     expect(getMotivationPatternCount(MotivationKind.Random)).toBe(0);
 
     expect(getMotivationPatternCodeAt(MotivationKind.Patrolling, 0)).toBe(1);
-    expect(getMotivationPatternCodeAt(MotivationKind.Patrolling, 2)).toBe(3);
-    expect(getMotivationPatternCodeAt(MotivationKind.Patrolling, 3)).toBe(0);
+    expect(getMotivationPatternCodeAt(MotivationKind.Defending, 1)).toBe(2);
+    expect(getMotivationPatternCodeAt(MotivationKind.Patrolling, 1)).toBe(0);
 
     expect(getDefaultMotivationPattern(MotivationKind.Patrolling)).toBe(1);
     expect(getDefaultMotivationPattern(MotivationKind.Random)).toBe(0);

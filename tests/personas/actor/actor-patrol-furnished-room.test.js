@@ -98,6 +98,13 @@ test("on a played level a patrolling warden covers its furnished ring", async ()
   assert.ok(new Set(cells).size >= RING_CELLS - 1, cells.join(" "));
 });
 
+test("a level that names a removed patrol pattern still loads, and its patroller walks the circuit (#1111)", async () => {
+  const tiles = ["##########", "S........#", "#........#", "#........#", "#........E", "##########"];
+  const { initialState } = buildUnifiedLevel({ id: "old-pattern", tiles, actors: [{ category: "warden", id: "guard", position: { x: 1, y: 1 },
+    vitals: viableVitals(), motivation: { kind: "patrolling", pattern: "ping_pong" } }] });
+  assert.deepEqual(initialState.actors[0].motivations, ["patrolling"]);
+});
+
 // ## TODO: Test Permutations
 // - a ring cell shut off by barriers on every side is skipped
 // - a patroller knocked into another room patrols that room

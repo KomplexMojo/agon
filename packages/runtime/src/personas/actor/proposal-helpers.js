@@ -515,14 +515,6 @@ export function resolveRooms(payload, view, simConfig) {
   return Array.isArray(fromView) ? fromView : [];
 }
 
-/** `ping_pong`: the ring cell of this tick, reversing at the ring's ends (a triangle wave over tick). */
-function pingPongRingTarget(ring, tick) {
-  const span = ring.length - 1;
-  const period = span * 2;
-  const phase = ((tick % period) + period) % period;
-  return ring[phase <= span ? phase : period - phase];
-}
-
 /** The salt of the patrol's hold-or-detour coin, apart from the actor's other seeded draws. */
 const PATROL_HOLD_SALT = 1105;
 
@@ -599,20 +591,14 @@ export function resolvePatrolHeading({ observation, payload, simConfig, previous
  * The step of a patrol. When an actor that can move holds the shorter way to the heading, going the
  * long way round means turning back, so it waits or detours on a seeded coin, as an explorer does (#645).
  */
-export function buildPatrolProposals({ observation, payload, simConfig, personaSeed, params = null, heading = null }) {
+export function buildPatrolProposals({ observation, payload, simConfig, personaSeed, heading = null }) {
   const circuit = patrolCircuit({ observation, payload, simConfig });
   if (!circuit) return [];
-  const { view, position, room, ring, tileKinds, baseTiles, routeTo } = circuit;
+  const { view, position, room, tileKinds, baseTiles, routeTo } = circuit;
   const tick = Number.isFinite(payload?.tick) ? payload.tick : 0;
-  let target = heading;
-  if (params?.pattern === "ping_pong") {
-    // Inside the room it walks out to the ring first, as a loop does.
-    const onRing = roomPerimeterCells(room).some((cell) => sameCell(cell, position));
-    target = onRing && ring.length > 1 ? pingPongRingTarget(ring, tick) : nearestRingCell(position, ring);
-  }
-  const route = target ? routeTo(target) : null;
+  const route = heading ? routeTo(heading) : null;
   if (!route) return [];
-  const shortest = routesInRoom(position, room, withoutMobileActors(tileKinds, view, payload?.actorId, baseTiles), baseTiles)(target);
+  const shortest = routesInRoom(position, room, withoutMobileActors(tileKinds, view, payload?.actorId, baseTiles), baseTiles)(heading);
   if (shortest && shortest.length < route.length && isOccupied(shortest.first, view, payload?.actorId)
     && deterministicRandom(resolveActorRandomSeed(view, payload?.actorId, payload, personaSeed), payload?.actorId, tick, PATROL_HOLD_SALT) < 0.5) {
     return [{ kind: "wait" }];
