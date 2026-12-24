@@ -90,6 +90,60 @@ test("it stops facing the holder, not round a corner where it cannot see it", as
   assert.deepEqual(at, { x: 3, y: 2 });
 });
 
+// #1106: room furniture beside a plugged way out. Planned on the authored tiles the route ran through
+// the barriers, and the sidestep it fell back on swapped between two cells. Here a
+// column of barriers with a gap at its lower end stands across the room, and the corridor out is held.
+test("a plugged route is planned round furniture that will not move", async () => {
+  const tiles = ["##########", "#.....####", "#.....####", "#........E", "#.....####", "#.....####", "##########"];
+  const furniture = [[4, 1], [4, 2], [4, 3], [4, 4]].map(([x, y], index) => actor(`b${index}`, x, y, { category: "barrier",
+    alignment: "dungeon", motivations: [], affinities: [], capabilities: { canMove: false } }));
+  let at = { x: 3, y: 3 };
+  const trail = [];
+  for (let turn = 0; turn < 8; turn += 1) {
+    const [action] = await propose({ self: actor("d-1", at.x, at.y, { motivations: ["exploring"] }), others: furniture,
+      unseen: [actor("w-1", 7, 3, { alignment: "dungeon" })], baseTiles: tiles, exit: { x: 8, y: 3 } });
+    if (action.kind === "move") at = action.params.target;
+    trail.push(`${at.x},${at.y}`);
+  }
+  assert.equal(trail.at(-1), "6,3", `it closes in on whoever holds the way: ${trail.join(" ")}`);
+});
+
+test("a trap with someone standing on it is not furniture", async () => {
+  // Two ways to the exit, both held; the short one by a warden on a walkable trap, who will move on.
+  const tiles = ["#########", "#.......E", "#.#####.#", "#.......#", "#########"];
+  const trap = actor("t-1", 4, 1, { category: "hazard", alignment: "dungeon", motivations: [],
+    capabilities: { canMove: false, blocksMovement: false } });
+  const [action] = await propose({ self: actor("d-1", 2, 1, { motivations: ["exploring"] }),
+    others: [trap, actor("w-1", 4, 1, { alignment: "dungeon" })], unseen: [actor("w-2", 4, 3, { alignment: "dungeon" })],
+    baseTiles: tiles, exit: { x: 7, y: 1 } });
+  assert.deepEqual(action.params.target, { x: 3, y: 1 });
+});
+
+test("a way shut by furniture alone is walked up to, then waited at", async () => {
+  const tiles = ["#E#####", "#.....#", "#.....#", "#.....#", "#######"];
+  const row = [1, 2, 3, 4, 5].map((x) => actor(`b${x}`, x, 2, { category: "barrier", alignment: "dungeon", motivations: [],
+    affinities: [], capabilities: { canMove: false } }));
+  let at = { x: 3, y: 3 };
+  const trail = [];
+  for (let turn = 0; turn < 8; turn += 1) {
+    const [action] = await propose({ self: actor("d-1", at.x, at.y, { motivations: ["exploring"] }), others: row,
+      baseTiles: tiles, exit: { x: 1, y: 1 } });
+    if (action.kind === "move") at = action.params.target;
+    trail.push(`${at.x},${at.y}`);
+  }
+  assert.equal(new Set(trail.slice(-4)).size, 1, trail.join(" "));
+});
+
+for (const motivations of [["exploring"], ["friendly"], ["stealthy"], ["attacking"]]) {
+  test(`${motivations.join("+")}: an actor still on its start tile walks up to a held way too`, async () => {
+    // The start tile is a portal nobody may step onto, so the walk must not ask whether it is open.
+    const tiles = ["##########", "#S......E#", "##########"];
+    const [action] = await propose({ self: actor("d-1", 1, 1, { motivations }), others: [],
+      unseen: [actor("d-2", 4, 1)], baseTiles: tiles, exit: { x: 7, y: 1 } });
+    assert.deepEqual(action.params?.target, { x: 2, y: 1 });
+  });
+}
+
 // ## TODO: Test Permutations
 // - the alternative step is diagonal only when both orthogonal neighbours are open
 // - every motivation that walks to the exit (exploring, stealthy, friendly) steps round a plugged route
