@@ -42,7 +42,7 @@
     },
     {
       "id": "goal-duel-fire-water",
-      "note": "a delver that fights only because its strategy says so (no attacking motivation) against an opposed defender: its cast resolves with the warden's, not after it (#1132)",
+      "note": "a delver that fights only because its strategy says so (no attacking motivation) against an opposed defender: a goal-driven cast in a fight (#1132)",
       "ticks": 40,
       "args": [
         "--room",

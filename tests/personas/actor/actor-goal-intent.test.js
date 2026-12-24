@@ -78,6 +78,39 @@ test("when a solver chooses, the intention reports what the goal's action does, 
   assert.deepEqual([intent.intentClass, intent.intentTag], [500, "in_range_combat"]);
 });
 
+const CORRIDOR = ["########", "#......E", "#......E", "#......E", "########"];
+
+test("escort duty: a step after its ally that closes on a hostile is pursuit", () => {
+  const self = actor("pal", "delver", 1, ["escorting"]);
+  const others = [actor("lead", "delver", 4, ["exploring"]), actor("warden_1", "warden", 5, ["stationary"])];
+  const result = turn({ self, others, payload: { baseTiles: CORRIDOR,
+    initialState: { actors: [self, ...others], escorts: { pal: { target: "lead", distance: 1 } } } } });
+  assert.deepEqual(result.actions.map((action) => action.kind), ["move"]);
+  assert.deepEqual(reported(result), [[400, "hostile_progress"]]);
+});
+
+test("an adopted goal: an explorer's step to the exit that closes on a hostile is pursuit", () => {
+  const result = turn({ self: actor("delver_1", "delver", 1, ["exploring", "goal_oriented"]),
+    others: [actor("warden_1", "warden", 5, ["stationary"])], payload: { baseTiles: CORRIDOR } });
+  assert.deepEqual(result.actions.map((action) => action.kind), ["move"]);
+  assert.deepEqual(reported(result), [[400, "hostile_progress"]]);
+});
+
+test("proposals the caller supplies are not the goal's, so the motivations class them", () => {
+  const result = turn({ self: actor("delver_1", "delver", 2, ["user_controlled"]), strategy: { goals: [HOLD], tactics: [STRIKE] },
+    payload: { proposals: [{ kind: "cast_affinity", params: { targetId: "warden_1" } }] } });
+  assert.deepEqual(reported(result), [[0, "profile_mismatch"]]);
+});
+
+test("a step the solver may pick but the goal did not propose is classed through the motivations", () => {
+  const result = turn({ self: actor("delver_1", "delver", 2, ["exploring", "strategy_focused"]), strategy: { goals: [HOLD], tactics: [STRIKE] },
+    payload: { runtimeDecisioning: true, baseTiles: CORRIDOR } });
+  const { candidates } = result.effects.find((effect) => effect.request).request.problem.data.objectives.actorDecision;
+  const directed = candidates.filter((row) => row.features.directedIntent).map((row) => row.features.actionKind);
+  assert.deepEqual(directed, ["cast_affinity"]);
+  assert.ok(candidates.some((row) => row.features.actionKind === "move"), "the solver is offered steps too");
+});
+
 test("an actor on its own motivations is classed through them, as before", () => {
   // An explorer does not hunt: its step is towards the exit, though it closes on the hostile too.
   const result = turn({ self: actor("delver_1", "delver", 1, ["exploring"]), others: [actor("warden_1", "warden", 4, ["stationary"])],
@@ -89,4 +122,3 @@ test("an actor on its own motivations is classed through them, as before", () =>
 
 // ## TODO: Test Permutations
 // - an escort stepping aside for its ally
-// - a goal_oriented explorer that adopts the exit as its goal

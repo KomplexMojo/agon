@@ -251,8 +251,9 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   const explicitTarget = explicitTargetId
     ? seen.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
     : directed ? hostileStruckAtTile(action, actorPosition, seen) : null;
-  // Whoever directs it may see what the actor does not (a party shares its sight). The actor cannot judge
-  // that target's reach or side, so it takes the cast for the attack it most likely is.
+  // It may be sent at someone it does not see: a commander sees more (a party shares its sight), and
+  // a tactic may name its target outright. The actor cannot judge that target's reach or side, so it
+  // takes the cast for the attack it most likely is.
   const targetUnseenByCaster = directed && explicitTargetId !== null && explicitTargetId !== actorRecord?.id
     && !seen.some((entry) => entry?.id === explicitTargetId);
   if (action.kind === "cast_affinity"
@@ -296,8 +297,8 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
  * What a ranked row reports to the Moderator. A goal's action reports what it does (#1132); the
  * rank keeps the motivations' class, because that is what chose between the goal's own proposals.
  */
-function reportedIntent(row) {
-  return row.features?.directedIntent ?? { intentClass: row.rank[0], intentTag: row.rationaleTags[0] };
+function reportedIntent(row, intentIndex = 0) {
+  return row.features?.directedIntent ?? { intentClass: row.rank[intentIndex], intentTag: row.rationaleTags?.[0] };
 }
 
 /**
@@ -306,7 +307,7 @@ function reportedIntent(row) {
  * WHY THIS IS READING AND NOT RE-DERIVING. The decision objective is SELF-DESCRIBING: it
  * publishes `order` (the member names) alongside each candidate's `rank` (the integers), so
  * `rank[order.indexOf("intentClass")]` is the value the posing persona itself computed and
- * published. Nothing here re-decides what an action means, which is the whole point — the
+ * published, and a goal's own action carries its `directedIntent` beside it. Nothing here re-decides what an action means, which is the whole point — the
  * Actor already classified it once, and a second classifier in glue would be the second
  * authority `classifyActorIntent`'s header exists to forbid.
  *
@@ -337,15 +338,12 @@ export function resolveIntentFromDecision({ solverRequest, selectedActionId } = 
     (row) => isObject(row) && row.candidateActionId === selectedActionId,
   );
   if (!isObject(winner) || !Array.isArray(winner.rank)) return null;
-  const directed = isObject(winner.features?.directedIntent) ? winner.features.directedIntent : null;
-  const intentClass = directed ? directed.intentClass : winner.rank[intentIndex];
+  const { intentClass, intentTag } = reportedIntent(winner, intentIndex);
   if (!Number.isFinite(intentClass)) return null;
-  const tag = nonEmpty(directed?.intentTag)
-    ?? (Array.isArray(winner.rationaleTags) ? nonEmpty(winner.rationaleTags[0]) : null);
   return {
     actorId,
     intentClass: Number(intentClass),
-    intentTag: tag || "unknown",
+    intentTag: nonEmpty(intentTag) || "unknown",
     tick: Number.isInteger(envelope.tick) ? envelope.tick : 0,
   };
 }
@@ -963,7 +961,8 @@ function buildProfileDecisionObjective({
         fieldSafety: field.safety,
         fieldBenefit: field.benefit,
         castReserveSource: reserve.source,
-        ...(goalDriven ? { directedIntent: classifyActorIntent({ ...reading, directed: true }) } : {}),
+        // Only what the goal itself proposed: a solver is also offered every step beside the actor.
+        ...(goalDriven && actorProposal ? { directedIntent: classifyActorIntent({ ...reading, directed: true }) } : {}),
       },
       rationaleTags,
     };

@@ -449,7 +449,9 @@ does not follow is ignored and reported (`actorStrategyIgnoredParts`), never ref
 an adopted goal) reports **what it does** to the Moderator, as a command does (see *Commanded actors*),
 whatever the actor's motivations: a cast at a hostile in reach is combat. The candidate ranking still uses
 the motivations' class, so the choice between a goal's own proposals is unchanged. On turns a goal gives no
-action, the actor's motivations choose and class it as usual.
+action, the actor's motivations choose and class it as usual, and so is a step a solver picks that the goal
+did not propose. The class also sets who proposes first next turn (#164).
+Proof: `tests/personas/actor/actor-goal-intent.test.js`.
 
 **Sight bounds it.** A goal whose target the actor cannot see is `searching` and hands the turn to
 its motivations (a `follow` that saw its target first walks to the last-seen spot instead); one that cannot be met is `stalled` with a reason (`unknown_target`, `no_route`,
