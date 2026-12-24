@@ -109,6 +109,21 @@ describe("the harness prototypes", () => {
     }
   }, 20_000);
 
+  it("scores a run in which the delver loots a fallen warden's affinity (#1055)", async () => {
+    const { buildUnifiedLevel, viableVitals } = await import("../fixtures/ui-ascii/unified-level.mjs");
+    // The second warden, walled off, keeps the run going after the first falls.
+    const keeper = (id, x, health) => ({ category: "warden", id, position: { x, y: 1 }, motivations: ["ai_controlled"],
+      vitals: { ...viableVitals(), health: { current: health, max: health, regen: 0 }, durability: { current: 1, max: 1, regen: 0 } },
+      affinities: [{ kind: "decay", expression: "push", stacks: 2, intensity: 1 }], activeAffinityKey: "decay:push" });
+    const level = buildUnifiedLevel({ id: "loot", tiles: ["########", "#...#..#", "#...#..E", "########"], actors: [
+      { category: "delver", id: "hero", position: { x: 1, y: 1 }, motivations: ["attacking"], vitals: viableVitals({ health: 90, mana: 90 }),
+        affinities: [{ kind: "fire", expression: "push", stacks: 1, intensity: 1 }], activeAffinityKey: "fire:push" },
+      keeper("near", 2, 1), keeper("far", 6, 90)] });
+    const report = await runHarnessSim({ level, mode: "director", brain: null, maxTicks: 12, tokenValueOf });
+    expect(report.score.kills.warden).toBe(1);
+    expect(report.score.tokenValueAcquired).toBe(tokenValueOf({ id: "affinity:decay:push", kind: "affinity", affinity: "decay", expression: "push" }));
+  }, 20_000);
+
   it("keeps to its cadence and its round budget", async () => {
     const report = await runHarnessSim({ level: party, mode: "narrative", brain: async () => ({ changes: [] }), lore: { passages: PASSAGES },
       maxTicks: 20, cadence: 4, rounds: 3, tokenValueOf });
