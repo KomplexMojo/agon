@@ -123,8 +123,21 @@ The Moderator also rules the order actors **propose** in (#164, `orderActorsForD
 `actor-ordering.js`). An actor deciding earlier claims contested tiles first, through the
 runner's `reservedTargets`, so this order is load-bearing too. It sorts by the **previous**
 tick's intent class (highest first), ties on actor id; tick 1 has no intentions and is id
-order. Resolution order uses the same signal from the current tick. Pinned by
-`tests/personas/moderator/moderator-decide-order.test.js`.
+order. Pinned by `tests/personas/moderator/moderator-decide-order.test.js`.
+
+**Who strikes first (#1129, Darren, 2026-12-24).** Resolution order (`orderActorsForResolution`) sorts
+by the **current** tick's intent class, highest first. Actors in one class are told apart by, in order:
+
+1. **An ambush.** A caster whose target takes a turn but could not see it when the turn started.
+2. **Stamina.** The higher current stamina, so sprinting or exhaustion costs the first strike. An actor
+   without the vital counts as having none.
+3. **A coin** from the run's seed, the tick and the actor. Each actor gets one draw, so three or more
+   tied actors still sort, and a replay matches.
+
+The Actor names the target (`ActorIntentionV1.targetId`), the runner reads the stamina and core's sight
+rule (`facts`), and the rule is here. Actor ids and the actor list's order do not decide. The proposing
+order above keeps its id tie. Pinned by `tests/personas/moderator/moderator-first-strike.test.js` and
+`tests/runtime/runtime-first-strike.test.js`.
 
 **Hibernation (vast boards).** Before decide-order, `filterAwakeActorIds` in
 `actor-hibernation.js` keeps only actors within a **Chebyshev** radius of the current
