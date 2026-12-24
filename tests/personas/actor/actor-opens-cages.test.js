@@ -29,12 +29,16 @@ const barrier = (x, y, durability = 4) => ({ category: "barrier", id: `b_${x}_${
 /** The barriers that close every floor cell round (x, y), as the build does. */
 const cage = (x, y, durability) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [x + dx, y + dy]))
   .filter(([cx, cy]) => !(cx === x && cy === y) && TILES[cy][cx] === ".").map(([cx, cy]) => barrier(cx, cy, durability));
+/** A light of its own beside the chest at (8, 3), so the actor sees it from afar. */
+const lamp = { category: "hazard", id: "lamp", position: { x: 8, y: 2 }, vitals: { durability: pool(50), mana: pool(9000, 900) },
+  affinities: [{ kind: "light", expression: "emit", stacks: 5, intensity: 1 }], activeAffinityKey: "light:emit" };
 const collect = (count) => [{ id: "c", kind: "collect", params: { count }, required: true }];
 
 async function play(actors, { objectives, strategies, clear = false, ticks = 200 } = {}) {
   const level = buildUnifiedLevel({ id: "cages", tiles: TILES, actors: actors.map(({ category, ...actor }) => ({ category: category === "barrier" ? "resource" : category, ...actor })) });
   for (const actor of level.initialState.actors) {
     if (actor.id.startsWith("b_")) Object.assign(actor, { defeatVital: "durability", capabilities: { ...actor.capabilities, canMove: false, blocksMovement: true, blocksSight: !clear } });
+    if (actor.id === "b_own") actor.alignment = "external";
   }
   level.simConfig.layout.data.rooms = ROOMS;
   if (objectives) level.simConfig.objectives = objectives;
@@ -83,6 +87,43 @@ test("a gap between two barriers is squeezed through, not widened", async () => 
   const gap = cage(11, 2).filter(({ id }) => id !== "b_10_3");
   const { takes, struck, left } = await play([delver(["exploring", "goal_oriented"]), chest("c1", 11, 2), ...gap], { objectives: collect(1) });
   assert.deepEqual([takes, struck, left], [["c1"], [], true]);
+});
+
+test("with a gap, no other barrier of the cage is broken", async () => {
+  const gap = cage(4, 1).filter(({ id }) => id !== "b_3_2");
+  const { takes, struck } = await play([delver(["exploring", "attacking", "strategy_focused"]), chest("c1", 4, 1), ...gap], { objectives: collect(1) });
+  assert.deepEqual([takes, struck], [["c1"], []]);
+});
+
+test("a cage that shuts the only way into its room is opened", async () => {
+  const { takes, left } = await play([delver(["exploring", "goal_oriented"]), chest("c1", 8, 4), ...cage(8, 4)], { objectives: collect(1) });
+  assert.deepEqual([takes, left], [["c1"], true]);
+});
+
+test("barriers as the build makes them, whose own loot is not what is asked for", async () => {
+  const earth = { affinities: [{ kind: "earth", expression: "push", stacks: 1, intensity: 1 }], activeAffinityKey: "earth:push" };
+  const { takes, left } = await play([delver(["exploring", "goal_oriented"]), chest("c1", 11, 2), ...cage(11, 2).map((item) => ({ ...item, ...earth }))],
+    { objectives: [{ ...collect(1)[0], params: { count: 1, holdingKind: "vital" } }] });
+  assert.ok(takes.includes("c1"), `${takes}`);
+  assert.ok(left);
+});
+
+test("an ordered take never keeps it: someone in the doorway, its own side's barrier, one it cannot break", async () => {
+  const stands = (category) => ({ ...delver(["stationary"]), category, id: "holder", position: { x: 6, y: 3 }, affinities: [], activeAffinityKey: null });
+  const cases = { warden: stands("warden"), ally: stands("delver"), own: { ...barrier(6, 3), id: "b_own" }, tough: barrier(6, 3, 5000) };
+  for (const [name, holder] of Object.entries(cases)) {
+    const { takes, struck, left } = await play([delver(["exploring", "goal_oriented"]), chest("c1", 8, 3), lamp, holder],
+      { strategies: { self: { goals: [{ kind: "take", target: "c1" }] } }, clear: true });
+    assert.deepEqual(takes, [], name);
+    assert.equal(struck.length, name === "tough" ? 1 : 0, name);
+    assert.ok(left, name);
+  }
+});
+
+test("an ordered take goes on to a cage that hides its chest on the way there", async () => {
+  const { takes, struck } = await play([delver(["exploring", "goal_oriented"]), chest("c1", 8, 3), lamp, barrier(6, 3)],
+    { strategies: { self: { goals: [{ kind: "take", target: "c1" }] } }, clear: true });
+  assert.deepEqual([takes, struck], [["c1"], ["b_6_3"]]);
 });
 
 test("a weapon in its pack is drawn for the cage", async () => {

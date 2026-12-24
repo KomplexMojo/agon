@@ -2241,9 +2241,23 @@ function breakingSlots(record, castManaBase) {
 }
 
 /**
+ * #1161: whether structures shut the way to `place`, and breaking those not on this actor's side would
+ * open it. Whoever can move and stands in the way is left to move on: no barrier is broken for that.
+ */
+function shutByBreakable({ place, actorRecord, view, payload, tileKinds, baseTiles }) {
+  const structures = blockingStructures(view, payload, tileKinds);
+  const leads = (standing) => {
+    const walls = baseTiles.map((row, y) => [...String(row)].map((_, x) => (isPassable({ x, y }, null, baseTiles) ? 0 : 1)));
+    for (const { position } of standing) walls[position.y][position.x] = 1;
+    return walls[place.y]?.[place.x] === 0 && Boolean(findPath(actorRecord.position, place, walls, baseTiles));
+  };
+  return !leads(structures) && leads(structures.filter((other) => alignmentsAreAllied(actorRecord.alignment, other.alignment)));
+}
+
+/**
  * #1161 (Darren, 2026-12-24): the turn that opens the cage round the chest at `place`, once no way leads
- * there: a step through a gap between barriers, a step up to the barrier in the way, a strike at it, or a wait for the mana. Null when this
- * actor cannot open it.
+ * there: a step through a gap between barriers, a step up to the barrier in the way, a strike at it, or
+ * a wait for the mana. Null when this actor cannot open it.
  */
 function buildOpenWayProposals({ place, actorRecord, view, payload, simConfig, baseTiles, spentCasts }) {
   const castManaBase = simConfig?.actionCosts?.castManaBase;
@@ -2253,7 +2267,7 @@ function buildOpenWayProposals({ place, actorRecord, view, payload, simConfig, b
   // Between two barriers it may squeeze through (#1147), which a goal's own step does not look for.
   const [, ...squeeze] = findPath(actorRecord.position, place, tileKinds, baseTiles) ?? [];
   if (squeeze.length > 0 && squeeze.every(({ x, y }) => tileKinds[y]?.[x] === 0)) return [{ kind: "move", params: { target: squeeze[0] } }];
-  if (slots.length === 0) return null;
+  if (slots.length === 0 || !shutByBreakable({ place, actorRecord, view, payload, tileKinds, baseTiles })) return null;
   const up = findWayUpToHolder(actorRecord.position, place, tileKinds, baseTiles);
   if (up?.length > 1) return [{ kind: "move", params: { target: up[1] } }];
   const structure = structureShutting({ actorRecord, place, view, payload, tileKinds, baseTiles });

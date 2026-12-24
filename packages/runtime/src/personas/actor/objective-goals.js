@@ -20,7 +20,7 @@
  */
 import { levelObjectives } from "../../contracts/objectives.js";
 import { actorHoldingsClaimableBy, actorHoldingsOpen } from "../../../../core-ts/src/state/actor-holdings.ts";
-import { chebyshevDistance, isPassable } from "./proposal-helpers.js";
+import { chebyshevDistance, findPath, isPassable } from "./proposal-helpers.js";
 import { distancesTo } from "./strategy.js";
 
 /** Turns a target or room may take beyond twice the walk to it (and a room's width and height), before it is given up. */
@@ -135,6 +135,12 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tileK
       .sort((a, b) => Number(cageAt(b) === last?.for) - Number(cageAt(a) === last?.for)
         || chebyshevDistance(record.position, a) - chebyshevDistance(record.position, b) || a.y - b.y || a.x - b.x)[0];
     if (!place) return null;
+    // A gap beside it leads in without breaking anything.
+    const free = hidden.find((cell) => chebyshevDistance(place, cell) <= 2 && tileKinds?.[cell.y]?.[cell.x] === 0
+      && findPath(record.position, cell, tileKinds, baseTiles)?.every(({ x, y }, step) => step === 0 || tileKinds[y]?.[x] === 0));
+    return openWayTo(free ?? place);
+  };
+  const openWayTo = (place) => {
     const walk = distancesTo(place, record.position, null, baseTiles)(record.position) ?? 0;
     return { ...take({ kind: "reach", place }, cageAt(place), place, 2 * walk), opensCage: true };
   };
@@ -162,7 +168,7 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tileK
       } else if (survey.shut.length === 0 || holds(room, record.position)) {
         givenUp.add(purpose);
         if (objective.kind === "collect") hidden.push(...survey.shut);
-      } else blocked ??= purpose;
+      } else blocked ??= { purpose, shut: survey.shut };
     }
     if (next) {
       looking = { for: next.purpose, looked: next.survey.looked };
@@ -170,8 +176,11 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tileK
     }
     if (!blocked) return objective.kind === "collect" && opensBarriers ? openCage() : null;
     // Every way into what is left is held just now: it waits a few turns before it gives that room up.
-    budgets[blocked] = Math.min(budgets[blocked] ?? BLOCKED_ROOM_TURNS, BLOCKED_ROOM_TURNS) - 1;
-    return { goal: { kind: "hold", place: { ...record.position }, ticks: BLOCKED_ROOM_TURNS }, level: levelWith({ for: blocked }) };
+    const { purpose, shut } = blocked;
+    budgets[purpose] = Math.min(budgets[purpose] ?? BLOCKED_ROOM_TURNS, BLOCKED_ROOM_TURNS) - 1;
+    // Barriers may be what holds it: its floor is then hidden like that of any other cage.
+    if (budgets[purpose] <= 0 && objective.kind === "collect") hidden.push(...shut);
+    return { goal: { kind: "hold", place: { ...record.position }, ticks: BLOCKED_ROOM_TURNS }, level: levelWith({ for: purpose }) };
   };
 
   // Where it last saw whom the objectives name, so a target pushed out of its sight is looked for there first.
