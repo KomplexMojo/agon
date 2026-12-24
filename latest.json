@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-24T16-24-08-868Z-721d22140a56-8682d36b8f81",
-    "key": "8682d36b8f818f5ef50f6899e2166f6452f637b704b518f7eebbf6cff248aadc",
+    "id": "2026-12-24T17-06-11-275Z-c66e2580efaa-5763ccc7501c",
+    "key": "5763ccc7501c9965a69de25fcfdf5b058ce472849fdb45a7891b2c7678fb1c7b",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-24T16:24:08.868Z",
-    "completedAt": "2026-12-24T16:24:36.811Z",
-    "durationMs": 27943,
+    "startedAt": "2026-12-24T17:06:11.275Z",
+    "completedAt": "2026-12-24T17:06:40.588Z",
+    "durationMs": 29313,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "721d22140a565200bc81e6b4fb96577722b6496d",
-    "tree": "79bd33eb332e352528022f75c972872b93a46b60"
+    "commit": "c66e2580efaaa526c55411584b713f011949dd72",
+    "tree": "722ad154b6990d78afdf4c395c0ffbc8f27aa59c"
   },
   "harness": {
     "repository": "agon-ops",
@@ -109,6 +109,7 @@
       "packages/runtime/src/personas/actor/motivations/patrolling.js",
       "packages/runtime/src/personas/actor/motivations/random.js",
       "packages/runtime/src/personas/actor/motivations/stealthy.js",
+      "packages/runtime/src/personas/actor/objective-goals.js",
       "packages/runtime/src/personas/actor/proposal-helpers.js",
       "packages/runtime/src/personas/actor/state-machine.js",
       "packages/runtime/src/personas/actor/strategy-recipes/strategy-recipes.json",
@@ -237,7 +238,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/8682d36b8f818f5ef50f6899e2166f6452f637b704b518f7eebbf6cff248aadc"
+    "retentionId": "preflights/5763ccc7501c9965a69de25fcfdf5b058ce472849fdb45a7891b2c7678fb1c7b"
   },
   "qualifies": false
 }
