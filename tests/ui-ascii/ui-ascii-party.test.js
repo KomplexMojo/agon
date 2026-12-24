@@ -6,7 +6,7 @@
  */
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
-const { existsSync, mkdtempSync, writeFileSync } = require("node:fs");
+const { existsSync, mkdtempSync, readFileSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
 
@@ -190,6 +190,33 @@ test("--session keeps one game across calls and reopens its own level", () => {
   const third = cli(["--session", session, "--json", "--no-help"]);
   assert.equal(third.json.turns, 3, "a call with nothing to play plays nothing");
   assert.equal(third.json.active, "hero-b", "the seat is saved with the game");
+});
+
+test("--session reopens the bundled level the game has reached, not the one it began on (#1061)", () => {
+  const session = join(mkdtempSync(join(tmpdir(), "agon-session-")), "game.json");
+  const toExit = JSON.stringify([{ kind: "order", actorId: "D1", strategy: { goals: [{ kind: "reach", place: "exit" }] } },
+    { kind: "advance", ticks: 60, until: "orders_done" }]);
+  const first = cli(["--session", session, "--level", "first-steps", "--commands", toExit, "--json", "--no-help"]);
+  assert.equal(first.json.status.exited, true, first.stderr);
+
+  const second = cli(["--session", session, "--keys", "\rdd", "--json", "--no-help"]);
+  assert.equal(second.json.level, "long-way-round");
+  assert.equal(second.json.turns, 2);
+
+  const third = cli(["--session", session, "--json", "--no-help"]);
+  assert.equal(third.json.level, "long-way-round");
+  assert.equal(third.json.turns, 2);
+  const board = (result) => result.json.screen.split("\nTick")[0];
+  assert.equal(board(third), board(second));
+
+  // A file saved before this fix named the first level as its source.
+  const saved = JSON.parse(readFileSync(session, "utf8"));
+  assert.equal(saved.source.request.source.level, "long-way-round");
+  saved.source.request.source.level = "first-steps";
+  writeFileSync(session, JSON.stringify(saved));
+  const older = cli(["--session", session, "--json", "--no-help"]);
+  assert.equal(older.json.level, "long-way-round");
+  assert.equal(older.json.turns, 2);
 });
 
 test("--session refuses level options once the game exists, and --actor needs --session", () => {
