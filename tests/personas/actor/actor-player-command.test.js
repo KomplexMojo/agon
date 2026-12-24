@@ -110,6 +110,77 @@ test("affinity commands with malformed params throw", async () => {
   await assert.rejects(proposeOnce({ actor: DELVER, command: { kind: "take", params: { targetId: "w" } } }), /holdingId/);
 });
 
+// #1128: a commanded action is classed by what it does, never by the motivation, which has no say in it.
+for (const control of ["user_controlled", "ai_controlled", "stealthy", "attacking", "defending"]) {
+  const fighter = { ...DELVER, motivation: { kind: control }, motivations: [control], alignment: "delver",
+    affinities: [{ kind: "fire", expression: "push", stacks: 2, intensity: 1 }], activeAffinityKey: "fire:push" };
+  const warden = { kind: 2, id: "warden_1", role: "warden", alignment: "warden", position: { x: 4, y: 2 } };
+  const ally = { kind: 2, id: "delver_2", role: "delver", alignment: "delver", position: { x: 2, y: 1 } };
+  const intent = async (command, others = [warden], exit) => {
+    const result = await proposeOnce({ actor: fighter, command, payload: {
+      ...(exit ? { exit } : {}),
+      observation: { tick: 0, actors: [{ kind: 2, ...fighter }, ...others] } } });
+    return result.intentions.map((entry) => [entry.actorId, entry.intentClass, entry.intentTag]);
+  };
+  const cast = (params) => ({ kind: "cast_affinity", params });
+  const move = (direction) => ({ kind: "move", params: { direction } });
+
+  test(`${control}: a commanded cast at a hostile in reach is combat, by name or at its tile`, async () => {
+    assert.deepEqual(await intent(cast({ targetId: "warden_1" })), [["delver_1", 500, "in_range_combat"]]);
+    assert.deepEqual(await intent(cast({ target: { x: 4, y: 2 } })), [["delver_1", 500, "in_range_combat"]]);
+  });
+
+  test(`${control}: a commanded cast at a tile is judged by the first actor on its line`, async () => {
+    const near = { ...warden, position: { x: 3, y: 2 } };
+    const between = { ...ally, position: { x: 3, y: 2 } };
+    assert.deepEqual(await intent(cast({ target: { x: 4, y: 2 } }), [near]), [["delver_1", 500, "in_range_combat"]]);
+    assert.deepEqual(await intent(cast({ target: { x: 4, y: 2 } }), [between, warden]), [["delver_1", 100, "cast_affinity"]]);
+    assert.deepEqual(await intent(cast({ target: { x: 5, y: 2 } }), [near]), [["delver_1", 100, "cast_affinity"]]);
+  });
+
+  test(`${control}: a commanded equip that brings a hostile into reach is pursuit`, async () => {
+    const equip = { kind: "equip_affinity", params: { affinityKey: "fire:push" } };
+    assert.deepEqual(await intent(equip), [["delver_1", 400, "readies_cast"]]);
+    assert.deepEqual(await intent(equip, []), [["delver_1", 100, "equip_affinity"]]);
+  });
+
+  test(`${control}: a commanded cast at an actor it cannot see itself is taken as combat, a cast at itself is not`, async () => {
+    assert.deepEqual(await intent(cast({ targetId: "warden_1" }), []), [["delver_1", 500, "in_range_combat"]]);
+    assert.deepEqual(await intent(cast({ targetId: "delver_1" }), []), [["delver_1", 100, "cast_affinity"]]);
+  });
+
+  test(`${control}: a commanded cast that is not combat ranks with waiting, not below it`, async () => {
+    const far = { ...warden, position: { x: 5, y: 2 } };
+    assert.deepEqual(await intent(cast({ targetId: "warden_1" }), [far]), [["delver_1", 100, "cast_affinity"]]);
+    assert.deepEqual(await intent(cast({ targetId: "delver_2" }), [ally]), [["delver_1", 100, "cast_affinity"]]);
+    assert.deepEqual(await intent(cast({ target: { x: 3, y: 2 } })), [["delver_1", 100, "cast_affinity"]]);
+  });
+
+  test(`${control}: a commanded move is pursuit, exit progress, a sidestep or a retreat`, async () => {
+    const exit = { x: 5, y: 2 };
+    assert.deepEqual(await intent(move("east")), [["delver_1", 400, "hostile_progress"]]);
+    assert.deepEqual(await intent(move("east"), [], exit), [["delver_1", 300, "exit_progress"]]);
+    assert.deepEqual(await intent(move("north"), [], exit), [["delver_1", 200, "mobile_lateral"]]);
+    assert.deepEqual(await intent(move("west"), [], exit), [["delver_1", 150, "mobile_retreat"]]);
+  });
+
+  test(`${control}: every other command ranks with waiting`, async () => {
+    for (const command of [{ kind: "wait" }, { kind: "equip_affinity", params: { affinityKey: "light:emit" } },
+      { kind: "unequip_affinity", params: { affinityKey: "fire:push" } },
+      { kind: "raise_barrier", params: { target: { x: 3, y: 2 } } },
+      { kind: "take", params: { targetId: "warden_1", holdingId: "affinity:fire:push" } },
+      { kind: "watch", params: { targetId: "warden_1" } }]) {
+      assert.deepEqual(await intent(command), [["delver_1", 100, command.kind]]);
+    }
+  });
+}
+
+test("a command to an actor whose motivation has no profile is still classed", async () => {
+  const actor = { ...DELVER, motivation: { kind: "none_of_ours" } };
+  const result = await proposeOnce({ actor, command: { kind: "equip_affinity", params: { affinityKey: "light:emit" } } });
+  assert.deepEqual(result.intentions.map((entry) => [entry.intentClass, entry.intentTag]), [[100, "equip_affinity"]]);
+});
+
 // ## TODO: Test Permutations
 // - every one of the eight directions maps to the matching target cell
 // - a command for a stationary-kind actor proposes nothing
