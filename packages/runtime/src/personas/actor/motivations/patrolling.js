@@ -13,6 +13,6 @@ export default {
     if (pattern === "random_walk") {
       return buildRandomMoveProposals({ observation, payload, simConfig, personaSeed });
     }
-    return buildPatrolProposals({ observation, payload, simConfig, params: { pattern }, heading: patrolHeading });
+    return buildPatrolProposals({ observation, payload, simConfig, personaSeed, params: { pattern }, heading: patrolHeading });
   },
 };

@@ -65,6 +65,17 @@ test("a plugged route is planned round furniture that will not move", async () =
   assert.equal(trail.at(-1), "6,3", `it closes in on whoever holds the way: ${trail.join(" ")}`);
 });
 
+test("a trap with someone standing on it is not furniture", async () => {
+  // Two ways to the exit, both held; the short one by a warden on a walkable trap, who will move on.
+  const tiles = ["#########", "#.......E", "#.#####.#", "#.......#", "#########"];
+  const trap = actor("t-1", 4, 1, { category: "hazard", alignment: "dungeon", motivations: [],
+    capabilities: { canMove: false, blocksMovement: false } });
+  const [action] = await propose({ self: actor("d-1", 2, 1, { motivations: ["exploring"] }),
+    others: [trap, actor("w-1", 4, 1, { alignment: "dungeon" })], unseen: [actor("w-2", 4, 3, { alignment: "dungeon" })],
+    baseTiles: tiles, exit: { x: 7, y: 1 } });
+  assert.deepEqual(action.params.target, { x: 3, y: 1 });
+});
+
 test("a way shut by furniture alone is walked up to, then waited at", async () => {
   const tiles = ["#E#####", "#.....#", "#.....#", "#.....#", "#######"];
   const row = [1, 2, 3, 4, 5].map((x) => actor(`b${x}`, x, 2, { category: "barrier", alignment: "dungeon", motivations: [],

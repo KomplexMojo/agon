@@ -16,7 +16,7 @@ const key = ({ x, y }) => `${x},${y}`;
 const onRing = ({ x, y }) => x === ROOM.x || x === ROOM.x + ROOM.width - 1 || y === ROOM.y || y === ROOM.y + ROOM.height - 1;
 
 /** Walk one persona through `ticks` turns; core's part is only to move it where it asked. */
-async function patrol({ start, blocked = [], ticks, blockedAt = () => blocked, reload = false }) {
+async function patrol({ start, blocked = [], ticks, blockedAt = () => blocked, others = [], room = ROOM, seed = 0, reload = false }) {
   const { createActorPersona } = await import("../../../packages/runtime/src/personas/actor/persona.js");
   const { TickPhases } = await import("../../../packages/runtime/src/personas/_shared/tick-state-machine.mts");
   const baseTiles = ["#########", "#.......#", "#.......#", "E.......#", "#.......#", "#.......#", "#########"];
@@ -24,12 +24,12 @@ async function patrol({ start, blocked = [], ticks, blockedAt = () => blocked, r
   let at = { ...start };
   const path = [key(at)];
   for (let tick = 0; tick < ticks; tick += 1) {
-    const taken = [at, ...blockedAt(tick)];
+    const taken = [at, ...blockedAt(tick), ...others.map((other) => other.position)];
     const self = { id: "w", alignment: "dungeon", position: at, motivations: ["patrolling"] };
     const kinds = baseTiles.map((row, y) => [...row].map((cell, x) =>
       (cell !== "." || taken.some((entry) => entry.x === x && entry.y === y) ? 1 : 0)));
-    const payload = { actorId: "w", observation: { tick, actors: [self], tiles: { kinds } }, baseTiles,
-      simConfig: { layout: { kind: "grid", data: { width: 9, height: 7, rooms: [ROOM] } } }, initialState: { actors: [self] } };
+    const payload = { actorId: "w", observation: { tick, actors: [self, ...others], tiles: { kinds } }, baseTiles,
+      simConfig: { seed, layout: { kind: "grid", data: { width: 9, height: 7, rooms: [room] } } }, initialState: { actors: [self] } };
     if (reload) persona = createActorPersona({ clock: () => "fixed", from: JSON.parse(JSON.stringify(persona.view())) });
     persona.advance({ phase: TickPhases.OBSERVE, event: "observe", payload, tick });
     persona.advance({ phase: TickPhases.DECIDE, event: "decide", payload, tick });
@@ -65,6 +65,20 @@ test("a heading that is taken on the way is passed over, not waited for", async 
 test("the heading is plain data in the Actor's view: a restored persona walks the same path", async () => {
   const walk = { start: { x: 3, y: 3 }, blocked: [{ x: 4, y: 1 }, { x: 4, y: 2 }], ticks: 40 };
   assert.deepEqual(await patrol({ ...walk, reload: true }), await patrol(walk));
+});
+
+test("a way another actor holds for the moment is waited out or gone round, not turned back from every turn", async () => {
+  // A corridor-wide ring: past the other actor the only way to the heading is the whole circuit back.
+  const room = { id: "R1", x: 1, y: 1, width: 5, height: 3 };
+  const other = { id: "o", alignment: "dungeon", position: { x: 4, y: 1 }, motivations: ["patrolling"],
+    capabilities: { canMove: true, blocksMovement: true } };
+  const pillar = [{ x: 2, y: 2 }, { x: 3, y: 2 }, { x: 4, y: 2 }];
+  const firstSteps = new Set();
+  for (let seed = 0; seed < 12; seed += 1) {
+    const path = await patrol({ start: { x: 3, y: 1 }, blocked: pillar, others: [other], room, seed, ticks: 1 });
+    firstSteps.add(path.at(-1) === path.at(-2) ? "wait" : "move");
+  }
+  assert.deepEqual([...firstSteps].sort(), ["move", "wait"]);
 });
 
 test("on a played level a patrolling warden covers its furnished ring", async () => {
