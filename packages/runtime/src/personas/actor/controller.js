@@ -53,6 +53,7 @@ import {
   deterministicRandom,
   resolveActorRandomSeed,
   resolvePatrolHeading,
+  stepAsideFor,
 } from "./proposal-helpers.js";
 import { getMotivationModule } from "./motivations/index.js";
 import {
@@ -2045,6 +2046,12 @@ function resolveEscortTurn({ entry, payload, observationView, actorId, ...rest }
   const turn = resolveStrategyTurn({ ...rest, payload, observationView, actorId, entry: entry ?? {},
     adopted: { goals: [goal] }, depth: STRATEGY_DEPTH.GOALS });
   if (!turn || turn.entry?.status === STRATEGY_STATUS.STALLED) return null;
+  // #1107: within reach it holds, unless its side has walled the ally in: then it makes way.
+  if (!turn.proposals && turn.keepNear) {
+    const aside = stepAsideFor(turn.keepNear.center, { actor: resolveActor(observationView, actorId, rest.observation),
+      view: observationView, reach: goal.distance, tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles });
+    if (aside) return { ...turn, keepNear: undefined, proposals: [aside] };
+  }
   // Lost where it last saw its ally, it holds there and looks again rather than wandering
   // off on its other motivations (seed-11 playtest, 2026-10-29: minions walked out the exit).
   if (!turn.proposals && turn.entry?.status === STRATEGY_STATUS.SEARCHING) return { ...turn, proposals: [{ kind: "wait" }] };

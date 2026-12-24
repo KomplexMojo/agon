@@ -656,6 +656,48 @@ export function isReserved(position, reservedTargets) {
   return reservedTargets.some((target) => target && target.x === position.x && target.y === position.y);
 }
 
+/** How many cells `start` can walk to, and whether any is more than `radius` tiles from it (the count stops there). */
+function roomToWalk(start, radius, tileKinds, baseTiles) {
+  const seen = new Set([`${start.x},${start.y}`]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head += 1) {
+    const from = queue[head];
+    for (const delta of DEFAULT_DELTAS) {
+      const next = { x: from.x + delta.dx, y: from.y + delta.dy };
+      const key = `${next.x},${next.y}`;
+      if (seen.has(key) || !isPassable(next, tileKinds, baseTiles)
+        || !isDiagonalStepAllowed(from, next, tileKinds, baseTiles)) continue;
+      seen.add(key);
+      if (chebyshevDistance(start, next) > radius) return { cells: seen.size, beyond: true };
+      queue.push(next);
+    }
+  }
+  return { cells: seen.size, beyond: false };
+}
+
+/**
+ * #1107: the step an escort takes to let `ally` out when its escorts wall it in, or null. Walled in
+ * means the ally cannot walk out of its escorts' reach, and would have more room if the actors this
+ * escort sees that can move were gone. It then steps to the free cell furthest from the ally, and
+ * never closer or level.
+ */
+export function stepAsideFor(ally, { actor, view, reach, tileKinds, baseTiles }) {
+  const beyond = reach + 1;
+  const now = roomToWalk(ally, beyond, tileKinds, baseTiles);
+  if (now.beyond) return null;
+  const cleared = roomToWalk(ally, beyond, withoutMobileActors(tileKinds, view, null, baseTiles), baseTiles);
+  if (!cleared.beyond && cleared.cells <= now.cells) return null;
+  const here = chebyshevDistance(actor.position, ally);
+  let best = null;
+  for (const { params: { target } } of buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })) {
+    const distance = chebyshevDistance(target, ally);
+    if (distance <= here || (best && distance <= best.distance) || isOccupied(target, view, actor.id)
+      || !isDiagonalStepAllowed(actor.position, target, tileKinds, baseTiles)) continue;
+    best = { target, distance };
+  }
+  return best ? { kind: "move", params: { target: best.target } } : null;
+}
+
 /** How far a friendly actor lets its nearest ally get before it goes back to it. */
 export const FRIENDLY_REACH = 2;
 
