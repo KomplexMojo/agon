@@ -1526,6 +1526,11 @@ export interface InitialStateArtifactV1 {
    * takes the first tactic that fires). Only the Actor reads it; the Allocator prices it.
    */
   temperaments?: Record<string, number>;
+  /**
+   * #1097: the resources each guard of an `ambush` tactic was seated to guard, keyed by guard ID.
+   * Optional and additive. Only the Actor reads it: a guard does not take from its own bait.
+   */
+  baits?: Record<string, string[]>;
 }
 
 /** #251: the ally an `escorting` actor keeps near, and within how many tiles. */

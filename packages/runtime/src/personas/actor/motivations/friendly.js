@@ -21,14 +21,15 @@ export default {
    * and waits when every such step would leave it behind. From an ally that `stays` where it was
    * lost before, it keeps to one tile, which is as far as an actor sees without light. `friendly` is also what makes
    * an actor a companion the player may order (play session).
+   * A warden, which cannot leave, takes the next step round its room for the exit step (#1098, `roam`).
    * With a mobility motivation that places the actor (#1110) it adds no walk of its own.
    * @returns {Array<{kind: string, params: object}>} candidates, never a decision.
    */
-  propose({ observation, payload, simConfig, placed, rememberedAlly = null }) {
+  propose({ observation, payload, simConfig, placed, rememberedAlly = null, roam = null }) {
     if (placed) return [];
     const view = resolveObservationView(observation);
     const [ally] = sideOf(view, payload?.actorId).allies;
-    if (!ally && !rememberedAlly) return buildMoveProposal({ observation, payload, simConfig });
+    if (!ally && !rememberedAlly) return roam ?? buildMoveProposal({ observation, payload, simConfig });
     const actor = resolveActor(view, payload?.actorId, observation);
     const baseTiles = resolveBaseTiles(payload, view, simConfig);
     const tileKinds = resolveTileKinds(view, payload);
@@ -37,14 +38,16 @@ export default {
       if (chebyshevDistance(actor.position, position) <= FRIENDLY_REACH && payload?.tick - tick <= 1) return [{ kind: "wait" }];
       const back = findPath(actor.position, position, tileKinds, baseTiles);
       return back && back.length > 1 ? [{ kind: "move", params: { target: back[1] } }]
-        : buildMoveProposal({ observation, payload, simConfig });
+        : roam ?? buildMoveProposal({ observation, payload, simConfig });
     }
     const reach = rememberedAlly?.stays ? 1 : FRIENDLY_REACH;
     if (ally.distance > FRIENDLY_REACH) {
       const path = findPath(actor.position, ally.actor.position, tileKinds, baseTiles);
       return path && path.length > 2 ? [{ kind: "move", params: { target: path[1] } }] : [{ kind: "wait" }];
     }
-    const { fallback, steps } = buildExitSteps({ observation, payload, simConfig });
+    const { fallback, steps } = roam
+      ? { fallback: roam, steps: roam.filter((step) => step.kind === "move").map((step) => step.params.target) }
+      : buildExitSteps({ observation, payload, simConfig });
     if (steps.length === 0) return fallback;
     const within = steps
       .map((cell) => ({ cell, distance: chebyshevDistance(cell, ally.actor.position) }))

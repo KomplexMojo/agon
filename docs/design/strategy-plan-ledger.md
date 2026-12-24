@@ -68,7 +68,13 @@ casts that did nothing, which a self-adopted goal drops when it changes.
 #1093 removed both of those: ordered and self-adopted fights now follow the same rules, and all 140 ended alike.
 #1119 then added one difference: a badly hurt companion on its own goal retreats, and one under orders does not.
 Measured with both, 11 of the 140 end differently, and the ordered side ends better in all 11. In encounter 2001 the
-same side wins, with one more companion standing and three turns sooner under orders. The verdict was not run again.
+same side wins, with one more companion standing and three turns sooner under orders.
+After #1144 and #1147, 19 of the 140 end differently: 16 end better under orders and 3 worse.
+
+**Run again after #1129 (2026-12-24): still reject.** Ties no longer go to the actor whose name sorts first, so the
+fights changed. The plan is better in 39 encounters and worse in 32, where 7 are allowed. Greed wins 61 and the plan
+70. The greedy rule dealt through the plan's channel ends 12 of the 140 differently, 11 better and 1 worse. In five
+tuning encounters that part, switching retreats off makes four end alike and the fifth (2008) end a turn apart.
 
 **A first run was thrown out.** It gave 38 better and 59 worse on other encounters. Review found that its estimate
 counted a stamina or mana hit as lost health while those pools were too deep to empty, so water, wind and dark

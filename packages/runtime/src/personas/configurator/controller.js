@@ -143,6 +143,7 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     themedTacticAdditions: services.themedTacticAdditions,
     fitRetinues: services.fitRetinues,
     minionRolesOf: services.minionRolesOf,
+    baitsOf: services.baitsOf,
     // A retinue's minions for a leader, as the build composes them (the character sheet prices them).
     composeRetinue: services.composeRetinue,
     retinueRoles: services.retinueRoles,
