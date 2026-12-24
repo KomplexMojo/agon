@@ -190,6 +190,15 @@ test("escorts that wall their leader into a corner step aside, and the leader ge
   assert.equal(trail.at(-1).lead.lifecycle, "exited", JSON.stringify(trail.map((turn) => turn.lead)));
 });
 
+test("in the dark, escorts that made way do not walk straight back and shut their leader in again", async () => {
+  const around = [{ x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 }];
+  const { trail } = await run({ ticks: 8, escorts: Object.fromEntries(around.map((_, index) => [`e${index}`, { target: "lead", distance: 2 }])),
+    actors: [delver("lead", { x: 1, y: 1 }, ["stationary"]), ...around.map((at, index) => delver(`e${index}`, at, ["escorting"]))] });
+  const cells = trail.map((turn) => around.map((_, index) => `${turn[`e${index}`].x},${turn[`e${index}`].y}`).join(" "));
+  assert.equal(new Set(cells.slice(1)).size, 1, cells.join(" | "));
+  assert.notEqual(cells[0], around.map((at) => `${at.x},${at.y}`).join(" "), "they did make way");
+});
+
 test("an escort beside a leader with a way out holds where it is", async () => {
   const { trail } = await run({ ticks: 6, escorts: { e0: { target: "lead", distance: 2 } },
     actors: [delver("lead", { x: 1, y: 1 }, ["stationary"], LIT), delver("e0", { x: 2, y: 1 }, ["escorting"])] });

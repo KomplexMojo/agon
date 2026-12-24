@@ -2046,6 +2046,9 @@ const TEMPERAMENT_SALT = 675;
 /** #251 — how close an escort keeps to its ally when no distance is authored. */
 export const ESCORT_DEFAULT_DISTANCE = 2;
 
+/** #1107 — how long an escort that made way holds out of its ally's sight before it goes back to look. */
+const ESCORT_ASIDE_TURNS = 8;
+
 /**
  * #251 — an `escorting` actor's turn: it runs the `follow` goal on its ally whatever its
  * thinking motivation, so it keeps within reach as the ally moves and, out of sight, walks
@@ -2070,7 +2073,14 @@ function resolveEscortTurn({ entry, payload, observationView, actorId, ...rest }
   if (!turn.proposals && turn.keepNear) {
     const aside = stepAsideFor(turn.keepNear.center, { actor: resolveActor(observationView, actorId, rest.observation),
       view: observationView, reach: goal.distance, tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles });
-    if (aside) return { ...turn, keepNear: undefined, proposals: [aside] };
+    if (aside) return { ...turn, keepNear: undefined, proposals: [aside], entry: { ...turn.entry, aside: rest.tick } };
+  }
+  // In the dark that step takes the ally out of sight, and walking back would wall it in again. The
+  // ally passes beside the escort on its way out, so it holds for a while before it goes to look.
+  if (turn.entry?.status === STRATEGY_STATUS.SEARCHING && Number.isFinite(entry?.aside)
+    && rest.tick - entry.aside <= ESCORT_ASIDE_TURNS) {
+    return { ...turn, proposals: [{ kind: "wait" }], entry: { ...turn.entry, aside: entry.aside,
+      ...(entry.lastSeen ? { lastSeen: entry.lastSeen } : {}) } };
   }
   // Lost where it last saw its ally, it holds there and looks again rather than wandering
   // off on its other motivations (seed-11 playtest, 2026-10-29: minions walked out the exit).
