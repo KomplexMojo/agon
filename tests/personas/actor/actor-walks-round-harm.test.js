@@ -13,9 +13,9 @@ const KEEP = { current: 200, max: 200, regen: 20 };
 const trap = (id, x, y, intensity = 2) => ({ category: "hazard", id, position: { x, y }, vitals: { durability: KEEP, mana: KEEP },
   affinities: [{ kind: "decay", expression: "emit", stacks: 1, intensity }], activeAffinityKey: "decay:emit" });
 
-async function walk({ tiles, traps, at, motivations = ["exploring"], health = { current: 12, max: 12, regen: 1 }, mana = viableVitals().mana, ticks = 60 }) {
+async function walk({ tiles, traps, at, hero = { x: 1, y: 1 }, motivations = ["exploring"], health = { current: 12, max: 12, regen: 1 }, mana = viableVitals().mana, ticks = 60 }) {
   const level = buildUnifiedLevel({ id: "harm", tiles, actors: [
-    { category: "delver", id: "hero", position: { x: 1, y: 1 }, vitals: viableVitals(), motivations: ["user_controlled"] },
+    { category: "delver", id: "hero", position: hero, vitals: viableVitals(), motivations: ["user_controlled"] },
     { category: "delver", id: "it", position: at, motivations,
       vitals: { ...viableVitals(), health, mana, durability: { current: 0, max: 1, regen: 0 } } }, ...traps] });
   const session = await createPlaySession(level, { fog: false });
@@ -35,7 +35,9 @@ const ROOM = ["###########", "S.........#", "#.........#", "#.........E", "#....
 
 for (const motivations of [["exploring"], ["exploring", "goal_oriented"], ["stealthy"], ["friendly"]]) {
   test(`${motivations.join("+")} walks round a field when that costs only a few steps`, async () => {
-    const { trail, left } = await walk({ tiles: ROOM, traps: [trap("t", 5, 1)], at: { x: 1, y: 3 }, motivations });
+    const { trail, left } = await walk({ tiles: ROOM, traps: [trap("t", 5, 1)], at: { x: 1, y: 3 },
+      // Out of its sight: a friendly actor stays with an ally it has seen (#1099).
+      hero: { x: 9, y: 5 }, motivations });
     assert.ok(left, JSON.stringify(trail));
     assert.ok(trail.every((step) => step.health === 12), JSON.stringify(trail));
   });
