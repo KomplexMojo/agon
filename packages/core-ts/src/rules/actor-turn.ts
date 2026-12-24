@@ -229,7 +229,7 @@ export function createActorTurn(
           const aimed = tile ? null : registry.getActor(action.params.targetId!);
           const along = aimed && aimed.id !== actor.id && aimed.lifecycle === 'alive' ? aimed.position : tile;
           const result = along
-            ? castActorAffinityAtTile(registry, actor.id, { x: along.x, y: along.y }, castPrices(prices), key)
+            ? castActorAffinityAtTile(registry, actor.id, { x: along.x, y: along.y }, castPrices(prices), key, aimed?.id)
             : castFocusedActorAffinity(registry, actor.id, action.params.targetId!, castPrices(prices), key);
           accepted = result.accepted;
           if (!accepted) lastRejection = result.rejection ?? null;
@@ -244,7 +244,8 @@ export function createActorTurn(
               if (change.actorId !== actor.id) addVitalChange(state, change.actorId, change.vital, 'hit', change.delta);
             }
             // #421: a spread-trait push creeps on from where it landed: the cell it struck, or its last.
-            const landing = path.at(-1);
+            // One underfoot (#999) crossed nothing and landed on the caster's tile.
+            const landing = path.at(-1) ?? (along && struck && struck !== actor.id ? actor.position : undefined);
             if (pair.expression === 'push' && affinitySpreads(pair.kind) && landing) {
               registry.leaveSpreadEmber({ sourceId: actor.id, kind: pair.kind, stacks: pair.stacks,
                 intensity: affinityIntensity(pair), position: { ...landing }, fresh: true });

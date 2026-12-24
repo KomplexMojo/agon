@@ -268,6 +268,8 @@ export interface ActorDealtCast {
   expression: string;
   /** The struck actor lost health or durability: progress toward a defeat. */
   harmed: boolean;
+  /** The struck actor lost any vital at all (#830): false means the cast did nothing to it. */
+  took: boolean;
 }
 
 const DEFEAT_PATH_VITALS = new Set(['health', 'durability']);
@@ -276,7 +278,8 @@ const DEFEAT_PATH_VITALS = new Set(['health', 'durability']);
  * #758: what an actor's own casts did on the last applied turn, as the caster saw them land
  * (#497: an interaction shows its outcome; the narration says "it looks unhurt"). One entry per
  * cast that struck another actor, in the turn's order; `harmed` is whether that actor lost health
- * or durability. A mana or stamina drain is not harm toward a defeat.
+ * or durability. A mana or stamina drain is not harm toward a defeat, but it does take something
+ * (`took`, #830), and the same kind spills into the defeat vital once that pool is empty.
  */
 export function readActorDealtCasts(turn: ReceivedTurn | null | undefined, actorId: string): ActorDealtCast[] {
   if (!turn) return [];
@@ -286,6 +289,7 @@ export function readActorDealtCasts(turn: ReceivedTurn | null | undefined, actor
       tick: turn.tick, targetId: cast.targetId as string, kind: cast.kind, expression: cast.expression,
       harmed: cast.changes.some(change => change.actorId === cast.targetId && change.delta < 0
         && DEFEAT_PATH_VITALS.has(String(change.vital))),
+      took: cast.changes.some(change => change.actorId === cast.targetId && change.delta < 0),
     }));
 }
 

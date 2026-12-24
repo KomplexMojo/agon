@@ -55,6 +55,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (context.escorts) copy.escorts = structuredClone(context.escorts);
     if (context.moves) copy.moves = structuredClone(context.moves);
     if (context.contacts) copy.contacts = structuredClone(context.contacts);
+    if (context.spentCasts) copy.spentCasts = structuredClone(context.spentCasts);
     return { state, context: copy };
   }
 
@@ -111,6 +112,16 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete contacts[contactEntry.actorId];
       if (Object.keys(contacts).length > 0) nextContext.contacts = contacts;
       else delete nextContext.contacts;
+    }
+
+    // #830 — per actor, the casts it saw take nothing from a target, and when.
+    const spentEntry = payload.spentEntry;
+    if (spentEntry && typeof spentEntry.actorId === "string" && spentEntry.actorId) {
+      const spentCasts = { ...(context.spentCasts || {}) };
+      if (Object.keys(spentEntry.entry ?? {}).length > 0) spentCasts[spentEntry.actorId] = structuredClone(spentEntry.entry);
+      else delete spentCasts[spentEntry.actorId];
+      if (Object.keys(spentCasts).length > 0) nextContext.spentCasts = spentCasts;
+      else delete nextContext.spentCasts;
     }
 
     state = nextState;

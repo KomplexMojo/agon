@@ -1,6 +1,7 @@
 // #758: what an actor's own casts did last turn, as the caster saw it land (#497: an
 // interaction shows its outcome). A cast that took nothing from the struck actor's health or
-// durability did nothing toward defeating it; the Actor stops choosing that slot at that target.
+// durability did nothing toward defeating it; the Actor stops choosing that slot at that target. #830: `took`
+// says whether it lost any vital, so a drain that has yet to spill is told from a cast resisted whole.
 import { expect, test } from 'vitest';
 import { readActorDealtCasts } from '../../packages/core-ts/src/rules/actor-observation.ts';
 
@@ -24,18 +25,18 @@ const TURN = {
   ],
 };
 
-test("an actor learns, per cast it made, whether the actor it struck lost health or durability", () => {
+test("an actor learns, per cast it made, whether the actor it struck lost health or durability, or anything at all", () => {
   expect(readActorDealtCasts(TURN, 'hero')).toEqual([
-    { tick: 9, targetId: 'guard', kind: 'light', expression: 'pull', harmed: false },
-    { tick: 9, targetId: 'guard', kind: 'decay', expression: 'pull', harmed: false },
-    { tick: 9, targetId: 'guard', kind: 'earth', expression: 'push', harmed: true },
+    { tick: 9, targetId: 'guard', kind: 'light', expression: 'pull', harmed: false, took: true },
+    { tick: 9, targetId: 'guard', kind: 'decay', expression: 'pull', harmed: false, took: false },
+    { tick: 9, targetId: 'guard', kind: 'earth', expression: 'push', harmed: true, took: true },
   ]);
 });
 
 test("no turn, or no casts of its own, is nothing learned", () => {
   expect(readActorDealtCasts(null, 'hero')).toEqual([]);
   expect(readActorDealtCasts(TURN, 'ally')).toEqual([]);
-  expect(readActorDealtCasts(TURN, 'guard')).toEqual([{ tick: 9, targetId: 'hero', kind: 'water', expression: 'push', harmed: true }]);
+  expect(readActorDealtCasts(TURN, 'guard')).toEqual([{ tick: 9, targetId: 'hero', kind: 'water', expression: 'push', harmed: true, took: true }]);
 });
 
 // ## TODO: Test Permutations

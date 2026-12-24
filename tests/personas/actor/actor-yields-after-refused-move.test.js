@@ -13,8 +13,8 @@ async function persona() {
   const { createActorPersona } = await import("../../../packages/runtime/src/personas/actor/persona.js");
   const { TickPhases } = await import("../../../packages/runtime/src/personas/_shared/tick-state-machine.mts");
   const actor = createActorPersona({ clock: () => "fixed" });
-  return async (tick, position) => {
-    const payload = { actorId, baseTiles, observation: { tick, tiles: { kinds },
+  return async (tick, position, proposals) => {
+    const payload = { actorId, baseTiles, ...(proposals ? { proposals } : {}), observation: { tick, tiles: { kinds },
       actors: [{ id: actorId, kind: 2, position, motivation: { mobility: "exploring" } }] } };
     actor.advance({ phase: TickPhases.OBSERVE, event: "observe", payload, tick });
     actor.advance({ phase: TickPhases.DECIDE, event: "decide", payload, tick });
@@ -75,6 +75,23 @@ test("a turn that went to a cast is not a refused move next turn", async () => {
     assert.equal(turn(actor, tick - 1, [enemy])[0].kind, "cast_affinity");
     assert.equal(turn(actor, tick, [])[0].kind, "move", `tick ${tick}: no move was proposed last turn`);
   }
+});
+
+// #1000: the ranking can choose a move listed after a wait, as an escorting minion's is. The check
+// read the first candidate, so that actor proposed the same refused move for ever.
+test("a refused move that was not the first candidate yields too", async () => {
+  const waitThenMove = [{ kind: "wait" }, { kind: "move", params: { target: { x: 2, y: 1 } } }];
+  let yields = 0;
+  for (let tick = 1; tick <= 20; tick += 1) {
+    const refused = await persona();
+    assert.equal((await refused(tick - 1, { x: 1, y: 1 }, waitThenMove))[0].kind, "move");
+    const next = await refused(tick, { x: 1, y: 1 }, waitThenMove);
+    if (next[0].kind === "wait") {
+      yields += 1;
+      assert.equal("params" in next[0], false);
+    }
+  }
+  assert.ok(yields > 0 && yields < 20, `${yields} of 20 refused moves yielded`);
 });
 
 // ## TODO: Test Permutations
