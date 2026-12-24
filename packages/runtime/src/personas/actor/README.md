@@ -176,6 +176,8 @@ Dynamic actors express behavior through **stackable motivations** organised into
 - **Range:** it sets the push to the ally's distance first, which takes a turn. A push shoves what it hits, but never past its own range (#482), so the ally stays where it stands, and the cast costs less mana. The turn after setting it, the healer casts if it reaches at all, so an ally stepping in and out is still healed.
 - **Line:** it does not cast when any living actor, a trap included, is on the line between them, since that actor would take the heal.
 
+**A guard leaves its bait (#1097).** An actor does not take from a resource that `InitialState.baits` lists for it: the loot an ambush seated it to guard. It takes from anything else as before, and other wardens may take that loot.
+
 **Sharing a source (#478).** The same memory keeps which holding a take claimed. If another actor holds it next turn, the take was refused, and the actor switches ends: it works through the sources and their holdings from the other end of id order, and stays there until refused again. Two takers beside one source, who often cannot see each other, then split its holdings from both ends instead of one being refused turn after turn. A taker never refused takes holdings in id order.
 
 Intelligence is represented through Cognition motivations — there is no separate parallel system for "smartness". They change play with or without a strategy (#308):

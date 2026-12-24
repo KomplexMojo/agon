@@ -1705,13 +1705,14 @@ function takesFromBack(entry, receiverId, view, tick) {
   return refused ? !entry.take.fromBack : Boolean(entry.take.fromBack);
 }
 
-function buildTakingProposals(receiver, view, { lastTurn = null, tick } = {}) {
+function buildTakingProposals(receiver, view, { lastTurn = null, tick, bait = [] } = {}) {
   if (receiver?.lifecycle !== "alive" || !receiver.capabilities?.canTake) return [];
   const order = takesFromBack(lastTurn, receiver.id, view, tick) ? -1 : 1;
   const byId = (left, right) => order * (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
   const sources = (Array.isArray(view?.actors) ? view.actors : [])
     // Core's take rule (#406, #435, AK-7): open enemy corpses and intact resources; not allies'.
-    .filter(source => source.id !== receiver.id
+    // #1097: nor what an ambush seated it to guard.
+    .filter(source => source.id !== receiver.id && !bait.includes(source.id)
       && chebyshevDistance(receiver.position, source.position) <= 1
       && actorHoldingsOpen(source) && actorHoldingsClaimableBy(receiver, source))
     .sort(byId);
@@ -1870,7 +1871,7 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
   }
 
   pushUnique(buildEquipmentProposals(record, observation, view, payload, spentCasts));
-  pushUnique(buildTakingProposals(record, view, { lastTurn, tick: payload?.tick }));
+  pushUnique(buildTakingProposals(record, view, { lastTurn, tick: payload?.tick, bait: payload?.initialState?.baits?.[actorId] }));
 
   // Combat stays owned by the controller for now (MC.3/MC.5): collect proposals
   // into the same candidate set so the existing intentClass tuple can arbitrate

@@ -100,7 +100,7 @@ import { parsePlacementConstraint, normalizePlacementConstraints } from "./place
 import { checkLevelObjectives, parseObjectiveSpec, withLevelObjectives } from "./objective-authoring.js";
 import { checkLevelWinnable, describeWinnable, requireLevelWinnable } from "./winnability.js";
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
-import { reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
+import { baitsOf, reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
 import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
 import { fitTacticHazards, composeFieldHazard, minefieldOpenCells } from "./minefield.js";
 import { describeFieldCondition, fieldConditionOptions, finishFieldConditions, parseFieldConditionSpec, planFieldCondition, seatFieldConditions } from "./field-condition.js";
@@ -511,6 +511,7 @@ export function attachConfiguratorServices({ fsm } = {}) {
     themedTacticAdditions,
     fitRetinues,
     minionRolesOf,
+    baitsOf,
     composeRetinue,
     retinueRoles: () => [...RETINUE_ROLES],
     fitTacticHazards,
