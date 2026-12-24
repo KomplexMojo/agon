@@ -9,8 +9,8 @@
  *
  * It judges by what it saw, not by the Moderator's verdict: a target counts as down once it has seen
  * it down. Every target and room has one budget of turns for the whole level, whatever interrupts it, and
- * is given up when that is spent; an objective with nothing left to try is given up too. So the search
- * always ends and the actor leaves.
+ * is given up when that is spent. So the search always ends and the actor leaves; a target it comes
+ * across on its way out is still taken on, from what is left of its budget.
  *
  * Pure: a function of the level, this turn's observation and the memory it returns, which the Actor
  * keeps in its serializable context (`cognition[actorId].level`).
@@ -132,7 +132,6 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tick,
 
   for (const objective of objectives) {
     const { kind, params = {} } = objective;
-    if (givenUp.has(`objective:${objective.id}`)) continue;
     const open = (id) => id !== record.id && !known.gone.has(id) && !givenUp.has(`act:${id}`);
     let step = null;
     if (kind === "defeat") {
@@ -163,7 +162,6 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tick,
         : look(objective, [params.actorId]);
     }
     if (step) return step;
-    givenUp.add(`objective:${objective.id}`);
   }
   return { goal: null, level: levelWith(null) };
 }
