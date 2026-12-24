@@ -106,7 +106,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete nextContext.moves;
     }
 
-    // #1119: where an actor that broke off a fight last saw what it fled.
+    // #1119: what an actor remembers of the retreat it is in: whom it flees, where it has stood, whether it stands.
     const retreatEntry = payload.retreatEntry;
     if (retreatEntry && typeof retreatEntry.actorId === "string" && retreatEntry.actorId) {
       const retreats = { ...(context.retreats || {}) };

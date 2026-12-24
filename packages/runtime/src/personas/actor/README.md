@@ -178,9 +178,9 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Retreating (#1119).** An actor that fights (`attacking`, `defending`) and is near defeat, a quarter or less of its defeat vital, breaks off when a hostile with motivations of its own is in sight. Commands, orders and escorts come first, and an actor that holds its position stays.
 
-- **One that can leave** takes its walk to the exit, unless that step closes on the hostile.
+- **One that can leave** takes its walk to the exit, unless that step closes on the hostile. Then it fights whoever is in sight, and tries the exit again when no one is.
 - **One that cannot** steps away from every such hostile it knows of. With no one in sight it rests until it has half of the vital back (`RETREAT_RECOVERED_SHARE`), then returns to its motivations. Without regeneration it does not retreat, and while a field harms it, it does not rest.
-- **Cornered, it fights and does not pace.** Each step must gain distance and land on a cell it has not stood on in this retreat. With no such step it turns to fight, and does not fall back again before it has recovered. Struck by casts from out of sight with nowhere to go, it goes after the caster at the second.
+- **Cornered, a warden fights and does not pace.** Each step must gain distance and land on a cell it has not stood on in this retreat. With no such step it turns to fight, and does not fall back again before it has recovered. Struck by casts from out of sight with nowhere to go, it stops resting at the second and its motivations take over, which for an attacker means going after the caster.
 
 What it remembers of the retreat is kept per actor in the view's `retreats` (`{ dangers, visited?, struck?, stands?, cornered? }`). With runtime decisioning on, the solver weighs every neighbouring step beside this one, so it may pick another (#1125).
 

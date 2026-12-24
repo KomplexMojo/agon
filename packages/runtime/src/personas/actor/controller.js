@@ -2339,8 +2339,10 @@ function resolveRetreatTurn({ entry, payload, observation, observationView, simC
     return kept && canAffordMove(kept, record, simConfig?.actionCosts?.movementStamina) ? [kept] : null;
   };
   if (actorCanExit(record)) {
-    const [step] = buildMoveProposal({ observation, payload, simConfig });
-    return { proposals: step && !closesOnThreat(step, record, threats[0], baseTiles) ? takes(step) : null, entry: { dangers } };
+    // Once its way out has failed it fights whoever is in sight; it tries the exit again when no one is.
+    const [step] = entry?.stands && threats.length > 0 ? [] : buildMoveProposal({ observation, payload, simConfig });
+    const proposals = step && !closesOnThreat(step, record, threats[0], baseTiles) ? takes(step) : null;
+    return { proposals, entry: { dangers, ...(entry?.stands || !proposals ? { stands: true } : {}) } };
   }
   return pool.regen > 0 ? resolveFallBackTurn({ entry, dangers, inSight: threats.length > 0, takes, record, observation, observationView,
     payload, baseTiles }) : null;

@@ -178,6 +178,14 @@ for (const motivations of [['attacking'], ['patrolling', 'attacking'], ['attacki
   });
 }
 
+test('a delver with its way out held turns on the other foe and stays with it', () => {
+  const self = delver(4, 1, { ...lit, vitals: { ...lit.vitals, health: pool(5, 40) }, motivations: ['attacking'] });
+  const resists = { affinities: [{ kind: 'fire', expression: 'pull', stacks: 1 }], activeAffinityKey: 'fire:pull' };
+  const hall = ['########', 'E......#', '########'];
+  const { trail } = run(hall, self, [foeOf(self, 2, 1, resists), foeOf(self, 6, 1, { id: 'foe-2' })]);
+  expect(paces(trail)).toBe(false);
+});
+
 test('shot every second turn from out of sight, it goes after the shooter', () => {
   const self = warden(5, 1);
   self.vitals.health = pool(14, 60);
