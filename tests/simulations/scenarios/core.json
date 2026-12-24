@@ -54,6 +54,22 @@
       ]
     },
     {
+      "id": "shoved-duel-water-fire",
+      "note": "a defender that casts first shoves the attacker behind a corner: the attacker's cast still lands, so the fight ends (#1164)",
+      "ticks": 40,
+      "expect": {
+        "exit": true
+      },
+      "args": [
+        "--room",
+        "size=small;count=1",
+        "--delver",
+        "count=1;id=atk;affinity=water;affinities=water:push:3;equip=water:push;motivation=attacking;vitals=health:30:2,mana:30:3,stamina:10:1,durability:10:1",
+        "--warden",
+        "count=1;id=def;affinity=fire;affinities=fire:push:3;equip=fire:push;motivation=defending;vitals=health:30:2,mana:30:3,stamina:10:1,durability:10:1"
+      ]
+    },
+    {
       "id": "duel-corrode-fortify",
       "note": "corrode push 3:2 attacker against an opposed fortify pull 3:2 defender",
       "ticks": 40,
