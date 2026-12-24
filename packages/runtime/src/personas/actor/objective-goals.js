@@ -7,6 +7,9 @@
  * has not searched. The others add no step: leaving meets `reach_exit` and `survive`, an ally to
  * `escort` walks out by itself or keeps with it, and `within` is only a clock.
  *
+ * The build rings chests with barriers, which hide them (#1161). So once every room is searched, a
+ * `collect` still short goes on to the floor it found no way to, and opens a barrier to look there.
+ *
  * It judges by what it saw, not by the Moderator's verdict: a target counts as down once it has seen
  * it down, and it counts its own takes. Every target and room has one budget of turns for the whole
  * level, whatever interrupts it, and is given up when that is spent. So the search always ends; a
@@ -49,28 +52,40 @@ function defeatTargets(params, presentation) {
   return Object.keys(presentation ?? {}).filter((id) => presentation[id]?.category === params.role).sort();
 }
 
+const cageAt = ({ x, y }) => `cage:${x},${y}`;
 const isRoom = (room) => [room?.x, room?.y, room?.width, room?.height].every(Number.isInteger);
 const holds = (room, { x, y }) => x >= room.x && y >= room.y && x < room.x + room.width && y < room.y + room.height;
 
+/** `cells` without those `lost` says are given up, nor any joined to one: what shuts one off shuts off the rest. */
+function withoutPocket(cells, lost) {
+  const pocket = cells.filter(lost);
+  let rest = cells.filter((cell) => !lost(cell));
+  for (const at of pocket) {
+    pocket.push(...rest.filter((cell) => chebyshevDistance(at, cell) <= 1));
+    rest = rest.filter((cell) => chebyshevDistance(at, cell) > 1);
+  }
+  return rest;
+}
+
 /**
  * What is left to look at in `room`: the cells seen so far as one character each, row by row
- * (`looked`), and the nearest floor cell not seen that it can walk to (`place`). `left` says whether
- * any floor is unseen at all. Floor is read from terrain, so whoever stands on it changes nothing.
+ * (`looked`), and the nearest floor cell not seen that it can walk to (`place`). `shut` are those it
+ * cannot walk to. Floor is read from terrain, so whoever stands on it changes nothing.
  */
 function surveyRoom(room, { looked, sees, walkTo, baseTiles }) {
   let marks = "";
   let place = null;
-  let left = false;
+  const shut = [];
   for (let index = 0; index < room.width * room.height; index += 1) {
     const cell = { x: room.x + (index % room.width), y: room.y + Math.floor(index / room.width) };
     const known = looked?.[index] === "1" || sees(cell);
     marks += known ? "1" : "0";
     if (known || !isPassable(cell, null, baseTiles)) continue;
-    left = true;
     const steps = walkTo(cell);
+    if (steps === undefined) shut.push(cell);
     if (steps !== undefined && (!place || steps < place.steps)) place = { cell, steps };
   }
-  return { looked: marks, place, left };
+  return { looked: marks, place, shut };
 }
 
 /**
@@ -79,9 +94,10 @@ function surveyRoom(room, { looked, sees, walkTo, baseTiles }) {
  * @param {object} args
  * @param {number[][]} [args.visibleCells]  1 for each cell the actor sees now; without it, the cells beside it
  * @param {object} [args.memory]            what it kept from last turn (`level` below)
- * @returns {{ goal: object | null, level: object } | null}
+ * @param {boolean} [args.opensBarriers]    whether it holds a cast that breaks a barrier
+ * @returns {{ goal: object | null, level: object, opensCage?: boolean } | null}
  */
-export function nextObjectiveStep({ simConfig, presentation, record, view, tileKinds, baseTiles, dealtCasts, visibleCells, memory }) {
+export function nextObjectiveStep({ simConfig, presentation, record, view, tileKinds, baseTiles, dealtCasts, visibleCells, memory, opensBarriers = false }) {
   const objectives = levelObjectives(simConfig).filter((objective) => objective.required && ["defeat", "collect"].includes(objective.kind));
   if (objectives.length === 0) return null;
   const known = learn(memory, { record, view, dealtCasts });
@@ -102,13 +118,25 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tileK
   const walkUpTo = (place) => distancesTo(place, record.position, tileKinds, baseTiles)(record.position);
   const sees = ({ x, y }) => (Array.isArray(visibleCells) && visibleCells.length > 0 ? visibleCells[y]?.[x] === 1
     : chebyshevDistance(record.position, { x, y }) <= 1);
+  // Floor of searched rooms that no way led to and it has not seen since: where a cage may hide a chest.
+  const hidden = withoutPocket((memory?.hidden ?? []).filter((cell) => !sees(cell)), (cell) => givenUp.has(cageAt(cell)));
   const visible = (id) => view.actors.find((other) => other.id === id && other.position);
 
   const levelWith = (step) => ({ down: [...known.down].sort(), gone: [...known.gone].sort(), taken: [...known.taken].sort(),
-    givenUp: [...givenUp].sort(), seen, budgets, ...(looking ? { looking } : {}), ...(step ? { step } : {}) });
+    givenUp: [...givenUp].sort(), seen, budgets, ...(hidden.length > 0 ? { hidden } : {}), ...(looking ? { looking } : {}), ...(step ? { step } : {}) });
   const take = (goal, purpose, place, extraTurns = 0) => {
     budgets[purpose] = (budgets[purpose] ?? OBJECTIVE_PATIENCE_TURNS + extraTurns + 2 * (walkUpTo(place) ?? 0)) - 1;
     return { goal, level: levelWith({ for: purpose }) };
+  };
+
+  /** Open the way to the nearest hidden floor, a chest's cage most likely. */
+  const openCage = () => {
+    const place = [...hidden]
+      .sort((a, b) => Number(cageAt(b) === last?.for) - Number(cageAt(a) === last?.for)
+        || chebyshevDistance(record.position, a) - chebyshevDistance(record.position, b) || a.y - b.y || a.x - b.x)[0];
+    if (!place) return null;
+    const walk = distancesTo(place, record.position, null, baseTiles)(record.position) ?? 0;
+    return { ...take({ kind: "reach", place }, cageAt(place), place, 2 * walk), opensCage: true };
   };
 
   /** Look for `wanted`: where it last saw one of them, else through the rooms not yet searched for this objective. */
@@ -131,14 +159,16 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tileK
       if (survey.place) {
         if (!next || survey.place.steps < next.survey.place.steps) next = { room, purpose, survey };
         if (purpose === looking?.for) break;
-      } else if (!survey.left || holds(room, record.position)) givenUp.add(purpose);
-      else blocked ??= purpose;
+      } else if (survey.shut.length === 0 || holds(room, record.position)) {
+        givenUp.add(purpose);
+        if (objective.kind === "collect") hidden.push(...survey.shut);
+      } else blocked ??= purpose;
     }
     if (next) {
       looking = { for: next.purpose, looked: next.survey.looked };
       return take({ kind: "reach", place: next.survey.place.cell }, next.purpose, next.survey.place.cell, next.room.width + next.room.height);
     }
-    if (!blocked) return null;
+    if (!blocked) return objective.kind === "collect" && opensBarriers ? openCage() : null;
     // Every way into what is left is held just now: it waits a few turns before it gives that room up.
     budgets[blocked] = Math.min(budgets[blocked] ?? BLOCKED_ROOM_TURNS, BLOCKED_ROOM_TURNS) - 1;
     return { goal: { kind: "hold", place: { ...record.position }, ticks: BLOCKED_ROOM_TURNS }, level: levelWith({ for: blocked }) };

@@ -351,6 +351,11 @@ function evaluateGoal(goal, entry, context) {
     const steps = context.exitStep();
     return steps ? active(steps, extra) : stalled("no_step");
   };
+  // #1161: barriers shut every way to the chest it is after, so it opens one of them.
+  const opening = (place) => {
+    const proposals = context.openWay?.(place);
+    return proposals ? active(proposals) : null;
+  };
   if (unknownTarget) return stalled("unknown_target");
 
   switch (goal.kind) {
@@ -361,7 +366,7 @@ function evaluateGoal(goal, entry, context) {
       const acts = actsOnWay();
       if (acts) return acts;
       const step = stepToward(self.position, goal.place, context);
-      if (!step.route) return stalled("no_route");
+      if (!step.route) return (context.opensCage && opening(goal.place)) || stalled("no_route");
       return active(step.move ? [step.move] : [WAIT]);
     }
     case "defeat": {
@@ -385,7 +390,7 @@ function evaluateGoal(goal, entry, context) {
         return active([{ kind: "take", params: { targetId: target.id, holdingId: loot[0].id } }]);
       }
       const step = stepToward(self.position, target.position, context, { stopAdjacent: true });
-      if (!step.route) return stalled("no_route");
+      if (!step.route) return opening(target.position) ?? stalled("no_route");
       return active(step.move ? [step.move] : [WAIT]);
     }
     case "guard": {
