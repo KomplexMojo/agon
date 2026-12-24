@@ -152,6 +152,16 @@ test('a barrier that fell, with someone standing in its gap, no longer shuts the
   expect(decide(tiles, self, [fallen, record('ally', 'external', 2, 1), barrier(2, 2)]).kind).toBe('wait');
 });
 
+test('a barrier is broken where the only gap is past the corner of a raised one (#1147)', () => {
+  const tiles = ['###E#', '#...#', '#...#', '#...#', '#####'];
+  const raised = barrier(2, 1, { raisedBy: 'w' });
+  const self = walker(['exploring'], 'corrode:push', { x: 2, y: 2 });
+  const actors = [self, barrier(3, 2), raised];
+  const kinds = [[1, 1, 1, 1, 1], [1, 0, 2, 0, 1], [1, 0, 1, 1, 1], [1, 0, 0, 0, 1], [1, 1, 1, 1, 1]];
+  const observation = { actors, tiles: { baseTiles: tiles, kinds }, exit: { x: 3, y: 1 } };
+  expect(decide(tiles, self, actors.slice(1), { observation, exitApproach: { x: 3, y: 1 } })).toMatchObject(breaks(3, 2));
+});
+
 // ## TODO: Test Permutations
 // - a barrier beside the way that shuts nothing is left alone
 // - a trap on the way is walked over, not attacked

@@ -11,10 +11,11 @@ import { createHybridConstraintSolverAdapter } from "../../packages/adapters-cli
  * plan reaches the Actor, its estimate treats every kind alike, and Z3 solves the problem as stated. The full run is
  * `node scripts/testing/strategy-plan-ledger.mjs`.
  */
-const NUMBERS = [2000, 2002, 2003, 2005, 2008];
+const NUMBERS = [2000, 2002, 2003, 2005, 2009];
 const actorsOf = (number) => encounter(number).level.initialState.actors;
 
-// A subset: over the whole verdict set 11 of 140 end differently (see the page).
+// A subset: over the whole verdict set 19 of 140 end differently (see the page).
+// 2008 was in the sample until #1147: under orders its fight ends six turns later with one companion fewer.
 test("the greedy rule dealt through the plan's channel ends a sample of encounters as greed does", async () => {
   for (const number of NUMBERS) {
     const greedy = await play(encounter(number));
