@@ -199,6 +199,29 @@ test('a fire push underfoot leaves its creeping field on that tile', () => {
   expect(registry.spreadEmbers().map(ember => ember.position)).toEqual([{ x: 1, y: 0 }]);
 });
 
+// #1014 (Darren, 2026-12-23): a trail was paid for when it was cast, so it harms after its caster puts the affinity away.
+for (const kind of KINDS) {
+  test(`a ${kind} trail does the same when its caster has unequipped it, or spent its last charge on it`, () => {
+    const after = (change: 'none' | 'unequip' | 'charge') => {
+      const me = actor('me', 0, 0, kind, 'push');
+      if (change === 'charge') Object.assign(me.affinities[0], { mana: PUSH_PRICE, manaMax: PUSH_PRICE, manaRegen: 0 });
+      const registry = corridor([me, actor('walker', 4, 0, neutral(kind), 'push')]);
+      const turn = createActorTurn(registry, 0, costs);
+      expect(turn.apply(cast(3))).toBe(true);
+      expect(turn.apply({ actorId: 'walker', tick: 0, kind: 'move', params: { target: { x: 3, y: 0 } } })).toBe(true);
+      if (change === 'unequip') expect(registry.unequipAffinity('me', `${kind}:push`)).toBe(true);
+      const before = vitals(registry.getActor('walker'));
+      turn.closeActions(); turn.resolveFields();
+      if (change === 'charge') expect(registry.getActor('me')!.affinities).toEqual([]);
+      return [before, vitals(registry.getActor('walker'))];
+    };
+    const [before, struck] = after('none');
+    expect(struck).not.toEqual(before);
+    expect(after('unequip')).toEqual([before, struck]);
+    expect(after('charge')).toEqual([before, struck]);
+  });
+}
+
 // ## TODO: Test Permutations
 // - two casters' trails of opposite kinds on one cell cancel like lasting fields
 // - a trail from a caster defeated later the same tick does nothing

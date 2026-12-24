@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { createActorRegistry } from '../../packages/core-ts/src/state/actor-registry.ts';
 import { createActorTurn } from '../../packages/core-ts/src/rules/actor-turn.ts';
+import { resolveActorFields } from '../../packages/core-ts/src/rules/actor-fields.ts';
 import { AFFINITY_TABLE } from '../../packages/core-ts/src/state/affinity-table.ts';
 import type { ActorRecord, AffinityKind, AffinityExpression, TerrainKind } from '../../packages/core-ts/src/state/actor-types.ts';
 
@@ -117,6 +118,46 @@ for (const kind of OTHERS) {
   test(`a ${kind} push has no spread trait and leaves nothing creeping`, () => {
     const { seen } = burn(kind, 7, 1);
     expect(seen).toEqual([[], []]);
+  });
+}
+
+// #1014: one caster's creeping fields share an exposure source; it took the first one's strength, so
+// an older, weaker field anywhere on the board weakened the rest.
+for (const kind of SPREADING) {
+  const row = AFFINITY_TABLE.find(entry => entry.kind === kind)!;
+  const receiverKind = AFFINITY_TABLE.map(entry => entry.kind).find(other => other !== kind && other !== OPPOSITE[kind])!;
+  /** What each receiver loses standing in creeping fields of the given intensities, at x = 3, 5, ... */
+  const losses = (intensities: number[], opposed = false) => {
+    const receivers = intensities.map((_, at) => {
+      const record = actor(`foe${at}`, 3 + 2 * at, 0, opposed ? OPPOSITE[kind] : receiverKind, 'push');
+      record.vitals[row.primaryVital] = { current: 200, max: 400, regen: 0 };
+      return record;
+    });
+    const registry = createActorRegistry({ dimensions: { width: 12, height: 1 }, terrain: Array(12).fill('floor'),
+      actors: [actor('me', 0, 0, kind, 'push'), ...receivers],
+      spreadEmbers: intensities.map((intensity, at) => ({ sourceId: 'me', kind, stacks: 2, intensity, position: { x: 3 + 2 * at, y: 0 } })) });
+    resolveActorFields(registry);
+    return receivers.map(record => 200 - registry.getActor(record.id)!.vitals[row.primaryVital]!.current);
+  };
+  for (const opposed of [false, true]) {
+    test(`each ${kind} creeping field harms at its own strength, whatever its caster's others are (opposed: ${opposed})`, () => {
+      const alone = [1, 2, 3].map(intensity => losses([intensity], opposed)[0]);
+      expect(new Set(alone).size).toBe(3);
+      for (const order of [[1, 2, 3], [3, 2, 1], [2, 1, 3]]) {
+        expect(losses(order, opposed)).toEqual(order.map(intensity => alone[intensity - 1]));
+      }
+    });
+  }
+
+  test(`an opposite field behind a wall does not put a ${kind} creep out`, () => {
+    for (const [walls, burning] of [[[], false], [[[1, 0]], true]] as [[number, number][], boolean][]) {
+      const registry = createActorRegistry({ dimensions: { width: 6, height: 1 },
+        terrain: Array.from({ length: 6 }, (_, x) => (walls.some(([at]) => at === x) ? 'wall' : 'floor')),
+        actors: [actor('me', 5, 0, kind, 'push'), actor('foe', 0, 0, OPPOSITE[kind], 'emit', 4, 3)],
+        spreadEmbers: [{ sourceId: 'me', kind, stacks: 2, intensity: 3, position: { x: 3, y: 0 } }] });
+      createActorTurn(registry, 5, costs);
+      expect(embers(registry).length > 0).toBe(burning);
+    }
   });
 }
 
