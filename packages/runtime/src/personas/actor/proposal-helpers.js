@@ -200,8 +200,9 @@ export function isDiagonalStepAllowed(current, next, tileKinds, baseTiles) {
 }
 
 /**
- * A diagonal step that may squeeze between two actors (#1147). Core allows it; only a wall or a
- * raised barrier shuts the corner. The movement grid closes an actor's cell, the terrain does not.
+ * A diagonal step that may squeeze between two actors (#1147). Core checks no corners; the Actor
+ * keeps clear of those of a wall or a raised barrier. The movement grid closes an actor's cell, the
+ * terrain does not.
  */
 function isSqueezeAllowed(current, next, tileKinds, baseTiles) {
   const leavesRoom = (cell) => isPassable(cell, tileKinds, baseTiles)
@@ -386,8 +387,7 @@ function withoutMobileActors(tileKinds, view, actorId, baseTiles) {
  *
  * `step` is the move `buildMoveProposal` planned. "Held" means the shortest route, with every
  * actor that can move taken away, has another actor on its next cell. Actors that cannot move
- * (barrier furniture) stay walls: they hold nothing for a moment, and they bar the diagonal
- * squeeze past them. Terrain, raised barriers and a free route are never "held".
+ * (barrier furniture) stay walls: they hold nothing for a moment. Terrain, raised barriers and a free route are never "held".
  */
 export function holdsForHeldRoute({ observation, payload, simConfig, step, personaSeed }) {
   const target = step?.params?.target;
@@ -460,11 +460,14 @@ export function buildExitSteps({ observation, payload, simConfig }) {
   if (route.slice(1).some((cell) => payload?.knownHarm?.[`${cell.x},${cell.y}`])) {
     return { fallback, steps: [fallback[0].params.target] };
   }
+  // Its own cell is free once it has stepped off; closed, a dead end beside it would seem to lead on (#1147).
+  const vacated = tileKinds?.map((row, y) => (y === actor.position.y && Array.isArray(row)
+    ? row.map((kind, x) => (x === actor.position.x ? 0 : kind)) : row)) ?? null;
   const steps = [];
   for (const delta of DEFAULT_DELTAS) {
     const to = { x: actor.position.x + delta.dx, y: actor.position.y + delta.dy };
     if (!isPassable(to, tileKinds, baseTiles) || !isDiagonalStepAllowed(actor.position, to, tileKinds, baseTiles)) continue;
-    const onward = findPath(to, exit, tileKinds, baseTiles);
+    const onward = findPath(to, exit, vacated, baseTiles);
     if (onward && onward.length === route.length - 1) steps.push(to);
   }
   return { fallback, steps: steps.length > 0 ? steps : [fallback[0].params.target] };

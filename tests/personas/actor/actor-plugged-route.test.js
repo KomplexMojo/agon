@@ -47,7 +47,7 @@ test("with no free step that closes in, the delver still proposes something", as
   assert.ok(actions.length > 0, "never an empty turn");
 });
 
-// #1147: core lets an actor step diagonally between two others; only a wall or a raised barrier shuts a corner.
+// #1147: core lets an actor step diagonally between two others; the Actor keeps clear of a wall's or a raised barrier's corner.
 const squeeze = ["##E##", "#...#", "#...#", "#...#", "#####"];
 const line = (tiles) => ({ self: actor("d-1", 1, 3, { motivations: ["exploring"] }), baseTiles: tiles, exit: { x: 2, y: 1 },
   unseen: [actor("w-1", 1, 2, { alignment: "dungeon" }), actor("w-2", 2, 3, { alignment: "dungeon" })] });
@@ -61,6 +61,19 @@ test("it does not squeeze past a wall's corner", async () => {
   const actions = await propose(line(["##E##", "#...#", "##..#", "#...#", "#####"]));
   assert.ok(!actions.some(({ kind, params }) => kind === "move" && params.target.x === 2 && params.target.y === 2), JSON.stringify(actions));
 });
+
+for (const motivations of [["stealthy"], ["friendly"], ["exploring"]]) {
+  test(`${motivations.join("+")}: a dead end beside a clear way is not taken for a way`, async () => {
+    const tiles = ["#E####", "#...##", "#....#", "#..#.#", "######"];
+    let at = { x: 4, y: 2 };
+    for (let turn = 0; turn < 6; turn += 1) {
+      const [action] = await propose({ self: actor("d-1", at.x, at.y, { motivations }),
+        others: [actor("ally", 2, 1)], baseTiles: tiles, exit: { x: 1, y: 1 } });
+      if (action.kind === "move") at = action.params.target;
+    }
+    assert.ok(at.x === 1 && at.y <= 1, JSON.stringify(at));
+  });
+}
 
 test("a raised barrier shuts the corner, and an open way round is kept to", async () => {
   const { findPath } = await import("../../../packages/runtime/src/personas/actor/proposal-helpers.js");

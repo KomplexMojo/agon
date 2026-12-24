@@ -25,7 +25,7 @@ import {
   getMotivationReasoningClass,
 } from "../../../../core-ts/src/index.ts";
 import { projectActorEquipmentFields, projectActorFieldsAt, previewActorFieldChanges } from "../../../../core-ts/src/rules/actor-fields.ts";
-import { actorCastManaPrice, isCastableExpression } from "../../../../core-ts/src/rules/actor-cast.ts";
+import { actorCastManaPrice, isCastableExpression, RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { affinityUpkeepMana, isLastingAffinityExpression } from "../../../../core-ts/src/rules/actor-upkeep.ts";
 import { computeActorMoveStaminaCost } from "../../../../core-ts/src/rules/move.ts";
 import { equipActorAffinity, equippedActorAffinityKeys } from "../../../../core-ts/src/state/actor-inventory.ts";
@@ -2068,8 +2068,10 @@ function structureShuttingExit({ actorRecord, exit, view, payload, tileKinds, ba
   const structures = blockingStructures(view, payload, tileKinds);
   const walls = baseTiles.map((row, y) => [...String(row)].map((_, x) => (isPassable({ x, y }, null, baseTiles) ? 0 : 1)));
   for (const { position } of structures) walls[position.y][position.x] = 1;
+  // A raised barrier counts as wall, corners and all: `findPath` squeezes past no corner of one (#1147).
+  const solid = baseTiles.map((row, y) => [...String(row)].map((cell, x) => (tileKinds[y]?.[x] === RAISED_BARRIER_TILE_KIND ? "#" : cell)).join(""));
   // `findPath` takes its goal cell as open, so a structure standing on it is asked about apart.
-  if (walls[exit.y]?.[exit.x] === 0 && findPath(actorRecord.position, exit, walls, baseTiles)) return null;
+  if (walls[exit.y]?.[exit.x] === 0 && findPath(actorRecord.position, exit, walls, solid)) return null;
   const stepsLeft = (from) => findPath(from, exit, null, baseTiles)?.length ?? Infinity;
   const own = stepsLeft(actorRecord.position);
   return structures.filter((other) => (view?.actors ?? []).includes(other)
