@@ -52,10 +52,46 @@ test("a delver minion is authored with goal_oriented so Actor can follow orders"
   for (const minion of minions) {
     assert.ok(minion.motivations.includes("escorting"), `${minion.id} escorts`);
     assert.ok(minion.motivations.includes("friendly"), `${minion.id} is orderable`);
-    assert.ok(minion.motivations.includes("goal_oriented"),
+    assert.ok(["goal_oriented", "strategy_focused"].some((kind) => minion.motivations.includes(kind)),
       `${minion.id} motivations ${JSON.stringify(minion.motivations)} must reach strategy goals`);
     assert.equal(minion.motivations.includes("user_controlled"), false, "minions are never playable");
   }
+});
+
+// #1117 (Darren, 2026-12-24): without a strategy nothing in a striker's motivations fights.
+test("a striker starts with guard-the-leader, which its thinking follows in full; no other minion does", async () => {
+  const { actorStrategyRecipe, actorStrategyIgnoredParts } = await import("../../../packages/runtime/src/personas/actor/persona.js");
+  const { actors, report } = await composeDelverMinions();
+  for (const { id, role } of report[0].minions) {
+    const minion = actors.find((actor) => actor.id === id);
+    if (role !== "striker") {
+      assert.equal(minion.strategy, undefined, `${role} has no strategy of its own`);
+      continue;
+    }
+    assert.deepEqual(minion.strategy, actorStrategyRecipe("guard-the-leader").strategy);
+    assert.deepEqual(actorStrategyIgnoredParts(minion.strategy, minion.motivations), []);
+  }
+});
+
+test("a striker strikes a hostile beside it, and a new order replaces that", async () => {
+  const { actors, report } = await composeDelverMinions();
+  const authored = actors.find((actor) => actor.id === report[0].minions.find(({ role }) => role === "striker").id);
+  const open = async () => createPlaySession(buildUnifiedLevel({ id: "striker", tiles: ROOM, actors: [
+    { category: "delver", id: "hero-1", position: { x: 1, y: 3 }, vitals: viableVitals(), motivations: ["user_controlled"] },
+    { ...authored, position: { x: 2, y: 3 }, vitals: { ...viableVitals(), mana: { current: 20, max: 20, regen: 1 } } },
+    { category: "warden", id: "foe-1", position: { x: 3, y: 3 }, vitals: viableVitals(), motivations: ["stationary"] },
+  ] }));
+  const vitalsOf = (session) => session.view().actors.find((actor) => actor.id === "foe-1").vitals;
+  const session = await open();
+  const before = JSON.stringify(vitalsOf(session));
+  await session.act({ kind: "wait" });
+  assert.notEqual(JSON.stringify(vitalsOf(session)), before, "the striker hit it");
+
+  const ordered = await open();
+  const start = JSON.stringify(vitalsOf(ordered));
+  assert.equal((await ordered.order(authored.id, { goals: [{ kind: "reach", place: { x: 1, y: 5 } }] })).ok, true);
+  await ordered.act({ kind: "wait" });
+  assert.equal(JSON.stringify(vitalsOf(ordered)), start, "under orders it walks instead");
 });
 
 test("a delver minion given a reach order follows it instead of ignoring it", async () => {

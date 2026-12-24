@@ -856,7 +856,7 @@
       "mobility": null,
       "fits": "z3-candidate",
       "description": "During a fight it heals the nearest ally it can reach with a restoring push; under a quarter health it steps away first.",
-      "limits": "Heals the nearest ally, not the most hurt: an ally's vitals are not observable without a read. Spreading mana over several wounded allies is the z3 candidate.",
+      "limits": "Heals the nearest ally, not the most hurt, and does not check that it is hurt; on turns no tactic fires, the Actor's own healing (#1117) does. Spreading mana over several wounded allies is the z3 candidate.",
       "requires": [
         {
           "role": "support",
