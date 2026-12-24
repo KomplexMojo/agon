@@ -421,41 +421,52 @@ export function wallsNear(position, tileKinds, baseTiles) {
  * no route, or the actor already stands on that cell.
  */
 function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
-  if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles) || !findPath(start, goal, null, baseTiles)) return null;
-  const reachable = stepsFrom(start, tileKinds, baseTiles);
+  if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
+  const width = String(baseTiles[0] ?? "").length;
+  const open = openCells(width, tileKinds, baseTiles);
+  const terrain = openCells(width, null, baseTiles);
+  // With the live grid closing the corners, a cell round the corner from a holder counts as further
+  // than the one facing it, since no one can cut that corner.
+  const facing = stepsFrom(goal, width, terrain, open);
+  const byTerrain = stepsFrom(goal, width, terrain, terrain);
+  const reachable = stepsFrom(start, width, open, open);
+  if (!(byTerrain[start.y * width + start.x] >= 0)) return null;
   // Ties go to the cell nearer by terrain alone, so an actor still steps round a partner (#368), then to the nearest.
-  const facing = stepsFrom(goal, null, baseTiles, tileKinds);
-  const byTerrain = stepsFrom(goal, null, baseTiles);
-  let best = null;
-  reachable.forEach((row, y) => row.forEach((steps, x) => {
-    if (steps < 0 || facing[y][x] < 0) return;
-    const rank = [facing[y][x], byTerrain[y][x], steps];
-    const differs = best ? rank.findIndex((value, index) => value !== best.rank[index]) : 0;
-    if (differs >= 0 && (!best || rank[differs] < best.rank[differs])) best = { x, y, rank, steps };
-  }));
-  return best && best.steps > 0 ? findPath(start, { x: best.x, y: best.y }, tileKinds, baseTiles) : null;
+  const before = (a, b) => facing[a] - facing[b] || byTerrain[a] - byTerrain[b] || reachable[a] - reachable[b];
+  let best = -1;
+  for (let cell = 0; cell < reachable.length; cell += 1) {
+    if (reachable[cell] >= 0 && facing[cell] >= 0 && (best < 0 || before(cell, best) < 0)) best = cell;
+  }
+  if (best < 0 || reachable[best] === 0) return null;
+  return findPath(start, { x: best % width, y: Math.floor(best / width) }, tileKinds, baseTiles);
 }
 
-/**
- * Steps from `origin` to each cell a walk can reach, as rows; -1 where it cannot. `cornerKinds` says
- * what closes a diagonal: with the live grid there, a cell round the corner from a holder counts as
- * further than the one facing it, since no one can cut that corner.
- */
-function stepsFrom(origin, tileKinds, baseTiles, cornerKinds = tileKinds) {
-  const grid = baseTiles.map((row) => new Int32Array(String(row).length).fill(-1));
-  if (grid[origin.y]?.[origin.x] === undefined) return grid;
-  grid[origin.y][origin.x] = 0;
-  const queue = [{ x: origin.x, y: origin.y }];
-  for (const cell of queue) {
-    for (const delta of DEFAULT_DELTAS) {
-      const next = { x: cell.x + delta.dx, y: cell.y + delta.dy };
-      if (grid[next.y]?.[next.x] !== -1 || !isPassable(next, tileKinds, baseTiles)
-        || !isDiagonalStepAllowed(cell, next, cornerKinds, baseTiles)) continue;
-      grid[next.y][next.x] = grid[cell.y][cell.x] + 1;
-      queue.push(next);
+/** The cells a walk may enter, as a flat grid of 1 and 0. */
+function openCells(width, tileKinds, baseTiles) {
+  return Uint8Array.from({ length: width * baseTiles.length }, (_, cell) =>
+    (isPassable({ x: cell % width, y: Math.floor(cell / width) }, tileKinds, baseTiles) ? 1 : 0));
+}
+
+/** Steps from `origin` to each cell a walk over `open` can reach, -1 where it cannot; `corners` closes diagonals. */
+function stepsFrom(origin, width, open, corners) {
+  const steps = new Int32Array(open.length).fill(-1);
+  if (!(origin.x >= 0 && origin.x < width && origin.y >= 0 && origin.y * width < open.length)) return steps;
+  const queue = new Int32Array(open.length);
+  steps[origin.y * width + origin.x] = 0;
+  queue[0] = origin.y * width + origin.x;
+  for (let head = 0, tail = 1; head < tail; head += 1) {
+    const x = queue[head] % width;
+    const y = Math.floor(queue[head] / width);
+    for (const { dx, dy } of DEFAULT_DELTAS) {
+      const next = (y + dy) * width + x + dx;
+      if (x + dx < 0 || x + dx >= width || next < 0 || next >= open.length || steps[next] !== -1 || !open[next]) continue;
+      if (dx !== 0 && dy !== 0 && !(corners[y * width + x + dx] && corners[(y + dy) * width + x])) continue;
+      steps[next] = steps[queue[head]] + 1;
+      queue[tail] = next;
+      tail += 1;
     }
   }
-  return grid;
+  return steps;
 }
 
 export function roomPerimeterRing(room, tileKinds, baseTiles) {

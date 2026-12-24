@@ -1559,7 +1559,7 @@ function buildTakingProposals(receiver, view, { lastTurn = null, tick } = {}) {
     .map(holding => ({ kind: "take", params: { targetId: source.id, holdingId: holding.id } })));
 }
 
-function buildEquipmentProposals(actorRecord, observation, view, payload) {
+function buildEquipmentProposals(actorRecord, observation, view, payload, spentCasts = {}) {
   if (actorRecord?.lifecycle !== "alive" || !actorRecord.capabilities?.canEquip
     || !Array.isArray(observation?.affinityContributions)) return [];
   const evaluation = { endPosition: actorRecord.position, actorRecord,
@@ -1571,7 +1571,9 @@ function buildEquipmentProposals(actorRecord, observation, view, payload) {
   // cast uses); a loadout whose cast lands one of them ranks above one that does not.
   const prefer = hostile ? counterKinds({ kinds: (payload?.readings?.[hostile.actor.id] ?? []).map((item) => String(item.kind)) }) : [];
   const castFor = (receiver) => hostile && buildAffinityCastProposal({ actor: receiver, actorRecord: receiver, hostile,
-    castManaBase: payload?.simConfig?.actionCosts?.castManaBase, prefer });
+    castManaBase: payload?.simConfig?.actionCosts?.castManaBase, prefer,
+    // A weapon it saw take nothing from this hostile (#830) is not worth drawing on it.
+    skip: Object.keys(spentCasts[hostile.actor.id] ?? {}) });
   const counters = (receiver) => {
     if (prefer.length === 0) return 0;
     const cast = castFor(receiver);
@@ -1700,7 +1702,7 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
     }));
   }
 
-  pushUnique(buildEquipmentProposals(record, observation, view, payload));
+  pushUnique(buildEquipmentProposals(record, observation, view, payload, spentCasts));
   pushUnique(buildTakingProposals(record, view, { lastTurn, tick: payload?.tick }));
 
   // Combat stays owned by the controller for now (MC.3/MC.5): collect proposals

@@ -17,7 +17,7 @@ const record = (id, alignment, x, affinities, motivations, overrides = {}) => ({
   capabilities: { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: true, blocksMovement: true, blocksSight: false },
   motivations, affinities, activeAffinityKey: null, holdings: [], ...overrides });
 
-function decide(motivations, self, { hostileAt = 4, hostileHealth = 10, castManaBase, lit = false } = {}) {
+function decide(motivations, self, { hostileAt = 4, hostileHealth = 10, castManaBase, lit = false, dealtCasts } = {}) {
   const registry = createActorRegistry({ dimensions: { width: 7, height: 3 },
     terrain: baseTiles.flatMap((row) => [...row].map((cell) => (cell === '#' ? 'wall' : cell === 'E' ? 'exit' : 'floor'))),
     actors: [
@@ -29,6 +29,7 @@ function decide(motivations, self, { hostileAt = 4, hostileHealth = 10, castMana
     ] });
   const observation = scopeActorRegistryObservation(readActorRegistryObservation(registry, 0), 'delver');
   const payload = { actorId: 'delver', observation, baseTiles, exitApproach: { x: 1, y: 1 },
+    ...(dealtCasts ? { dealtCasts } : {}),
     ...(castManaBase ? { simConfig: { actionCosts: { castManaBase } } } : {}) };
   const persona = createActorPersona({ clock: () => 'fixed' });
   persona.advance({ phase: TickPhases.OBSERVE, event: 'observe', payload, tick: 0 });
@@ -81,6 +82,11 @@ test('a weapon that reaches now is cast, not swapped', () => {
   const self = { affinities: [{ kind: 'fire', expression: 'push', stacks: 2 }, { kind: 'earth', expression: 'push', stacks: 2 }],
     overrides: { activeAffinityKey: 'fire:push' } };
   expect(decide(['exploring', 'attacking'], self).kind).toBe('cast_affinity');
+});
+
+test('a weapon it saw take nothing from this hostile stays packed', () => {
+  const dealtCasts = [{ tick: 0, targetId: 'warden', kind: 'fire', expression: 'push', harmed: false, took: false }];
+  expect(decide(['exploring', 'attacking'], pack('fire:push'), { dealtCasts }).kind).toBe('move');
 });
 
 // ## TODO: Test Permutations
