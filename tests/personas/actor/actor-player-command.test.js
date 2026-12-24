@@ -175,6 +175,19 @@ for (const control of ["user_controlled", "ai_controlled", "stealthy", "attackin
   });
 }
 
+test("an intention names the hostile its cast is aimed at, and nothing for any other action (#1129)", async () => {
+  const caster = { ...DELVER, alignment: "delver", lifecycle: "alive", motivation: { kind: "attacking" }, motivations: ["attacking"],
+    affinities: [{ kind: "fire", expression: "push", stacks: 2, intensity: 1 }], activeAffinityKey: "fire:push",
+    vitals: { mana: { current: 50, max: 50, regen: 1 }, stamina: { current: 10, max: 10, regen: 1 } } };
+  const warden = { kind: 2, id: "warden_1", role: "warden", alignment: "warden", lifecycle: "alive", position: { x: 4, y: 2 } };
+  const targets = async (command) => (await proposeOnce({ actor: caster, command,
+    payload: { observation: { tick: 0, actors: [{ kind: 2, ...caster }, warden] } } })).intentions.map((entry) => entry.targetId);
+  assert.deepEqual(await targets(undefined), ["warden_1"], "its own choice of cast");
+  assert.deepEqual(await targets({ kind: "cast_affinity", params: { targetId: "warden_1" } }), ["warden_1"]);
+  assert.deepEqual(await targets({ kind: "cast_affinity", params: { target: { x: 4, y: 2 } } }), ["warden_1"]);
+  assert.deepEqual(await targets({ kind: "move", params: { direction: "east" } }), [undefined]);
+});
+
 test("a command to an actor whose motivation has no profile is still classed", async () => {
   const actor = { ...DELVER, motivation: { kind: "none_of_ours" } };
   const result = await proposeOnce({ actor, command: { kind: "equip_affinity", params: { affinityKey: "light:emit" } } });

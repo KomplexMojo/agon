@@ -5,6 +5,8 @@
  * happened to be written into the build spec — and no persona decided it. Measured across 48
  * scenarios, 75% had an outcome that depended on that order.
  *
+ * Ties in resolution order are the first-strike rule: `moderator-first-strike.test.js` (#1129).
+ *
  * These test the ruling itself: intentions surface from the Actor, the Moderator orders from
  * them, and the order it returns is stable enough for `agon replay` to compare frame by frame.
  */
@@ -45,7 +47,7 @@ test("an actor that surfaced no intention still acts, and acts last", async () =
   assert.deepEqual(order.slice(1), ["a_1", "c_1"], "unreported actors follow, by id");
 });
 
-test("ties break on actor id, because replay compares runs frame by frame", async () => {
+test("without the first-strike facts, as in the decide order, ties break on actor id", async () => {
   const { orderActorsByIntention } = await moderator();
   const { buildActorIntention } = await contract();
   const intentions = ["zeta_1", "alpha_1", "mid_1"].map((actorId) => (
@@ -83,6 +85,11 @@ test("malformed intentions are ignored rather than trusted", async () => {
     ],
   });
   assert.deepEqual(order, ["b_1", "a_1"], "the forged high class must not win");
+  const { orderActorsForResolution } = await moderator();
+  assert.deepEqual(orderActorsForResolution({ actorIds: ["a_1", "b_1"], intentions: [
+    { schema: "agon/NotAnIntention", actorId: "a_1", intentClass: 999 },
+    buildActorIntention({ actorId: "b_1", intentClass: 100, intentTag: "wait", tick: 1 }),
+  ] }), ["b_1", "a_1"], "nor in the resolution order");
 });
 
 test("the Actor surfaces an intention for the action it chose", async () => {
@@ -169,6 +176,14 @@ test("the envelope path surfaces the intent the Actor published in its rank", as
     resolveIntentFromDecision({ solverRequest, selectedActionId: "move_east" }),
     { actorId: "delver_1", intentClass: 400, intentTag: "hostile_progress", tick: 4 },
   );
+  // A chosen cast carries the hostile it is aimed at (#1129); a move's nearest hostile is not a target.
+  const casting = JSON.parse(JSON.stringify(solverRequest));
+  casting.problem.data.objectives.actorDecision.candidates = [
+    { candidateActionId: "cast", rank: [500, 0], features: { actionKind: "cast_affinity", targetId: "warden_1" }, rationaleTags: ["in_range_combat"] },
+    { candidateActionId: "move_east", rank: [400, 0], features: { actionKind: "move", targetId: "warden_1" }, rationaleTags: ["hostile_progress"] },
+  ];
+  assert.equal(resolveIntentFromDecision({ solverRequest: casting, selectedActionId: "cast" }).targetId, "warden_1");
+  assert.equal(resolveIntentFromDecision({ solverRequest: casting, selectedActionId: "move_east" }).targetId, undefined);
   // It reads the winner, not the first row -- a version that returned candidates[0] would pass
   // the assertion above and be wrong for every actor whose best candidate is not listed first.
   assert.equal(
