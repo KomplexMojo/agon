@@ -1492,7 +1492,7 @@ function buildCastRangeProposal({ actorRecord, distance, castManaBase, skip = []
     const nextTurn = Math.min(pool?.max ?? 0, (pool?.current ?? 0) + (pool?.regen ?? 0));
     const price = actorCastManaPrice(base, distance, intensity);
     if (distance > slot.stacks ? nextTurn < price
-      : price > (pool?.max ?? 0) || nextTurn >= actorCastManaPrice(base, slot.stacks, intensity)) continue;
+      : !canEverCast(actorRecord, slot, distance, castManaBase) || nextTurn >= actorCastManaPrice(base, slot.stacks, intensity)) continue;
     return { kind: "equip_affinity", params: { affinityKey: key, stacks: distance, intensity } };
   }
   return null;
@@ -2043,13 +2043,12 @@ function fightTarget({ target, futile = [], prefer = [], record, actor, actorId,
   const armed = weapons(record).length > 0;
   const left = weaponsLeft(record, target.id, spent);
   if (armed && left.length === 0) return null;
-  // It waits, or sets its range, only for a cast its mana will pay for, not for one it can never afford.
-  const payable = left.some((slot) => canEverCast(record, slot, hostile.distance, simConfig?.actionCosts?.castManaBase));
   const proposals = takeableSteps(buildCombatProposals({ observation, payload, simConfig, view, actor, actorId, kinds: ["attacking"],
     holdsPosition: record?.capabilities?.canMove === false, rememberedContact: null, spentCasts: spent, target: hostile, prefer }),
-  { record, view, simConfig }).filter((proposal) => proposal.kind !== "equip_affinity" || payable);
+  { record, view, simConfig });
   if (proposals.length > 0) return proposals;
-  return payable ? [{ kind: "wait" }] : null;
+  // It waits only for mana that will pay for a cast, not for one it can never afford.
+  return left.some((slot) => canEverCast(record, slot, hostile.distance, simConfig?.actionCosts?.castManaBase)) ? [{ kind: "wait" }] : null;
 }
 
 /** Whether an equipped push or pull that attacks reaches that far, at the range the actor holds it at (#1096). */
