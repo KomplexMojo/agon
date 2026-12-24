@@ -45,6 +45,7 @@ import {
 } from "../../contracts/spend-protocol.js";
 import { actorStrategyDepth, actorStrategyIgnoredParts } from "../actor/persona.js";
 import { resolveAffinityManaCost } from "./affinity-rules.js";
+import { leftoverCategory } from "./unified-actors.js";
 import { normalizeMotivations } from "./motivation-loadouts.js";
 import {
   assessActorLogicalValidity,
@@ -371,29 +372,35 @@ const AUTHORED_ACTOR_FLOORS = Object.freeze([
 
 /**
  * #371 — every floor `agon create` applies to an authored actor, in order, in place, and what
- * each did to a value someone set. A value still at DEFAULT_VITALS counts as unset and is
- * filled silently; one that differs and is raised is reported, never changed in the dark.
+ * each did to a value someone set: reported, never changed in the dark. A delver's or warden's
+ * vital is written whole (`health:20:0`), so one that differs from DEFAULT_VITALS in any field was
+ * set in all of them, a regen of 0 included (#1018). One at its default counts as unset and is
+ * filled silently. The build makes barriers itself, so on other actors a default value is unset.
  * Returns `[{ actorId, vital, field, set, built, floor }]` for the max and regen fields.
  */
 export function applyAuthoredActorVitalFloors(actor) {
-  const findings = [];
   // #939: "set" means what the author wrote, before ANY floor ran. A value an earlier floor raised
   // from the default is not authored, so a later floor must not report it as set.
   const authored = JSON.parse(JSON.stringify(actor?.vitals || {}));
+  const changed = (vital, field) => Number.isInteger(authored[vital]?.[field])
+    && authored[vital][field] !== DEFAULT_VITALS[vital][field];
+  const writtenWhole = VIABILITY_FLOOR_CATEGORIES.includes(leftoverCategory(actor));
+  const wasSet = (vital, field) => changed(vital, field) || (writtenWhole && Number.isInteger(authored[vital]?.[field])
+    && ["current", "max", "regen"].some((other) => changed(vital, other)));
+  const raised = new Map();
   for (const [floor, apply] of AUTHORED_ACTOR_FLOORS) {
     const before = JSON.parse(JSON.stringify(actor?.vitals || {}));
     apply(actor);
     for (const vital of VITAL_KEYS) {
       for (const field of ["max", "regen"]) {
-        const set = before[vital]?.[field];
         const built = actor?.vitals?.[vital]?.[field];
-        if (!Number.isInteger(set) || set === built || set === DEFAULT_VITALS[vital][field]) continue;
-        if (authored[vital]?.[field] === undefined || authored[vital][field] === DEFAULT_VITALS[vital][field]) continue;
-        findings.push({ actorId: actor.id, vital, field, set, built, floor });
+        if (!wasSet(vital, field) || built === before[vital]?.[field]) continue;
+        // One row for each field, from what was written to what was built, however many floors raised it.
+        raised.set(`${vital}.${field}`, { actorId: actor.id, vital, field, set: authored[vital][field], built, floor });
       }
     }
   }
-  return findings;
+  return [...raised.values()];
 }
 
 export function applyMotivationDerivedVitalRequirements(actor) {

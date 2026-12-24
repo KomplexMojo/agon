@@ -647,15 +647,22 @@ export function attachAllocatorServices({
    * #1069: a built level keeps each actor's temperament and category beside the roster, where the
    * records alone do not show them, so they are read back: temperament is priced, and the category
    * says which share of the budget a line is spent from.
+   *
+   * #1078 (Darren, 2026-12-24): of the walls, only one the overrides add is a purchase. The build puts
+   * furniture and cage walls in for free, so a wall that was in the level before (`builtPresentation`)
+   * and carries no `tokenCost` stays free, whatever an override does to it and with or without the
+   * level's receipt. One the level paid for is priced again like any actor.
    */
-  function priceLevelOverrides({ simConfig, initialState, levelReceipt, priceList, budgetMeta, proposalMeta, receiptMeta, normalizeMotivations } = {}) {
+  function priceLevelOverrides({ simConfig, initialState, builtPresentation, levelReceipt, priceList, budgetMeta, proposalMeta, receiptMeta, normalizeMotivations } = {}) {
     const levelBudget = Number.isFinite(levelReceipt?.totalCost) && Number.isFinite(levelReceipt?.remaining)
       ? levelReceipt.totalCost + levelReceipt.remaining
       : REFERENCE_BUDGET_TOKENS;
     const resolvedPriceList = resolvePriceList(priceList);
+    const wasFreeWall = ({ id }) => builtPresentation?.[id]?.category === "barrier" && builtPresentation[id].tokenCost === undefined;
     const actors = (Array.isArray(initialState?.actors) ? initialState.actors : []).map((actor) => ({ ...actor,
       category: initialState.presentation?.[actor.id]?.category ?? actor.category,
-      [ACTOR_TEMPERAMENT_FIELD]: initialState.temperaments?.[actor.id] ?? actor[ACTOR_TEMPERAMENT_FIELD] }));
+      [ACTOR_TEMPERAMENT_FIELD]: initialState.temperaments?.[actor.id] ?? actor[ACTOR_TEMPERAMENT_FIELD] }))
+      .filter((actor) => !(actor.category === "barrier" && wasFreeWall(actor)));
     const { receipt } = evaluateConfiguratorSpend({
       budget: { schema: BUDGET_ARTIFACT_SCHEMA, schemaVersion: 1, meta: budgetMeta, budget: { tokens: levelBudget } },
       priceList: resolvedPriceList,

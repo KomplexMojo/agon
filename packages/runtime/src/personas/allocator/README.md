@@ -143,11 +143,13 @@ issued `budget-receipt.json` and `price-list.json` beside the session.
 
 ### It re-prices `agon run` overrides (#278)
 
-`priceLevelOverrides({ simConfig, initialState, levelReceipt, priceList, ... })` prices an
+`priceLevelOverrides({ simConfig, initialState, builtPresentation, levelReceipt, priceList, ... })` prices an
 overridden level's layout and actors with `evaluateConfiguratorSpend`, against the level's own
 budget (`levelReceipt.totalCost + levelReceipt.remaining`, or the reference budget without a
 receipt), and returns `{ receipt, priceList, report }`. It reads each actor's temperament and
-category from beside the roster, where a built level keeps them (#1069). `report` holds one `overrides_over_budget`
+category from beside the roster, where a built level keeps them (#1069). A wall the
+overrides add is charged. A wall the build put in for free (in `builtPresentation`, the level before the overrides,
+with no `tokenCost`) stays free, even when an override moves or strengthens it (#1078). `report` holds one `overrides_over_budget`
 finding when the receipt is not approved; the run is not refused.
 
 ### It totals what each element cost (#976)

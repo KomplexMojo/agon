@@ -595,20 +595,28 @@ export async function loadTacticCatalogue() {
   return JSON.parse(await readFile(CATALOGUE_URL, "utf8"));
 }
 
-/** The Allocator's price for a holding, priced as the resource card it came from. */
+const EXPRESSIONS = new Set(["push", "pull", "emit", "draw"]);
+
+/** The resource card a holding is worth, or null when it is not one the Allocator prices. */
+function cardOfHolding(holding) {
+  if (holding.kind === "vital") return { permanenceMode: holding.permanenceMode, vitals: holding.vitals };
+  const priced = holding.kind === "affinity" && typeof holding.affinity === "string" && EXPRESSIONS.has(holding.expression);
+  if (!priced) return null;
+  // #1055: what its taker gains. A fallen actor's affinity carries no stacks and grants one, as core takes it.
+  const { affinity: kind, expression, stacks = 1, mana, manaRegen } = holding;
+  return { vitals: [], affinity: { kind, expression, stacks, mana, manaRegen } };
+}
+
+/** The Allocator's price for a holding, priced as the resource card it is worth. */
 export async function createHoldingPricer() {
   const { calculateObjectCardUnitCost } = await import("../../packages/runtime/src/personas/allocator/controller.js");
   const cache = new Map();
   return (holding) => {
-    if (holding.kind !== "vital") {
-      // No silent fallback: a holding this domain cannot price is a harness defect, not 0 tokens.
-      throw new Error(`actor_tactic_benefit prices vital holdings only, got ${holding.kind} (${holding.id})`);
-    }
-    const key = JSON.stringify([holding.permanenceMode, holding.vitals]);
-    if (!cache.has(key)) {
-      cache.set(key, calculateObjectCardUnitCost({ card: { type: "resource", id: holding.id,
-        permanenceMode: holding.permanenceMode, vitals: holding.vitals } }).cost);
-    }
+    const card = cardOfHolding(holding);
+    // No silent fallback: a holding this domain cannot price is a harness defect, not 0 tokens.
+    if (!card) throw new Error(`the token score cannot price a holding of kind ${holding.kind} (${holding.id})`);
+    const key = JSON.stringify(card);
+    if (!cache.has(key)) cache.set(key, calculateObjectCardUnitCost({ card: { type: "resource", id: holding.id, ...card } }).cost);
     return cache.get(key);
   };
 }

@@ -126,6 +126,8 @@ export function createRunCommands(ctx) {
       walls: tileWalls,
       floors: tileFloors,
     });
+    // What was in the level before the overrides: a wall it already had is not a purchase (#1078).
+    const builtPresentation = initialState.presentation;
     const actorOverrideResult = applyActorOverrides(initialState, simConfig, {
       actorSpecs: [...actorSpecs, ...barrierSpecs],
       vitalSpecs,
@@ -146,6 +148,7 @@ export function createRunCommands(ctx) {
       overridePricing = createAllocatorPersona({ clock: UNUSED_CLOCK }).priceLevelOverrides({
         simConfig,
         initialState,
+        builtPresentation,
         levelReceipt: levelPricing.budgetReceipt,
         priceList: levelPricing.priceList ?? undefined,
         budgetMeta: pricingMeta("budget"),
@@ -300,7 +303,7 @@ export function createRunCommands(ctx) {
       runtime, simConfig, initialState, runId, createdAt: clock(), executionPolicy, pricing: levelPricing,
     });
 
-    await writeJson(join(outDir, "tick-frames.json"), tickFrames);
+    await writeJson(join(outDir, "tick-frames.json"), tickFrames, { compact: true });
     await writeJson(join(outDir, "effects-log.json"), effectLog);
     await writeJson(join(outDir, "runtime-budget-receipt.json"), runtimeBudgetReceipt);
     await writeJson(join(outDir, "runtime-decision-captures.json"), runtimeDecisionCaptures);

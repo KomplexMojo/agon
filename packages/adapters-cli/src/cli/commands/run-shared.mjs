@@ -219,9 +219,9 @@ export async function summarizeRunOutput({ outDir, args, pricingReport } = {}) {
       bundle.schemas = createBundle.schemas;
     }
     const bundlePath = join(outDir, "bundle.json");
-    await writeJson(bundlePath, bundle);
+    await writeJson(bundlePath, bundle, { compact: true });
     artifactPaths.bundle = bundlePath;
-    await writeJson(createBundlePath, bundle);
+    await writeJson(createBundlePath, bundle, { compact: true });
     artifactPaths.create_bundle = createBundlePath;
   }
 
