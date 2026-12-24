@@ -13,6 +13,8 @@ import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.t
 
 const DEFAULT_DELTAS = EIGHT_WAY_DELTAS;
 
+const sameCell = (a, b) => a.x === b.x && a.y === b.y;
+
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -274,6 +276,53 @@ function findOpenPath(start, goal, tileKinds, baseTiles) {
   return null;
 }
 
+/** How many steps more than the shortest an actor walks to the exit to take less harm (#1109). */
+const SAFER_ROUTE_EXTRA_STEPS = 4;
+
+/**
+ * #1109: the route that takes the least harm among those at most SAFER_ROUTE_EXTRA_STEPS longer than
+ * `shortest`, the shorter first on a tie. `knownHarm` maps "x,y" to the harm the actor saw there.
+ * Walking it and planning again never turns back: what is left of a route is still on offer from its
+ * next cell, so each turn's choice is no worse and one step shorter.
+ */
+function leastHarmRoute(shortest, tileKinds, baseTiles, knownHarm) {
+  const harmAt = (cell) => knownHarm?.[`${cell.x},${cell.y}`]?.harm ?? 0;
+  if (!knownHarm || !Array.isArray(baseTiles) || !shortest.slice(1).some((cell) => harmAt(cell) > 0)) return shortest;
+  const start = shortest[0];
+  const goal = shortest.at(-1);
+  const height = baseTiles.length;
+  const width = String(baseTiles[0]).length;
+  const open = openCells(width, tileKinds, baseTiles);
+  const canStep = (from, to) => isDiagonalStepAllowed(from, to, tileKinds, baseTiles);
+  const out = stepsFrom(start, width, open, open);
+  const back = stepsFrom(goal, width, open, open);
+  const limit = shortest.length - 1 + SAFER_ROUTE_EXTRA_STEPS;
+  const goalIndex = goal.y * width + goal.x;
+  // Least harm to stand on each cell after exactly `step` steps.
+  let layer = new Map([[start.y * width + start.x, { harm: 0, cell: start, from: null }]]);
+  let best = null;
+  for (let step = 1; step <= limit && layer.size > 0; step += 1) {
+    const next = new Map();
+    for (const node of layer.values()) {
+      for (const delta of DEFAULT_DELTAS) {
+        const cell = { x: node.cell.x + delta.dx, y: node.cell.y + delta.dy };
+        const index = cell.y * width + cell.x;
+        if (cell.x < 0 || cell.y < 0 || cell.x >= width || cell.y >= height || out[index] < 0 || back[index] < 0
+          || step + back[index] > limit || !canStep(node.cell, cell)) continue;
+        const harm = node.harm + harmAt(cell);
+        if (harm < (next.get(index)?.harm ?? Infinity)) next.set(index, { harm, cell, from: node });
+      }
+    }
+    const arrived = next.get(goalIndex);
+    if (arrived && arrived.harm < (best?.harm ?? Infinity)) best = arrived;
+    next.delete(goalIndex);
+    layer = next;
+  }
+  const route = [];
+  for (let node = best; node; node = node.from) route.push(node.cell);
+  return route.length > 1 ? route.reverse() : shortest;
+}
+
 export function buildMoveProposal({ observation, payload, simConfig }) {
   const view = resolveObservationView(observation);
   if (!view) return [];
@@ -301,8 +350,9 @@ export function buildMoveProposal({ observation, payload, simConfig }) {
     && chebyshevDistance(actor.position, portal) === 1) {
     return [{ kind: "move", params: { target: portal } }];
   }
-  const path = findPath(actor.position, exit, tileKinds, baseTiles)
-    ?? findWayUpToHolder(actor.position, exit, tileKinds, baseTiles);
+  const shortest = findPath(actor.position, exit, tileKinds, baseTiles);
+  const path = shortest ? leastHarmRoute(shortest, tileKinds, baseTiles, payload?.knownHarm)
+    : findWayUpToHolder(actor.position, exit, tileKinds, baseTiles);
   if (!path || path.length < 2) return [];
   const to = path[1];
   return [{ kind: "move", params: { target: to } }];
@@ -405,6 +455,10 @@ export function buildExitSteps({ observation, payload, simConfig }) {
   const tileKinds = resolveTileKinds(view, payload);
   const route = findPath(actor.position, exit, tileKinds, baseTiles);
   if (!route || route.length < 2) return { fallback, steps: [] };
+  // #1109: with harm on the shortest way the planned step went round it, or could not: no choice left.
+  if (route.slice(1).some((cell) => payload?.knownHarm?.[`${cell.x},${cell.y}`])) {
+    return { fallback, steps: [fallback[0].params.target] };
+  }
   const steps = [];
   for (const delta of DEFAULT_DELTAS) {
     const to = { x: actor.position.x + delta.dx, y: actor.position.y + delta.dy };
@@ -527,8 +581,6 @@ export function resolveRooms(payload, view, simConfig) {
 
 /** The salt of the patrol's hold-or-detour coin, apart from the actor's other seeded draws. */
 const PATROL_HOLD_SALT = 1105;
-
-const sameCell = (a, b) => a.x === b.x && a.y === b.y;
 
 /**
  * Routes from `start` to every cell of `room` it can walk to without leaving it, from one flood
