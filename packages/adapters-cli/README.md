@@ -337,7 +337,7 @@ agon play-session start --session g2 --load artifacts/games/g.json    # reopen a
 
 - Output: `{ ok, action, name, session, level, turns, status, active, party, aiControlled?, orders?, inSight, legal, battleLog, results?, hud, screen, saved?, ended? }`.
   `party` is every actor authored `user_controlled` (the actors a player may seat); an actor authored `ai_controlled` (any role, hazards too) may also be seated, commanded and ordered by an AI through the same tools and is listed under `aiControlled`. Both lists give each actor a short label
-  (`D1`, `D2`), position, motivations and status; `legal` is the commands the seat can try now (#653; a step or sprint through a cell out of sight carries `unseen: true`, since a barrier can stand there unseen and core refuses it with ActorCollision, #672; a move onto or across a trap or a pickup is offered, and its label names it, #1007), `legalNote` appears when stamina is why no step is offered (what a step costs, soak included, what you have, what waiting gives back, #671), `battleLog` the last 20 lines of the Annotator's battle log for the seat, newest last; `inSight` is every other actor and trap the seated actor sees now (an actor your side has hit adds `condition: { band, age, struckVital?, struckBand? }`, how hurt it looked (and the armour or other vital the hit wore down) and how many ticks ago, `unknown` once faded; never its vitals, #692),
+  (`D1`, `D2`), position, motivations and status; `legal` is the commands the seat can try now (#653; a step or sprint through a cell out of sight carries `unseen: true`, since a barrier can stand there unseen and core refuses it with ActorCollision, #672; a move onto or across a trap or a pickup is offered, and its label names it, #1007; so is a move through a barrier the seat raised itself, #1044), `legalNote` appears when stamina is why no step is offered (what a step costs, soak included, what you have, what waiting gives back, #671), `battleLog` the last 20 lines of the Annotator's battle log for the seat, newest last; `inSight` is every other actor and trap the seated actor sees now (an actor your side has hit adds `condition: { band, age, struckVital?, struckBand? }`, how hurt it looked (and the armour or other vital the hit wore down) and how many ticks ago, `unknown` once faded; never its vitals, #692),
   with labels and motivations (the stack that explains how each acts on its own).
 - `--actor <id|label>` seats a party member before anything is played; a companion or warden answers `not_playable`
   in `results`. `--commands` is a JSON array of `{ kind, params?, actorId? }` (the play commands `move`, `wait`,
@@ -457,10 +457,10 @@ Inputs/outputs:
 
   **Cost.** Resources are charged against the build budget by the price list, using `resource_*`
   items that carry a free-floating premium (`round(1.5 × base)`) — a resource grants power to
-  whoever takes it, unlike a hazard, which only threatens and pays no premium. Because regen is
-  priced quadratically, permanence is expensive: a permanent water+2 resource costs 538 tokens
-  against a temporary one's 338. That gap is what limits how many permanent resources a level can
-  afford; there is deliberately no hard per-level cap.
+  whoever takes it, unlike a hazard, which only threatens and pays no premium. An affinity payload pays it
+  too, for its base, expression, range, intensity, mana and mana regen (#1043). Placing the resource adds 6 tokens
+  for its body. So the permanent water+2 resource below costs 211 tokens and the temporary one 186. The budget is
+  what limits how many a level can afford; there is deliberately no hard per-level cap.
 
   ```bash
   # Temporary water affinity — held until its 50 mana is spent

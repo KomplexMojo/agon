@@ -460,6 +460,10 @@ Formulas applied to each item (`validate-spend.js`):
 Resource items (`resource_*`) are **derived in code** from the ids they mirror at
 `round(freeFloatingPremium × base)`, inheriting the mirrored id's linear/quadratic shape — the
 premium changes price, never scaling. Hazards pay no premium: a hazard threatens, a resource grants.
+A placed resource pays it for everything it grants: a vital holding (#242) and an affinity holding with its mana
+(#1043). Its body carries the same affinity and mana, as any actor's does, and is not charged for them again;
+what the body has beyond its grants keeps the actor price. `agon create` and `resource-plan` charge the same
+(`allocator-golden-receipts.test.js`, g2 and g4).
 
 A resource placed by `agon create` reaches the Allocator as an actor, and its loot is a holding.
 The actor loop prices each holding through the same extractors as the resource-spec path, so no
@@ -479,14 +483,6 @@ holding (#242) is charged its delta at the permanence tier and its regen as
 > file does not exist** — it was renamed or absorbed and the citation was never updated, so the doc
 > pointed at a guard nobody could run. Verified 2026-08-12 against the code, not the citation.
 
-> **Known bug — `agon create` does not charge affinity-only resources.** Found 2026-07-18 while
-> building P0.2 goldens: `create` charges an affinity-only resource **zero tokens** (empty receipt)
-> while `resource-plan` charges the identical payload 538. The two commands assemble spend
-> proposals through different glue paths and only resource-plan's extracts the affinity payload.
-> Pinned by `tests/personas/allocator/allocator-golden-receipts.test.js` (g2 vs g4). Fix lands in
-> the Persona Enforcement Program P1 (single Allocator entry point) — do not spot-patch the create
-> path separately; that would add a sixth divergence.
->
 > **Dead code DELETED (P1.2, 2026-07-18).** `calculateMotivationStackCostFromCore` and core-ts's
 > entire motivation cost surface (unit/profile/design cost lookups, the cost accumulator,
 > `readMotivationCost`) had zero production consumers and are gone. Pricing is Allocator policy;

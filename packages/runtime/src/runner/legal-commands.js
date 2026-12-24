@@ -6,7 +6,8 @@
  * a cell the seat cannot see right now (fog on: typically a diagonal past a corner, where sight
  * never peeks) is listed but marked `unseen` in its label and entry, because a barrier or actor
  * may stand there; core refuses such a step with ActorCollision, as it should (#672). A trap or a
- * pickup does not block, so a move onto or across one is listed and its label says so (#1007).
+ * pickup does not block, so a move onto or across one is listed and its label says so (#1007), and so is
+ * a move through a barrier the seat raised itself (#1044).
  */
 import { PLAY_DIRECTION_STEPS, PLAY_SIGHT } from "./play-session.js";
 import { affinityRole } from "../render/affinity-role.js";
@@ -25,34 +26,37 @@ export function listLegalPlayCommands(view) {
   const legend = view.legend || {};
   const solid = new Set([legend.wall, legend.barrier, ...(legend.wallGlyphs || [])].filter(Boolean));
   const placed = [...(view.actors || []), ...(view.hazards || [])].filter((actor) => actor.position);
-  const occupied = new Set(placed.filter((actor) => actor.blocksMovement !== false).map((actor) => `${actor.position.x},${actor.position.y}`));
+  const occupied = new Set([...placed.filter((actor) => actor.blocksMovement !== false).map((actor) => actor.position), ...(view.spentBlockers || [])]
+    .map((cell) => `${cell.x},${cell.y}`));
   const underfoot = (word, ...cells) => {
     const things = placed.filter((actor) => actor.blocksMovement === false && cells.some((cell) => cell.x === actor.position.x && cell.y === actor.position.y));
     return things.length ? ` ${word} ${things.map((actor) => `${actor.label ?? actor.id}${actor.role ? ` (${actor.role})` : ""}`).join(" and ")}` : "";
   };
+  const yours = new Set((view.ownBarriers || []).map((cell) => `${cell.x},${cell.y}`));
   const free = (x, y) => {
     const glyph = [...(rows[y] || "")][x];
-    return glyph !== undefined && glyph !== legend.fog && !solid.has(glyph) && !occupied.has(`${x},${y}`);
+    return glyph !== undefined && glyph !== legend.fog && (!solid.has(glyph) || yours.has(`${x},${y}`)) && !occupied.has(`${x},${y}`);
   };
   const unseen = (x, y) => Array.isArray(view.sight) && view.sight[y] !== undefined && [...view.sight[y]][x] !== PLAY_SIGHT.VISIBLE;
+  const ownBarrier = (...cells) => (cells.some((cell) => yours.has(`${cell.x},${cell.y}`)) ? " through your own barrier" : "");
   const hiddenNote = (hidden) => (hidden ? " (cell not in sight; something unseen may block it)" : "");
   const stamina = vitalNow(player, "stamina");
   const costs = player.moveStamina;
-  for (const [direction, { dx, dy }] of Object.entries(PLAY_DIRECTION_STEPS)) {
+  for (const [direction, { dx, dy }] of player.canMove === false ? [] : Object.entries(PLAY_DIRECTION_STEPS)) {
     const to = { x: player.position.x + dx, y: player.position.y + dy };
     if (!free(to.x, to.y)) continue;
     const diagonal = dx !== 0 && dy !== 0;
     const step = costs ? (diagonal ? costs.diagonal : costs.step) : 0;
     if (step <= stamina) {
       const hidden = unseen(to.x, to.y);
-      actions.push({ id: `move:${direction}`, label: `step ${direction}${underfoot("onto", to)}${hiddenNote(hidden)}`,
+      actions.push({ id: `move:${direction}`, label: `step ${direction}${underfoot("onto", to)}${ownBarrier(to)}${hiddenNote(hidden)}`,
         command: { kind: "move", params: { direction } }, ...(hidden ? { unseen: true } : {}) });
     }
     const far = { x: to.x + dx, y: to.y + dy };
     const sprint = costs ? (diagonal ? costs.sprintDiagonal : costs.sprint) : 0;
     if (free(far.x, far.y) && sprint <= stamina) {
       const hidden = unseen(to.x, to.y) || unseen(far.x, far.y);
-      actions.push({ id: `sprint:${direction}`, label: `sprint ${direction}${underfoot("across", to, far)}${hiddenNote(hidden)}`,
+      actions.push({ id: `sprint:${direction}`, label: `sprint ${direction}${underfoot("across", to, far)}${ownBarrier(to, far)}${hiddenNote(hidden)}`,
         command: { kind: "move", params: { direction, sprint: true } }, ...(hidden ? { unseen: true } : {}) });
     }
   }

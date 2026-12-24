@@ -5,7 +5,7 @@
  * motivations; anyone not `ai_controlled` is refused (`not_playable`) while the rest still run.
  */
 const assert = require("node:assert/strict");
-const { createPlaySession, replayPlaySession } = require("../../packages/runtime/src/runner/play-session.js");
+const { PLAY_DIRECTIONS, createPlaySession, replayPlaySession, resumePlaySession } = require("../../packages/runtime/src/runner/play-session.js");
 const { buildUnifiedLevel, viableVitals } = require("../fixtures/ui-ascii/unified-level.mjs");
 
 const ROOM = ["###########", "S.........#", "#.........#", "#.........E", "###########"];
@@ -76,6 +76,62 @@ test("the shared tick is logged and replays to the same game", async () => {
   assert.deepEqual(where(replayed, "guard"), where(session, "guard"));
   assert.deepEqual(where(replayed, "sentry"), where(session, "sentry"));
   assert.equal(replayed.status().tick, session.status().tick);
+});
+
+// #1023: the seated actor waits out a shared tick and the rest of the party plays on, so a replay
+// that does not know who was seated moves the wrong member.
+const META = { id: "c", runId: "r", createdAt: "2026-11-02T00:00:00.000Z" };
+const partyLevel = () => buildUnifiedLevel({ id: "tick_party", tiles: ROOM, actors: [
+  actor("delver", "hero", { x: 2, y: 1 }, ["user_controlled", "exploring"]),
+  actor("delver", "mate", { x: 2, y: 3 }, ["user_controlled", "exploring"]),
+  actor("warden", "guard", { x: 8, y: 1 }, ["ai_controlled"]),
+] });
+const jsonOf = (value) => JSON.parse(JSON.stringify(value));
+
+test("a tick after a seat change replays with the same actor seated", async () => {
+  const played = partyLevel();
+  const session = await createPlaySession(played);
+  session.switchTo("mate");
+  for (let turn = 0; turn < 3; turn += 1) {
+    await session.actTick({ guard: { kind: "wait" } });
+    assert.deepEqual(session.view().player.position, { x: 2, y: 3 }, "the seated actor waits");
+  }
+  assert.notDeepEqual(session.view().party.find((entry) => entry.id === "hero").position, { x: 2, y: 1 }, "the other member plays on");
+  session.switchTo("hero");
+  const resumed = await resumePlaySession({ ...played, save: jsonOf(session.save({ meta: META })) });
+  assert.equal(resumed.stateDigest(), session.stateDigest());
+  assert.equal(resumed.view().player.id, "hero", "the replay ends on the seat the game was saved with");
+});
+
+test("a log from before the seat was recorded still replays", async () => {
+  const played = partyLevel();
+  const session = await createPlaySession(played);
+  await session.actTick({ guard: { kind: "wait" } });
+  const save = jsonOf(session.save({ meta: META }));
+  for (const entry of save.capture.payload.commands) delete entry.seat;
+  assert.equal((await resumePlaySession({ ...played, save })).stateDigest(), session.stateDigest());
+});
+
+test("any mix of seat changes, acts, orders, advances and shared ticks resumes to the same state", async () => {
+  for (let seed = 1; seed <= 6; seed += 1) {
+    let state = seed * 7919;
+    const pick = (list) => list[(state = (state * 48271) % 2147483647) % list.length];
+    const played = partyLevel();
+    const session = await createPlaySession(played);
+    const did = [];
+    for (let turn = 0; turn < 14; turn += 1) {
+      const step = pick(["switch", "act", "order", "advance", "tick", "tick"]);
+      did.push(step);
+      const move = { kind: "move", params: { direction: pick(PLAY_DIRECTIONS) } };
+      if (step === "switch") session.switchTo(pick(["hero", "mate"]));
+      else if (step === "act") await session.act(move);
+      else if (step === "order") await session.order(pick(["hero", "mate"]), { goals: [{ kind: "reach", place: "exit" }] });
+      else if (step === "advance") await session.advance({ ticks: 2 });
+      else await session.actTick({ guard: move });
+    }
+    const resumed = await resumePlaySession({ ...played, save: jsonOf(session.save({ meta: META })) });
+    assert.equal(resumed.stateDigest(), session.stateDigest(), `seed ${seed}: ${did.join(", ")}`);
+  }
 });
 
 // ## TODO: Test Permutations

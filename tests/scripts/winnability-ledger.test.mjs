@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { configurator } from "../helpers/winnability-levels.mjs";
 import { buildWinnableProblem } from "../../scripts/testing/winnability-z3-problem.mjs";
-import { keepZ3Nodes, VERDICT_RULE, winnableCases } from "../../scripts/testing/winnability-ledger.mjs";
+import { VERDICT_RULE, winnableCases } from "../../scripts/testing/winnability-ledger.mjs";
 import { validateConstraintProblem } from "../../packages/runtime/src/contracts/constraint-problem.js";
 
 /**
@@ -12,7 +12,6 @@ import { validateConstraintProblem } from "../../packages/runtime/src/contracts/
 
 test("the encoding and the search over core agree where health, mana or neither decides", async () => {
   const cases = winnableCases("small").filter(({ id }) => id.startsWith("small wind field, wind push"));
-  keepZ3Nodes();
   const { createHybridConstraintSolverAdapter } = await import("../../packages/adapters-cli/src/adapters/z3/index.js");
   const adapter = createHybridConstraintSolverAdapter();
   const answers = [];

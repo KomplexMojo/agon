@@ -19,7 +19,7 @@ export const PLAY_VIEW_FIELDS = Object.freeze({
   required: Object.freeze([
     "tick", "rows", "sight", "wallMasks", "wallBlobMasks", "floorVariants", "floorDecor", "field", "drawField",
     "legend", "status", "hazards", "player", "loot", "actors", "lootBodies", "party", "rooms", "inspections",
-    "lastSeen", "casts", "vitalChanges", "departures", "defeatMarks", "orders", "orderable", "battleLog",
+    "lastSeen", "ownBarriers", "spentBlockers", "casts", "vitalChanges", "departures", "defeatMarks", "orders", "orderable", "battleLog",
   ]),
   optional: Object.freeze(["aiControlled"]),
 });
@@ -29,7 +29,7 @@ export const PLAY_VIEW_PLAYER_FIELDS = Object.freeze({
   required: Object.freeze([
     "id", "role", "position", "vitals", "affinities", "activeAffinityKey", "affinitySlots", "equippedAffinityKeys",
     "exhaustedAffinityKeys", "unpayableAffinities", "equippedAffinityStacks", "equippedAffinityIntensity",
-    "castableAffinities", "moveStamina", "maxAffinitySlots", "minions", "minionUpkeep",
+    "castableAffinities", "canMove", "moveStamina", "maxAffinitySlots", "minions", "minionUpkeep",
   ]),
   optional: Object.freeze([
     "label", "facing", "moved", "motivation", "affinity", "expression", "affinityExhausted", "soaked", "leader", "bondLapsed",
