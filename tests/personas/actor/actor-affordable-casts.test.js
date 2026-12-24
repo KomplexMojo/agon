@@ -26,7 +26,8 @@ function actor({ mana = 10, affinities = [{ kind: "fire", expression: "push", st
     id: "self", category: "delver", alignment: "external", lifecycle: "alive", position: { x: 1, y: 1 },
     capabilities: { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: true },
     motivations: ["attacking"], affinities, activeAffinityKey: `${affinities[0].kind}:${affinities[0].expression}`,
-    vitals: { mana: { current: mana, max: 40, regen: 0 } }, ...overrides,
+    // Short of every pool, so a restoring pull has something to fill (#1100).
+    vitals: { mana: { current: mana, max: 40, regen: 0 }, health: { current: 9, max: 10, regen: 0 }, durability: { current: 9, max: 10, regen: 0 } }, ...overrides,
   };
 }
 const enemy = (x = 2) => actor({ id: "enemy", alignment: "dungeon", position: { x, y: 1 }, motivations: ["stationary"] });

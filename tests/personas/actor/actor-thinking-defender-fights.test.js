@@ -15,11 +15,12 @@ const attackOf = (kind) => `${kind}:${HARMFUL.includes(kind) ? "push" : "pull"}`
 const ROOM = ["#########", "S.......#", "#.......E", "#########"];
 
 const pool = (current, regen = 0) => ({ current, max: current, regen });
+// Short of mana from the start: a full light puller has nothing to fill, so it does not cast (#1100).
 function fighter(category, id, x, motivations, key) {
   const [kind, expression] = key.split(":");
   return { category, id, position: { x, y: 1 }, motivations, activeAffinityKey: key,
     affinities: [{ kind, expression, stacks: 1, intensity: 1 }],
-    vitals: { health: pool(30, 1), mana: pool(60, 3), stamina: pool(12, 2), durability: pool(5, 1) } };
+    vitals: { health: pool(30, 1), mana: { current: 40, max: 60, regen: 3 }, stamina: pool(12, 2), durability: pool(5, 1) } };
 }
 
 /** Plays `ticks` turns; returns what `self` cast, and where it ended. */

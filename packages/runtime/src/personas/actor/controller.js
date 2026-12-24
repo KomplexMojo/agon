@@ -685,6 +685,20 @@ function restoresTarget(entry) {
     && affinityTableRow(String(entry?.kind).trim().toLowerCase())?.outward === "restore";
 }
 
+/**
+ * #1100: a restoring kind's pull (growth, fortify, light) fills its caster and takes nothing while that
+ * pool is full (#537; core takes the mana price after the effect, so light is no exception).
+ */
+function takesNothingNow(actorRecord, entry) {
+  const row = affinityTableRow(String(entry?.kind).trim().toLowerCase());
+  if (String(entry?.expression).trim().toLowerCase() !== "pull" || row?.outward !== "restore") return false;
+  const pool = actorRecord?.vitals?.[row.primaryVital];
+  return !pool || pool.current >= pool.max;
+}
+
+/** Whether this push or pull, cast at a hostile now, attacks it. */
+const attacksNow = (actorRecord, entry) => !restoresTarget(entry) && !takesNothingNow(actorRecord, entry);
+
 function castableSlots(actorRecord) {
   return equippedSlots(actorRecord).filter((entry) =>
     ["push", "pull"].includes(String(entry.expression).trim().toLowerCase()));
@@ -1495,7 +1509,7 @@ function buildAffinityCastProposal({ actor, actorRecord, hostile, castManaBase, 
     : [...slots.filter((entry) => prefer.includes(String(entry.kind).trim().toLowerCase())),
       ...slots.filter((entry) => !prefer.includes(String(entry.kind).trim().toLowerCase()))];
   const reaching = ordered.find((entry) => distance <= (Number.isInteger(entry.stacks) && entry.stacks > 0 ? entry.stacks : 1)
-    && !restoresTarget(entry) && !skip.includes(keyOf(entry)) && canAffordCast(actorRecord, entry, castManaBase));
+    && attacksNow(actorRecord, entry) && !skip.includes(keyOf(entry)) && canAffordCast(actorRecord, entry, castManaBase));
   if (!reaching) return null;
   if (reaching === slots[0]) return { kind: "cast_affinity", params: { targetId: hostile.actor.id } };
   return { kind: "cast_affinity", params: { targetId: hostile.actor.id, affinityKey: keyOf(reaching) } };
@@ -1517,7 +1531,7 @@ function buildCastRangeProposal({ actorRecord, distance, castManaBase, skip = []
     const key = `${slot.kind}:${slot.expression}`;
     const base = castManaBase?.[key];
     const held = actorRecord.affinities.find((pair) => `${pair.kind}:${pair.expression}` === key);
-    if (!Number.isFinite(base) || restoresTarget(slot) || skip.includes(key)
+    if (!Number.isFinite(base) || !attacksNow(actorRecord, slot) || skip.includes(key)
       || distance > held.stacks || distance === slot.stacks) continue;
     // #971: a grant with its own charge pays from it.
     const pool = Number.isFinite(held.mana) ? { current: held.mana, max: held.manaMax, regen: held.manaRegen }
@@ -1539,8 +1553,7 @@ const SPENT_CAST_TURNS = 8;
  * #830: the casts this actor saw take nothing at all from a target (a same-kind slot cancelled
  * them, say), as `{ targetId: { "kind:expression": tick } }`. A cast that takes any vital clears
  * its slot, and an entry lapses after SPENT_CAST_TURNS: what cancelled it may have been unequipped.
- * Nothing is learned from a restoring kind's pull: it also takes nothing while its caster is full
- * (#537) or the target's pool is empty, and neither says the next one will fail.
+ * A restoring kind's pull is not cast while its caster is full (#1100), so taking nothing says the same of it.
  */
 function learnSpentCasts(known, dealt, tick) {
   const now = Number.isFinite(tick) ? tick : 0;
@@ -1550,7 +1563,6 @@ function learnSpentCasts(known, dealt, tick) {
     if (kept.length > 0) learned[targetId] = Object.fromEntries(kept);
   }
   for (const cast of Array.isArray(dealt) ? dealt : []) {
-    if (affinityTableRow(cast.kind)?.outward === "restore") continue;
     const { [`${cast.kind}:${cast.expression}`]: _, ...others } = learned[cast.targetId] ?? {};
     const slots = cast.took !== false ? others : { ...others, [`${cast.kind}:${cast.expression}`]: now };
     if (Object.keys(slots).length > 0) learned[cast.targetId] = slots;
@@ -2027,7 +2039,7 @@ function threatInAttackReach(view, actorId) {
   const threat = resolveNearestHostile(view, actorId);
   const record = view?.actors?.find((actor) => actor?.id === actorId);
   if (!threat || record?.capabilities?.canCast === false) return false;
-  return castableSlots(record).some((slot) => !restoresTarget(slot)
+  return castableSlots(record).some((slot) => attacksNow(record, slot)
     && record.affinities.some((held) => held.kind === slot.kind && held.expression === slot.expression
       && held.stacks >= threat.distance));
 }
@@ -2195,6 +2207,12 @@ function buildCombatProposals({
   };
 
   const threats = resolveThreats(view, actorId);
+  const weapons = castableSlots(record).filter((slot) => !restoresTarget(slot));
+  const ready = weapons.filter((slot) => attacksNow(record, slot)).map((slot) => `${slot.kind}:${slot.expression}`);
+  // #1100: holding only pulls that would take nothing now, it does not chase; a lit emit or draw it keeps on.
+  if (weapons.length > 0 && ready.length === 0) {
+    return threats.length > 0 && pursues ? holdFieldOn({ record, view, hostile: threats[0], tileKinds, baseTiles }) : [];
+  }
   if (threats.length === 0) {
     // #516 — out of sight is not out of mind: an attacker walks to where it last saw one.
     return rememberedContact && pursues ? approach(rememberedContact.position) : [];
@@ -2202,8 +2220,7 @@ function buildCombatProposals({
 
   // #830: it goes for the nearest threat it has a weapon left for. A target it saw every one of
   // its casts take nothing from is passed over until it tries again.
-  const weapons = castableSlots(record).filter((slot) => !restoresTarget(slot)).map((slot) => `${slot.kind}:${slot.expression}`);
-  const hostile = threats.find((threat) => weapons.length === 0 || weapons.some((key) => !spentOn(threat.actor).includes(key)));
+  const hostile = threats.find((threat) => weapons.length === 0 || ready.some((key) => !spentOn(threat.actor).includes(key)));
   if (!hostile) return [];
 
   const proposals = [];
