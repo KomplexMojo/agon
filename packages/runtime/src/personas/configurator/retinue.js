@@ -25,18 +25,25 @@
  * `goal_oriented` is required so Actor `strategyDepth` reaches goals — without it, mid-game
  * orders land as status `ignored` ("ignores its orders" on the play screen; seed-12 playtest
  * 2026-11-01). They start with it, seated as delvers are, so they pose no placement question
- * (and the phone app, which has no solver, builds the same level). `roles` names the roles
+ * (and the phone app, which has no solver, builds the same level). A striker thinks with
+ * `strategy_focused` instead and starts with the Actor's `guard-the-leader` strategy (#1117, Darren,
+ * 2026-12-24): it strikes a hostile that comes within two tiles, and still takes orders. Without it
+ * nothing in its motivations fights, so it never used its weapon. `roles` names the roles
  * in order (`shield+support`) instead of filling them by count.
  */
 import { AFFINITY_TABLE } from "../../../../core-ts/src/state/affinity-table.ts";
 import { readTacticKind } from "./tactic-params.js";
 import { MINION_ROLES } from "../../contracts/artifacts.ts";
 import { ACTOR_VIABILITY_FLOOR } from "../../contracts/domain-constants.js";
+import { actorStrategyRecipe } from "../actor/persona.js";
 
 export const RETINUE_ROLES = Object.freeze([...MINION_ROLES]);
 const RETINUE_PARAMS = Object.freeze(["leader", "size", "roles", "kind"]);
 // Keep near the leader; friendly so the seat may order them; goal_oriented so orders are followed.
 const DELVER_MINION_MOTIVATIONS = Object.freeze(["escorting", "friendly", "goal_oriented"]);
+// Tactics are followed by strategy_focused only; it follows orders as goal_oriented does.
+const DELVER_STRIKER_MOTIVATIONS = Object.freeze(["escorting", "friendly", "strategy_focused"]);
+const DELVER_STRIKER_STRATEGY = "guard-the-leader";
 const DEFAULT_SIZE = RETINUE_ROLES.length;
 export const RETINUE_DISTANCE = 2;
 // A delver's minion keeps beside it: bare sight is one tile, so one any further loses its
@@ -122,16 +129,18 @@ export function composeRetinue({ leader, size, roles: named = null, kind: theme 
     takenIds.add(id);
     const { kind, expression } = roleLoadout(role, leader, theme);
     const delver = category === "delver";
+    const guards = delver && role === "striker";
     minions.push({
       id,
       category,
-      motivations: delver ? [...DELVER_MINION_MOTIVATIONS] : Array.isArray(leader.motivations) ? [...leader.motivations] : [],
+      motivations: delver ? [...(guards ? DELVER_STRIKER_MOTIVATIONS : DELVER_MINION_MOTIVATIONS)] : Array.isArray(leader.motivations) ? [...leader.motivations] : [],
       vitals: floorVitals(),
       affinities: [{ kind, expression, stacks: MINION_RANGE, intensity: MINION_INTENSITY }],
       activeAffinityKey: `${kind}:${expression}`,
       // #408: bound to its leader, who pays its mana upkeep each turn.
       leader: leader.id,
       ...(delver ? { escort: { target: leader.id, distance: DELVER_MINION_ESCORT_DISTANCE } } : {}),
+      ...(guards ? { strategy: actorStrategyRecipe(DELVER_STRIKER_STRATEGY).strategy } : {}),
     });
     roles.push({ id, role });
     // A delver's minions start with it, seated as delvers are; a warden's are posed to the solver.
