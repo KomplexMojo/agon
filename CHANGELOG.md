@@ -70,6 +70,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - An actor whose move was refused can wait next turn even when `wait` was its first candidate (#1000). An escorting minion could try the same blocked step for ever.
 - When the way to the exit is held or sealed, an actor walking there goes to the nearest open cell facing what holds it and waits (#1113). It used to pace between two tiles for the rest of the run.
 - A fighter that is also walking to the exit draws a weapon from its pack, or sets its range, when a hostile is in reach (#1114). It used to walk off.
+- A delver's striker minion strikes a hostile within two tiles of it (#1117): it has `strategy_focused` in place of `goal_oriented` and starts with the `guard-the-leader` strategy. It still takes orders. Its motivation costs more, so a level or character with a striker costs more.
+- An actor with a restoring push heals an ally in reach that can use the whole heal, on its own, support minions included (#1117). It used to need a strategy or an order.
 - An attacker keeps at a target its own push or pull knocked out of its sight: it walks to where that cast sends it (#1102). It used to forget the target and stand still.
 - An attacker with an emit or draw stays where that reaches its target when it has nothing to cast (#1103). It used to walk back and forth beside it.
 - An actor no longer casts a growth, fortify or light pull while the vital it fills is full (#1100). That cast took nothing. An attacker with nothing else to throw turns to its other motivations until it is short again.
