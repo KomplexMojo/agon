@@ -3,7 +3,7 @@
  * docs/design/winnability-solver-ledger.md holds the rule that decides whether it is adopted.
  *
  * Scope: one delver holding at most one push, at most one hazard with a field it can keep up, at most one
- * blocker (no regeneration), no resources. Field harm, regeneration, cast effect and soak length are read off one
+ * blocker (no regeneration), no resources. Field harm (to the delver and to the blocker, #991), regeneration, cast effect and soak length are read off one
  * real core turn on a probe copy; step cost, cast price, the soak surcharge and the exit dwell come from core's
  * exports. The order of a turn (act, field, regenerate, leave) and the spill into health are written into the rows
  * below, and `tests/scripts/winnability-ledger.test.mjs` checks the result against core.
@@ -111,12 +111,16 @@ export function buildWinnableProblem({ simConfig, initialState, withinTurns: T }
   const v = (t, vital) => `${vital}_${t}`;
   POOLS.forEach((vital) => { declare(v(0, vital), pools0[vital], pools0[vital]); });
   const place = (t, index) => `at_${t}_${index}`;
-  const openAt = (t) => `open_${t}`; const deadAt = (t) => `dead_${t}`; const bareAt = (t) => `bare_${t}`;
+  // The gate as the field of turn t meets it (`open`), and as the next turn's step and casts do (`pass`):
+  // a gate the field itself fells still shelters whoever stands behind it that turn (#991).
+  const openAt = (t) => `open_${t}`; const passAt = (t) => `pass_${t}`; const deadAt = (t) => `dead_${t}`; const bareAt = (t) => `bare_${t}`;
   cells.forEach((cell) => { const here = cell === start ? 1 : 0; declare(place(0, cell.index), here, here); });
   declare(place(0, "out1"), 0); declare(place(0, "out2"), 0);
-  declare(openAt(0), 0); declare(deadAt(0), trap ? 0 : 1, trap ? 0 : 1); const bare0 = hero.activeAffinityKey ? 0 : 1; declare(bareAt(0), bare0, bare0);
+  declare(openAt(0), 0); declare(passAt(0), 0); declare(deadAt(0), trap ? 0 : 1, trap ? 0 : 1); const bare0 = hero.activeAffinityKey ? 0 : 1; declare(bareAt(0), bare0, bare0);
   const casts = { gate: [], trap: [] };
   const castCells = { gate: [castTable(gate, false)], trap: [castTable(trap, false), castTable(trap, true)] };
+  const worn = gate && trap ? gate.vitals[gate.defeatVital].current
+    - probe({ cell: start, open: false, regen: false }).fielded[gate.id][gate.defeatVital] : 0;
   const damage = { gate: Math.max(0, ...castCells.gate[0].values()), trap: Math.max(0, ...castCells.trap.flatMap((table) => [...table.values()])) };
 
   for (let t = 1; t <= T; t += 1) {
@@ -132,7 +136,7 @@ export function buildWinnableProblem({ simConfig, initialState, withinTurns: T }
     row("=", 0, [[place(t, "out1"), -1]], leave.map(({ id }) => [id, 1]));
     row("=", 0, [[place(t - 1, "out1"), -1], [gone1, 1]]); row("=", 0, [[place(t - 1, "out2"), -1], [gone2, 1]]);
     row("=", 0, [[place(t, "out2"), -1], [gone1, 1], [gone2, 1]]);
-    declare(openAt(t), gate ? 1 : 0); declare(deadAt(t), 1, trap ? 0 : 1); declare(bareAt(t), 1, pair ? 0 : 1);
+    declare(openAt(t), gate ? 1 : 0); declare(passAt(t), gate ? 1 : 0); declare(deadAt(t), 1, trap ? 0 : 1); declare(bareAt(t), 1, pair ? 0 : 1);
     const stay = go.filter(({ arc }) => arc.stay).map(({ id }) => id);
     const castGate = declare(`castgate_${t}`, damage.gate > 0 ? 1 : 0); const castTrap = declare(`casttrap_${t}`, damage.trap > 0 ? 1 : 0);
     const castSelf = declare(`castself_${t}`, selfHelps ? 1 : 0); const toggle = declare(`toggle_${t}`, pair ? 1 : 0);
@@ -141,25 +145,35 @@ export function buildWinnableProblem({ simConfig, initialState, withinTurns: T }
     row("<=", 1, [[castGate, 1], [castTrap, 1], [castSelf, 1], [bareAt(t - 1), 1]]);
     row(">=", 0, [[v(t - 1, "mana"), 1], [castGate, -price], [castTrap, -price], [castSelf, -price]]);
     row("<=", 0, [[castGate, 1]], [...castCells.gate[0].keys()].map((index) => [place(t - 1, index), -1]));
-    row("<=", 1, [[castGate, 1], [openAt(t - 1), 1]]);
+    row("<=", 1, [[castGate, 1], [passAt(t - 1), 1]]);
     row("<=", 1, [[castTrap, 1], [deadAt(t - 1), 1]]);
-    row("<=", 0, [[castTrap, 1], [openAt(t - 1), -1]], [...castCells.trap[0].keys()].map((index) => [place(t - 1, index), -1]));
-    row("<=", 1, [[castTrap, 1], [openAt(t - 1), 1]], [...castCells.trap[1].keys()].map((index) => [place(t - 1, index), -1]));
+    row("<=", 0, [[castTrap, 1], [passAt(t - 1), -1]], [...castCells.trap[0].keys()].map((index) => [place(t - 1, index), -1]));
+    row("<=", 1, [[castTrap, 1], [passAt(t - 1), 1]], [...castCells.trap[1].keys()].map((index) => [place(t - 1, index), -1]));
     if (pair) {
       row("<=", 0, [[bareAt(t), 1], [bareAt(t - 1), -1], [toggle, -1]]); row("<=", 0, [[bareAt(t - 1), 1], [bareAt(t), -1], [toggle, -1]]);
       row("<=", 2, [[bareAt(t), 1], [bareAt(t - 1), 1], [toggle, 1]]); row(">=", 0, [[bareAt(t), 1], [bareAt(t - 1), 1], [toggle, -1]]);
     }
     casts.gate.push(castGate); casts.trap.push(castTrap);
-    // The target falls the turn its durability is spent: down is 1 exactly when enough casts landed.
-    [[gate, openAt(t), "gate"], [trap, deadAt(t), "trap"]].forEach(([target, down, name]) => {
+    // The trap falls the turn its durability is spent: down is 1 exactly when enough casts landed.
+    [[trap, deadAt(t), "trap"]].forEach(([target, down, name]) => {
       if (!target) return;
       const need = damage[name] > 0 ? Math.ceil(target.vitals[target.defeatVital].current / damage[name]) : T + 1;
       row("<=", 0, [[down, need]], casts[name].map((id) => [id, -1]));
       row("<=", need - 1, casts[name].map((id) => [id, 1]), [[down, -(T + 1)]]);
     });
+    // The gate is worn by casts and, each turn the trap still stands, by its field: up to the turn before for
+    // what this turn's field meets, up to and with this turn for what the next turn finds.
+    if (gate) [[openAt(t), t - 1], [passAt(t), t]].forEach(([down, fieldTurns]) => {
+      const spent = gate.vitals[gate.defeatVital].current;
+      const most = damage.gate * t + worn * fieldTurns;
+      const lived = Array.from({ length: fieldTurns }, (_, index) => deadAt(index + 1));
+      const wear = [...casts.gate.map((id) => [id, damage.gate]), ...lived.map((id) => [id, -worn])];
+      row(">=", -worn * fieldTurns, wear, [[down, -spent]]);
+      row("<=", spent - 1 - worn * fieldTurns, wear, [[down, -(most + 1)]]);
+    });
     if (gate) {
       const gateIndex = gate.position.y * width + gate.position.x;
-      row("<=", 0, go.filter(({ arc }) => arc.to === gateIndex || arc.via === gateIndex).map(({ id }) => [id, 1]), [[openAt(t - 1), -2]]);
+      row("<=", 0, go.filter(({ arc }) => arc.to === gateIndex || arc.via === gateIndex).map(({ id }) => [id, 1]), [[passAt(t - 1), -2]]);
     }
     // Moving: core's price, one more a step while soaked by a recent field.
     const soaked = declare(`soaked_${t}`, 1); const extra = declare(`extra_${t}`, 2 * SOAK_MOVE_STAMINA);

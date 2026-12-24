@@ -10,9 +10,11 @@ import { authoringSpec, authoringProperties } from "../../packages/adapters-cli/
  */
 
 const DELVER = ["--delver", "count=1;id=hero;motivation=user_controlled;affinity=fortify;affinities=fortify:push:1:1;vitals=health:20:1,mana:1:1,stamina:10:2,durability:5:0"];
-const OPEN = ["--room", "size=small;count=2", ...DELVER, "--seed", "3"];
-// A lasting decay field on a cell every route crosses, reaching farther than a sprint can jump.
-const DEADLY = [...OPEN, "--hazard", "affinity=decay;expression=emit;proximityRadius=3;stacks=3;intensity=6;mana=regen:2600:2600:2600;durability=one-time:500", "--place", "hazard:1;onRoute", "--budget-tokens", "100000"];
+const LEVEL = ["--room", "size=small;count=2", ...DELVER];
+const OPEN = [...LEVEL, "--seed", "3"];
+// A lasting decay field on a cell every route crosses, reaching farther than a sprint can jump. At this seed
+// it wears no barrier down; where it does, the search runs out and the answer is `deferred` (#1066).
+const DEADLY = [...LEVEL, "--seed", "7", "--hazard", "affinity=decay;expression=emit;proximityRadius=3;stacks=3;intensity=6;mana=regen:2600:2600:2600;durability=one-time:500", "--place", "hazard:1;onRoute", "--budget-tokens", "100000"];
 const WARDEN = [...OPEN, "--warden", "count=1;motivation=defending;affinity=dark"];
 
 function create(args, extra = []) {

@@ -25,6 +25,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - A level charges for several always-on affinities as the character sheet does (#1051, decided in #650): an actor's second emit or draw, cheapest first, costs twice its price, the third three times. The receipt left this out, so `tokenCost` could be lower than the sheet's total. Actors with two or more emits or draws are dearer and a level built close to its budget can be refused. No bundled scenario or simulation is; of the bundled recipes at grades H to D, one is newly refused: a `spellward` warden at grade G, 54 tokens over the wardens' share. Hazards are unchanged. The receipt lines concerned carry `detail.lasting` and `detail.lastingRank`.
 - An affinity pickup pays the resource premium (#1043): its base, expression, range, intensity, mana and mana regen are charged at the `resource_*` prices (1.5 times an actor's, rounded to whole tokens, so a mana point goes from 1 to 2), as its vital grants already were. A level with affinity pickups is dearer, and one built close to its budget can be refused; no bundled scenario or simulation is. A caged pickup is harder to break out, because a cage is as tough as its loot is dear.
+- A character sheet opened from a spec with `equip=` keeps the affinities it leaves out in the pack, as `agon create` does (#1052). A free slot used to take them, so saving and reopening a character could equip something the player had packed. A spec without `equip=` still fills every slot.
 - `agon replay` takes the seed from the `run-proof.json` beside the tick frames when `--seed` is not given (#925). It used 0.
 - `tick-frames.json` and `bundle.json` are written without indentation (#1016), about 60% smaller on big levels. The values are the same.
 - A tick's `summarize` frame in `tick-frames.json` holds that tick's telemetry record only, not every earlier one again (#968). A 250-tick run of one test level writes 8.6 MB instead of 26.2 MB.
@@ -32,6 +33,11 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - Four default messages no longer name a terminal key (#1001): `rejection.NoActiveAffinity`, `take.stillStanding`, `level.last` and `relevel.equipFirst`. `REJECTION_MESSAGES`, `rejectionMessage()` and `takeRefusal()` follow. `createGame()` keeps the old words through `TERMINAL_MESSAGES` (new on `/terminal`), since it is the terminal's; a client with no keys that runs it passes `messages: DEFAULT_MESSAGES`.
 - The `agon_create` schema, the harness author schema (`HARNESS_AUTHOR_PARAMETERS`) and `buildHarnessDesignPrompt` say that a delver the player moves needs `user_controlled`, and that a warden an AI is to control during play needs `ai_controlled` (#969).
 - A level won without leaving it, such as by a `survive` objective, now ends there (#893). `advance` stops with `stoppedBy: "won"`; the game controller refuses further turns (`reason: "won"`), says `level.won`, and `next_level` goes on; with `carry`, the character as it stands arrives in the next level. Before, play went on and the next level could not be reached without the exit. A client that waits for `status.exited` to offer the next level should test `endedBy`. Older saves still resume.
+
+### Changed (rules)
+
+- An emit or draw field doubles against an opposite slot, and corrode's against a structure, at every distance, as a cast does (#990). Before, a field's harm was capped at its own strength, so within about half its reach the doubling was partly or wholly lost.
+- An emit or draw field reaches a barrier that blocks sight, and stops there (#991). Harmful fields wear a barrier down, fortify's emit repairs it, and draws steal from it. Before, no field touched one. What a barrier hides, and what can be seen of it, is unchanged.
 
 ### Deprecated
 

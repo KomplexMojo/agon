@@ -73,7 +73,7 @@ export const AFFINITY_FORMULAS = Object.freeze({
   }),
   range_tiles: Object.freeze({
     quantity: 'field reach and cast range',
-    formula: 'casts Chebyshev ≤ stacks; fields Manhattan ≤ stacks, occluded by walls/sight-blockers',
+    formula: 'casts Chebyshev ≤ stacks; fields Manhattan ≤ stacks, stopped by walls and at the first sight-blocker',
     source: 'rules/actor-cast.ts actorCastRange; rules/actor-fields.ts projectedFalloff',
   }),
   cast_base_times_triangular_range: Object.freeze({
