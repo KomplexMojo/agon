@@ -57,6 +57,7 @@ import {
   deterministicRandom,
   resolveActorRandomSeed,
   sideOf,
+  buildPatrolProposals,
   resolvePatrolHeading,
   stepAsideFor,
   trailEnd,
@@ -1429,6 +1430,18 @@ function mobilityPlacesActor(kinds) {
   return kinds.some((kind) => kind !== "exploring" && MOTIVATION_FAMILIES.mobility.includes(kind));
 }
 
+/**
+ * #1098 — whether this actor roams its own room: one that can move but not leave, so the walk to the exit
+ * that `exploring` and the postures share leads it nowhere, and that no mobility motivation places.
+ */
+function roamsItsRoom(kinds, record) {
+  return record?.capabilities?.canMove !== false && !actorCanExit(record) && !mobilityPlacesActor(kinds)
+    && kinds.some((kind) => ["exploring", "stealthy", "friendly"].includes(kind));
+}
+
+/** #1098 — how long a stealthy warden stays clear of where it last saw a hostile before it goes on. */
+const STEALTHY_WARY_TURNS = 8;
+
 /** AM.9 — combat tier: none=0, attacking=1, defending=2. */
 function motivationHasCombatRole(motivationKind) {
   if (typeof motivationKind !== "string" || !motivationKind.trim()) return false;
@@ -1476,14 +1489,18 @@ function resolveAllyEntry({ entry, observationView, observation, actorId, payloa
  */
 function resolveContactEntry({ entry, observationView, observation, actorId, payload, tick }) {
   const self = resolveActorRecord(observationView, actorId, observation);
-  if (!self?.position || self.capabilities?.canMove === false
-    || !resolveActorMotivationKinds(observationView, actorId, payload).some(motivationPursues)) return null;
+  const kinds = resolveActorMotivationKinds(observationView, actorId, payload);
+  const pursues = kinds.some(motivationPursues);
+  // #1098: a stealthy warden roaming its room keeps one too, to stay out of that hostile's sight.
+  const avoids = kinds.includes("stealthy") && roamsItsRoom(kinds, self);
+  if (!self?.position || self.capabilities?.canMove === false || (!pursues && !avoids)) return null;
   const hostile = resolveNearestHostile(observationView, actorId);
   if (hostile) {
     const { x, y } = hostile.actor.position;
     return { targetId: hostile.actor.id, position: { x, y }, tick: Number.isFinite(tick) ? tick : null,
       from: { x: self.position.x, y: self.position.y } };
   }
+  if (!pursues && entry && !(tick - entry.tick < STEALTHY_WARY_TURNS)) return null;
   // #1102: a target its own cast felled is not pursued, though the body may lie out of sight.
   if (entry && (payload?.dealtCasts ?? []).some((dealt) => dealt.targetId === entry.targetId && dealt.defeated)) return null;
   const knocked = entry && knockedOutOfSight({ entry, self, observationView, payload, simConfig: payload?.simConfig, actorId, tick });
@@ -1838,6 +1855,9 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
   const hasCombatRole = kinds.some((kind) => motivationHasCombatRole(kind));
 
   const placed = mobilityPlacesActor(kinds);
+  // #1098: what stands in for the walk to the exit: the next step round its room, or nothing.
+  const roam = roamsItsRoom(kinds, record) && patrolHeading
+    ? buildPatrolProposals({ observation, payload, simConfig, personaSeed, heading: patrolHeading }) : null;
   const composed = [];
   const seen = new Set();
   const pushUnique = (proposals) => {
@@ -1867,6 +1887,8 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
       patrolHeading,
       kinds,
       placed,
+      roam: roam?.length > 0 ? roam : null,
+      rememberedContact,
     }));
   }
 
@@ -2711,10 +2733,15 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
       ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick)
       : null;
-    // #1105 — a patroller keeps the ring cell it is heading for until it gets there.
-    const patrolHeading = shouldEmitActions && strategyActorId && !commandProposals
-      && resolveActorMotivationKinds(observationView, strategyActorId, payload).includes("patrolling")
-      ? resolvePatrolHeading({ observation, payload, simConfig, previous: view().context.patrols?.[strategyActorId] ?? null })
+    // #1105 — a patroller keeps the ring cell it is heading for until it gets there. So does a warden roaming its room (#1098).
+    const mobilityKinds = shouldEmitActions && strategyActorId && !commandProposals
+      ? resolveActorMotivationKinds(observationView, strategyActorId, payload) : [];
+    const patrolHeading = mobilityKinds.includes("patrolling")
+      || (mobilityKinds.length > 0 && roamsItsRoom(mobilityKinds, resolveActorRecord(observationView, strategyActorId, observation)))
+      ? resolvePatrolHeading({ observation, payload, simConfig, 
+        // #1098: one that stepped out of a hostile's way takes its round up again from where it is.
+        previous: mobilityKinds.includes("stealthy") && !mobilityKinds.includes("patrolling")
+          && resolveNearestHostile(observationView, strategyActorId) ? null : view().context.patrols?.[strategyActorId] ?? null })
       : undefined;
     let derivedProposals = [];
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
