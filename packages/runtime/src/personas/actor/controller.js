@@ -2136,6 +2136,13 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         observationView, simConfig, actorId: strategyActorId, tick, baseTiles })
       : null;
     let derivedProposals = [];
+    // #457 — a move refused last turn (the actor still stands where it proposed it from)
+    // may yield this turn: in a crowd the cells it wants are taken first, turn after turn.
+    // A seeded coin, not always, so two actors yielding to each other don't fall in step.
+    const yieldsMove = shouldEmitActions && !commandProposals
+      && moveWasRefused(view().context.moves?.[strategyActorId], decidingActor?.position, tick)
+      && deterministicRandom(resolveActorRandomSeed(observationView, strategyActorId, payload, personaSeed),
+        strategyActorId, tick, YIELD_SALT) < 0.5;
     if (shouldEmitActions) {
       if (commandProposals) derivedProposals = commandProposals;
       else if (followsStrategy && strategyTurn.proposals) derivedProposals = strategyTurn.proposals;
@@ -2166,15 +2173,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       // say): it says it waits rather than nothing. Objects and the player's actor stay silent.
       if (derivedProposals.length === 0 && (strategyTurn || resolveActorMotivationKinds(observationView, strategyActorId, payload)
         .some((kind) => kind !== "user_controlled" && kind !== "ai_controlled"))) derivedProposals = [{ kind: "wait" }];
-      // #457 — a move refused last turn (the actor still stands where it proposed it from)
-      // may yield this turn: in a crowd the cells it wants are taken first, turn after turn.
-      // A seeded coin, not always, so two actors yielding to each other don't fall in step.
-      if (!commandProposals && derivedProposals[0]?.kind === "move"
-        && moveWasRefused(view().context.moves?.[strategyActorId], decidingActor?.position, tick)
-        && deterministicRandom(resolveActorRandomSeed(observationView, strategyActorId, payload, personaSeed),
-          strategyActorId, tick, YIELD_SALT) < 0.5) {
-        derivedProposals = [{ kind: "wait" }];
-      }
+      if (yieldsMove && derivedProposals[0]?.kind === "move") derivedProposals = [{ kind: "wait" }];
     }
     // CR.6 — the Actor derives CANDIDATE proposals. Budget admissibility used to
     // be decided here by a local filterBudgetedProposals; the policy now lives in
@@ -2282,6 +2281,11 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         const winner = objective.candidates.reduce((best, row) =>
           compareDecisionRanks(row.rank, best.rank) > 0 ? row : best);
         const selected = candidateActions.find((candidate) => candidate.id === winner.candidateActionId);
+        // #1000 — the ranking may choose a move that was not the first candidate; it yields too.
+        if (yieldsMove && actorId === strategyActorId && selected.action.kind === "move") {
+          actions.push(buildAction({ tick, kind: "wait", actorId, personaRef: "actor", params: {} }));
+          continue;
+        }
         actions.push(selected.action);
         selectedRanks.set(actorId, winner);
       }
