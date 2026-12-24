@@ -152,7 +152,7 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Nothing to do (#522).** An actor with a motivation of its own (anything but `user_controlled` or `ai_controlled`) that finds nothing it can do, boxed into a dead end for instance, proposes `wait` rather than nothing, so its turn and the telemetry say it waited. Objects and the player's actor still propose nothing. On the solver route every wait is the candidate `wait_here`.
 
-**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`), as in strategies (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Four rules follow:
+**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`) and for a strategy's goals (#1093), as in tactics (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Four rules follow:
 
 - **Structures are struck only in the way.** When structures shut every route to the threat (or to where it was last seen), an attacker casts at the first one on the route, and walks up to it first if it is out of reach. A structure it can walk over (a chest) or through (a barrier it raised) is not in the way.
 - **No step into a hostile's cell.** Core refuses it, so the actor waits beside a hostile that holds the way. A step up behind an ally is still proposed, since the ally may have moved on by then.
@@ -165,9 +165,9 @@ Intelligence is represented through Cognition motivations — there is no separa
 
 - `reflexive` reacts to what touches it this tick. Standing in a field that harms it, it steps to the adjacent free cell that harms it least, or holds when no step is better; unharmed, it plays its other motivations.
 - **Every motivated actor leaves a lethal field (#622).** A cell is lethal when the fields the actor observes there would, this turn, leave its defeat vital near defeat (core's condition band: 25% of max or less). Standing in one, its motivations' proposals (a cast at the emitter included) give way to the step to the best neighbouring cell: not lethal, else the least harmful, and only if it beats staying. Out of one, it proposes no move into one. Commands, orders and escorts are not changed by this rule.
-- `goal_oriented` with no order or strategy adopts a goal from its other motivations (`attacking` with a hostile in sight: defeat the nearest; `exploring`: reach the exit) and follows it as a planned route until it is done or stalled, then adopts again.
+- `goal_oriented` with no order or strategy, or one it has finished (#1094), adopts a goal from its other motivations (`attacking` with a hostile in sight: defeat the nearest; `exploring`: reach the exit) and follows it as a planned route until it is done or stalled, then adopts again.
 - `strategy_focused` adopts the same way but re-plans every turn, so it switches goal when the situation changes (an explorer that spots a hostile while attacking turns on it).
-- **An adopted goal is carried out by the motivations it came from (#1092).** The fight follows the attacker rules above (range, structures in the way, spent casts); the exit walk is that of `stealthy` or `friendly` when the actor has one, else of `exploring`, held ways included; and it leaves lethal fields as any motivated actor does. The goal stalls, and the turn goes to the motivations before the actor adopts again, when the target is one every cast took nothing from (`no_effect`) or the walk has no step it can take or pay for (`way_held`). `goal_oriented` drops a target that is neither in sight nor its remembered contact. An actor that cannot leave by the exit never adopts it.
+- **An adopted goal follows the rules of the motivations it came from (#1092).** The fight is the attacker's (above); the exit walk is that of `stealthy` or `friendly` when the actor has one, else of `exploring`, held ways included; and it leaves lethal fields as any motivated actor does. The goal stalls, and the turn goes to the motivations before the actor adopts again, when it has nothing left to hurt its target with (`no_effect`) or no step it can take, pay for or survive (`no_step`). `goal_oriented` drops a target that is neither in sight nor its remembered contact. An actor that cannot leave by the exit never adopts it.
 - With nothing to adopt, or as a `user_controlled` or `ai_controlled` actor, it plays its motivations as before. The adopted goal is kept per actor in `context.cognition[actorId]` (`{ adopted, goal, status, ... }`), apart from `context.strategies`, which holds only what was ordered or authored.
 
 With a strategy, cognition sets how much of it the actor follows (see *Strategies* below).
@@ -408,9 +408,9 @@ deterministic; only which tactic fires is drawn.
 An unnamed cast of a tactic passes over a slot it saw leave that target's health and durability untouched
 (`payload.dealtCasts`, from core's `readActorDealtCasts`: its own casts, as they landed; a mana drain or
 a resisted cast is not harm), so with no useful slot left the tactic hands the turn to the goal
-(`futileCasts`; a later harmful cast of that slot clears it). A goal's own casts pass over only a slot
-that took nothing at all (the `spentCasts` of #830), since a push that first empties stamina or mana
-spills into health after (#1093). And a tactic that waits to recover a vital
+(`futileCasts`; a later harmful cast of that slot clears it). A goal that fights (`defeat`, `guard`,
+`take`) does so by the attacker rules of #830 instead: it passes over only a slot that took nothing at all, since a push
+that first empties stamina or mana spills into health after, and it sets its range to its target (#1093). And a tactic that waits to recover a vital
 it is low on (`{vital, below}` → `wait`) is passed over once a wait did not raise that vital, say when its
 fields' upkeep eats the regen, until the vital rises again (`waited`, `waitStalled`).
 
@@ -437,7 +437,7 @@ does not follow is ignored and reported (`actorStrategyIgnoredParts`), never ref
 
 **Sight bounds it.** A goal whose target the actor cannot see is `searching` and hands the turn to
 its motivations (a `follow` that saw its target first walks to the last-seen spot instead); one that cannot be met is `stalled` with a reason (`unknown_target`, `no_route`,
-`target_gone`, `ally_source`; `no_effect`, nothing left to hurt the target with; `cannot_exit`, #1093). Strategy proposals replace the motivated candidates for that turn; the decision
+`target_gone`, `ally_source`; `no_effect`, no cast left that can hurt the target or that its mana can ever pay for; `cannot_exit`, #1093). Strategy proposals replace the motivated candidates for that turn; the decision
 tuple still picks among them, and core still judges legality.
 
 **Where it lives.** A level's strategies are `InitialState.strategies`, keyed by actor id (core

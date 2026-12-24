@@ -82,7 +82,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (strategyEntry && typeof strategyEntry.actorId === "string" && strategyEntry.actorId) {
       nextContext.strategies = { ...(context.strategies || {}), [strategyEntry.actorId]: structuredClone(strategyEntry.entry) };
     }
-    // #308 — the goal a thinking actor adopted on its own (no order, no level strategy).
+    // #308 — the goal a thinking actor adopted on its own (no order or strategy, or one it has finished).
     // Kept apart from `strategies`, which hold only what someone ordered or authored.
     const cognitionEntry = payload.cognitionEntry;
     if (cognitionEntry && typeof cognitionEntry.actorId === "string" && cognitionEntry.actorId) {

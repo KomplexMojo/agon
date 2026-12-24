@@ -19,11 +19,11 @@ const TILES = ["#########", "#.......#", "#.......#", "E.......#", "#.......#", 
 const vital = (current, max = current, regen = 1) => ({ current, max, regen });
 const ALL = { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: true, blocksMovement: true };
 
-function delver({ kinds, position = { x: 4, y: 3 }, push = "fire", vitals = {}, capabilities = {}, alignment = "external" }) {
+function delver({ kinds, position = { x: 4, y: 3 }, push = "fire", expression = "push", vitals = {}, capabilities = {}, alignment = "external" }) {
   return { id: "a1", alignment, position, motivations: kinds, lifecycle: "alive", defeatVital: "health",
     vitals: { health: vital(20), mana: vital(50), stamina: vital(20), durability: vital(5), ...vitals },
-    capabilities: { ...ALL, ...capabilities }, activeAffinityKey: `${push}:push`, equippedAffinityKeys: [`${push}:push`],
-    affinities: [{ kind: push, expression: "push", stacks: 3, intensity: 1 }], holdings: [] };
+    capabilities: { ...ALL, ...capabilities }, activeAffinityKey: `${push}:${expression}`, equippedAffinityKeys: [`${push}:${expression}`],
+    affinities: [{ kind: push, expression, stacks: 3, intensity: 1 }], holdings: [] };
 }
 const warden = (id, position, extra = {}) => ({ id, alignment: "dungeon", position, lifecycle: "alive", defeatVital: "health",
   vitals: { health: vital(20) }, capabilities: ALL, affinities: [{ kind: "fire", expression: "emit", stacks: 1, intensity: 1 }], ...extra });
@@ -34,7 +34,7 @@ function turn(persona, self, others, tick, { fields = [], dealt = [], strategies
     actorId: self.id, baseTiles: TILES, dealtCasts: dealt,
     observation: { tick, actors: [self, ...others], exit: { x: 0, y: 3 }, affinityFields: fields },
     simConfig: { schema: "agon/SimConfigArtifact", schemaVersion: 1, meta: { id: "c", runId: "c", createdAt: "x" }, seed: 0,
-      actionCosts: { castManaBase: { "fire:push": 5, "water:push": 5 }, movementStamina: { a1: 1 } },
+      actionCosts: { castManaBase: { "fire:push": 5, "water:push": 5, "light:pull": 5 }, movementStamina: { a1: 1 } },
       layout: { kind: "grid", data: { width: 9, height: 7, tiles: TILES, spawn: { x: 1, y: 1 }, exit: { x: 0, y: 3 }, rooms: [], hazards: [] } } },
     initialState: { actors: [self, warden("w1", { x: 7, y: 1 }), warden("w2", { x: 7, y: 5 })], ...(strategies ? { strategies } : {}) },
   };
@@ -47,7 +47,7 @@ function turn(persona, self, others, tick, { fields = [], dealt = [], strategies
 }
 const persona = () => modules.createActorPersona({ clock: () => "fixed", seed: 5 });
 const goalOf = (actor) => actor.view().context.cognition?.a1;
-const took = (kind, targetId, value) => ({ kind, expression: "push", targetId, took: value, harmed: false });
+const took = (kind, targetId, value, expression = "push") => ({ kind, expression, targetId, took: value, harmed: false });
 
 for (const thinking of ["goal_oriented", "strategy_focused"]) {
   test(`${thinking}: an adopted walk does not step into a lethal field (#622)`, () => {
@@ -164,7 +164,60 @@ test("#1095: a tactic's named slot its mana cannot pay for is passed over", () =
   assert.equal(act(3), "move", "it takes the next tactic instead of a cast core refuses");
 });
 
+test("#1092: a goal whose every step is lethal stalls, so the actor fights the hostile beside it", () => {
+  const fields = [2, 3, 4].map((y) => ({ position: { x: 3, y }, kind: "decay", expression: "emit", sourceId: "trap", stacks: 4, intensity: 5, falloff: 1 }));
+  const actor = persona();
+  const self = delver({ kinds: ["attacking", "exploring", "goal_oriented"], vitals: { health: vital(6, 20) } });
+  turn(actor, self, [], 0, { fields });
+  assert.deepEqual([goalOf(actor).status, goalOf(actor).reason], ["stalled", "no_step"]);
+  assert.equal(turn(actor, self, [warden("w1", { x: 5, y: 3 })], 1, { fields }).kind, "cast_affinity");
+});
+
+const ordered = (self, others, options = {}, goals = [{ kind: "defeat", target: "w1" }]) => {
+  const actor = persona();
+  const strategies = { a1: { goals, ...(options.tactics ? { tactics: options.tactics } : {}) } };
+  const first = turn(actor, self, others, 0, { strategies });
+  const second = turn(actor, self, others, 1, { strategies, dealt: options.dealt });
+  return { first, second, entry: actor.view().context.strategies.a1, actor };
+};
+
+test("#1093: an ordered defeat that can never be met is stalled: no casting, too dear a cast, a pull that takes nothing", () => {
+  const beside = [warden("w1", { x: 5, y: 3 })];
+  const kinds = ["stationary", "goal_oriented"];
+  assert.equal(ordered(delver({ kinds, capabilities: { canCast: false } }), beside).entry.reason, "no_effect");
+  assert.equal(ordered(delver({ kinds, vitals: { mana: vital(2, 2) } }), beside).entry.reason, "no_effect");
+  const pull = ordered(delver({ kinds, push: "light", expression: "pull" }), beside, { dealt: [took("light", "w1", false, "pull")] });
+  assert.equal(pull.first.kind, "cast_affinity");
+  assert.equal(pull.entry.reason, "no_effect");
+});
+
+test("#1093: a guard with nothing left to hurt the threat with stays by whom it guards", () => {
+  const ally = { ...warden("w2", { x: 4, y: 4 }), alignment: "external" };
+  const { second, entry } = ordered(delver({ kinds: ["goal_oriented"] }), [warden("w1", { x: 5, y: 3 }), ally],
+    { dealt: [took("fire", "w1", false)] }, [{ kind: "guard", target: "w2", radius: 2 }]);
+  assert.equal(second.kind, "wait");
+  assert.equal(entry.status, "active");
+});
+
+test("#1094: tactics an actor's thinking does not reach do not keep a finished order standing; those it follows do", () => {
+  const tactics = [{ when: { hostileWithin: 1 }, do: { kind: "retreat" } }];
+  const done = [{ kind: "reach", place: { x: 4, y: 3 } }];
+  const adopted = (thinking) => goalOf(ordered(delver({ kinds: ["exploring", thinking] }), [], { tactics }, done).actor)?.adopted;
+  assert.deepEqual(adopted("goal_oriented"), { kind: "reach", place: "exit" });
+  assert.equal(adopted("strategy_focused"), undefined);
+});
+
+test("#1095: a named slot at a named actor is checked for price and reach too", () => {
+  const tactics = [{ when: { tickAtLeast: 0 }, do: { kind: "cast_affinity", params: { targetId: "w1", affinityKey: "fire:push" } } },
+    { when: { tickAtLeast: 0 }, do: { kind: "wait" } }];
+  const act = (mana, x) => turn(persona(), delver({ kinds: ["strategy_focused"], vitals: { mana: vital(mana, 50) } }),
+    [warden("w1", { x, y: 3 })], 0, { strategies: { a1: { goals: [], tactics } } }).kind;
+  assert.equal(act(50, 6), "cast_affinity");
+  assert.equal(act(3, 6), "wait", "too dear");
+  assert.equal(act(50, 8), "wait", "out of reach");
+});
+
 // ## TODO: Test Permutations
 // - the same separations for every other kind of push and pull.
-// - a guard whose slots all took nothing goes back beside the actor it guards.
+// - an escort returns to its ally while its order is stalled or searching.
 // - friendly keeps its reach of an ally on an adopted walk.

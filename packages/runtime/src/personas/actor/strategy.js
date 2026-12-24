@@ -316,25 +316,6 @@ function visibleActor(view, id) {
 }
 
 /**
- * Fight `target` this turn: cast if a slot reaches, and close in when not adjacent. Null when the
- * actor has nothing left to hurt it with (`context.canHurt`), so the goal can say it is stalled.
- * An adopted goal fights by its motivation's own rules instead (`context.fight`, #1092).
- */
-function attackProposals(self, target, context) {
-  if (context.fight) return context.fight(target);
-  if (!context.canHurt(target)) return null;
-  const distance = chebyshevDistance(self.position, target.position);
-  const proposals = [];
-  const cast = context.goalCastAt(target, distance);
-  if (cast) proposals.push(cast);
-  if (distance > 1) {
-    const step = stepToward(self.position, target.position, context, { stopAdjacent: true });
-    if (step.move) proposals.push(step.move);
-  }
-  return proposals.length > 0 ? proposals : [WAIT];
-}
-
-/**
  * One goal's verdict for this turn:
  *   { done: true }                                     move on to the next goal
  *   { status, proposals | null, reason?, keepNear?, heldSince?, lastSeen?, unseenSince? }
@@ -350,15 +331,15 @@ function evaluateGoal(goal, entry, context) {
   const active = (proposals, extra = {}) => ({ status: STRATEGY_STATUS.ACTIVE, proposals, ...extra });
   // #1093: with nothing left to hurt its target with, a goal says so instead of waiting beside it.
   const attack = (enemy) => {
-    const proposals = attackProposals(self, enemy, context);
+    const proposals = context.fight(enemy);
     return proposals ? active(proposals) : stalled("no_effect");
   };
   // #1093: only an actor that can leave by the exit can meet a goal that ends there.
-  if (goal.place === "exit" && context.canExit === false) return stalled("cannot_exit");
-  // An adopted exit walk that cannot take a step (`exitStep` gives none) is stalled (#1092).
+  if (goal.place === "exit" && !context.canExit) return stalled("cannot_exit");
+  // An exit walk with no step to take (`exitStep` gives null) is stalled (#1092).
   const exitWalk = (extra) => {
     const steps = context.exitStep();
-    return steps ? active(steps, extra) : stalled("way_held");
+    return steps ? active(steps, extra) : stalled("no_step");
   };
   if (unknownTarget) return stalled("unknown_target");
 
@@ -593,8 +574,9 @@ function tacticProposal(action, context, goal) {
   if (action.kind === RETREAT) {
     return context.nearestHostile ? stepAway(context.self.position, context.nearestHostile.position, context) : null;
   }
-  if (action.kind === "cast_affinity" && TARGET_SELECTORS.includes(action.params.targetId)) {
-    const target = selectedTarget(action.params.targetId, context, goal);
+  const selects = TARGET_SELECTORS.includes(action.params?.targetId);
+  if (action.kind === "cast_affinity" && (selects || (action.params.targetId && action.params.affinityKey))) {
+    const target = selects ? selectedTarget(action.params.targetId, context, goal) : visibleActor(context.view, action.params.targetId);
     if (!target) return null;
     const distance = chebyshevDistance(context.self.position, target.position);
     // #719: a selector cast is proposed only when a slot reaches; unnamed, the Actor picks the
@@ -603,7 +585,7 @@ function tacticProposal(action, context, goal) {
     const slot = context.record ? equippedActorAffinities(context.record).find((entry) => affinityKeyOf(entry) === action.params.affinityKey) : null;
     if (!slot || distance > (Number.isInteger(slot.stacks) && slot.stacks > 0 ? slot.stacks : 1)) return null;
     // #1095: nor one its mana cannot pay for, which core would refuse turn after turn (#367).
-    if (context.canAffordCast && !context.canAffordCast(slot)) return null;
+    if (!context.canAffordCast(slot)) return null;
     return { kind: "cast_affinity", params: { ...action.params, targetId: target.id } };
   }
   if (!kitAllows(action, context.record)) return null;
@@ -618,9 +600,9 @@ function tacticProposal(action, context, goal) {
  * @param {object} args.entry      this actor's progress entry from the Actor context
  * @param {object} args.context    self, record, view, hostiles, nearestHostile, configuredIds,
  *                                 tick, tileKinds, baseTiles, reservedTargets, actorId, received,
- *                                 castAt(target, distance) for a tactic, goalCastAt(target, distance)
- *                                 and canHurt(target) for a goal, fight(target) for an adopted one,
- *                                 canAffordCast(slot), canExit, exitStep(), exitPlace(), onExit(), commandProposal(command)
+ *                                 castAt(target, distance) for a tactic, fight(target) for a goal
+ *                                 (null: nothing left to hurt it with), canAffordCast(slot),
+ *                                 canExit, exitStep() (null: no step to take), exitPlace(), onExit(), commandProposal(command)
  * @returns {{ proposals: object[] | null, keepNear?: object, entry: object }}
  */
 // What a goal remembers between turns, kept in its progress entry until the goal changes:
@@ -713,12 +695,12 @@ export function followStrategy({ strategy, depth, entry = {}, context: observed 
   const learned = depth === STRATEGY_DEPTH.NONE ? {} : learnFromTurn(entry, observed);
   // An unnamed cast skips what this actor saw do nothing to that target.
   // #564: and favours the counter of what it has read of that target (remembered, with its age).
-  const context = learned.futileCasts || learned.readings
-    ? { ...observed, castAt: (target, distance) => observed.castAt(target, distance,
-      learned.futileCasts?.[target.id] ?? [], counterKinds(learned.readings?.[target.id])),
-      goalCastAt: (target, distance) => observed.goalCastAt(target, distance, counterKinds(learned.readings?.[target.id])),
-      ...(observed.fight ? { fight: (target) => observed.fight(target, counterKinds(learned.readings?.[target.id])) } : {}) }
-    : observed;
+  const known = (target) => ({ futile: learned.futileCasts?.[target.id] ?? [], prefer: counterKinds(learned.readings?.[target.id]) });
+  const context = {
+    ...observed,
+    castAt: (target, distance) => observed.castAt(target, distance, known(target).futile, known(target).prefer),
+    fight: (target) => observed.fight(target, known(target)),
+  };
   const report = (fields) => ({
     ...(entry.order ? { order: entry.order } : {}),
     ...fields,
