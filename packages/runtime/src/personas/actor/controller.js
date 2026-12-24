@@ -80,6 +80,7 @@ import {
   strategyConditionHolds,
   strategyDepth,
 } from "./strategy.js";
+import { nextObjectiveStep } from "./objective-goals.js";
 import { createStrategyRecipeCatalogue } from "./strategy-recipes.js";
 
 export { LAST_ATTACKER, NEAREST_ALLY, NEAREST_HOSTILE, RETREAT, ROUTE_STRUCTURE, STRATEGY_DEPTH, STRATEGY_GOAL_KINDS, STRATEGY_STATUS };
@@ -2420,6 +2421,12 @@ function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, fight }) {
   return takes;
 }
 
+/** #1118: marks the objective step this turn showed to be impossible, so the next turn gives it up. */
+function stepOutcome(level, { status, reason }) {
+  return level.step && status === STRATEGY_STATUS.STALLED && ["no_effect", "no_route", "ally_source", "target_gone", "unknown_target"].includes(reason)
+    ? { ...level, step: { ...level.step, failed: true } } : level;
+}
+
 /**
  * #308 — a thinking actor's turn with no order and no strategy, or one it has finished (#1094). `goal_oriented` adopts a
  * goal once and follows it to the end (a planned route, not one-step ranking);
@@ -2446,7 +2453,17 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
     && ![STRATEGY_STATUS.DONE, STRATEGY_STATUS.STALLED].includes(entry.status);
   const prey = resolveThreats(observationView, actorId).find((threat) => weapons(record).length === 0
     || weaponsLeft(record, threat.actor.id, spentCasts).length > 0);
-  const goal = keeps ? entry.adopted : defaultCognitionGoal(kinds, prey?.actor, actorCanExit(record));
+  // #1118: one that walks out by itself first does what the level asks for. Its step is read anew each
+  // turn, so a search stops at what it finds; only an attacker's fight with whoever is in sight comes first.
+  const answersLevel = actorCanExit(record) && !mobilityPlacesActor(kinds) && !kinds.every((kind) => motivationHoldsPosition(kind));
+  const asked = answersLevel ? nextObjectiveStep({ simConfig, presentation: payload?.initialState?.presentation, record, view: observationView,
+    tick: Number.isFinite(tick) ? tick : 0, tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles,
+    dealtCasts: payload?.dealtCasts, visibleCells: payload?.visibleCells, memory: entry?.level }) : null;
+  const level = asked?.level ?? null;
+  const fightsFirst = kinds.includes("attacking") && prey && asked?.goal && !(asked.goal.target === prey.actor.id);
+  const wasAsked = Boolean(entry?.level?.step) && !fightsFirst;
+  const goal = asked?.goal && !fightsFirst ? asked.goal
+    : keeps && !wasAsked ? entry.adopted : defaultCognitionGoal(kinds, prey?.actor, actorCanExit(record));
   if (!goal) return null;
   const sameGoal = Boolean(entry?.adopted) && JSON.stringify(entry.adopted) === JSON.stringify(goal);
   const walker = () => {
@@ -2463,7 +2480,7 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   const safe = turn.proposals && guardLethalFields(turn.proposals, { record, observation, view: observationView, payload, simConfig });
   const blocked = safe && safe.every((proposal) => proposal.kind === "wait") && turn.proposals.some((proposal) => proposal.kind !== "wait");
   return { ...turn, proposals: blocked ? null : safe,
-    entry: { ...turn.entry, adopted: goal, ...(blocked ? { status: STRATEGY_STATUS.STALLED, reason: "no_step" } : {}) } };
+    entry: { ...turn.entry, adopted: goal, ...(level ? { level: stepOutcome(level, turn.entry) } : {}), ...(blocked ? { status: STRATEGY_STATUS.STALLED, reason: "no_step" } : {}) } };
 }
 
 /** #675: the salt of the temperament coin, apart from the actor's other seeded draws. */
