@@ -80,11 +80,11 @@ function onEdge(room, { x, y }) {
 /**
  * Compose torches in `room`. A wall torch sits on a floor cell along the room's edge (against a
  * wall); a standing torch sits on an interior floor cell. No two seats touch and none touches
- * another hazard. Returns `{ hazards, placement, row }`; a room too small for the count seats what
+ * another hazard. `held` are the cells the placement search will not give away (#1002). Returns `{ hazards, placement, row }`; a room too small for the count seats what
  * fits and says so, never a silent shortfall. Priced by the Allocator through the hazard path, and
  * `fitTacticHazards` drops torches the hazard share cannot afford.
  */
-export function composeTorches({ layout, room, params, takenIds = new Set(), occupied = new Set() }) {
+export function composeTorches({ layout, room, params, takenIds = new Set(), occupied = new Set(), held = new Set() }) {
   const clear = terrainPositions(layout).filter((cell) => inRoom(room, cell) && [...occupied].every((entry) => {
     const [x, y] = entry.split(",").map(Number);
     return chebyshev(cell, { x, y }) > 1;
@@ -94,7 +94,7 @@ export function composeTorches({ layout, room, params, takenIds = new Set(), occ
     let seats = 0;
     for (const cell of clear.filter(eligible)) {
       if (seats >= count) break;
-      if (seated.every((other) => chebyshev(other.cell, cell) > 1)) { seated.push({ role, cell }); seats += 1; }
+      if (!held.has(key(cell)) && seated.every((other) => chebyshev(other.cell, cell) > 1)) { seated.push({ role, cell }); seats += 1; }
     }
     return seats;
   };
@@ -103,7 +103,7 @@ export function composeTorches({ layout, room, params, takenIds = new Set(), occ
   const notes = [];
   if (walls < params.wall) notes.push(`${room.id} holds ${walls} of ${params.wall} wall torches`);
   if (standing < params.standing) notes.push(`${room.id} holds ${standing} of ${params.standing} standing torches`);
-  if (seated.length === 0) return { row: { applied: false, note: `${room.id} has no cell clear of other hazards for a torch` } };
+  if (seated.length === 0) return { row: { applied: false, note: `${room.id} has no free cell clear of other hazards for a torch` } };
   const hazards = [];
   const placement = [];
   const ids = [];

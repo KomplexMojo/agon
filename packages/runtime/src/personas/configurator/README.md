@@ -416,6 +416,8 @@ total. Actor role/group/placement policy remains outside this capability until R
 power fallback, legacy leader/support grouping and distant anchors, alignment-aware room
 placement, affinity-room preference, and occupancy. It is stateless and pure: it never mutates the
 caller-owned actor list or layout and returns `{ actors, changed }` in authored actor order.
+The build also passes its own barriers as `dividers` and `cages` (#1041): when a full level cannot seat every actor
+around them, the cages are left out, then the dividers, before it is refused; `barriers` lists those still standing.
 
 The strategic path reserves spawn/exit **wall portals**, hazards, and resources. Delvers seat on
 the spawn approach (entry doorway floor), then prefer the entry room. No dungeon-aligned actor seats
@@ -577,6 +579,10 @@ compiles each it knows into #301 placement constraints over the level's own ward
 placement search seats them. Every tactic gets a report row, which the build returns as
 `tacticReport` and `agon create` appends to its `placementReport`; one not compiled yet is
 `{ tactic, params?, applied: false, note }`, so an asked-for tactic is never silently dropped.
+What the tactics add together must fit the level (#1041, `tactic-fit.js`): while the placement could not give
+every thing and every actor a tile (`levelSeats`, which counts by the rules of `placeActors`), the tactic adding the most gives one up, and its row says
+`the level has tiles for k of n minions` (or `hazards`). When giving things up does not help, nothing is, and the
+placement refuses the level.
 `validateTactics(tactics, { wardens, resources })` (#402) checks a plan the Configurator didn't author (the
 model's, under `--tactic llm`) before the build: params through the same readers the compile uses, and the
 wardens and resources it claims against the level's; it returns the reasons, `[]` when valid.
@@ -629,7 +635,9 @@ one picked from the seed, inner rooms first, with at least two doorways) gets `h
 (default 4) new emit hazards of range `range=<n>` (default 1). The safe line runs from the doorway
 the route enters by to the one it leaves by, along the room's edge: the long way round first, so
 the short way through is left for the minefield, then the short way, then the short route itself,
-whichever seats everything first. Each hazard is seated on a chosen cell (a `cells` near-target,
+whichever seats everything first. No divider, cage or sealing hazard is built on it (`minefieldOpenCells`,
+#1027); an actor may still stand there, and a hazard authored
+with coordinates keeps them. Each hazard is seated on a chosen cell (a `cells` near-target,
 #301's internal form) at least the *clearance* from every line cell: the Chebyshev distance at which
 core's `computeAffinityFalloff` reaches zero, so the line carries no field for any kind. The seats
 cluster around the cell nearest the short route and never touch (#370), so neighbouring fields
@@ -684,6 +692,11 @@ interior cells, `range=<n>` (1), `burn=<turns>` (2), `sustain=1` (regen = upkeep
 its own upkeep, so it lights for a couple of turns, goes dark, and refills (#412). Hazards are never raised to the actor
 viability floor, so no exemption is needed; the Allocator prices it through the hazard path at far less than a
 `composeFieldHazard` hazard. `fitTacticHazards` drops torches the hazard share cannot afford. Not in the Director's auto plan.
+
+A torch, shrine or minefield asks the placement search for one exact cell each, so it never picks one the
+search will find taken: the spawn and exit approaches, what is already in the layout, and whatever was
+authored with a position (`heldPlacementCells`, `object-placement.js`, #1002). A room that cannot seat them all seats what fits
+and its `placementReport` row says so.
 
 ### Configuration recipes (#713, tracker #726)
 

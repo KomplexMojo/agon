@@ -578,8 +578,8 @@ Inputs/outputs:
   retinue's leader keeps its own affinities, and an unnamed leader is a warden of that kind when there is one.
   `torch` (#906) seats cheap light fixtures in a room: `wall=<n>` (2) against its walls, `standing=<n>` (1) inside it,
   `range=<n>` (1), `room=<id>`, `burn=<turns>` (2: turns lit per full pool), `sustain=1` (regen pays the upkeep, so a woken torch stays lit; costs more, #917). Each is a small light emit hazard that dims when its mana runs out and refills; priced from the hazard share. Not in `auto`.
-  `--tactic auto` (alone; #401) lets the Director pick the mix from the build seed: a minefield and a shrine (#531) always
-  fit, a retinue needs a warden, an ambush a warden and a resource, each with a seeded size (a shrine's `count` is 1 or 2), and about two thirds of the mixes with no retinue and a warden to spare have a boss room (#983). The result's `tactics` lists the picks.
+  `--tactic auto` (alone; #401) lets the Director pick the mix from the build seed: a minefield and a shrine (#531) need
+  nothing in the level (a minefield does nothing without a room with two doorways), a retinue needs a warden, an ambush a warden and a resource, each with a seeded size (a shrine's `count` is 1 or 2), and about two thirds of the mixes with no retinue and a warden to spare have a boss room (#983). The result's `tactics` lists the picks.
   `--tactic llm` (alone; #402) asks a model for the mix instead, telling it each warden's id, affinity and token cost (#983) (`--fixture` replays a recorded reply; live needs
   `AGON_LLM_LIVE=1`, with `--model`/`--base-url`). The Director refuses unknown tactics and the Configurator checks params
   and the wardens and resources the plan claims; no model, a failed call or an invalid reply falls back to the seeded

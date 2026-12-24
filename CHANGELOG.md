@@ -38,6 +38,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- Tactics that ask for more things than a small level has tiles for are shortened, and `placementReport` says so (#1041). The whole level was refused, `--tactic auto` included.
+- `agon create` lists a vital regen written as 0 in `vitalsReport` when it raises it to 1 (#1018). It raised it without saying so.
 - `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
 - The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
 - `agon run --actor` and `--tile-barrier` change only the actors they name (#1039). They raised the vitals of every trap and pickup in the level, up to ten times. An actor moved with `--actor` keeps its vitals too.
@@ -45,6 +47,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - In a browser (`agon play --web`), Shift+arrow sprints as it does in the terminal, and `--record` writes the game (#1062). It stepped, and no file was written.
 - A game kept in a session file (`agon play-session`, `agon_play_*`) reopens on the level it has reached (#1061). After going on to the next bundled level, the next call reopened the first one, played the later level's moves on it and saved that.
 - `agon run --actor` and `--tile-barrier` work on a level with minions (#979). Each minion keeps its leader, its escort and its role.
+- No barrier is built on a `minefield`'s safe line (#1027). A pickup's cage or a divider could close it. A warden may still stand on it.
+- The `torch`, `shrine` and `minefield` tactics no longer ask for a tile that is already taken, such as the spawn or exit tile, which refused the whole level (#1002). `--tactic auto` failed this way in every small one-room level tried.
 - `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
 - A creeping field or a cast trail harms at its own strength (#1014). An older, weaker one of the same caster and kind weakened every other. A field of the opposite kind no longer puts a creeping field out through a wall. Both keep harming after their caster unequips the affinity or spends its last charge; they were drawn and did nothing.

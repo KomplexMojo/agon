@@ -3,7 +3,7 @@
 // #418 minefield, #486 shrine) and names the build seed so the level can be rebuilt exactly.
 
 const assert = require("node:assert/strict");
-const { spawnSync } = require("node:child_process");
+const { execFile } = require("node:child_process");
 const { mkdtempSync, readFileSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
@@ -11,15 +11,22 @@ const { join, resolve } = require("node:path");
 const ROOT = resolve(__dirname, "../..");
 const AGON_CLI = join(ROOT, "packages/adapters-cli/src/cli/agon.mjs");
 
+// Not spawnSync: that freezes the worker, and vitest fails the whole run when one goes 60 seconds without
+// answering, which two slow builds in a row can take on a busy machine.
+function runCreate(args) {
+  return new Promise((done) => {
+    execFile(process.execPath, [AGON_CLI, "create", ...args], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 },
+      (error, stdout, stderr) => done({ status: error ? error.code ?? 1 : 0, stdout, stderr }));
+  });
+}
+
 async function create(payload) {
   const { buildArgv } = await import("../../packages/adapters-cli/src/mcp/tools/shared.mjs");
   const { authoringSpec } = await import("../../packages/adapters-cli/src/mcp/tools/authoring.mjs");
   const outDir = mkdtempSync(join(tmpdir(), "agon-tactic-"));
   try {
-    const result = spawnSync(process.execPath, [
-      AGON_CLI, "create",
-      ...buildArgv({ ...payload, outDir, runId: "tactic_probe", createdAt: "2026-10-18T00:00:00.000Z" }, authoringSpec),
-    ], { cwd: ROOT, encoding: "utf8" });
+    const result = await runCreate(
+      buildArgv({ ...payload, outDir, runId: "tactic_probe", createdAt: "2026-10-18T00:00:00.000Z" }, authoringSpec));
     const read = (name) => JSON.parse(readFileSync(join(outDir, name), "utf8"));
     return {
       status: result.status,
@@ -49,6 +56,30 @@ test("agon_create tactics reach the BuildSpec and each one is reported", async (
   assert.deepEqual(tacticRows.map(({ tactic, applied }) => [tactic, applied]), [["ambush", true], ["retinue", true]]);
   assert.equal(tacticRows[1].minions.length, 1);
   assert.ok(result.initialState.actors.some((actor) => actor.id === tacticRows[1].minions[0].id), "the minion is in the level");
+});
+
+test("no barrier is built on a minefield's safe line (#1027)", async () => {
+  // Seed 910170 caged a pickup across the line's first two cells; its neighbours are the control.
+  // Seeds 4 and 13 of the small level put a divider on it.
+  let barriers = 0;
+  const caged = { room: ["size=medium;count=3"], budgetTokens: 20000, tactics: ["minefield;hazards=6;range=2"],
+    delver: ["count=1;id=hero;affinity=fire;motivation=user_controlled"],
+    warden: ["count=2;id=foe;affinity=water;motivation=stationary"],
+    resource: ["id=l1;permanenceMode=consumable;vital=health;delta=5", "id=l2;permanenceMode=consumable;vital=mana;delta=5"] };
+  const divided = { room: ["size=small;count=4"], budgetTokens: 20000, tactics: ["minefield;hazards=3"],
+    delver: ["count=1;id=hero;affinity=fire;motivation=user_controlled"] };
+  const levels = [...[910170, 910171, 910172].map((seed) => ({ ...caged, seed })), ...[4, 5, 13].map((seed) => ({ ...divided, seed }))];
+  for (const { seed, ...rest } of levels) {
+    const result = await create({ ...rest, seed });
+    assert.equal(result.status, 0, result.output);
+    const row = result.summary.placementReport.find((entry) => entry.tactic === "minefield");
+    assert.equal(row.applied, true, row.note);
+    const line = new Set(row.safeLine.cells.map(({ x, y }) => `${x},${y}`));
+    const built = result.initialState.actors.filter((actor) => actor.id.startsWith("barrier_"));
+    barriers += built.length;
+    assert.deepEqual(built.filter(({ position }) => line.has(`${position.x},${position.y}`)).map(({ id }) => id), [], `seed ${seed}`);
+  }
+  assert.ok(barriers > 0, "the levels have barriers to keep off the line");
 });
 
 test("a minefield needs no authored hazard: the tactic brings its own hazard share (#418)", async () => {
@@ -133,10 +164,22 @@ test("an unknown tactic or a bad seed is refused with a reason", async () => {
   const unknown = await create({ ...level, tactics: ["flank"] });
   assert.notEqual(unknown.status, 0);
   assert.match(unknown.output, /unknown tactic "flank".*ambush, retinue, minefield/);
-  const cli = spawnSync(process.execPath, [AGON_CLI, "create", ...["--room", "size=small;count=1", "--seed", "-3"]],
-    { cwd: ROOT, encoding: "utf8" });
+  const cli = await runCreate(["--room", "size=small;count=1", "--seed", "-3"]);
   assert.notEqual(cli.status, 0);
   assert.match(`${cli.stderr}${cli.stdout}`, /--seed/);
+});
+
+// #1002: these were refused on every seed, because a torch or shrine asked for the exit approach.
+test("torch, two shrines and auto build in a level of one small room", async () => {
+  const small = { room: ["size=small;count=1"], delver: ["count=1;affinity=fire;motivation=user_controlled"], budgetTokens: 60000 };
+  for (const tactic of ["torch", "shrine;count=2", "auto"]) {
+    for (const seed of [0, 1, 2]) {
+      const result = await create({ ...small, tactics: [tactic], seed });
+      assert.equal(result.status, 0, `${tactic}, seed ${seed}: ${result.output}`);
+      const rows = result.summary.placementReport.filter((row) => ["torch", "shrine"].includes(row.tactic));
+      assert.ok(rows.length > 0 && rows.every((row) => row.applied && row.hazards.length > 0), `${tactic}, seed ${seed}`);
+    }
+  }
 });
 
 // ## TODO: Test Permutations
@@ -150,6 +193,26 @@ function assertSeededMix(actual, picked) {
   actual.forEach((entry, index) => Object.entries(picked[index].params || {}).forEach(([name, size]) =>
     assert.ok(entry.params[name] >= size, `${entry.tactic} ${name} ${entry.params[name]} grew from ${size}`)));
 }
+
+test("auto shares the tiles of a small level instead of refusing it, and says what it left out (#1041)", async () => {
+  const full = { room: ["size=small;count=1"], delver: ["count=1;affinity=fire;motivation=user_controlled"],
+    warden: ["count=2;affinity=water;motivation=defending"], budgetTokens: 60000, tactics: ["auto"],
+    resource: ["id=r1;affinity=growth;expression=emit;stacks=2;mana=40", "id=r2;affinity=growth;expression=emit;stacks=2;mana=40"] };
+  let shortened = 0;
+  // The last two leave wardens no tactic names to seat, one of them beside a pickup the build would cage.
+  const crowd = { ...full, warden: ["count=5;affinity=water;motivation=defending"], seed: 0 };
+  const levels = [...[0, 1, 2, 3, 4].map((seed) => ({ ...full, seed })), { ...crowd, resource: [] }, { ...crowd, resource: full.resource.slice(0, 1) }];
+  for (const { seed, ...level } of levels) {
+    const result = await create({ ...level, seed });
+    assert.equal(result.status, 0, `seed ${seed}: ${result.output}`);
+    const short = result.summary.placementReport.filter((row) => /the level has tiles for \d+ of \d+/.test(row.note ?? ""));
+    shortened += short.length;
+    const inLevel = new Set(result.initialState.actors.map(({ id }) => id));
+    const claimed = result.summary.placementReport.flatMap((row) => [...(row.minions ?? []), ...(row.hazards ?? [])]);
+    assert.deepEqual(claimed.filter(({ id }) => !inLevel.has(id)), [], "a row names only what was built");
+  }
+  assert.ok(shortened > 0, "some seed asks for more than the level holds");
+});
 
 test("tactics [\"auto\"]: the Director picks the mix from the seed, recorded and rebuilt by --seed (#401)", async () => {
   const payload = { room: ["size=medium;count=3"], resource: ["permanenceMode=consumable;vital=health;delta=5"],
@@ -220,9 +283,8 @@ test("tactic-seated emitters keep their fields off resources and hazards (#473)"
   for (const seed of [1, 6]) {
     const outDir = mkdtempSync(join(tmpdir(), "agon-tactic-reach-"));
     try {
-      const result = spawnSync(process.execPath, [AGON_CLI, "create", "--out-dir", outDir, "--run-id", "reach",
-        "--created-at", "2026-10-24T00:00:00.000Z", ...withoutTactics(scenarioArgs(scenario, seed)), "--tactic", "auto", "--seed", String(seed)],
-      { cwd: ROOT, encoding: "utf8" });
+      const result = await runCreate(["--out-dir", outDir, "--run-id", "reach",
+        "--created-at", "2026-10-24T00:00:00.000Z", ...withoutTactics(scenarioArgs(scenario, seed)), "--tactic", "auto", "--seed", String(seed)]);
       assert.equal(result.status, 0, `${result.stderr}${result.stdout}`);
       const { actors, presentation = {} } = JSON.parse(readFileSync(join(outDir, "initial-state.json"), "utf8"));
       // Resources and hazards only: barriers are actors too now, but a field reaching a
