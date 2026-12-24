@@ -4,6 +4,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+## 0.16.0
+
 ### Added
 
 - `restores` on each `view().hazards` record (#989): `true` when all the hazard does is give a vital back, as a shrine or a torch does.
@@ -95,6 +97,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - An actor with a restoring push heals an ally in reach that can use the whole heal, on its own, support minions included (#1117). It used to need a strategy or an order.
 - An attacker keeps at a target its own push or pull knocked out of its sight: it walks to where that cast sends it (#1102). It used to forget the target and stand still.
 - An attacker that holds no attack it could ever pay for no longer walks up to a hostile (#1141), except with runtime decisioning on. It paced beside it and never left.
+- A thinking character that also defends casts back at a hostile in its reach instead of walking on to the exit (#1096).
 - An attacker with an emit or draw stays where that reaches its target when it has nothing to cast (#1103). It used to walk back and forth beside it.
 - A `friendly` character remembers where it last saw its ally and goes back there (#1099). In the dark it used to lose its ally at the first gap and leave alone.
 - A guard that the `ambush` tactic seats no longer takes the loot it guards (#1097). `InitialState` gains an optional `baits` map from guard to loot. Other wardens loot as before.
@@ -108,9 +111,6 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A game with a seat change before a multi-actor tick (`actTick`, `agon_play_tick`) resumes to the same state (#1023). The tick now logs who was seated; the CLI and MCP game no longer moves the wrong party member between calls. Saves from before the fix replay as they did.
 - The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
 - The legal-command list offers a move through a barrier the seat raised itself, which core allows, and no move to a seat that cannot move, such as a trap an AI drives (#1044).
-
-### Fixed
-
 - `agon play`, `agon play-session` and the drawn runs of `agon tick` work in the published package (#994). The terminal client they start, and its bundled levels, were not in it.
 - The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
 - `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
@@ -118,6 +118,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - The MCP tick tools (`agon_show_state`, `agon_tick_forward`, `agon_tick_backward`) find every run and scenario made in the session, whatever directory it was written to (#1013).
 - MCP tools refuse an argument their schema does not name, instead of dropping it and answering `ok` (#1011). Schemas no longer offer arguments their command ignores: `dryRun` on `agon_configure`, the planner's fields on `agon_llm` and `agon_ollama`, and `out`, `createdAt` or `runId` where they did nothing. A vitals object keeps its `current`.
 - `agon sandbox-move` (`agon_sandbox_move`) refuses a step into another actor (#1025), as a run does. It wrote a level that no longer loaded.
+
+### Known issues
+
+- A duel between a fortify attacker and a corrode defender can go on for ever: each heals what the other does (#1168). Earlier versions do the same.
 
 ## 0.15.0
 
