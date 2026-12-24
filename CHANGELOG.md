@@ -51,6 +51,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon create` with the `retinue`, `boss_room` or `auto` tactic builds large levels in seconds (#1004). One four-room level took over five minutes. Levels come out the same.
 - `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
 - The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
+- The winnable check settles levels where a field slowly wears down a barrier (#1066). Most of them came back `deferred`, so `--require-winnable` refused some that can be won, and the report did not say why the others cannot.
 - `agon run --actor` and `--tile-barrier` change only the actors they name (#1039). They raised the vitals of every trap and pickup in the level, up to ten times. An actor moved with `--actor` keeps its vitals too.
 - `agon run` with an override charges only for walls the override adds (#1078). It also charged for the furniture and cage walls the build places for free, so a level well inside its budget was reported over it: a 159-token level read as 768.
 - `agon run` with an override keeps charging for each actor's temperament, and files hazards and pickups under their own share of the budget (#1069). The new receipt left temperament out and filed both under wardens.
