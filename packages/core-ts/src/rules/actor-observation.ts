@@ -80,12 +80,39 @@ function litLightRange(actor: ActorRecord): number {
     && pair.expression === AFFINITY_EXPRESSION_BY_CODE[SIGHT_LIGHT_EXPRESSION]).map(pair => pair.stacks));
 }
 
-/** Per-cell light against dark as the field leaves them. */
+type Contribution = RegistryObservation['affinityContributions'][number];
+
+/**
+ * What every sight rule here reads of a contribution: not a field that reaches a sight-blocker from
+ * elsewhere. It acts on the actor there (#991), but for sight an opaque cell is as lit or dark as the
+ * floor it faces (`shadeOpaqueCells`, #937), so light behind a barrier never shows or reveals it.
+ */
+const readBySight = (cell: Contribution) => !cell.atSightBlocker;
+
+/** A cell as one number, not a string: these passes read every field cell for every observer (#361). */
+function cellNumber(observation: RegistryObservation) {
+  const width = observation.sightKinds[0]?.length ?? 0;
+  return ({ position }: { position: { x: number; y: number } }) => position.y * width + position.x;
+}
+
+/** The field from the contributions `kept` holds of; only the cells that lose one are resolved again. */
+function fieldsFrom(observation: RegistryObservation, kept: (cell: Contribution) => boolean) {
+  const keyOf = cellNumber(observation);
+  const left = new Map<number, Contribution[]>();
+  for (const cell of observation.affinityContributions) if (!kept(cell)) left.set(keyOf(cell), []);
+  if (left.size === 0) return observation.affinityFields;
+  for (const cell of observation.affinityContributions) if (kept(cell)) left.get(keyOf(cell))?.push(cell);
+  return [...observation.affinityFields.filter(cell => !left.has(keyOf(cell))),
+    ...[...left.values()].flatMap(cells => resolveActorFieldOverlap(cells))];
+}
+
+/** Per-cell light against dark as the field leaves them, for sight. */
 function resolveRegistryLightDark(observation: RegistryObservation) {
   const { width, height } = observation.sightKinds.length
     ? { width: observation.sightKinds[0].length, height: observation.sightKinds.length } : { width: 0, height: 0 };
-  const darkByCell = fieldIntensityByCell(observation.affinityFields, 'conceals');
-  return { width, height, darkByCell, ...resolveNetLightDark(fieldIntensityByCell(observation.affinityFields, 'illuminates'), darkByCell) };
+  const fields = fieldsFrom(observation, readBySight);
+  const darkByCell = fieldIntensityByCell(fields, 'conceals');
+  return { width, height, darkByCell, ...resolveNetLightDark(fieldIntensityByCell(fields, 'illuminates'), darkByCell) };
 }
 
 /**
@@ -113,7 +140,7 @@ function resolveRegistrySight(observation: RegistryObservation, self: ActorRecor
   const ownLight = (lightByCell[tile] ?? 0) > 0 ? litLightRange(self) : 0;
   // Blinding dark (#284): the field at the tile re-resolved without the observer's own dark.
   const atTile = observation.affinityContributions.filter(cell => cell.position.x === self.position.x
-    && cell.position.y === self.position.y && !ownDark(cell));
+    && cell.position.y === self.position.y && readBySight(cell) && !ownDark(cell));
   const othersDark = fieldIntensityByCell(resolveActorFieldOverlap(atTile), 'conceals')[tile] ?? 0;
   return {
     radius: resolveVisibilityRadius({ lightStacks: ownLight, blindingDarkIntensity: othersDark }),
@@ -134,12 +161,15 @@ function cloakEmittersInOwnDark(
   observerId: string,
   darkStacksByCell: Record<string, number>,
 ): void {
-  for (const actor of observation.actors) {
-    if (actor.id === observerId || actor.lifecycle !== 'alive') continue;
+  const keyOf = cellNumber(observation);
+  const others = observation.actors.filter(actor => actor.id !== observerId && actor.lifecycle === 'alive');
+  // Grouped in one pass: a filter per actor reads every field cell once for each of them.
+  const tiles = new Map<number, Contribution[]>(others.map(actor => [keyOf(actor), []]));
+  for (const cell of observation.affinityContributions) if (readBySight(cell)) tiles.get(keyOf(cell))?.push(cell);
+  for (const actor of others) {
     const key = `${actor.position.x},${actor.position.y}`;
     const own = isOwnDark(actor.id);
-    const atTile = observation.affinityContributions.filter(cell =>
-      cell.position.x === actor.position.x && cell.position.y === actor.position.y);
+    const atTile = tiles.get(keyOf(actor))!;
     const onTile = atTile.filter(own);
     if (onTile.length === 0) continue;
     const intensity = fieldIntensityByCell(resolveActorFieldOverlap(onTile), 'conceals')[key] ?? 0;
@@ -158,14 +188,7 @@ function cloakEmittersInOwnDark(
 function resolveLightDarkWithoutOwnDark(observation: RegistryObservation, selfId: string) {
   const ownDark = isOwnDark(selfId);
   if (!observation.affinityContributions.some(ownDark)) return resolveRegistryLightDark(observation);
-  // The overlap resolves one cell's contributions at a time.
-  const byCell = new Map<string, typeof observation.affinityContributions>();
-  for (const cell of observation.affinityContributions) {
-    if (ownDark(cell)) continue;
-    const key = `${cell.position.x},${cell.position.y}`;
-    byCell.set(key, [...(byCell.get(key) ?? []), cell]);
-  }
-  const others = [...byCell.values()].flatMap(cells => resolveActorFieldOverlap(cells));
+  const others = fieldsFrom(observation, cell => readBySight(cell) && !ownDark(cell));
   return resolveNetLightDark(fieldIntensityByCell(others, 'illuminates'), fieldIntensityByCell(others, 'conceals'));
 }
 /** Reuse the established radius/occlusion policy with independent sight capabilities. */
@@ -295,7 +318,7 @@ export function readActorRegistryRevealLevels(observation: RegistryObservation, 
   lastTurn?: ReceivedTurn | null): Record<string, number> {
   const byCell = new Map<string, typeof observation.affinityContributions>();
   for (const cell of observation.affinityContributions) {
-    if (cell.sourceId === observerId && hasColumn(cell.kind, 'conceals')) continue;
+    if (!readBySight(cell) || (cell.sourceId === observerId && hasColumn(cell.kind, 'conceals'))) continue;
     const key = `${cell.position.x},${cell.position.y}`;
     byCell.set(key, [...(byCell.get(key) ?? []), cell]);
   }

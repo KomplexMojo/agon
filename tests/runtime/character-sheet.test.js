@@ -7,6 +7,8 @@ const assert = require("node:assert/strict");
 
 const SHEET = "../../packages/runtime/src/runner/character-sheet.js";
 const HERO = "count=1;id=hero;affinity=fire;affinities=fire:emit:2:1,fire:push:3:1;equip=fire:emit;motivation=user_controlled;vitals=health:20:1,mana:30:3,stamina:10:2,durability:10:1";
+// The same delver with both affinities equipped.
+const HERO_READY = HERO.replace("equip=fire:emit;", "equip=fire:emit,fire:push;");
 
 async function load() {
   return import(SHEET);
@@ -33,7 +35,7 @@ test("editing a value reprices through the Allocator and the spec round-trips", 
   assert.ok(sheet.view().total > before);
   assert.match(sheet.spec(), /affinities=fire:emit:3,fire:push:3/);
   assert.match(sheet.spec(), /motivation=user_controlled/);
-  assert.match(sheet.spec(), /equip=fire:emit,fire:push;/, "every slot held starts equipped");
+  assert.match(sheet.spec(), /equip=fire:emit;/, "equip= says what starts equipped, and the push stays in the pack (#1052)");
 });
 
 test("confirm is refused over budget, below the viability floor, and for a duplicate slot", async () => {
@@ -54,7 +56,7 @@ test("confirm is refused over budget, below the viability floor, and for a dupli
 // is priced like any other and is held, not equipped, in the spec.
 test("the first three rows are equipped and the rest are the pack; no slot is bought", async () => {
   const { createCharacterSheet } = await load();
-  const sheet = createCharacterSheet({ spec: HERO, budgetTokens: 5000 });
+  const sheet = createCharacterSheet({ spec: HERO_READY, budgetTokens: 5000 });
   const base = sheet.view();
   const slots = base.rows.filter((row) => row.kind === "slot");
   assert.equal(slots.length, 6);
@@ -80,6 +82,32 @@ test("a spec holding more than three opens with the equipped ones in the slots a
   const kinds = view.rows.filter((row) => row.kind === "slot").map((row) => row.fields[0].value);
   assert.deepEqual(kinds, ["light", "earth", "fire", "water", "none", "none"]);
   assert.equal(view.manaPerTick, view.rows[0].mana.amount, "a packed emit spends nothing");
+});
+
+// #1052 (Darren, 2026-12-23): what a spec's equip= leaves out stays in the pack; without equip=, every slot fills.
+test("a reopened character keeps a packed affinity packed, even with a slot free", async () => {
+  const { createCharacterSheet } = await load();
+  const spec = "count=1;id=hero;affinity=fire;affinities=fire:push:3,light:emit:1,fortify:push:1;equip=fire:push,light:emit;motivation=user_controlled;vitals=health:20:1,mana:48:9,stamina:30:3,durability:10:1";
+  const sheet = createCharacterSheet({ spec, budgetTokens: 5000 });
+  assert.equal(sheet.spec(), spec, "opened and written back, it is the same character");
+  const slots = sheet.view().rows.filter((row) => row.kind === "slot").map((row) => row.fields[0].value);
+  assert.deepEqual(slots, ["fire", "light", "none", "fortify", "none", "none"]);
+  const unsaid = createCharacterSheet({ spec: spec.replace("equip=fire:push,light:emit;", ""), budgetTokens: 5000 });
+  assert.match(unsaid.spec(), /equip=fire:push,light:emit,fortify:push;/);
+  // Spaces and capitals read as they do in agon create, and an affinity the character does not hold equips nothing.
+  const loose = createCharacterSheet({ spec: spec.replace("equip=fire:push,light:emit;", "equip=Fire:push, light:emit;"), budgetTokens: 5000 });
+  assert.equal(loose.spec(), spec);
+  const unheld = createCharacterSheet({ spec: spec.replace("equip=fire:push,light:emit;", "equip=dark:pull;"), budgetTokens: 5000 });
+  assert.equal(unheld.spec(), unsaid.spec());
+});
+
+test("every packed affinity has a row, however many a spec leaves out of equip=", async () => {
+  const { createCharacterSheet } = await load();
+  const spec = "count=1;affinities=fire:push:1,water:emit:1,earth:pull:1,light:emit:1,dark:push:1;equip=fire:push;vitals=health:10:1,mana:10:1,stamina:5:1,durability:10:1";
+  const sheet = createCharacterSheet({ spec, budgetTokens: 5000 });
+  const slots = sheet.view().rows.filter((row) => row.kind === "slot").map((row) => row.fields[0].value);
+  assert.deepEqual(slots, ["fire", "none", "none", "water", "earth", "light", "dark"]);
+  assert.match(sheet.spec(), /equip=fire:push;/);
 });
 
 test("every affinity kind and expression can be chosen, none is a default", async () => {
@@ -108,7 +136,7 @@ test("an empty slot shows kind none with its other fields at their defaults, and
 
 test("choose sets a slot's kind by name, and none empties it again", async () => {
   const { createCharacterSheet } = await load();
-  const sheet = createCharacterSheet({ spec: HERO, budgetTokens: 1000 });
+  const sheet = createCharacterSheet({ spec: HERO_READY, budgetTokens: 1000 });
   const base = sheet.view().total;
   sheet.choose(2, "kind", "water");
   assert.match(sheet.spec(), /affinities=fire:emit:2,fire:push:3,water:push:1;/);
