@@ -146,7 +146,8 @@ issued `budget-receipt.json` and `price-list.json` beside the session.
 `priceLevelOverrides({ simConfig, initialState, levelReceipt, priceList, ... })` prices an
 overridden level's layout and actors with `evaluateConfiguratorSpend`, against the level's own
 budget (`levelReceipt.totalCost + levelReceipt.remaining`, or the reference budget without a
-receipt), and returns `{ receipt, priceList, report }`. `report` holds one `overrides_over_budget`
+receipt), and returns `{ receipt, priceList, report }`. It reads each actor's temperament and
+category from beside the roster, where a built level keeps them (#1069). `report` holds one `overrides_over_budget`
 finding when the receipt is not approved; the run is not refused.
 
 ### It totals what each element cost (#976)
