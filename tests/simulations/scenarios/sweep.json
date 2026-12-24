@@ -660,6 +660,23 @@
         "--warden",
         "count=1;id=gate;affinity=water;affinities=water:push:2:2;equip=water:push;motivation=stationary;vitals=health:30:2,mana:60:6,stamina:10:2,durability:10:1"
       ]
+    },
+    {
+      "id": "sweep-posture-wardens",
+      "note": "three wardens with only a posture or exploring to move them, and a fighter crossing their room: they roam it, and stealthy and friendly answer when struck (#1098)",
+      "ticks": 80,
+      "args": [
+        "--room",
+        "size=medium;count=1",
+        "--delver",
+        "count=1;id=hero;affinity=fire;affinities=fire:push:2:2;equip=fire:push;motivation=exploring+attacking;vitals=health:60:2,mana:60:6,stamina:10:2,durability:10:1",
+        "--warden",
+        "count=1;id=shade;affinity=water;affinities=water:push:2:1;equip=water:push;motivation=stealthy;vitals=health:40:2,mana:60:6,stamina:10:2,durability:10:1",
+        "--warden",
+        "count=1;id=pal;affinity=earth;affinities=earth:push:2:1;equip=earth:push;motivation=friendly;vitals=health:40:2,mana:60:6,stamina:10:2,durability:10:1",
+        "--warden",
+        "count=1;id=scout;affinity=decay;affinities=decay:push:2:1;equip=decay:push;motivation=exploring;vitals=health:40:2,mana:60:6,stamina:10:2,durability:10:1"
+      ]
     }
   ]
 }
