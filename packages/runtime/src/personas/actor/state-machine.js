@@ -59,6 +59,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (context.allies) copy.allies = structuredClone(context.allies);
     if (context.patrols) copy.patrols = structuredClone(context.patrols);
     if (context.spentCasts) copy.spentCasts = structuredClone(context.spentCasts);
+    if (context.flinches) copy.flinches = structuredClone(context.flinches);
     return { state, context: copy };
   }
 
@@ -154,6 +155,16 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete spentCasts[spentEntry.actorId];
       if (Object.keys(spentCasts).length > 0) nextContext.spentCasts = spentCasts;
       else delete nextContext.spentCasts;
+    }
+
+    // #1120 — per reflexive actor, the field sources it flinched from, and when.
+    const flinchEntry = payload.flinchEntry;
+    if (flinchEntry && typeof flinchEntry.actorId === "string" && flinchEntry.actorId) {
+      const flinches = { ...(context.flinches || {}) };
+      if (Object.keys(flinchEntry.entry ?? {}).length > 0) flinches[flinchEntry.actorId] = { ...flinchEntry.entry };
+      else delete flinches[flinchEntry.actorId];
+      if (Object.keys(flinches).length > 0) nextContext.flinches = flinches;
+      else delete nextContext.flinches;
     }
 
     state = nextState;
