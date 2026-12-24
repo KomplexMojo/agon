@@ -5,7 +5,7 @@ export default {
   /**
    * @returns {Array<{kind: string, params: object}>} candidates, never a decision.
    */
-  propose({ observation, payload, simConfig, personaSeed, params }) {
-    return buildRandomMoveProposals({ observation, payload, simConfig, personaSeed });
+  propose({ observation, payload, simConfig, personaSeed, kinds }) {
+    return buildRandomMoveProposals({ observation, payload, simConfig, personaSeed, kinds });
   },
 };

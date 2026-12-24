@@ -37,6 +37,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- An escort steps aside when it and others wall in the ally it follows (#1107). A computer-controlled leader with three minions often never moved. Saves with an escort replay differently and are refused.
+- `stealthy` and `friendly` no longer walk a `stationary`, `patrolling`, `random` or `escorting` actor to the exit (#1110). They only rank the steps the mobility motivation offers. An escort, such as a minion, whose ally has left the level now stays in it. With `exploring`, or with no mobility motivation, nothing changes. Saves with such an actor replay differently and are refused.
 - An emit or draw field doubles against an opposite slot, and corrode's against a structure, at every distance, as a cast does (#990). Before, a field's harm was capped at its own strength, so within about half its reach the doubling was partly or wholly lost.
 - An emit or draw field reaches a barrier that blocks sight, and stops there (#991). Harmful fields wear a barrier down, fortify's emit repairs it, and draws steal from it. Before, no field touched one. What a barrier hides, and what can be seen of it, is unchanged.
 
@@ -46,6 +48,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- A `patrolling` actor walks a full circuit of its room (#1105). With a barrier on the edge, as on every generated level, it stepped back and forth between two cells. Saves with a patrolling actor replay differently and are refused.
 - Tactics that ask for more things than a small level has tiles for are shortened, and `placementReport` says so (#1041). The whole level was refused, `--tactic auto` included.
 - `agon create` lists a vital regen written as 0 in `vitalsReport` when it raises it to 1 (#1018). It raised it without saying so.
 - `agon create` with the `retinue`, `boss_room` or `auto` tactic builds large levels in seconds (#1004). One four-room level took over five minutes. Levels come out the same.

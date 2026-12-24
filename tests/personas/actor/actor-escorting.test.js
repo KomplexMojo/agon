@@ -182,6 +182,29 @@ test("lost in the dark, an escort holds where it last saw its ally instead of wa
   assert.deepEqual(trail.at(-1).pal, trail.at(-2).pal, "it holds still once lost");
 });
 
+// #1107: a leader with three minions never moved: they filled the cells round it and held.
+test("escorts that wall their leader into a corner step aside, and the leader gets out", async () => {
+  const around = [{ x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 }];
+  const { trail } = await run({ ticks: 40, escorts: Object.fromEntries(around.map((_, index) => [`e${index}`, { target: "lead", distance: 2 }])),
+    actors: [delver("lead", { x: 1, y: 1 }, ["exploring"], LIT), ...around.map((at, index) => delver(`e${index}`, at, ["escorting"]))] });
+  assert.equal(trail.at(-1).lead.lifecycle, "exited", JSON.stringify(trail.map((turn) => turn.lead)));
+});
+
+test("in the dark, escorts that made way do not walk straight back and shut their leader in again", async () => {
+  const around = [{ x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 }];
+  const { trail } = await run({ ticks: 8, escorts: Object.fromEntries(around.map((_, index) => [`e${index}`, { target: "lead", distance: 2 }])),
+    actors: [delver("lead", { x: 1, y: 1 }, ["stationary"]), ...around.map((at, index) => delver(`e${index}`, at, ["escorting"]))] });
+  const cells = trail.map((turn) => around.map((_, index) => `${turn[`e${index}`].x},${turn[`e${index}`].y}`).join(" "));
+  assert.equal(new Set(cells.slice(1)).size, 1, cells.join(" | "));
+  assert.notEqual(cells[0], around.map((at) => `${at.x},${at.y}`).join(" "), "they did make way");
+});
+
+test("an escort beside a leader with a way out holds where it is", async () => {
+  const { trail } = await run({ ticks: 6, escorts: { e0: { target: "lead", distance: 2 } },
+    actors: [delver("lead", { x: 1, y: 1 }, ["stationary"], LIT), delver("e0", { x: 2, y: 1 }, ["escorting"])] });
+  assert.ok(trail.every((turn) => turn.e0.x === 2 && turn.e0.y === 1), JSON.stringify(trail.map((turn) => turn.e0)));
+});
+
 // ## TODO: Test Permutations
 // - an escort of a warden (same behaviour on the other side)
 // - two escorts of one ally do not block each other's steps
