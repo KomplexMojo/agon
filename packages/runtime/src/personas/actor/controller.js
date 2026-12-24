@@ -312,6 +312,10 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   if (action.kind === "equip_affinity" && Number.isInteger(action.params?.stacks) && namedHeal(action, actorRecord)) {
     return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "readies_heal" };
   }
+  // #1115: loot worth a turn comes before walking on; a take of anything else waits until there is nothing to do.
+  if (action.kind === "take" && takeIsWorthATurn(action, actorPosition, actorRecord, seen)) {
+    return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "useful_take" };
+  }
   if (action.kind === "equip_affinity" || action.kind === "take" || action.kind === "watch") {
     return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
   }
@@ -712,6 +716,35 @@ const namedHeal = (action, actorRecord) => castableSlots(actorRecord)
 function castHealsAlly(action, origin, actorRecord, visibleActors) {
   const ally = visibleActors.find((entry) => entry?.id === action.params?.targetId && entry.hostile === false);
   return Boolean(ally && namedHeal(action, actorRecord) && actionCanReachTarget(action, origin, ally, actorRecord));
+}
+
+/** The holding a take names, or undefined when its source is not in sight. */
+const holdingNamed = ({ targetId, holdingId }, actors) => actors.find((other) => other?.id === targetId)?.holdings
+  ?.find((holding) => holding.id === holdingId);
+
+/** Whether taking a holding costs a vital (#1121). */
+const costsAVital = (holding) => holding?.vitals?.some((grant) => grant.delta < 0) ?? false;
+
+/** Whether a holding would do this actor any good: an affinity, a higher maximum or regeneration, or a vital it lacks. */
+function holdingIsOfUse(holding, actorRecord) {
+  if (costsAVital(holding)) return false;
+  if (holding?.kind === "affinity") return true;
+  return (holding?.vitals ?? []).some(({ key, delta, regen }) => {
+    const pool = actorRecord?.vitals?.[key];
+    return Boolean(pool) && (regen > 0 || (delta > 0 && (holding.permanenceMode !== "consumable" || pool.current < pool.max)));
+  });
+}
+
+/**
+ * #1115 (Darren, 2026-12-24): whether an actor on the move stops for this take. Only one that can leave
+ * by the exit does; a warden loots when it has nothing else to do. The holding must be of use, and no
+ * hostile that fights may be in reach: next to the actor, or as far as the actor's own attack goes.
+ */
+function takeIsWorthATurn(action, origin, actorRecord, visibleActors) {
+  if (!actorCanExit(actorRecord) || !holdingIsOfUse(holdingNamed(action.params ?? {}, visibleActors), actorRecord)) return false;
+  const reach = Math.max(1, ...castableSlots(actorRecord).filter((slot) => !restoresTarget(slot)).map((slot) => slot.stacks));
+  return !visibleActors.some((entry) => entry?.hostile === true && !entry.remembered
+    && (entry.motivations ?? []).length > 0 && chebyshevDistance(origin, entry.position) <= reach);
 }
 
 /**
@@ -2466,9 +2499,8 @@ function attackReaches(record, distance) {
  * `fight` is the goal's own (`fightTarget`).
  */
 function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, payload, simConfig, spentCasts, fight }) {
-  const harmful = ({ targetId, holdingId }) => view.actors.find((other) => other?.id === targetId)?.holdings
-    ?.find((holding) => holding.id === holdingId)?.vitals?.some((grant) => grant.delta < 0) ?? false;
-  const takes = buildTakingProposals(record, view, { lastTurn, tick }).filter((proposal) => !harmful(proposal.params));
+  const takes = buildTakingProposals(record, view, { lastTurn, tick })
+    .filter((proposal) => !costsAVital(holdingNamed(proposal.params, view.actors)));
   if (!kinds.some(motivationHasCombatRole)) {
     const answer = answerAttacker({ kinds, record, view, payload, simConfig, spentCasts });
     return answer ? [answer] : takes;
