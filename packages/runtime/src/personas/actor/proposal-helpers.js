@@ -187,14 +187,25 @@ export function isPassable({ x, y }, tileKinds, baseTiles) {
   return false;
 }
 
+/**
+ * Whether a cell leaves room for a diagonal step past it (#1147): core lets an actor slip between two
+ * others, so only a wall or a raised barrier shuts a corner. The movement grid marks an actor's cell
+ * as closed; the terrain tells it from a wall.
+ */
+function leavesCornerOpen(cell, tileKinds, baseTiles) {
+  if (isPassable(cell, tileKinds, baseTiles)) return true;
+  return Boolean(tileKinds && baseTiles) && tileKinds[cell.y]?.[cell.x] !== RAISED_BARRIER_TILE_KIND
+    && isPassable(cell, null, baseTiles);
+}
+
 export function isDiagonalStepAllowed(current, next, tileKinds, baseTiles) {
   const dx = next.x - current.x;
   const dy = next.y - current.y;
   if (Math.abs(dx) !== 1 || Math.abs(dy) !== 1) {
     return true;
   }
-  return isPassable({ x: current.x + dx, y: current.y }, tileKinds, baseTiles)
-    && isPassable({ x: current.x, y: current.y + dy }, tileKinds, baseTiles);
+  return leavesCornerOpen({ x: current.x + dx, y: current.y }, tileKinds, baseTiles)
+    && leavesCornerOpen({ x: current.x, y: current.y + dy }, tileKinds, baseTiles);
 }
 
 /**
