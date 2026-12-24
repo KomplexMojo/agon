@@ -80,6 +80,7 @@ function health(id, category, position, motivations) {
  */
 const LIT_STACKS = 2;
 const LIT_RADIUS = 3;
+const PACKED_PUSH = { kind: "fire", expression: "push", stacks: 1 };
 
 /**
  * @param {number} otherX where the second actor stands. The observer is always
@@ -97,10 +98,13 @@ async function buildArtifacts(otherX, { lit = true } = {}) {
     // is therefore missed by a DECIDE-only fix. See the header.
     {
       ...health("observer", "delver", { x: OBSERVER_X, y: 1 }, ["attacking"]),
+      // A push in its pack, too short to reach anyone here: an attacker with nothing to attack with
+      // pursues no one (#1141), so sight could not be read from where it walks.
+      affinities: [PACKED_PUSH],
       ...(lit ? {
         // Light is powered by mana and pays 2 + stacks a turn (#200); regen covers it.
         vitals: { health: { current: 10, max: 10, regen: 0 }, mana: { current: 20, max: 20, regen: 2 + LIT_STACKS } },
-        affinities: [{ kind: "light", expression: "emit", stacks: LIT_STACKS }],
+        affinities: [{ kind: "light", expression: "emit", stacks: LIT_STACKS }, PACKED_PUSH],
         activeAffinityKey: "light:emit",
       } : {}),
     },
