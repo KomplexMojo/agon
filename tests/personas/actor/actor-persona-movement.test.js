@@ -192,6 +192,8 @@ test("actor persona with attacking motivation moves toward a visible opponent be
       id: "attacker",
       position: { x: 1, y: 2 },
       motivation: { kind: "attacking" },
+      affinities: [{ kind: "fire", expression: "push", stacks: 1 }],
+      activeAffinityKey: "fire:push",
     },
     actors: [{ id: "opponent", kind: 2, position: { x: 1, y: 0 } }],
     baseTiles: ["#...#", "#...#", "#...E", "#####"],

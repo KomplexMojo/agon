@@ -608,6 +608,8 @@ doorways (walkable cells just outside it) can see, by core's own line of sight
 light, dark or any affinity. A room that cannot hide every guard hides as many as fit, seats the rest
 in the open and says so in its row (`hidden`, `note`); the level is not refused. Guards are the
 level's ordinary wardens, priced as such.
+`baitsOf(report)` records which loot each guard was seated to guard; the build writes it to
+`InitialState.baits` (`{ guardId: [resourceId] }`), so the Actor's guards leave it alone (#1097).
 
 `retinue` (#400, `retinue.js`): `leader=<warden id>` (else the first free warden) gets `size=<n>`
 (default 3) new minion wardens, each constrained within 2 of it. Roles fill in order and repeat,

@@ -197,8 +197,16 @@ export function withTokenCosts({ initialState, tokenCosts } = {}) {
   return { ...initialState, presentation: presentationWithTokenCosts(initialState.presentation, tokenCosts) };
 }
 
+/** #1097: each guard's bait, for the guards and resources that made it into the level. */
+function collectBaits(actors, baits) {
+  const present = new Set(actors.map((actor) => actor.id));
+  return Object.fromEntries(Object.entries(baits ?? {})
+    .map(([id, resources]) => [id, resources.filter((resource) => present.has(resource))])
+    .filter(([id, resources]) => present.has(id) && resources.length > 0));
+}
+
 export function buildInitialStateArtifact({
-  meta, simConfigRef, actors, dimensions, terrain, strategies, escorts, leaders, temperaments, tokenCosts, minionRoles, ...unsupported
+  meta, simConfigRef, actors, dimensions, terrain, strategies, escorts, leaders, temperaments, baits, tokenCosts, minionRoles, ...unsupported
 } = {}) {
   const keys = Object.keys(unsupported);
   if (keys.length) throw new Error(`unsupported initial-state inputs: ${keys.join(', ')}`);
@@ -208,11 +216,13 @@ export function buildInitialStateArtifact({
   const escortedActors = stampEscortOf(roster.actors, escorting);
   const bonds = collectLeaders(actors, leaders, escortedActors);
   const tempers = collectTemperaments(actors, temperaments);
+  const guarding = collectBaits(roster.actors, baits);
   const stampedActors = escortedActors.map(actor => bonds[actor.id] ? { ...actor, minionOf: bonds[actor.id] } : actor);
   return structuredClone({ schema: INITIAL_STATE_SCHEMA, schemaVersion: 1,
     meta: stampPersona(meta, PERSONA_IDS.configurator), simConfigRef, actors: stampedActors, presentation: presentationWithTokenCosts(presentationWithMinionRoles(roster.presentation, stampedActors, minionRoles), tokenCosts),
     ...(Object.keys(authored).length > 0 ? { strategies: authored } : {}),
     ...(Object.keys(escorting).length > 0 ? { escorts: escorting } : {}),
     ...(Object.keys(bonds).length > 0 ? { leaders: bonds } : {}),
-    ...(Object.keys(tempers).length > 0 ? { temperaments: tempers } : {}) });
+    ...(Object.keys(tempers).length > 0 ? { temperaments: tempers } : {}),
+    ...(Object.keys(guarding).length > 0 ? { baits: guarding } : {}) });
 }
