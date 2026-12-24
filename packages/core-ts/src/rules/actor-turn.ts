@@ -43,6 +43,8 @@ export interface ActorTurnCast {
   kind: AffinityKind;
   expression: AffinityExpression;
   path: ActorPosition[];
+  /** #1164: where it left from, when its caster had been shoved off that cell. */
+  from?: ActorPosition;
   targetId?: string;
   changes: ActorVitalChange[];
   /** #692: how the struck actor's slots took it; absent when they changed nothing. */
@@ -138,8 +140,9 @@ export function createActorTurn(
     || state.soakedActorIds !== undefined && (!Array.isArray(state.soakedActorIds)
       || state.soakedActorIds.some(id => typeof id !== 'string'))
     || state.casts !== undefined && !Array.isArray(state.casts)
-    || state.shovedFrom !== undefined && Object.values(state.shovedFrom).some(cell =>
-      !Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y))
+    || state.shovedFrom !== undefined && (!state.shovedFrom || typeof state.shovedFrom !== 'object' || Array.isArray(state.shovedFrom)
+      || Object.values(state.shovedFrom).some(cell =>
+      !Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y)))
     || state.vitalChanges !== undefined && !Array.isArray(state.vitalChanges)
     || state.fieldContacts !== undefined && !Array.isArray(state.fieldContacts)) {
     throw new Error('invalid turn snapshot');
@@ -232,9 +235,10 @@ export function createActorTurn(
           // Only a cast at oneself (or at no living actor, refused) stays focused.
           const aimed = tile ? null : registry.getActor(action.params.targetId!);
           const along = aimed && aimed.id !== actor.id && aimed.lifecycle === 'alive' ? aimed.position : tile;
+          const from = along ? castOrigin(registry, actor, along, pair, { stoodAt: state.shovedFrom?.[actor.id], aimedId: aimed?.id })
+            : actor.position;
           const result = along
-            ? castActorAffinityAtTile(registry, actor.id, { x: along.x, y: along.y }, castPrices(prices), key, aimed?.id,
-              castOrigin(registry, actor, along, pair, state.shovedFrom?.[actor.id]))
+            ? castActorAffinityAtTile(registry, actor.id, { x: along.x, y: along.y }, castPrices(prices), key, aimed?.id, from)
             : castFocusedActorAffinity(registry, actor.id, action.params.targetId!, castPrices(prices), key);
           accepted = result.accepted;
           if (!accepted) lastRejection = result.rejection ?? null;
@@ -242,15 +246,15 @@ export function createActorTurn(
             const struck = along ? (result as { struckId?: string }).struckId : aimed?.id;
             const path = along ? (result as { path?: ActorPosition[] }).path ?? [] : [];
             (state.casts ??= []).push({ sourceId: actor.id, kind: pair.kind, expression: pair.expression,
-              path, ...(struck ? { targetId: struck } : {}), changes: result.changes,
+              path, ...(from === actor.position ? {} : { from: { ...from } }), ...(struck ? { targetId: struck } : {}), changes: result.changes,
               ...(result.reception ? { reception: result.reception } : {}) });
             // #410: what the cast did to others is their hit this turn; the caster's price is not.
             for (const change of result.changes) {
               if (change.actorId !== actor.id) addVitalChange(state, change.actorId, change.vital, 'hit', change.delta);
             }
             // #421: a spread-trait push creeps on from where it landed: the cell it struck, or its last.
-            // One underfoot (#999) crossed nothing and landed on the caster's tile.
-            const landing = path.at(-1) ?? (along && struck && struck !== actor.id ? actor.position : undefined);
+            // One underfoot (#999) crossed nothing and landed on the tile the cast left from.
+            const landing = path.at(-1) ?? (along && struck && struck !== actor.id ? from : undefined);
             if (pair.expression === 'push' && affinitySpreads(pair.kind) && landing) {
               registry.leaveSpreadEmber({ sourceId: actor.id, kind: pair.kind, stacks: pair.stacks,
                 intensity: affinityIntensity(pair), position: { ...landing }, fresh: true });

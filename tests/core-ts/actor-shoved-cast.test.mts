@@ -112,6 +112,63 @@ test('a turn saved after the shove keeps the cast, and the next turn forgets the
   expect(castOf(next, 'me')?.targetId).toBeUndefined();
 });
 
+test('a tile cast keeps the line it was aimed along: past the target, or at the tile its caster is shoved onto', () => {
+  // `foe` pushes `me` out of range of the tile behind `foe`.
+  const past = board(['......'], [actor('foe', 1, 0, 'earth', 'push', 3), actor('me', 2, 0, 'fire')]);
+  const turn = createActorTurn(past, 0, costs);
+  turn.apply(at('foe', 'me'));
+  expect(turn.apply({ actorId: 'me', tick: 0, kind: 'cast_affinity', params: { target: { x: 0, y: 0 } } })).toBe(true);
+  expect(castOf(turn, 'me')).toMatchObject({ targetId: 'foe', from: { x: 2, y: 0 } });
+
+  const onto = board(['......'], [actor('foe', 1, 0, 'earth', 'push', 3), actor('me', 2, 0, 'fire')]);
+  const other = createActorTurn(onto, 0, costs);
+  other.apply(at('foe', 'me'));
+  const before = onto.getActor('me')!.vitals.durability;
+  expect(other.apply({ actorId: 'me', tick: 0, kind: 'cast_affinity', params: { target: { x: 3, y: 0 } } })).toBe(true);
+  expect(castOf(other, 'me')?.targetId).toBeUndefined();
+  expect(onto.getActor('me')!.vitals.durability).toEqual(before);
+});
+
+test('a pull that leaves from the old cell stops its target short of that cell', () => {
+  const caster = { ...actor('me', 2, 0, 'fire', 'pull', 1), affinities: [{ kind: 'fire', expression: 'pull', stacks: 1, intensity: 3 }] } as ActorRecord;
+  const registry = board(['......'], [actor('foe', 1, 0, 'earth', 'push', 3), caster]);
+  const turn = createActorTurn(registry, 0, costs);
+  turn.apply(at('foe', 'me'));
+  expect(turn.apply(at('me', 'foe'))).toBe(true);
+  expect(castOf(turn, 'me')?.targetId).toBe('foe');
+  expect(registry.getActor('foe')!.position).toEqual({ x: 1, y: 0 });
+});
+
+test('a caster shoved twice casts from where it first stood', () => {
+  const registry = board(['.....', '.....', '.....'], [actor('foe', 1, 1, 'earth', 'push', 3), actor('me', 2, 1, 'fire', 'push', 1),
+    actor('third', 3, 2, 'earth', 'push', 3)]);
+  const turn = createActorTurn(registry, 0, costs);
+  expect(turn.apply(at('foe', 'me'))).toBe(true);
+  expect(turn.apply(at('third', 'me'))).toBe(true);
+  expect(registry.getActor('me')!.position).toEqual({ x: 3, y: 0 });
+  expect(turn.apply(at('me', 'foe'))).toBe(true);
+  expect(castOf(turn, 'me')).toMatchObject({ targetId: 'foe', from: { x: 2, y: 1 } });
+});
+
+test('a target now standing on the old cell is struck there, and the ember stays there', () => {
+  const registry = board(['......'], [actor('third', 0, 0, 'decay', 'push', 3), actor('foe', 1, 0, 'wind', 'push', 5), actor('me', 2, 0, 'fire', 'push', 1)]);
+  const turn = createActorTurn(registry, 0, costs);
+  expect(turn.apply(at('foe', 'me'))).toBe(true);
+  expect(turn.apply(at('third', 'foe'))).toBe(true);
+  expect(registry.getActor('foe')!.position).toEqual({ x: 2, y: 0 });
+  expect(registry.getActor('me')!.position).toEqual({ x: 4, y: 0 });
+  expect(turn.apply(at('me', 'foe'))).toBe(true);
+  expect(castOf(turn, 'me')?.targetId).toBe('foe');
+  expect(registry.snapshot().spreadEmbers?.map(ember => ember.position)).toEqual([{ x: 2, y: 0 }]);
+});
+
+test('a saved turn with a broken shove record is refused', () => {
+  const registry = corner('fire');
+  const saved = createActorTurn(registry, 0, costs).snapshot();
+  for (const shovedFrom of [null, [], { me: { x: 'a', y: 0 } }]) {
+    expect(() => createActorTurn(registry, 0, costs, { ...saved, shovedFrom } as unknown as ActorTurnSnapshot)).toThrow('invalid turn snapshot');
+  }
+});
+
 // ## TODO: Test Permutations
-// - a caster shoved twice in one turn casts from where it first stood
 // - an actor standing in the line from the new cell but not from the old one
