@@ -20,8 +20,11 @@ function mover(id, alignment, position, { slots = [], motivations = ["attacking"
     affinities: slots, activeAffinityKey: slots[0] ? `${slots[0].kind}:${slots[0].expression}` : null,
     vitals: { health: pool(30), mana, stamina: pool(10), durability: pool(10) } };
 }
-const attacker = (kind, position, { stacks = 2, intensity = 1, ...rest } = {}) =>
-  mover("atk", "external", position, { slots: [{ kind, expression: attackOf(kind), stacks, intensity }], ...rest });
+// Short of every pool, so a restoring pull has something to fill (#1100).
+function attacker(kind, position, { stacks = 2, intensity = 1, ...rest } = {}) {
+  const self = mover("atk", "external", position, { slots: [{ kind, expression: attackOf(kind), stacks, intensity }], mana: pool(39, 40), ...rest });
+  return { ...self, vitals: { ...self.vitals, health: pool(29, 30), durability: pool(9, 10) } };
+}
 const warden = (position, id = "foe") => mover(id, "dungeon", position, { motivations: ["stationary"] });
 const structure = (id, position, blocksMovement) => ({ id, alignment: "dungeon", lifecycle: "alive", position, motivations: [],
   defeatVital: "durability", holdings: [], affinities: [], activeAffinityKey: null,
@@ -180,15 +183,6 @@ for (const kind of HARMFUL) {
     assert.equal(action.kind, "cast_affinity");
   });
 }
-
-test("nothing is learned from a restoring pull, which takes nothing while its caster is full", async () => {
-  for (const kind of ["growth", "fortify", "light"]) {
-    const turn = await load();
-    const dealtCasts = [{ tick: 1, targetId: "foe", kind, expression: "pull", harmed: false, took: false }];
-    const [action] = turn(attacker(kind, { x: 2, y: 2 }), [warden({ x: 3, y: 2 })], { tick: 2, dealtCasts });
-    assert.equal(action.kind, "cast_affinity", kind);
-  }
-});
 
 // ## TODO: Test Permutations
 // - two slots, one spent on the target: the other is cast

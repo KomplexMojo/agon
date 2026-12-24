@@ -42,7 +42,7 @@
  * WHERE INTENTIONS COME FROM — two paths, because an Actor has two. On the plain route it
  * classifies the action it emitted. On the runtime-decision route it emits no action during
  * decide, only a solver request, so the intention is surfaced in `tick-orchestrator` when the
- * result resolves, read back out of the rank the Actor published. Before that second path
+ * result resolves, read back out of the row the Actor published. Before that second path
  * existed, 17 of 17 measured advances on it surfaced NOTHING, and this sort degenerated
  * silently to its tie-break on the path with the richest intent data.
  *

@@ -44,7 +44,9 @@ for (const motivations of WALKERS) {
 }
 for (const kind of [...HARMFUL.flatMap((k) => [`${k}:push`, `${k}:pull`]), ...RESTORING.map((k) => `${k}:pull`)]) {
   test(`${kind} is a cast that breaks one`, () => {
-    expect(decide(CORRIDOR, walker(['exploring'], kind), [barrier(4, 1)])).toMatchObject(breaks(4, 1));
+    // Short of every pool, so a restoring pull has something to fill (#1100).
+    const short = { health: pool(19), mana: pool(19), stamina: pool(20), durability: pool(19) };
+    expect(decide(CORRIDOR, walker(['exploring'], kind, { vitals: short }), [barrier(4, 1)])).toMatchObject(breaks(4, 1));
   });
 }
 for (const kind of RESTORING) {

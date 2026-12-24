@@ -60,7 +60,7 @@ Taking candidates enumerate unclaimed holdings on the sources core lets this rec
 (`actorHoldingsOpen` + `actorHoldingsClaimableBy`: an enemy corpse, or an intact one that
 cannot move, #435 / AK-7 — same-side corpses stay sealed) in the same
 or an adjacent cell for living actors with `canTake`. They use the stationary
-intent class and existing tuple. Source and holding IDs determine stable ordering;
+intent class and existing tuple, except loot worth a stop (#1115, below), which ranks as closing on a hostile does. Source and holding IDs determine stable ordering;
 solver candidate IDs distinguish separate holdings. Core owns atomic claims,
 one-stack affinity rewards and authored vital grants. Newly acquired pairs remain
 unequipped. Defeated/exited sources are excluded from combat targeting, and solver
@@ -164,20 +164,23 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Nothing to do (#522).** An actor with a motivation of its own (anything but `user_controlled` or `ai_controlled`) that finds nothing it can do, boxed into a dead end for instance, proposes `wait` rather than nothing, so its turn and the telemetry say it waited. Objects and the player's actor still propose nothing. On the solver route every wait is the candidate `wait_here`.
 
-**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`) and for a strategy's goals (#1093), as in tactics (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Five rules follow:
+**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`) and for a strategy's goals (#1093), as in tactics (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Seven rules follow:
 
 - **Structures are struck only in the way.** When structures shut every route to the threat (or to where it was last seen), an attacker casts at the first one on the route, and walks up to it first if it is out of reach. A structure it can walk over (a chest) or through (a barrier it raised) is not in the way.
 - **No step into a hostile's cell.** Core refuses it, so the actor waits beside a hostile that holds the way. A step up behind an ally is still proposed, since the ally may have moved on by then.
 - **Range is set to the target.** When it cannot cast at the level a slot runs at, the actor re-equips its first harmful push or pull at the target's distance, keeping its intensity: range multiplies the price and adds nothing to the hit. It waits instead when the next turn's mana pays for the cast anyway, and sets a longer range only when that mana pays for it.
 - **An emit or draw is kept on its target** (#1103). Beside its target with nothing to cast, an attacker with a lit emit or draw that attacks waits where that field reaches, or takes the one step from which it does, instead of walking on.
 - **Without an attack there is no fight** (#1141). An attacker closes on a hostile, or adopts its defeat as a goal, only when it holds an attack it could ever pay for, waiting for mana included: an equipped push or pull as it runs, a packed one as it would be drawn, or an equipped emit or draw that attacks. Otherwise its other motivations and the way out get the turn. With runtime decisioning on, the solver may still choose the step towards the hostile (#1125).
-- **A cast that took nothing is passed over** for eight turns (`SPENT_CAST_TURNS`), and the next nearest threat is attacked meanwhile; with none, its other motivations and the way out get the turn. This reads `took` in `payload.dealtCasts` (any vital lost, so a drain that has not spilled yet still counts as working) and is kept per actor in the view's `spentCasts` (`{ targetId: { "kind:expression": tick } }`). The table's restoring kinds (growth, fortify, light) are the exception: their pull teaches nothing, because it also takes nothing while its caster is full or the target's pool is empty, so those attackers do keep casting at an immune target.
+- **A cast that took nothing is passed over** for eight turns (`SPENT_CAST_TURNS`), and the next nearest threat is attacked meanwhile; with none, its other motivations and the way out get the turn. This reads `took` in `payload.dealtCasts` (any vital lost, so a drain that has not spilled yet still counts as working) and is kept per actor in the view's `spentCasts` (`{ targetId: { "kind:expression": tick } }`).
+- **A restoring pull waits for room** (#1100). The pull of growth, fortify or light fills its caster and takes nothing while that pool is full (#537), so the Actor does not cast it then, unless paying for the cast makes room: only light fills mana, so its pull is cast at full mana when the price is more than a turn gives back, and that first, empty cast is not learned as spent. An attacker with nothing else to throw does not chase; its other motivations and the way out get the turn.
 
 **Healing allies (#1117).** An actor with a motivation of its own and an equipped push of a restoring kind (growth, fortify, light) casts it at a hurt ally in reach, whichever motivations it has. An open attack comes first, as do commands, orders, a reflex and leaving a lethal field; walking and following wait.
 
 - **Who:** an actor on its own side, with motivations, that can use all the push would give it, by core's receiver rules: one whose own slot of that kind cancels the push is passed over. The one with the smallest share of that vital left comes first, then the nearest. An ally's vitals are read for its own side only.
 - **Range:** it sets the push to the ally's distance first, which takes a turn. A push shoves what it hits, but never past its own range (#482), so the ally stays where it stands, and the cast costs less mana. The turn after setting it, the healer casts if it reaches at all, so an ally stepping in and out is still healed.
 - **Line:** it does not cast when any living actor, a trap included, is on the line between them, since that actor would take the heal.
+
+**Loot on the way (#1115).** An actor that can leave by the exit stops for loot beside it before it walks on. The loot must be of use: an affinity, a raised maximum or regeneration, or a vital it lacks, and nothing that costs it a vital. No hostile that fights may be in reach (next to it, or as far as its own attack goes), and no field may be wounding it. Orders, retreating, healing an ally and an attack in reach come first. Each item costs a turn, and it never steps aside for one. An actor that cannot leave, such as a warden, takes loot only when it has nothing else to do.
 
 **A guard leaves its bait (#1097).** An actor does not take from a resource that `InitialState.baits` lists for it: the loot an ambush seated it to guard. It takes from anything else as before, and other wardens may take that loot.
 
@@ -215,7 +218,7 @@ Posture kinds that move differ from `exploring` (#311). `stealthy` takes, of the
 
 **Stealthy and friendly answer (#1098).** They have no combat role and never start a fight. Struck by a hostile's cast, such an actor casts back the next turn at the nearest hostile in reach that struck it and that it can see, with the same choice of weapon and range as a defender, and is ranked as one for that turn. A field (`emit`, `draw`) is not answered, nor is an ally.
 
-**Ambushers are `defending` actors (#399).** `defending` holds position and casts at a hostile that is in its observation and in reach; observation is sight-scoped by core, so a guard the ambush tactic (#398) hides from a room's doorways waits unseen and strikes once a delver comes into sight. `stationary` alone has no combat role and never casts, by design; `attacking` pursues, so `stationary + attacking` does not hold still. `tests/personas/actor/actor-ambusher-holds.test.js` pins this for every kind; a guard whose only kind restores holds still too (a support role). A restoring push (growth, fortify, light: it gives the target its primary vital) is never aimed at a hostile; core would let it heal anyone, but the Actor does not choose to (seed-11 playtest, 2026-10-29). Its pull drains, so it is still cast. `tests/personas/actor/actor-restoring-casts.test.js`.
+**Ambushers are `defending` actors (#399).** `defending` holds position and casts at a hostile that is in its observation and in reach; observation is sight-scoped by core, so a guard the ambush tactic (#398) hides from a room's doorways waits unseen and strikes once a delver comes into sight. `stationary` alone has no combat role and never casts, by design; `attacking` pursues, so `stationary + attacking` does not hold still. `tests/personas/actor/actor-ambusher-holds.test.js` pins this for every kind; a guard whose only kind restores holds still too (a support role). A restoring push (growth, fortify, light: it gives the target its primary vital) is never aimed at a hostile; core would let it heal anyone, but the Actor does not choose to (seed-11 playtest, 2026-10-29). Its pull drains, so it is cast while the caster has room for what it takes (#1100). `tests/personas/actor/actor-restoring-casts.test.js`.
 
 Conflicting motivations within the same family are rejected (e.g. `attacking + defending`, `stealthy + friendly`, `random + patrolling`, `reflexive + goal_oriented`). Compatible cross-family combinations are allowed (e.g. `random + attacking`, `goal_oriented + stealthy`).
 
@@ -391,7 +394,7 @@ play by accident.
   classed by **what it does**, whatever the actor's motivations (#1128): a cast at a hostile in reach (by
   name, or as the first actor on the line to a tile) is combat, and so is a cast at a named actor it cannot see itself, since its commander
   may (a party shares its sight); a step towards the nearest hostile, or an equip that brings one into reach, is pursuit, a step towards the exit is
-  exit progress, any other step a sidestep or a retreat, and everything else ranks with waiting.
+  exit progress, any other step a sidestep or a retreat, a take worth a stop (#1115) ranks with pursuit, and everything else ranks with waiting.
 
 The runner only routes `actorCommands` to the named actor's payload (an unknown id throws); it does not
 interpret them; it does call this persona's exported `normalizeActorCommand` first, so a malformed command
@@ -477,6 +480,14 @@ reads anything else.
 `reflexive` ignores the strategy, `goal_oriented` follows the goals, `strategy_focused` and
 `user_controlled` (on turns it is not commanded) follow the goals and the tactics. What an actor
 does not follow is ignored and reported (`actorStrategyIgnoredParts`), never refused.
+
+**When its action resolves (#1132).** An action a goal gave (a strategy, a standing order, escort duty or
+an adopted goal) reports **what it does** to the Moderator, as a command does (see *Commanded actors*),
+whatever the actor's motivations: a cast at a hostile in reach is combat. The candidate ranking still uses
+the motivations' class, so the choice between a goal's own proposals is unchanged. On turns a goal gives no
+action, the actor's motivations choose and class it as usual, and so is a step a solver picks that the goal
+did not propose. The class also sets who proposes first next turn (#164).
+Proof: `tests/personas/actor/actor-goal-intent.test.js`.
 
 **Sight bounds it.** A goal whose target the actor cannot see is `searching` and hands the turn to
 its motivations (a `follow` that saw its target first walks to the last-seen spot instead); one that cannot be met is `stalled` with a reason (`unknown_target`, `no_route`,
