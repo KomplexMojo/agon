@@ -167,6 +167,7 @@ Intelligence is represented through Cognition motivations — there is no separa
 - **Every motivated actor leaves a lethal field (#622).** A cell is lethal when the fields the actor observes there would, this turn, leave its defeat vital near defeat (core's condition band: 25% of max or less). Standing in one, its motivations' proposals (a cast at the emitter included) give way to the step to the best neighbouring cell: not lethal, else the least harmful, and only if it beats staying. Out of one, it proposes no move into one. Commands, orders and escorts are not changed by this rule.
 - `goal_oriented` with no order or strategy adopts a goal from its other motivations (`attacking` with a hostile in sight: defeat the nearest; `exploring`: reach the exit) and follows it as a planned route until it is done or stalled, then adopts again.
 - `strategy_focused` adopts the same way but re-plans every turn, so it switches goal when the situation changes (an explorer that spots a hostile while attacking turns on it).
+- **An adopted goal is carried out by the motivations it came from (#1092).** The fight follows the attacker rules above (range, structures in the way, spent casts); the exit walk is that of `stealthy` or `friendly` when the actor has one, else of `exploring`, held ways included; and it leaves lethal fields as any motivated actor does. The goal stalls, and the turn goes to the motivations before the actor adopts again, when the target is one every cast took nothing from (`no_effect`) or the walk has no step it can take or pay for (`way_held`). `goal_oriented` drops a target that is neither in sight nor its remembered contact. An actor that cannot leave by the exit never adopts it.
 - With nothing to adopt, or as a `user_controlled` or `ai_controlled` actor, it plays its motivations as before. The adopted goal is kept per actor in `context.cognition[actorId]` (`{ adopted, goal, status, ... }`), apart from `context.strategies`, which holds only what was ordered or authored.
 
 With a strategy, cognition sets how much of it the actor follows (see *Strategies* below).
@@ -385,9 +386,11 @@ another side that can harm or chase: never a barrier, and never a resource with 
 Structures in the way are `structureOnRoute` and `"route_structure"`'s.
 
 A tactic whose action the actor's kit cannot do (equipping what it does not hold or already has on,
-unequipping what is off) is passed over, and a cast at a selector is proposed only when a slot reaches;
-named by `affinityKey`, only that equipped slot. `"nearest_ally"` names the nearest ally in view, for a
-restoring cast. A strategy of tactics alone leaves an `escorting` actor's escort in place on quiet turns.
+unequipping what is off) is passed over, and a cast at a selector is proposed only when a slot reaches
+and its mana covers the price; named by `affinityKey`, only that equipped slot (#1095). `"nearest_ally"` names the nearest ally in view, for a
+restoring cast. On a turn its strategy hands over (no tactic fires; its goals are done, stalled or searching; its thinking
+motivation ignores it), an `escorting` actor escorts; once a strategy without tactics is done, a thinking actor
+adopts goals of its own again (#1094).
 
 **A lapsed bond (#408).** A minion whose leader could not pay its mana upkeep (`bondLapsed` on its
 record) follows no strategy or order until the bond holds again: its progress is kept where it stood,
@@ -402,10 +405,12 @@ level's seed, actor and tick): the same seed replays the same draws. Goals and m
 deterministic; only which tactic fires is drawn.
 
 **What an order learns (#758).** An actor keeps two things in its progress entry for the whole order.
-An unnamed cast passes over a slot it saw leave that target's health and durability untouched
+An unnamed cast of a tactic passes over a slot it saw leave that target's health and durability untouched
 (`payload.dealtCasts`, from core's `readActorDealtCasts`: its own casts, as they landed; a mana drain or
 a resisted cast is not harm), so with no useful slot left the tactic hands the turn to the goal
-(`futileCasts`; a later harmful cast of that slot clears it). And a tactic that waits to recover a vital
+(`futileCasts`; a later harmful cast of that slot clears it). A goal's own casts pass over only a slot
+that took nothing at all (the `spentCasts` of #830), since a push that first empties stamina or mana
+spills into health after (#1093). And a tactic that waits to recover a vital
 it is low on (`{vital, below}` → `wait`) is passed over once a wait did not raise that vital, say when its
 fields' upkeep eats the regen, until the vital rises again (`waited`, `waitStalled`).
 
@@ -432,7 +437,7 @@ does not follow is ignored and reported (`actorStrategyIgnoredParts`), never ref
 
 **Sight bounds it.** A goal whose target the actor cannot see is `searching` and hands the turn to
 its motivations (a `follow` that saw its target first walks to the last-seen spot instead); one that cannot be met is `stalled` with a reason (`unknown_target`, `no_route`,
-`target_gone`). Strategy proposals replace the motivated candidates for that turn; the decision
+`target_gone`, `ally_source`; `no_effect`, nothing left to hurt the target with; `cannot_exit`, #1093). Strategy proposals replace the motivated candidates for that turn; the decision
 tuple still picks among them, and core still judges legality.
 
 **Where it lives.** A level's strategies are `InitialState.strategies`, keyed by actor id (core

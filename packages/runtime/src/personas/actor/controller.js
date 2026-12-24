@@ -1482,6 +1482,31 @@ function buildCastRangeProposal({ actorRecord, distance, castManaBase, skip = []
   return null;
 }
 
+/** #830: the keys of the slots this actor saw take nothing from `targetId` lately. */
+const spentSlots = (spentCasts, targetId) => Object.keys(spentCasts?.[targetId] ?? {});
+
+/** The equipped pushes and pulls this actor could still hurt `targetId` with: harmful, and not spent on it. */
+function weaponsLeft(actorRecord, targetId, spentCasts) {
+  const spent = spentSlots(spentCasts, targetId);
+  return castableSlots(actorRecord).filter((slot) => !restoresTarget(slot) && !spent.includes(`${slot.kind}:${slot.expression}`));
+}
+
+/** Whether waiting can pay for a cast of `slot` at `distance`: the reach is held, and its pool can hold the price. */
+function canEverCast(actorRecord, slot, distance, castManaBase) {
+  const key = `${slot.kind}:${slot.expression}`;
+  const held = (actorRecord?.affinities ?? []).find((pair) => `${pair.kind}:${pair.expression}` === key) ?? slot;
+  if (distance > (held.stacks ?? 1)) return false;
+  const base = castManaBase?.[key];
+  if (!Number.isFinite(base)) return true;
+  const charged = Number.isFinite(held.mana);
+  const mana = actorRecord.vitals?.mana;
+  const pool = charged ? { current: held.mana, max: held.manaMax, regen: held.manaRegen } : mana;
+  // Where the actor may set a slot's range it pays for the distance alone, else for the level it runs at.
+  const reach = actorRecord.capabilities?.canEquip ? distance : Math.max(distance, slot.stacks ?? 1);
+  const price = actorCastManaPrice(base, reach, Number.isInteger(slot.intensity) ? slot.intensity : 1);
+  return (pool?.current ?? 0) >= price || ((pool?.regen ?? 0) > 0 && (pool?.max ?? 0) >= price);
+}
+
 /** #830: how many turns an actor passes over a cast it saw take nothing before it tries it again. */
 const SPENT_CAST_TURNS = 8;
 
@@ -1892,7 +1917,7 @@ export function actorStrategyIgnoredParts(strategy, motivationKinds) {
  * order, kept in the Actor context) or else the level's (`initialState.strategies`).
  * Returns null for an actor with no strategy.
  */
-function resolveStrategyTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, baseTiles, adopted, depth: fixedDepth, personaSeed }) {
+function resolveStrategyTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, baseTiles, adopted, depth: fixedDepth, personaSeed, spentCasts = {}, asMotivated }) {
   const strategy = adopted ?? entry?.order ?? payload?.initialState?.strategies?.[actorId];
   if (!strategy) return null;
   const actor = resolveActor(observationView, actorId, observation);
@@ -1909,6 +1934,7 @@ function resolveStrategyTurn({ entry, payload, observation, observationView, sim
   // their own condition and selector (structureOnRoute, route_structure).
   const nearestThreat = resolveNearestHostile(observationView, actorId);
   const configured = Array.isArray(payload?.initialState?.actors) ? payload.initialState.actors : allActors;
+  const castManaBase = simConfig?.actionCosts?.castManaBase;
   const context = {
     actorId,
     self: actor,
@@ -1936,7 +1962,14 @@ function resolveStrategyTurn({ entry, payload, observation, observationView, sim
     // #564: what revealing fields let it read of others this turn, by actor id.
     readings: isObject(payload?.readings) ? payload.readings : {},
     castAt: (target, distance, skip = [], prefer = []) => buildAffinityCastProposal({ actor, actorRecord: record, hostile: { actor: target, distance },
-      castManaBase: simConfig?.actionCosts?.castManaBase, skip, prefer }),
+      castManaBase, skip, prefer }),
+    // #1093: a goal fights to the end, so it passes over only a slot that took nothing at all (#830): a
+    // push that empties stamina or mana first spills into health after.
+    goalCastAt: (target, distance, prefer = []) => buildAffinityCastProposal({ actor, actorRecord: record, hostile: { actor: target, distance },
+      castManaBase, skip: spentSlots(spentCasts, target.id), prefer }),
+    canHurt: (target) => weaponsLeft(record, target.id, spentCasts).length > 0,
+    canAffordCast: (slot) => canAffordCast(record, slot, castManaBase),
+    canExit: actorCanExit(record),
     exitStep: () => {
       const step = buildMoveProposal({ observation, payload, simConfig });
       return step.length > 0 ? step : [{ kind: "wait" }];
@@ -1946,8 +1979,9 @@ function resolveStrategyTurn({ entry, payload, observation, observationView, sim
       return Boolean(portal) && actor.position.x === portal.x && actor.position.y === portal.y;
     },
     commandProposal: (command) => buildCommandProposals({ command, observationView, observation, actorId })[0] ?? null,
+    ...asMotivated,
   };
-  return { depth, tacticsOnly: canonical.goals.length === 0, ...followStrategy({ strategy: canonical, depth, entry: entry ?? {}, context }) };
+  return { depth, hasTactics: (canonical.tactics ?? []).length > 0, ...followStrategy({ strategy: canonical, depth, entry: entry ?? {}, context }) };
 }
 
 /**
@@ -1955,11 +1989,43 @@ function resolveStrategyTurn({ entry, payload, observation, observationView, sim
  * an order or a strategy (Darren, 2026-10-17, option A): an attacker that sees a hostile
  * goes to defeat the nearest one; an explorer goes to reach the exit. Anything else adopts
  * nothing and plays its motivations as before. The same for every affinity.
+ * #1092: only what it can meet. `prey` is the nearest hostile it can still hurt, and an
+ * actor that cannot leave by the exit (a warden) does not set out for it.
  */
-function defaultCognitionGoal(kinds, nearestHostile) {
-  if (kinds.includes("attacking") && nearestHostile?.id) return { kind: "defeat", target: nearestHostile.id };
-  if (kinds.includes("exploring")) return { kind: "reach", place: "exit" };
+function defaultCognitionGoal(kinds, prey, canExit) {
+  if (kinds.includes("attacking") && prey?.id) return { kind: "defeat", target: prey.id };
+  if (kinds.includes("exploring") && canExit) return { kind: "reach", place: "exit" };
   return null;
+}
+
+/**
+ * #1092 — how an adopted goal is carried out: by the rules of the motivations it came from, not a
+ * strategy's plainer ones. A fight sets its range, clears structures and passes over spent casts
+ * (#830); the exit walk is that of its posture (stealthy, friendly, #311) or of `exploring`, held
+ * ways included (#645). Each returns null when those rules leave it nothing to do, which stalls the goal.
+ */
+function motivatedGoalRules({ kinds, record, actor, observation, observationView, payload, simConfig, personaSeed, actorId, spentCasts }) {
+  const stationary = record?.capabilities?.canMove === false;
+  const steps = (proposals) => withoutStepsIntoHostiles(proposals, observationView, record)
+    .filter((proposal) => canAffordMove(proposal, record, simConfig?.actionCosts?.movementStamina));
+  return {
+    fight: (target, prefer) => {
+      const hostile = { actor: target, distance: chebyshev(actor.position, target.position) };
+      const weapons = weaponsLeft(record, target.id, spentCasts);
+      if (weapons.length === 0) return null;
+      const proposals = steps(buildCombatProposals({ observation, payload, simConfig, view: observationView, actor, actorId,
+        kinds, holdsPosition: stationary, rememberedContact: null, spentCasts, target: hostile, prefer }));
+      if (proposals.length > 0) return proposals;
+      // It waits only for mana that will pay for a cast from where it stands.
+      return weapons.some((slot) => canEverCast(record, slot, hostile.distance, simConfig?.actionCosts?.castManaBase))
+        ? [{ kind: "wait" }] : null;
+    },
+    exitStep: () => {
+      const walker = getMotivationModule(["stealthy", "friendly"].find((kind) => kinds.includes(kind)) ?? "exploring");
+      const proposals = steps(walker.propose({ actor, view: observationView, observation, payload, simConfig, personaSeed }));
+      return proposals.length > 0 ? proposals : null;
+    },
+  };
 }
 
 /**
@@ -1967,25 +2033,35 @@ function defaultCognitionGoal(kinds, nearestHostile) {
  * goal once and follows it to the end (a planned route, not one-step ranking);
  * `strategy_focused` re-plans every turn, so it changes goal when the situation changes.
  * A `user_controlled` or `ai_controlled` actor is its driver's, so it adopts nothing. Returns null when no
- * goal applies; the turn then goes to the actor's motivations.
+ * goal applies; the turn then goes to the actor's motivations. #1092: `goal_oriented` also lets go of
+ * a target it has lost track of (neither in sight nor its remembered contact, #516), and like every
+ * motivated actor it leaves a lethal field first (#622).
  */
-function resolveCognitionTurn({ entry, payload, observationView, actorId, ...rest }) {
+function resolveCognitionTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, personaSeed, contact, spentCasts, ...rest }) {
   const kinds = resolveActorMotivationKinds(observationView, actorId, payload);
   if (kinds.includes("user_controlled") || kinds.includes("ai_controlled")) return null;
   const depth = strategyDepth(kinds);
   if (depth === STRATEGY_DEPTH.NONE) return null;
+  const record = resolveActorRecord(observationView, actorId, observation);
+  const actor = resolveActor(observationView, actorId, observation);
+  if (!actor?.position) return null;
+  const tracked = (goal) => goal.kind !== "defeat" || contact?.targetId === goal.target
+    || (observationView?.actors ?? []).some((other) => other?.id === goal.target);
   const replans = depth === STRATEGY_DEPTH.FULL;
-  const keeps = !replans && entry?.adopted
+  const keeps = !replans && entry?.adopted && tracked(entry.adopted)
     && ![STRATEGY_STATUS.DONE, STRATEGY_STATUS.STALLED].includes(entry.status);
-  const goal = keeps
-    ? entry.adopted
-    : defaultCognitionGoal(kinds, resolveNearestHostile(observationView, actorId)?.actor);
+  const prey = resolveThreats(observationView, actorId).find((threat) => weaponsLeft(record, threat.actor.id, spentCasts).length > 0);
+  const goal = keeps ? entry.adopted : defaultCognitionGoal(kinds, prey?.actor, actorCanExit(record));
   if (!goal) return null;
   const sameGoal = Boolean(entry?.adopted) && JSON.stringify(entry.adopted) === JSON.stringify(goal);
-  const turn = resolveStrategyTurn({ ...rest, payload, observationView, actorId,
-    entry: sameGoal ? entry : {}, adopted: { goals: [goal] } });
+  const turnPayload = { ...payload, tick };
+  const turn = resolveStrategyTurn({ ...rest, payload, observation, observationView, simConfig, actorId, tick, personaSeed, spentCasts,
+    entry: sameGoal ? entry : {}, adopted: { goals: [goal] },
+    asMotivated: motivatedGoalRules({ kinds, record, actor, observation, observationView, payload: turnPayload, simConfig, personaSeed, actorId, spentCasts }) });
   if (!turn) return null;
-  return { ...turn, entry: { ...turn.entry, adopted: goal } };
+  const proposals = turn.proposals
+    && guardLethalFields(turn.proposals, { record, observation, view: observationView, payload, simConfig });
+  return { ...turn, proposals, entry: { ...turn.entry, adopted: goal } };
 }
 
 /** #675: the salt of the temperament coin, apart from the actor's other seeded draws. */
@@ -2077,6 +2153,8 @@ function buildCombatProposals({
   holdsPosition,
   rememberedContact,
   spentCasts,
+  target = null,
+  prefer = null,
 }) {
   const combatKinds = kinds.filter((kind) => motivationHasCombatRole(kind));
   if (combatKinds.length === 0) return [];
@@ -2087,7 +2165,7 @@ function buildCombatProposals({
   const tileKinds = resolveTileKinds(view, payload);
   const pursues = !holdsPosition && combatKinds.some(motivationPursues);
   // The slots it saw take nothing from `target` (learnSpentCasts).
-  const spentOn = (target) => Object.keys(spentCasts?.[target.id] ?? {});
+  const spentOn = (other) => spentSlots(spentCasts, other.id);
   // The step toward `place`, or what clears the way there when only a structure is in it (#830).
   const approach = (place) => {
     const path = findPath(actor.position, place, tileKinds, baseTiles);
@@ -2105,7 +2183,8 @@ function buildCombatProposals({
     return toStructure ? [{ kind: "move", params: { target: toStructure[1] } }] : [];
   };
 
-  const threats = resolveThreats(view, actorId);
+  // An adopted `defeat` goal names whom it fights (#1092); otherwise every threat in sight.
+  const threats = target ? [target] : resolveThreats(view, actorId);
   if (threats.length === 0) {
     // #516 — out of sight is not out of mind: an attacker walks to where it last saw one.
     return rememberedContact && pursues ? approach(rememberedContact.position) : [];
@@ -2127,7 +2206,7 @@ function buildCombatProposals({
       castManaBase,
       skip,
       // #564: readings are not remembered on this path, so only what it reads of this hostile now.
-      prefer: counterKinds({ kinds: (payload?.readings?.[hostile.actor.id] ?? []).map((item) => String(item.kind)) }),
+      prefer: prefer ?? counterKinds({ kinds: (payload?.readings?.[hostile.actor.id] ?? []).map((item) => String(item.kind)) }),
     }) ?? buildCastRangeProposal({ actorRecord: record, distance: hostile.distance, castManaBase, skip });
     if (cast) proposals.push(cast);
   }
@@ -2195,6 +2274,10 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     // Phase 2b — a strategy the actor follows on its own turns. A mid-game order replaces
     // it and starts over at the first goal; the turn the order is given is spent taking it.
     const strategyActorId = payload.actorId || observation?.actorId;
+    // #830 — what its casts did last turn, folded in on the turn it proposes.
+    const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
+      ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick)
+      : null;
     let strategyEntry = null;
     let strategyTurn = null;
     if (shouldEmitActions && strategyActorId) {
@@ -2205,7 +2288,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         // #408: a minion whose leader could not pay its upkeep follows no strategy or order (kept,
         // where it stood) and runs its own motivations until the bond holds again.
         strategyTurn = resolveStrategyTurn({ entry: progress, payload, observation, observationView, simConfig,
-          actorId: strategyActorId, tick, baseTiles, personaSeed });
+          actorId: strategyActorId, tick, baseTiles, personaSeed, spentCasts: spentCasts ?? {} });
         if (strategyTurn) strategyEntry = strategyTurn.entry;
       }
     }
@@ -2221,23 +2304,22 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ? view().context.contacts?.[strategyActorId] ?? null
       : null;
     // #251 — with no order and no strategy, an escort keeps to its ally before anything else.
-    // #719: a strategy of tactics only (a strategy recipe like guard-the-leader) leaves the escort
-    // in place on turns no tactic fires.
+    // #719, #1094: so does one whose strategy hands the turn over: no tactic fired, or its goals are
+    // done, stalled, searching or not followed. A `follow` that keeps it near keeps it itself.
+    const handsOver = strategyTurn && !strategyTurn.proposals && !strategyTurn.keepNear;
     const escortTurn = shouldEmitActions && strategyActorId && !commandProposals
-      && (!strategyTurn || (followsStrategy && strategyTurn.tacticsOnly && !strategyTurn.proposals))
+      && (!strategyTurn || handsOver)
       && payload.strategyOrder === undefined
       ? resolveEscortTurn({ entry: view().context.escorts?.[strategyActorId], payload, observation,
         observationView, simConfig, actorId: strategyActorId, tick, baseTiles })
       : null;
-    // #308 — with no order and no strategy, a thinking actor adopts a goal of its own.
-    const cognitionTurn = shouldEmitActions && strategyActorId && !commandProposals && !strategyTurn
+    // #308 — with no order and no strategy, or one it has finished (#1094), a thinking actor adopts a goal of its own.
+    const finished = handsOver && !strategyTurn.hasTactics && strategyTurn.entry.status === STRATEGY_STATUS.DONE;
+    const cognitionTurn = shouldEmitActions && strategyActorId && !commandProposals && (!strategyTurn || finished)
       && !escortTurn && payload.strategyOrder === undefined
       ? resolveCognitionTurn({ entry: view().context.cognition?.[strategyActorId], payload, observation,
-        observationView, simConfig, actorId: strategyActorId, tick, baseTiles })
-      : null;
-    // #830 — what its casts did last turn, folded in on the turn it proposes.
-    const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
-      ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick)
+        observationView, simConfig, actorId: strategyActorId, tick, baseTiles, personaSeed,
+        contact: view().context.contacts?.[strategyActorId], spentCasts: spentCasts ?? {} })
       : null;
     let derivedProposals = [];
     // #457 — a move refused last turn (the actor still stands where it proposed it from)

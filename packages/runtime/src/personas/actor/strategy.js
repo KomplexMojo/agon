@@ -315,11 +315,17 @@ function visibleActor(view, id) {
   return (Array.isArray(view?.actors) ? view.actors : []).find((actor) => actor?.id === id) || null;
 }
 
-/** Cast at `target` if a slot reaches, and close in when not adjacent. */
+/**
+ * Fight `target` this turn: cast if a slot reaches, and close in when not adjacent. Null when the
+ * actor has nothing left to hurt it with (`context.canHurt`), so the goal can say it is stalled.
+ * An adopted goal fights by its motivation's own rules instead (`context.fight`, #1092).
+ */
 function attackProposals(self, target, context) {
+  if (context.fight) return context.fight(target);
+  if (!context.canHurt(target)) return null;
   const distance = chebyshevDistance(self.position, target.position);
   const proposals = [];
-  const cast = context.castAt(target, distance);
+  const cast = context.goalCastAt(target, distance);
   if (cast) proposals.push(cast);
   if (distance > 1) {
     const step = stepToward(self.position, target.position, context, { stopAdjacent: true });
@@ -342,12 +348,24 @@ function evaluateGoal(goal, entry, context) {
   const searching = { status: STRATEGY_STATUS.SEARCHING, proposals: null, reason: "target_out_of_sight" };
   const stalled = (reason) => ({ status: STRATEGY_STATUS.STALLED, proposals: null, reason });
   const active = (proposals, extra = {}) => ({ status: STRATEGY_STATUS.ACTIVE, proposals, ...extra });
+  // #1093: with nothing left to hurt its target with, a goal says so instead of waiting beside it.
+  const attack = (enemy) => {
+    const proposals = attackProposals(self, enemy, context);
+    return proposals ? active(proposals) : stalled("no_effect");
+  };
+  // #1093: only an actor that can leave by the exit can meet a goal that ends there.
+  if (goal.place === "exit" && context.canExit === false) return stalled("cannot_exit");
+  // An adopted exit walk that cannot take a step (`exitStep` gives none) is stalled (#1092).
+  const exitWalk = (extra) => {
+    const steps = context.exitStep();
+    return steps ? active(steps, extra) : stalled("way_held");
+  };
   if (unknownTarget) return stalled("unknown_target");
 
   switch (goal.kind) {
     case "reach": {
       // Standing on the exit, the last wait leaves the level: the goal is met.
-      if (goal.place === "exit") return context.onExit() ? { status: STRATEGY_STATUS.DONE, proposals: [WAIT] } : active(context.exitStep());
+      if (goal.place === "exit") return context.onExit() ? { status: STRATEGY_STATUS.DONE, proposals: [WAIT] } : exitWalk();
       if (samePosition(self.position, goal.place)) return { done: true };
       const step = stepToward(self.position, goal.place, context);
       if (!step.route) return stalled("no_route");
@@ -357,13 +375,13 @@ function evaluateGoal(goal, entry, context) {
       if (target && target.lifecycle === "defeated") return { done: true };
       if (!target) return searching;
       if (target.lifecycle === "exited") return stalled("target_gone");
-      return active(attackProposals(self, target, context));
+      return attack(target);
     }
     case "take": {
       if (!target) return searching;
       if (target.lifecycle === "exited") return stalled("target_gone");
       // A source core keeps closed (a living actor that can move) is defeated first (#435).
-      if (!actorHoldingsOpen(target)) return active(attackProposals(self, target, context));
+      if (!actorHoldingsOpen(target)) return attack(target);
       // Same-side corpses stay open for enemies but this receiver may not strip them (AK-7).
       if (!actorHoldingsClaimableBy(self, target)) return stalled("ally_source");
       const loot = (Array.isArray(target.holdings) ? target.holdings : [])
@@ -384,7 +402,8 @@ function evaluateGoal(goal, entry, context) {
         .filter((hostile) => chebyshevDistance(hostile.position, target.position) <= goal.radius)
         .sort((left, right) => chebyshevDistance(self.position, left.position) - chebyshevDistance(self.position, right.position)
           || (left.id < right.id ? -1 : 1))[0];
-      if (threat) return active(attackProposals(self, threat, context));
+      const defence = threat ? attack(threat) : null;
+      if (defence?.proposals) return defence;
       if (chebyshevDistance(self.position, target.position) > goal.radius) {
         const step = stepToward(self.position, target.position, context, { stopAdjacent: true });
         if (!step.route) return stalled("no_route");
@@ -425,7 +444,7 @@ function evaluateGoal(goal, entry, context) {
       if (!gone(target) && (!target || chebyshevDistance(self.position, target.position) > goal.distance)) {
         return active([WAIT], { reason: "waiting_for_ally", ...seen });
       }
-      if (!place) return active(context.exitStep(), seen);
+      if (!place) return exitWalk(seen);
       const step = stepToward(self.position, place, context);
       if (!step.route) return stalled("no_route");
       return active(step.move ? [step.move] : [WAIT], seen);
@@ -583,6 +602,8 @@ function tacticProposal(action, context, goal) {
     if (!action.params.affinityKey) return context.castAt(target, distance);
     const slot = context.record ? equippedActorAffinities(context.record).find((entry) => affinityKeyOf(entry) === action.params.affinityKey) : null;
     if (!slot || distance > (Number.isInteger(slot.stacks) && slot.stacks > 0 ? slot.stacks : 1)) return null;
+    // #1095: nor one its mana cannot pay for, which core would refuse turn after turn (#367).
+    if (context.canAffordCast && !context.canAffordCast(slot)) return null;
     return { kind: "cast_affinity", params: { ...action.params, targetId: target.id } };
   }
   if (!kitAllows(action, context.record)) return null;
@@ -597,7 +618,9 @@ function tacticProposal(action, context, goal) {
  * @param {object} args.entry      this actor's progress entry from the Actor context
  * @param {object} args.context    self, record, view, hostiles, nearestHostile, configuredIds,
  *                                 tick, tileKinds, baseTiles, reservedTargets, actorId, received,
- *                                 castAt(target, distance), exitStep(), exitPlace(), onExit(), commandProposal(command)
+ *                                 castAt(target, distance) for a tactic, goalCastAt(target, distance)
+ *                                 and canHurt(target) for a goal, fight(target) for an adopted one,
+ *                                 canAffordCast(slot), canExit, exitStep(), exitPlace(), onExit(), commandProposal(command)
  * @returns {{ proposals: object[] | null, keepNear?: object, entry: object }}
  */
 // What a goal remembers between turns, kept in its progress entry until the goal changes:
@@ -692,7 +715,9 @@ export function followStrategy({ strategy, depth, entry = {}, context: observed 
   // #564: and favours the counter of what it has read of that target (remembered, with its age).
   const context = learned.futileCasts || learned.readings
     ? { ...observed, castAt: (target, distance) => observed.castAt(target, distance,
-      learned.futileCasts?.[target.id] ?? [], counterKinds(learned.readings?.[target.id])) }
+      learned.futileCasts?.[target.id] ?? [], counterKinds(learned.readings?.[target.id])),
+      goalCastAt: (target, distance) => observed.goalCastAt(target, distance, counterKinds(learned.readings?.[target.id])),
+      ...(observed.fight ? { fight: (target) => observed.fight(target, counterKinds(learned.readings?.[target.id])) } : {}) }
     : observed;
   const report = (fields) => ({
     ...(entry.order ? { order: entry.order } : {}),
