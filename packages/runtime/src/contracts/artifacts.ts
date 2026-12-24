@@ -2420,7 +2420,7 @@ export interface ActorIntentionV1 {
   intentClass: number;
   /** Human-readable form of the same ruling, e.g. "in_range_combat". Diagnostic. */
   intentTag: string;
-  /** The hostile the action is cast at, when it is. The Moderator's first-strike rule reads it (#1129). */
+  /** Whom an attack is cast at (on a commander's word, someone the caster cannot see). The Moderator's first-strike rule reads it (#1129). */
   targetId?: string;
   tick: number;
 }

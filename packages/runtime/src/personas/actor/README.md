@@ -35,7 +35,7 @@ for each candidate, preserving the features that produced it.
 
 Deterministic execution ranks the deduplicated proposals with that same objective,
 emits one winning action per actor, and reports its intention from the winning row. A cast's
-intention names the hostile it is aimed at (`targetId`), which the Moderator's first-strike rule reads (#1129).
+intention names whom the attack is aimed at (`targetId`), which the Moderator's first-strike rule reads (#1129).
 Equal evaluations retain input order. Solver candidate expansion remains specific
 to the solver request path.
 

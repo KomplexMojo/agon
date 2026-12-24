@@ -69,5 +69,16 @@ test("between equal attackers the run's seed decides, and the same seed decides 
   assert.deepEqual(new Set(once), new Set(["aaa", "zzz"]));
 });
 
+test("the coin is drawn anew each turn of one run", async () => {
+  const runtime = await start([{ id: "aaa", category: "delver", x: 2, motivation: "user_controlled" },
+    { id: "zzz", category: "warden", x: 7, motivation: "ai_controlled" }]);
+  const firsts = new Set();
+  for (let i = 0; i < 16; i += 1) {
+    await runtime.step({ actorCommands: { aaa: { kind: "wait" }, zzz: { kind: "wait" } } });
+    firsts.add(runtime.getTickFrames().filter((frame) => frame.phaseDetail === "apply").at(-1).acceptedActions[0].actorId);
+  }
+  assert.deepEqual(firsts, new Set(["aaa", "zzz"]));
+});
+
 // ## TODO: Test Permutations
 // - three attackers around one target, for every listing of the roster

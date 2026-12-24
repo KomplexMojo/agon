@@ -50,7 +50,7 @@
  * the tick's actions before core resolves them. A ruling nobody reads is what shipped in
  * `edaa299`; `moderator-resolution-order-binding.test.js` is what keeps it read.
  *
- * This module is pure: intentions in, ordered ids out. No clock, no IO, no core access.
+ * This module is pure: intentions, facts and the seed in, ordered ids out. No clock, no IO, no core access.
  */
 import { isActorIntention } from "../../contracts/actor-intention.js";
 import { deterministicRandom } from "../_shared/seeded-random.js";

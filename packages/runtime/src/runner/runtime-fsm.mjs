@@ -1537,8 +1537,8 @@ export function createFsmRuntime({
       const actions = [];
       // ACCUMULATED ACROSS THE LOOP, not read off `decideRecord`. The loop advances the Actor
       // once PER ACTOR and keeps only the last record, so reading intentions from it would
-      // surface exactly one actor's -- and every other actor would sort at class 0, handing
-      // resolution order back to the array order this exists to replace.
+      // surface exactly one actor's -- and every other actor would sort at class 0, whatever it
+      // meant to do.
       const tickIntentions = [];
       let decideRecord = null;
       let decidePersonaPayloads = null;

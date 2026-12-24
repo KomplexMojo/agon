@@ -47,7 +47,7 @@ test("an actor that surfaced no intention still acts, and acts last", async () =
   assert.deepEqual(order.slice(1), ["a_1", "c_1"], "unreported actors follow, by id");
 });
 
-test("ties break on actor id, because replay compares runs frame by frame", async () => {
+test("without the first-strike facts, as in the decide order, ties break on actor id", async () => {
   const { orderActorsByIntention } = await moderator();
   const { buildActorIntention } = await contract();
   const intentions = ["zeta_1", "alpha_1", "mid_1"].map((actorId) => (
@@ -85,6 +85,11 @@ test("malformed intentions are ignored rather than trusted", async () => {
     ],
   });
   assert.deepEqual(order, ["b_1", "a_1"], "the forged high class must not win");
+  const { orderActorsForResolution } = await moderator();
+  assert.deepEqual(orderActorsForResolution({ actorIds: ["a_1", "b_1"], intentions: [
+    { schema: "agon/NotAnIntention", actorId: "a_1", intentClass: 999 },
+    buildActorIntention({ actorId: "b_1", intentClass: 100, intentTag: "wait", tick: 1 }),
+  ] }), ["b_1", "a_1"], "nor in the resolution order");
 });
 
 test("the Actor surfaces an intention for the action it chose", async () => {
