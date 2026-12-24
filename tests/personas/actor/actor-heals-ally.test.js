@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createActorPersona } from '../../../packages/runtime/src/personas/actor/controller.js';
 import { TickPhases } from '../../../packages/runtime/src/personas/_shared/tick-state-machine.mts';
 import { createActorRegistry } from '../../../packages/core-ts/src/state/actor-registry.ts';
+import { castFocusedActorAffinity } from '../../../packages/core-ts/src/rules/actor-cast.ts';
 import { readActorRegistryObservation, scopeActorRegistryObservation } from '../../../packages/core-ts/src/rules/actor-observation.ts';
 
 // #1117 (Darren, 2026-12-24): an actor with a restoring push casts it at a hurt ally in reach when it
@@ -22,10 +23,29 @@ const push = (kind, stacks = 1) => ({ kind, expression: 'push', stacks });
 const lamp = record('lamp', 'external', 6, { motivations: [], affinities: [{ kind: 'light', expression: 'emit', stacks: 6 }],
   capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false, canExit: false, blocksMovement: false, blocksSight: false } });
 
+const registryOf = (actors) => createActorRegistry({ dimensions: { width: 8, height: 3 },
+  terrain: TILES.flatMap((row) => [...row].map((cell) => (cell === '#' ? 'wall' : cell === 'E' ? 'exit' : 'floor'))), actors });
+
+/** Several turns by one persona; the healer's range follows what it equips, as core would set it. */
+function play(self, othersAt, ticks) {
+  const persona = createActorPersona({ clock: () => 'fixed' });
+  const turns = [];
+  for (let tick = 0; tick < ticks; tick += 1) {
+    const actors = [self, ...othersAt(tick), lamp];
+    const payload = { actorId: self.id, observation: scopeActorRegistryObservation(readActorRegistryObservation(registryOf(actors), tick), self.id),
+      baseTiles: TILES, exitApproach: { x: 1, y: 1 }, initialState: { actors } };
+    persona.advance({ phase: TickPhases.OBSERVE, event: 'observe', payload, tick });
+    persona.advance({ phase: TickPhases.DECIDE, event: 'decide', payload, tick });
+    const [action] = persona.advance({ phase: TickPhases.DECIDE, event: 'propose', payload, tick }).actions;
+    persona.advance({ phase: TickPhases.DECIDE, event: 'cooldown', payload, tick });
+    if (action.kind === 'equip_affinity') self.equippedAffinityStacks = { [action.params.affinityKey]: action.params.stacks };
+    turns.push(action);
+  }
+  return { turns };
+}
+
 function decide(self, others, { castManaBase, initialState = {}, command } = {}) {
-  const registry = createActorRegistry({ dimensions: { width: 8, height: 3 },
-    terrain: TILES.flatMap((row) => [...row].map((cell) => (cell === '#' ? 'wall' : cell === 'E' ? 'exit' : 'floor'))),
-    actors: [self, ...others, lamp] });
+  const registry = registryOf([self, ...others, lamp]);
   const payload = { actorId: self.id, observation: scopeActorRegistryObservation(readActorRegistryObservation(registry, 0), self.id),
     baseTiles: TILES, exitApproach: { x: 1, y: 1 }, initialState: { actors: [self, ...others], ...initialState },
     ...(command ? { command } : {}), ...(castManaBase ? { simConfig: { actionCosts: { castManaBase } } } : {}) };
@@ -97,6 +117,44 @@ test('it sets the range to the ally first, so the push does not shove it', () =>
   expect(act({ ...self(), vitals: { ...self().vitals, mana: pool(2) } }, at(4), { castManaBase: { 'growth:push': 2 } })).toMatchObject(equips(1));
 });
 
+test('an ally stepping in and out is healed, not only aimed at', () => {
+  const { turns } = play(healer('growth', { affinities: [push('growth', 3)] }), (tick) => [{ ...hurt('health', 5), position: { x: 4 + (tick % 2), y: 1 } }], 12);
+  expect(turns.filter((action) => action.kind === 'cast_affinity').length).toBeGreaterThanOrEqual(4);
+  expect(turns.some((action, index) => index > 1 && [action, turns[index - 1], turns[index - 2]].every(({ kind }) => kind === 'equip_affinity'))).toBe(false);
+});
+
+for (const [kind, vital] of Object.entries(RESTORES)) {
+  const guarded = (expression, current = 5) => ({ ...hurt(vital, current), affinities: [{ kind, expression, stacks: 1 }], activeAffinityKey: `${kind}:${expression}` });
+  test(`an ally whose own ${kind} push or pull cancels the heal is passed over`, () => {
+    for (const expression of ['push', 'pull']) expect(act(healer(kind), [guarded(expression)]).kind).not.toBe('cast_affinity');
+    const others = [guarded('push', 1), { ...hurt(vital, 9), id: 'second', position: { x: 2, y: 1 } }];
+    expect(act(healer(kind), others)).toMatchObject(heals(kind, 'second'));
+  });
+  test(`every ${kind} heal it chooses gives the ally something, whatever the ally has equipped`, () => {
+    for (const expression of ['push', 'pull', 'emit', 'draw']) {
+      const ally = guarded(expression);
+      const chosen = act(healer(kind), [ally]);
+      if (chosen.kind !== 'cast_affinity') continue;
+      const registry = registryOf([healer(kind), ally]);
+      castFocusedActorAffinity(registry, 'healer', 'ally', { castManaBase: { [`${kind}:push`]: 1 } }, `${kind}:push`);
+      expect(registry.getActor('ally').vitals[vital].current).toBeGreaterThan(5);
+    }
+  });
+}
+
+test('it does not cast across a trap, which would take the heal', () => {
+  const trap = record('trap', 'dungeon', 4, { motivations: [], defeatVital: 'durability',
+    capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false, canExit: false, blocksMovement: false, blocksSight: false } });
+  const self = healer('growth', { affinities: [push('growth', 2)] });
+  expect(act(self, [trap, { ...hurt('health', 5), position: { x: 5, y: 1 } }]).kind).not.toBe('cast_affinity');
+});
+
+test('an attacker sets its heal rather than closing on a hostile out of reach', () => {
+  const self = healer('growth', { motivations: ['attacking'], position: { x: 2, y: 1 }, affinities: [push('growth', 3), push('fire', 1)] });
+  const others = [{ ...hurt('health', 5), position: { x: 1, y: 1 } }, record('foe', 'dungeon', 5, { vitals: { health: pool(3) } })];
+  expect(act(self, others)).toMatchObject({ kind: 'equip_affinity', params: { affinityKey: 'growth:push', stacks: 1 } });
+});
+
 test('one that cannot equip heals at the range it has', () => {
   const self = healer('growth', { affinities: [push('growth', 3)] });
   self.capabilities.canEquip = false;
@@ -130,4 +188,4 @@ test('it leaves a field that would defeat it before it heals', () => {
 
 // ## TODO: Test Permutations
 // - two allies equally hurt: the nearer one, then id order
-// - an ally with a lit draw of the same kind, which would turn the heal into mana
+// - an ally with a stronger slot of the same kind than the heal

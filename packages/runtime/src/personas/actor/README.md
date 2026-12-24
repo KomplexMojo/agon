@@ -164,9 +164,9 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Healing allies (#1117).** An actor with a motivation of its own and an equipped push of a restoring kind (growth, fortify, light) casts it at a hurt ally in reach, whichever motivations it has. An open attack comes first, as do commands, orders, a reflex and leaving a lethal field; walking and following wait.
 
-- **Who:** an actor on its own side, with motivations, that lacks at least what the push gives back. The one with the smallest share of that vital left comes first, then the nearest. An ally's vitals are read for its own side only.
-- **Range:** it sets the push to the ally's distance first, which takes a turn. A push shoves what it hits, but never past its own range (#482), so the ally stays where it stands, and the cast costs less mana.
-- **Line:** it does not cast when a living actor that blocks movement stands between them, since that actor would take the heal.
+- **Who:** an actor on its own side, with motivations, that can use all the push would give it, by core's receiver rules: one whose own slot of that kind cancels the push is passed over. The one with the smallest share of that vital left comes first, then the nearest. An ally's vitals are read for its own side only.
+- **Range:** it sets the push to the ally's distance first, which takes a turn. A push shoves what it hits, but never past its own range (#482), so the ally stays where it stands, and the cast costs less mana. The turn after setting it, the healer casts if it reaches at all, so an ally stepping in and out is still healed.
+- **Line:** it does not cast when any living actor, a trap included, is on the line between them, since that actor would take the heal.
 
 **Sharing a source (#478).** The same memory keeps which holding a take claimed. If another actor holds it next turn, the take was refused, and the actor switches ends: it works through the sources and their holdings from the other end of id order, and stays there until refused again. Two takers beside one source, who often cannot see each other, then split its holdings from both ends instead of one being refused turn after turn. A taker never refused takes holdings in id order.
 
