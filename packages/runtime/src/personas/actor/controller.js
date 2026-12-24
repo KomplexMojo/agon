@@ -256,7 +256,7 @@ const COMMANDED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
  *
  * Pure: positions, profile and the visible-actor list in, `{ intentClass, intentTag }` out.
  */
-export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, commanded = false } = {}) {
+export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, commanded = false, wounded = false } = {}) {
   const none = { intentClass: ACTOR_INTENT_CLASS.NONE, intentTag: "profile_mismatch" };
   const profile = commanded ? COMMANDED_PROFILE : motivationProfile;
   if (!action || !actorPosition || !profile) return none;
@@ -313,7 +313,7 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
     return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "readies_heal" };
   }
   // #1115: loot worth a turn comes before walking on; a take of anything else waits until there is nothing to do.
-  if (action.kind === "take" && takeIsWorthATurn(action, actorPosition, actorRecord, seen)) {
+  if (action.kind === "take" && !wounded && takeIsWorthATurn(action, actorPosition, actorRecord, seen)) {
     return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "useful_take" };
   }
   if (action.kind === "equip_affinity" || action.kind === "take" || action.kind === "watch") {
@@ -739,6 +739,7 @@ function holdingIsOfUse(holding, actorRecord) {
  * #1115 (Darren, 2026-12-24): whether an actor on the move stops for this take. Only one that can leave
  * by the exit does; a warden loots when it has nothing else to do. The holding must be of use, and no
  * hostile that fights may be in reach: next to the actor, or as far as the actor's own attack goes.
+ * Nor does one a field is wounding (`wounded`, asked by the caller).
  */
 function takeIsWorthATurn(action, origin, actorRecord, visibleActors) {
   if (!actorCanExit(actorRecord) || !holdingIsOfUse(holdingNamed(action.params ?? {}, visibleActors), actorRecord)) return false;
@@ -965,6 +966,8 @@ function buildProfileDecisionObjective({
     .map((proposal) => candidateSignature(proposal.kind, isObject(proposal.params) ? proposal.params : proposal)));
   const flags = Array.isArray(motivationProfile.flags) ? motivationProfile.flags : [];
   const beforeHostile = nearestHostile(actor.position, visibleActors);
+  const wounded = Boolean(actorRecord) && candidateActions.some(({ action }) => action?.kind === "take")
+    && harmOfCell(actor.position, { record: actorRecord, affinityFields, affinityContributions }).wound > 0;
   const rows = candidateActions.map((candidate, index) => {
     const action = candidate.action;
     const endPosition = candidateEndPosition(action, actor.position);
@@ -981,6 +984,7 @@ function buildProfileDecisionObjective({
       motivationProfile,
       visibleActors,
       exit,
+      wounded,
     });
     // #1114: an equip that readies a cast is aimed at the hostile it reaches, as a step towards one is.
     const target = explicitTarget || (action?.kind === "move" || intentTag === "readies_cast" ? afterHostile?.actor : null);

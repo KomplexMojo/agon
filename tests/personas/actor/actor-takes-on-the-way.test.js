@@ -82,10 +82,10 @@ test('loot that costs a vital is not worth a turn, whatever else it gives', () =
   expect(decide(mover(['exploring']), [loot(mixed)]).kind).toBe('move');
 });
 
-test('it leaves a field that would defeat it before it loots', () => {
+test('it does not loot in a field that wounds it, lethal or not', () => {
   const torch = record('torch', 'dungeon', 5, 2, { defeatVital: 'durability', motivations: [], affinities: [{ kind: 'decay', expression: 'emit', stacks: 1, intensity: 3 }],
     activeAffinityKey: 'decay:emit', capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false, canExit: false, blocksMovement: false, blocksSight: false } });
-  expect(decide(mover(['exploring'], 6), [loot(vital('health')), torch]).kind).toBe('move');
+  for (const health of [6, 19]) expect(decide(mover(['exploring'], health), [loot(vital('health')), torch]).kind).toBe('move');
 });
 
 // ## TODO: Test Permutations
