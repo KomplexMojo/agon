@@ -765,7 +765,7 @@ function cellsWithin(start, radius, tileKinds, baseTiles) {
  * #1107: the step an escort takes to let `ally` out when its escorts shut a way it has, or null. A way
  * is shut when a free cell just beyond the escorts' reach, or nearer, could be walked to if the actors
  * this escort sees that can move were gone. It then steps to the free cell furthest from the ally,
- * and never closer or level.
+ * never closer, and level only when no cell is further (a corridor's bend).
  */
 export function stepAsideFor(ally, { actor, view, reach, tileKinds, baseTiles }) {
   const beyond = reach + 1;
@@ -780,7 +780,7 @@ export function stepAsideFor(ally, { actor, view, reach, tileKinds, baseTiles })
   let best = null;
   for (const { params: { target } } of buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })) {
     const distance = chebyshevDistance(target, ally);
-    if (distance <= here || (best && distance <= best.distance) || isOccupied(target, view, actor.id)
+    if (distance < here || (best && distance <= best.distance) || isOccupied(target, view, actor.id)
       || !isDiagonalStepAllowed(actor.position, target, tileKinds, baseTiles)) continue;
     best = { target, distance };
   }

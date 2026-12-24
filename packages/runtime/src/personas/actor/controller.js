@@ -2110,6 +2110,36 @@ function followTrail({ turn, entry, position, observationView, actorId, tick, ti
 }
 
 /**
+ * #1107: within reach an escort holds, unless its side has shut its ally's way: then it steps aside
+ * and stays there until the ally moves. It still fights, and takes what steps its other motivations
+ * offer within reach. In the dark that step can take the ally out of sight, and walking back would shut
+ * it in again; the ally passes beside the escort on its way out, so it waits before it goes to look,
+ * and the second time for the same place it does not go back. Null when there is no way to make.
+ */
+function makeWay({ turn, entry, actor, observationView, reach, tick, tileKinds, baseTiles }) {
+  if (!actor?.position) return null;
+  const { aside } = entry ?? {};
+  const searching = turn.entry?.status === STRATEGY_STATUS.SEARCHING;
+  const allyAt = turn.entry?.lastSeen;
+  if (aside && !aside.looking) {
+    const waits = searching ? aside.again || tick - aside.tick <= ESCORT_ASIDE_TURNS
+      : allyAt && samePlace(allyAt, aside.ally) && chebyshevDistance(actor.position, allyAt) <= reach + 1;
+    if (waits) {
+      const distance = Math.max(reach, chebyshevDistance(actor.position, aside.ally));
+      return { ...turn, proposals: null, keepNear: { center: aside.ally, distance }, entry: { ...turn.entry, lastSeen: aside.ally,
+        aside, ...(entry.heading ? { heading: entry.heading } : {}) } };
+    }
+  }
+  if (searching) return aside ? { ...turn, proposals: turn.proposals ?? [{ kind: "wait" }],
+    entry: { ...turn.entry, aside: { ...aside, looking: true } } } : null;
+  if (turn.proposals || !turn.keepNear || (entry?.lastSeen && !samePlace(entry.lastSeen, allyAt))) return null;
+  const step = stepAsideFor(allyAt, { actor, view: observationView, reach, tileKinds, baseTiles });
+  if (!step) return null;
+  const again = Boolean(aside && samePlace(aside.ally, allyAt));
+  return { ...turn, keepNear: undefined, proposals: [step], entry: { ...turn.entry, aside: { tick, ally: allyAt, again } } };
+}
+
+/**
  * #251 — an `escorting` actor's turn: it runs the `follow` goal on its ally whatever its
  * thinking motivation, so it keeps within reach as the ally moves and, out of sight, walks
  * to where it last saw it. The ally is authored (`initialState.escorts`); with none it is
@@ -2133,24 +2163,8 @@ function resolveEscortTurn({ entry, payload, observationView, actorId, ...rest }
   const tileKinds = resolveTileKinds(observationView, payload);
   const turn = followTrail({ turn: followed, entry, position: actor?.position, observationView, actorId, tick: rest.tick,
     tileKinds, baseTiles: rest.baseTiles });
-  // #1107: within reach it holds, unless its side has shut its ally's way: then it makes way, and
-  // stays there until the ally moves. In the dark that step can take the ally out of sight, and
-  // walking back would shut it in again; the ally passes beside the escort on its way out, so it
-  // holds for a while before it goes to look.
-  const madeWay = entry?.aside;
-  if (madeWay) {
-    const stillThere = turn.entry?.lastSeen && samePlace(turn.entry.lastSeen, madeWay.ally);
-    const unseen = turn.entry?.status === STRATEGY_STATUS.SEARCHING && rest.tick - madeWay.tick <= ESCORT_ASIDE_TURNS;
-    if (unseen || (stillThere && turn.entry.status !== STRATEGY_STATUS.SEARCHING)) {
-      return { ...turn, keepNear: undefined, proposals: [{ kind: "wait" }], entry: { ...turn.entry, lastSeen: madeWay.ally,
-        aside: madeWay, ...(entry.heading ? { heading: entry.heading } : {}) } };
-    }
-  }
-  const allyAt = turn.keepNear?.center;
-  if (!turn.proposals && allyAt && (!entry?.lastSeen || samePlace(entry.lastSeen, allyAt))) {
-    const aside = stepAsideFor(allyAt, { actor, view: observationView, reach: goal.distance, tileKinds, baseTiles: rest.baseTiles });
-    if (aside) return { ...turn, keepNear: undefined, proposals: [aside], entry: { ...turn.entry, aside: { tick: rest.tick, ally: allyAt } } };
-  }
+  const madeWay = makeWay({ turn, entry, actor, observationView, reach: goal.distance, tick: rest.tick, tileKinds, baseTiles: rest.baseTiles });
+  if (madeWay) return madeWay;
   // Lost where it last saw its ally, it holds there and looks again rather than wandering
   // off on its other motivations (seed-11 playtest, 2026-10-29: minions walked out the exit).
   if (!turn.proposals && turn.entry?.status === STRATEGY_STATUS.SEARCHING) return { ...turn, proposals: [{ kind: "wait" }] };

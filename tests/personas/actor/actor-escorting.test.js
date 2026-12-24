@@ -227,6 +227,34 @@ test("in the dark, escorts that made way do not walk straight back and shut thei
   assert.notEqual(cells[0], around.map((at) => `${at.x},${at.y}`).join(" "), "they did make way");
 });
 
+test("an escort that made way still fights while its leader stands", async () => {
+  const wall = (x, y) => y !== 2;
+  const { trail } = await run({ ticks: 12, wall, escorts: { pal: { target: "lead", distance: 2 } }, actors: [
+    delver("lead", { x: 8, y: 2 }, ["stationary"], LIT),
+    delver("pal", { x: 7, y: 2 }, ["escorting", "attacking"], { vitals: { ...VITALS, mana: { current: 200, max: 200, regen: 20 } },
+      affinities: [{ kind: "fire", expression: "push", stacks: 4 }], activeAffinityKey: "fire:push" }),
+    { id: "foe", category: "warden", position: { x: 4, y: 2 }, motivations: ["stationary"], vitals: VITALS }] });
+  assert.notEqual(trail.at(-1).pal.x, 7, "it made way");
+  assert.equal(trail.at(-1).foe.lifecycle, "defeated");
+});
+
+test("in the dark an escort that made way goes back to look once, not for ever", async () => {
+  const wall = (x, y) => x === 6 && y !== 2;
+  const { trail } = await run({ ticks: 50, wall, escorts: { pal: { target: "lead", distance: 2 } },
+    actors: [delver("lead", { x: 5, y: 2 }, ["stationary"]), delver("pal", { x: 6, y: 2 }, ["escorting"])] });
+  const cells = trail.map((turn) => `${turn.pal.x},${turn.pal.y}`);
+  assert.ok(cells.slice(0, 15).includes("6,2"), "it went back to look");
+  assert.equal(new Set(cells.slice(15)).size, 1, cells.join(" "));
+});
+
+test("an escort in a corridor's bend steps along it, since no cell is further from its leader", async () => {
+  // Down the left side, along the top: the leader comes up from 1,3 and the bend is at 1,1.
+  const wall = (x, y) => !(x === 1 || y === 1);
+  const { trail } = await run({ ticks: 6, wall, escorts: { pal: { target: "lead", distance: 1 } },
+    actors: [delver("lead", { x: 1, y: 2 }, ["stationary"], LIT), delver("pal", { x: 1, y: 1 }, ["escorting"])] });
+  assert.deepEqual([trail.at(-1).pal.x, trail.at(-1).pal.y], [2, 1]);
+});
+
 test("an escort beside a leader with a way out holds where it is", async () => {
   const { trail } = await run({ ticks: 6, escorts: { e0: { target: "lead", distance: 2 } },
     actors: [delver("lead", { x: 1, y: 1 }, ["stationary"], LIT), delver("e0", { x: 2, y: 1 }, ["escorting"])] });

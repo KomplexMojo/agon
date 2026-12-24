@@ -100,9 +100,16 @@ test("on a played level a patrolling warden covers its furnished ring", async ()
 
 test("a level that names a removed patrol pattern still loads, and its patroller walks the circuit (#1111)", async () => {
   const tiles = ["##########", "S........#", "#........#", "#........#", "#........E", "##########"];
-  const { initialState } = buildUnifiedLevel({ id: "old-pattern", tiles, actors: [{ category: "warden", id: "guard", position: { x: 1, y: 1 },
-    vitals: viableVitals(), motivation: { kind: "patrolling", pattern: "ping_pong" } }] });
-  assert.deepEqual(initialState.actors[0].motivations, ["patrolling"]);
+  const level = buildUnifiedLevel({ id: "old-pattern", tiles, approaches: { rooms: [{ id: "R1", x: 1, y: 1, width: 8, height: 4 }] }, actors: [
+    { category: "delver", id: "hero", position: { x: 4, y: 2 }, vitals: viableVitals(), motivations: ["user_controlled"] },
+    { category: "warden", id: "guard", position: { x: 1, y: 1 }, vitals: viableVitals(), motivation: { kind: "patrolling", pattern: "ping_pong" } }] });
+  const session = await createPlaySession(level, { fog: false });
+  const cells = new Set();
+  for (let tick = 0; tick < RING_CELLS; tick += 1) {
+    await session.advance({ ticks: 1 });
+    cells.add(key(session.view().actors.find((actor) => actor.id === "guard").position));
+  }
+  assert.equal(cells.size, RING_CELLS);
 });
 
 // ## TODO: Test Permutations
