@@ -30,6 +30,7 @@ import { equipActorAffinity, equippedActorAffinityKeys } from "../../../../core-
 import { VitalKind } from "../../../../core-ts/src/state/vitals.ts";
 import { actorHoldingsClaimableBy, actorHoldingsOpen } from "../../../../core-ts/src/state/actor-holdings.ts";
 import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
+import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { actorConditionBand } from "../../../../core-ts/src/rules/actor-condition.ts";
 import {
   DEFAULT_DELTAS,
@@ -213,6 +214,9 @@ const ACTOR_INTENT_CLASS = Object.freeze({
   NONE: 0,
 });
 
+/** What a command may mean (#1128): anything. It is free to fight, to pursue and to move. */
+const COMMANDED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
+
 /**
  * THE SINGLE AUTHORITY on what an action MEANS for this actor. One function, two callers:
  * the candidate ranking's `intentClass` member, and the intention surfaced to the Moderator.
@@ -226,38 +230,34 @@ const ACTOR_INTENT_CLASS = Object.freeze({
  * that no second derivation existed while one sat 200 lines away.
  *
  * `commanded` (#1128): the action was ordered by whoever controls the actor, so its motivations
- * had no say in it and their profile does not limit what it may mean. It is classed by what it
- * does, and what is neither combat nor movement ranks with waiting.
+ * had no say in it. It is read with `COMMANDED_PROFILE`, by what it does, and never ranks below
+ * waiting.
  *
  * Pure: positions, profile and the visible-actor list in, `{ intentClass, intentTag }` out.
  */
 export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, commanded = false } = {}) {
   const none = { intentClass: ACTOR_INTENT_CLASS.NONE, intentTag: "profile_mismatch" };
-  if (!action || !actorPosition || !(motivationProfile || commanded)) return none;
-  const fights = commanded || motivationProfile.combatTier > 0;
-  const pursues = commanded || motivationProfile.combatTier === 1;
-  const moves = commanded || motivationProfile.mobilityTier > 0;
+  const profile = commanded ? COMMANDED_PROFILE : motivationProfile;
+  if (!action || !actorPosition || !profile) return none;
   const seen = Array.isArray(visibleActors) ? visibleActors : [];
   const endPosition = candidateEndPosition(action, actorPosition);
   const beforeHostile = nearestHostile(actorPosition, seen);
   const afterHostile = nearestHostile(endPosition, seen);
   const explicitTargetId = typeof action?.params?.targetId === "string" ? action.params.targetId : null;
-  // A cast at a tile (#413) is aimed at the hostile standing on it.
-  const castTile = action.kind === "cast_affinity" ? action.params?.target : null;
   const explicitTarget = explicitTargetId
     ? seen.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
-    : seen.find((entry) => entry?.hostile === true && chebyshevDistance(castTile, entry.position) === 0);
-
-  // A commander may see what the actor does not (a party shares its sight): it takes their word.
-  const onTheirWord = commanded && explicitTargetId !== null && explicitTargetId !== actorRecord?.id
+    : commanded ? hostileStruckAtTile(action, actorPosition, seen) : null;
+  // A commander may see what the actor does not (a party shares its sight). The actor cannot judge
+  // that target's reach or side, so it takes the cast for the attack it most likely is.
+  const targetUnseenByCaster = commanded && explicitTargetId !== null && explicitTargetId !== actorRecord?.id
     && !seen.some((entry) => entry?.id === explicitTargetId);
   if (action.kind === "cast_affinity"
-    && fights
-    && (onTheirWord || actionCanReachTarget(action, actorPosition, explicitTarget, actorRecord))) {
+    && profile.combatTier > 0
+    && (targetUnseenByCaster || actionCanReachTarget(action, actorPosition, explicitTarget, actorRecord))) {
     return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "in_range_combat" };
   }
-  if (action.kind === "move" && moves) {
-    const hostileProgress = pursues
+  if (action.kind === "move" && profile.mobilityTier > 0) {
+    const hostileProgress = profile.combatTier === 1
       && beforeHostile && afterHostile && afterHostile.distance < beforeHostile.distance;
     if (hostileProgress) {
       return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "hostile_progress" };
@@ -274,7 +274,7 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
     }
     return { intentClass: ACTOR_INTENT_CLASS.MOBILE_LATERAL, intentTag: "mobile_lateral" };
   }
-  if (action.kind === "equip_affinity" && motivationProfile.combatTier > 0
+  if (action.kind === "equip_affinity" && profile.combatTier > 0
     && equipReachesHostile(action, actorPosition, actorRecord, seen)) {
     return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "readies_cast" };
   }
@@ -642,6 +642,21 @@ function castReserveRank(action, actorRecord) {
   if (action?.kind !== "cast_affinity") return { rank: 0, source: "not_cast" };
   const mana = actorRecord?.vitals?.mana;
   return { rank: reserveRatio(mana?.current, mana?.max), source: "actor_mana" };
+}
+
+/**
+ * The hostile a cast aimed at a tile (#413) would strike: the first living actor this one sees on
+ * the line core sends it along (#461). It stands where the cast was aimed, for the reach core checks.
+ */
+function hostileStruckAtTile(action, origin, visibleActors) {
+  const tile = action?.kind === "cast_affinity" ? action.params?.target : null;
+  if (!tile) return null;
+  for (const { cell } of lineOfSightSteps(origin, tile)) {
+    const here = visibleActors.filter((entry) => !["defeated", "exited"].includes(entry.lifecycle) && entry.position
+      && chebyshevDistance(cell, entry.position) === 0);
+    if (here.length > 0) return here[0].hostile === true ? { ...here[0], position: tile } : null;
+  }
+  return null;
 }
 
 function actionCanReachTarget(action, origin, target, actorRecord) {
