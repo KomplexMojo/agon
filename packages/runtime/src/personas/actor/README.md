@@ -11,7 +11,10 @@ ranking reads shared actor mana. Ordinary walls and floors remain terrain.
 When every route to the exit is held or sealed (wardens in a corridor, barriers
 across it), the exit walk goes to the open cell nearest the exit, facing whoever or
 whatever holds the way, and waits there (#1113). A threat it can reach from there is fought by
-the usual rules; a barrier that only shuts the exit is not broken.
+the usual rules. When it is barriers that shut every route, and someone moving on would not
+open one, it breaks the barrier beside it on the way (#1116): it draws a weapon from its
+pack if none is equipped, sets the range, and passes over a cast that took nothing (#830). It
+spares a barrier of its own side (the same alignment; a raised barrier has its raiser's), and waits while someone who can move holds another way.
 
 An attacker remembers where it last saw a hostile (#516), per actor in the view's
 `contacts` (`{ targetId, position, tick, from }`, `from` being where it stood). Levels are
