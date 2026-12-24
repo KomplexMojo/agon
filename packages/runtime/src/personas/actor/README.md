@@ -59,7 +59,7 @@ Taking candidates enumerate unclaimed holdings on the sources core lets this rec
 (`actorHoldingsOpen` + `actorHoldingsClaimableBy`: an enemy corpse, or an intact one that
 cannot move, #435 / AK-7 — same-side corpses stay sealed) in the same
 or an adjacent cell for living actors with `canTake`. They use the stationary
-intent class and existing tuple. Source and holding IDs determine stable ordering;
+intent class and existing tuple, except loot worth a stop (#1115, below), which ranks as closing on a hostile does. Source and holding IDs determine stable ordering;
 solver candidate IDs distinguish separate holdings. Core owns atomic claims,
 one-stack affinity rewards and authored vital grants. Newly acquired pairs remain
 unequipped. Defeated/exited sources are excluded from combat targeting, and solver
@@ -178,6 +178,8 @@ Dynamic actors express behavior through **stackable motivations** organised into
 - **Range:** it sets the push to the ally's distance first, which takes a turn. A push shoves what it hits, but never past its own range (#482), so the ally stays where it stands, and the cast costs less mana. The turn after setting it, the healer casts if it reaches at all, so an ally stepping in and out is still healed.
 - **Line:** it does not cast when any living actor, a trap included, is on the line between them, since that actor would take the heal.
 
+**Loot on the way (#1115).** An actor that can leave by the exit stops for loot beside it before it walks on. The loot must be of use: an affinity, a raised maximum or regeneration, or a vital it lacks, and nothing that costs it a vital. No hostile that fights may be in reach (next to it, or as far as its own attack goes). Each item costs a turn, and it never steps aside for one. An actor that cannot leave, such as a warden, takes loot only when it has nothing else to do.
+
 **A guard leaves its bait (#1097).** An actor does not take from a resource that `InitialState.baits` lists for it: the loot an ambush seated it to guard. It takes from anything else as before, and other wardens may take that loot.
 
 **Retreating (#1119).** An actor that fights (`attacking`, `defending`) and is near defeat, a quarter or less of its defeat vital, breaks off when a hostile with motivations of its own is in sight. Commands, orders and escorts come first, and an actor that holds its position stays.
@@ -198,7 +200,7 @@ Intelligence is represented through Cognition motivations — there is no separa
 - `goal_oriented` with no order or strategy, or one it has finished (#1094), adopts a goal from its other motivations (`attacking` with a hostile in sight: defeat the nearest; `exploring`: reach the exit) and follows it as a planned route until it is done or stalled, then adopts again.
 - `strategy_focused` adopts the same way but re-plans every turn, so it switches goal when the situation changes (an explorer that spots a hostile while attacking turns on it).
 - **An adopted goal follows the rules of the motivations it came from (#1092).** The fight is the attacker's (above); the exit walk is that of `stealthy` or `friendly` when the actor has one, else of `exploring`, held ways included; and it leaves lethal fields as any motivated actor does. The goal stalls, and the turn goes to the motivations before the actor adopts again, when it has nothing left to hurt its target with (`no_effect`) or no step it can take, pay for or survive (`no_step`). `goal_oriented` drops a target that is neither in sight nor its remembered contact. An actor that cannot leave by the exit never adopts it.
-- A thinking `defending` actor still defends (#1096): while a threat is in reach of a push or pull it attacks with, the turn goes to its motivations, which cast at it, and its adopted goal waits where it was.
+- **It acts on the way to an adopted exit (#1121, #1096).** Without leaving its route, an `attacking` or `defending` actor casts at the nearest threat in reach that its casts still hurt, setting its slot's range first when that is what its mana will pay for, a `stealthy` or `friendly` one answers whoever struck it (#1098), and any thinking actor takes the loot beside it, except loot that costs it a vital. It never steps aside or waits for either: with nothing of the kind to do, it walks on. After eight such turns in a row (`ACT_ON_WAY_TURNS`) it tries its next step before it acts again, so a target it cannot bring down does not keep it from the exit. Only an adopted exit does this; an ordered `reach` just walks.
 - With nothing to adopt, or as a `user_controlled` or `ai_controlled` actor, it plays its motivations as before. The adopted goal is kept per actor in `context.cognition[actorId]` (`{ adopted, goal, status, ... }`), apart from `context.strategies`, which holds only what was ordered or authored.
 
 With a strategy, cognition sets how much of it the actor follows (see *Strategies* below).
