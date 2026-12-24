@@ -267,7 +267,8 @@ several phases achieved **structural** routing without **semantic** authority:
   was covered by CR.5; actor order was not, and was left to `initialState.actors` array order — the
   sequence the build happened to emit. Measured across 48 two- and three-actor scenarios, 75% had an
   outcome that depended on it. Actors now surface an `ActorIntentionV1` (a protocol message, no
-  `meta`), the Moderator orders by intent class descending with a stable actor-id tie-break, and
+  `meta`), the Moderator orders by intent class descending, ties going to an ambush, then the higher
+  stamina, then a coin from the run's seed (maintainer ruling, 2026-12-24, #1129), and
   `runtime-fsm.mjs → orderActionsForResolution` applies that ruling before core resolves the tick.
   The Moderator never receives the actions themselves — one holding actions could reorder outcomes
   rather than actors — and never reinterprets the class, which `actor/classifyActorIntent` alone
