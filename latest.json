@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-24T15-42-08-496Z-a3cd1fe89e22-21257c3c7b73",
-    "key": "21257c3c7b7389c0b83ef8b33dddda7fa933445c3cc583850570bd9ab0299730",
+    "id": "2026-12-24T16-24-08-868Z-721d22140a56-8682d36b8f81",
+    "key": "8682d36b8f818f5ef50f6899e2166f6452f637b704b518f7eebbf6cff248aadc",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-24T15:42:08.496Z",
-    "completedAt": "2026-12-24T15:42:37.813Z",
-    "durationMs": 29317,
+    "startedAt": "2026-12-24T16:24:08.868Z",
+    "completedAt": "2026-12-24T16:24:36.811Z",
+    "durationMs": 27943,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "a3cd1fe89e22eeff3b49f484a47f9bd62aa6ae24",
-    "tree": "3ecc1107b3a6ebb43f8375a0ca5f90b5fb8d52da"
+    "commit": "721d22140a565200bc81e6b4fb96577722b6496d",
+    "tree": "79bd33eb332e352528022f75c972872b93a46b60"
   },
   "harness": {
     "repository": "agon-ops",
@@ -82,6 +82,7 @@
       "packages/runtime/src/commands/run-helpers.js",
       "packages/runtime/src/commands/solver-host.js",
       "packages/runtime/src/contracts/README.md",
+      "packages/runtime/src/contracts/actor-intention.js",
       "packages/runtime/src/contracts/artifacts.ts",
       "packages/runtime/src/contracts/constraint-problem.js",
       "packages/runtime/src/contracts/content-id.js",
@@ -100,8 +101,10 @@
       "packages/runtime/src/controls/messages.js",
       "packages/runtime/src/controls/panel-model.js",
       "packages/runtime/src/personas/_shared/persona-helpers.mts",
+      "packages/runtime/src/personas/_shared/seeded-random.js",
       "packages/runtime/src/personas/actor/README.md",
       "packages/runtime/src/personas/actor/controller.js",
+      "packages/runtime/src/personas/actor/motivations/exploring.js",
       "packages/runtime/src/personas/actor/motivations/friendly.js",
       "packages/runtime/src/personas/actor/motivations/patrolling.js",
       "packages/runtime/src/personas/actor/motivations/random.js",
@@ -155,6 +158,7 @@
       "packages/runtime/src/personas/director/README.md",
       "packages/runtime/src/personas/director/tactics.js",
       "packages/runtime/src/personas/moderator/README.md",
+      "packages/runtime/src/personas/moderator/actor-ordering.js",
       "packages/runtime/src/personas/moderator/controller.js",
       "packages/runtime/src/personas/moderator/objective-evaluation.js",
       "packages/runtime/src/personas/orchestrator/README.md",
@@ -233,7 +237,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/21257c3c7b7389c0b83ef8b33dddda7fa933445c3cc583850570bd9ab0299730"
+    "retentionId": "preflights/8682d36b8f818f5ef50f6899e2166f6452f637b704b518f7eebbf6cff248aadc"
   },
   "qualifies": false
 }
