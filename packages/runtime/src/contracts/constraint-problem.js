@@ -196,6 +196,12 @@ export function validateConstraintProblem(problem) {
 }
 
 /**
+ * Why an `error` result has no answer when the search was stopped at the adapter's limit (#1004). The
+ * limit counts work, not time, so the same problem stops or finishes alike on every machine.
+ */
+export const SOLVE_LIMIT_REASON = "solve_limit_reached";
+
+/**
  * Normalize whatever an adapter returned into the one result shape personas
  * consume. An adapter that answers in its own dialect is normalized here rather
  * than at each call site, which is what keeps solver-specific knowledge out of
