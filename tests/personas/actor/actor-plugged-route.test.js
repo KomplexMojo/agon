@@ -38,13 +38,37 @@ test("a delver whose straight route is plugged by its partner steps round it", a
   const actions = await propose({ self: actor("d-1", 1, 3), others: [actor("d-2", 1, 2)],
     unseen: [actor("w-1", 1, 1, { alignment: "dungeon" }), actor("w-2", 2, 1, { alignment: "dungeon" })],
     baseTiles, exit: { x: 1, y: 1 } });
-  // The diagonal past the partner is closed (core refuses a corner cut), so it sidesteps.
-  assert.deepEqual(actions.map(({ kind, params }) => ({ kind, params })), [{ kind: "move", params: { target: { x: 2, y: 3 } } }]);
+  // No way round the actors is open, so it squeezes past the partner (#1147), as core allows.
+  assert.deepEqual(actions.map(({ kind, params }) => ({ kind, params })), [{ kind: "move", params: { target: { x: 2, y: 2 } } }]);
 });
 
 test("with no free step that closes in, the delver still proposes something", async () => {
   const actions = await propose({ self: actor("d-1", 1, 2), others: [actor("w-1", 1, 1)], baseTiles, exit: { x: 1, y: 1 } });
   assert.ok(actions.length > 0, "never an empty turn");
+});
+
+// #1147: core lets an actor step diagonally between two others; only a wall or a raised barrier shuts a corner.
+const squeeze = ["##E##", "#...#", "#...#", "#...#", "#####"];
+const line = (tiles) => ({ self: actor("d-1", 1, 3, { motivations: ["exploring"] }), baseTiles: tiles, exit: { x: 2, y: 1 },
+  unseen: [actor("w-1", 1, 2, { alignment: "dungeon" }), actor("w-2", 2, 3, { alignment: "dungeon" })] });
+
+test("with no other way open, it squeezes between two actors", async () => {
+  const actions = await propose(line(squeeze));
+  assert.deepEqual(actions.map(({ kind, params }) => [kind, params.target]), [["move", { x: 2, y: 2 }]]);
+});
+
+test("it does not squeeze past a wall's corner", async () => {
+  const actions = await propose(line(["##E##", "#...#", "##..#", "#...#", "#####"]));
+  assert.ok(!actions.some(({ kind, params }) => kind === "move" && params.target.x === 2 && params.target.y === 2), JSON.stringify(actions));
+});
+
+test("a raised barrier shuts the corner, and an open way round is kept to", async () => {
+  const { findPath } = await import("../../../packages/runtime/src/personas/actor/proposal-helpers.js");
+  const kinds = (cells) => squeeze.map((row, y) => [...row].map((cell, x) => cells[`${x},${y}`] ?? (cell === "." ? 0 : 1)));
+  const path = (cells) => findPath({ x: 1, y: 3 }, { x: 2, y: 1 }, kinds(cells), squeeze)?.map(({ x, y }) => `${x},${y}`);
+  assert.deepEqual(path({ "1,2": 1, "2,3": 1 }), ["1,3", "2,2", "2,1"], "between two actors");
+  assert.deepEqual(path({ "1,2": 1 })?.[1], "2,3", "one actor: round it, not past its corner");
+  assert.notEqual(path({ "1,2": 2, "2,3": 1 })?.[1], "2,2", "a raised barrier's corner stays shut");
 });
 
 // A wide room whose corridor to the exit is held, with a barrier across the straight line to it.

@@ -189,41 +189,42 @@ export function isPassable({ x, y }, tileKinds, baseTiles) {
   return false;
 }
 
-/**
- * Whether a cell leaves room for a diagonal step past it (#1147): core lets an actor slip between two
- * others, so only a wall or a raised barrier shuts a corner. The movement grid marks an actor's cell
- * as closed; the terrain tells it from a wall.
- */
-function leavesCornerOpen(cell, tileKinds, baseTiles) {
-  if (isPassable(cell, tileKinds, baseTiles)) return true;
-  return Boolean(tileKinds && baseTiles) && tileKinds[cell.y]?.[cell.x] !== RAISED_BARRIER_TILE_KIND
-    && isPassable(cell, null, baseTiles);
-}
-
 export function isDiagonalStepAllowed(current, next, tileKinds, baseTiles) {
   const dx = next.x - current.x;
   const dy = next.y - current.y;
   if (Math.abs(dx) !== 1 || Math.abs(dy) !== 1) {
     return true;
   }
-  return leavesCornerOpen({ x: current.x + dx, y: current.y }, tileKinds, baseTiles)
-    && leavesCornerOpen({ x: current.x, y: current.y + dy }, tileKinds, baseTiles);
+  return isPassable({ x: current.x + dx, y: current.y }, tileKinds, baseTiles)
+    && isPassable({ x: current.x, y: current.y + dy }, tileKinds, baseTiles);
 }
 
 /**
- * A route from `start` to `goal`. A raised barrier (#413) blocks now but erodes in time:
- * the route goes round one when it can, and through it only when there is no other way,
- * so the actor waits it out at the barrier rather than deciding the goal is unreachable.
+ * A diagonal step that may squeeze between two actors (#1147). Core allows it; only a wall or a
+ * raised barrier shuts the corner. The movement grid closes an actor's cell, the terrain does not.
+ */
+function isSqueezeAllowed(current, next, tileKinds, baseTiles) {
+  const leavesRoom = (cell) => isPassable(cell, tileKinds, baseTiles)
+    || (isPassable(cell, null, baseTiles) && tileKinds?.[cell.y]?.[cell.x] !== RAISED_BARRIER_TILE_KIND);
+  return leavesRoom({ x: next.x, y: current.y }) && leavesRoom({ x: current.x, y: next.y });
+}
+
+/**
+ * A route from `start` to `goal`. It keeps clear of other actors' corners when it can and squeezes
+ * between two of them when that is the only way (#1147). A raised barrier (#413) blocks now but
+ * erodes in time: the route goes round one when it can, and through it only when there is no other
+ * way, so the actor waits it out at the barrier rather than deciding the goal is unreachable.
  */
 export function findPath(start, goal, tileKinds, baseTiles) {
-  const route = findOpenPath(start, goal, tileKinds, baseTiles);
+  const route = findOpenPath(start, goal, tileKinds, baseTiles)
+    ?? (tileKinds && baseTiles ? findOpenPath(start, goal, tileKinds, baseTiles, isSqueezeAllowed) : null);
   if (route || !tileKinds?.some?.((row) => Array.isArray(row) && row.includes(RAISED_BARRIER_TILE_KIND))) return route;
   const opened = tileKinds.map((row) => (Array.isArray(row)
     ? row.map((kind) => (kind === RAISED_BARRIER_TILE_KIND ? 0 : kind)) : row));
   return findOpenPath(start, goal, opened, baseTiles);
 }
 
-function findOpenPath(start, goal, tileKinds, baseTiles) {
+function findOpenPath(start, goal, tileKinds, baseTiles, stepAllowed = isDiagonalStepAllowed) {
   if (!start || !goal) return null;
   if (start.x === goal.x && start.y === goal.y) return [start];
   const height = tileKinds ? tileKinds.length : baseTiles ? baseTiles.length : 0;
@@ -260,7 +261,7 @@ function findOpenPath(start, goal, tileKinds, baseTiles) {
       if (parent[index] !== NONE) continue;
       const isGoal = index === goalIndex;
       if ((!isPassable(next, tileKinds, baseTiles) && !isGoal)
-        || !isDiagonalStepAllowed(current, next, tileKinds, baseTiles)) {
+        || !stepAllowed(current, next, tileKinds, baseTiles)) {
         continue;
       }
       parent[index] = currentIndex;
@@ -493,7 +494,7 @@ function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   const open = openCells(width, tileKinds, baseTiles);
   const terrain = openCells(width, null, baseTiles);
   // With the live grid closing the corners, a cell round the corner from a holder counts as further
-  // than the one facing it, since no one can cut that corner.
+  // than the one facing it: had squeezing past the corner led to the goal, findPath had found it.
   const facing = stepsFrom(goal, width, terrain, open);
   const byTerrain = stepsFrom(goal, width, terrain, terrain);
   const reachable = stepsFrom(start, width, open, open);
