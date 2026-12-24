@@ -37,7 +37,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
-- A `goal_oriented` or `strategy_focused` actor that walks out by itself first takes on the level's required objectives (#1118): it searches the rooms for what it is to defeat, collect or escort, gives up what it cannot find or do, and then leaves. It used to walk straight out and lose the level.
+- A `goal_oriented` or `strategy_focused` actor that walks out by itself first takes on the level's required objectives (#1118): it searches the rooms for what it is to defeat or collect, gives up what it cannot find or do, and then leaves. It used to walk straight out and lose the level. Saves with such an actor on a level with objectives replay differently and are refused.
 - A `reflexive` actor flinches once from each field that harms it, then plays on for eight turns (#1120). It used to pace at the edge of a harmful field on its way, or stand in it, and never leave the level. Saves with such an actor replay differently and are refused.
 - An actor walking to the exit by itself goes round harmful fields when that costs up to four more steps, and rests after leaving a lethal one until its health is full or stops rising (#1109). It walked straight through, or stepped in and out for ever. Saves with such an actor near a harmful field replay differently and are refused.
 - The `ping_pong` and `random_walk` patrol patterns are gone (#1111). No level could be authored with them; `random` does what `random_walk` did. An older level that names one still loads, and its patroller walks the circuit.

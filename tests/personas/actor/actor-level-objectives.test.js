@@ -68,11 +68,26 @@ for (const thinking of THINKING) {
   });
 }
 
-test("it goes for an ally it is to bring out, and leads it to the exit", async () => {
-  const ally = mover("delver", "pal", 11, 2, ["friendly"]);
-  const { outcome, leftAt } = await play([delver(["exploring", "goal_oriented"]), ally], [objective("e", "escort", { actorId: "pal" })]);
+test("an escort adds no step: both walk out, wherever the ally starts", async () => {
+  for (const [from, at] of [[[2, 2], [11, 2]], [[9, 3], [8, 3]], [[9, 3], [9, 1]]]) {
+    const self = { ...delver(["exploring", "goal_oriented"]), position: { x: from[0], y: from[1] } };
+    const { outcome, leftAt } = await play([self, mover("delver", "pal", at[0], at[1], ["friendly"])], [objective("e", "escort", { actorId: "pal" })]);
+    assert.ok(leftAt, `${at}`);
+    assert.equal(outcome, "won", `${at}`);
+  }
+});
+
+test("a door someone stands in for a turn does not close the room behind it", async () => {
+  const self = { ...delver(["exploring", "goal_oriented"]), position: { x: 4, y: 3 } };
+  const { outcome } = await play([self, mover("delver", "pal", 6, 3, ["exploring"]), warden(11, 4)], [objective("d", "defeat", { role: "warden" })]);
   assert.equal(outcome, "won");
-  assert.ok(leftAt);
+});
+
+test("a fight it cannot win does not cost it the objective beside it", async () => {
+  const self = { ...delver(["attacking", "exploring", "goal_oriented"]), position: { x: 3, y: 2 }, affinities: [], activeAffinityKey: null };
+  const { outcome, takes } = await play([self, warden(4, 2), chest("c1", 2, 3)], [objective("c", "collect", { count: 1 })]);
+  assert.equal(takes, 1);
+  assert.equal(outcome, "won");
 });
 
 test("an objective it cannot meet does not keep it: too little to collect, harmful loot, a target it cannot hurt or reach", async () => {
