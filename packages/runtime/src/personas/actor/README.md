@@ -59,7 +59,7 @@ Taking candidates enumerate unclaimed holdings on the sources core lets this rec
 (`actorHoldingsOpen` + `actorHoldingsClaimableBy`: an enemy corpse, or an intact one that
 cannot move, #435 / AK-7 — same-side corpses stay sealed) in the same
 or an adjacent cell for living actors with `canTake`. They use the stationary
-intent class and existing tuple. Source and holding IDs determine stable ordering;
+intent class and existing tuple, except loot worth a stop (#1115, below), which ranks as closing on a hostile does. Source and holding IDs determine stable ordering;
 solver candidate IDs distinguish separate holdings. Core owns atomic claims,
 one-stack affinity rewards and authored vital grants. Newly acquired pairs remain
 unequipped. Defeated/exited sources are excluded from combat targeting, and solver
