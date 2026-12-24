@@ -771,6 +771,34 @@ function restoresTarget(entry) {
     && affinityTableRow(String(entry?.kind).trim().toLowerCase())?.outward === "restore";
 }
 
+/**
+ * #1100 (Darren, 2026-12-24): whether this slot is a restoring kind's pull (growth, fortify, light) that would
+ * take nothing now. It fills its caster, so it takes nothing while that pool is full (#537). The exception is
+ * a cast whose own price makes room for the next one: paid after the effect from the very pool it fills, and
+ * more than a turn gives back. Only light fills mana, so only its pull can be that.
+ */
+function takesNothingNow(actorRecord, entry, castManaBase) {
+  return fillsFullPool(actorRecord, entry) && !paysForRoom(actorRecord, entry, castManaBase);
+}
+
+function fillsFullPool(actorRecord, entry) {
+  const row = affinityTableRow(String(entry?.kind).trim().toLowerCase());
+  if (String(entry?.expression).trim().toLowerCase() !== "pull" || row?.outward !== "restore") return false;
+  const pool = actorRecord?.vitals?.[row.primaryVital];
+  return !pool || pool.current >= pool.max;
+}
+
+function paysForRoom(actorRecord, entry, castManaBase) {
+  const base = castManaBase?.[`${entry.kind}:${entry.expression}`];
+  const held = (actorRecord?.affinities ?? []).find((pair) => pair.kind === entry.kind && pair.expression === entry.expression);
+  // #971: a grant with its own charge pays from that, not from the caster's mana.
+  if (affinityTableRow(entry.kind)?.primaryVital !== "mana" || !Number.isFinite(base) || Number.isFinite(held?.mana)) return false;
+  return actorCastManaPrice(base, entry.stacks ?? 1, entry.intensity ?? 1) > (actorRecord?.vitals?.mana?.regen ?? 0);
+}
+
+/** Whether this push or pull, cast at a hostile now, is worth casting. */
+const attacksNow = (actorRecord, entry, castManaBase) => !restoresTarget(entry) && !takesNothingNow(actorRecord, entry, castManaBase);
+
 function castableSlots(actorRecord) {
   return equippedSlots(actorRecord).filter((entry) =>
     ["push", "pull"].includes(String(entry.expression).trim().toLowerCase()));
@@ -1622,7 +1650,7 @@ function buildAffinityCastProposal({ actor, actorRecord, hostile, castManaBase, 
     : [...slots.filter((entry) => prefer.includes(String(entry.kind).trim().toLowerCase())),
       ...slots.filter((entry) => !prefer.includes(String(entry.kind).trim().toLowerCase()))];
   const reaching = ordered.find((entry) => distance <= (Number.isInteger(entry.stacks) && entry.stacks > 0 ? entry.stacks : 1)
-    && !restoresTarget(entry) && !skip.includes(keyOf(entry)) && canAffordCast(actorRecord, entry, castManaBase));
+    && attacksNow(actorRecord, entry, castManaBase) && !skip.includes(keyOf(entry)) && canAffordCast(actorRecord, entry, castManaBase));
   if (!reaching) return null;
   if (reaching === slots[0]) return { kind: "cast_affinity", params: { targetId: hostile.actor.id } };
   return { kind: "cast_affinity", params: { targetId: hostile.actor.id, affinityKey: keyOf(reaching) } };
@@ -1644,7 +1672,7 @@ function buildCastRangeProposal({ actorRecord, distance, castManaBase, skip = []
     const key = `${slot.kind}:${slot.expression}`;
     const base = castManaBase?.[key];
     const held = actorRecord.affinities.find((pair) => `${pair.kind}:${pair.expression}` === key);
-    if (!Number.isFinite(base) || restoresTarget(slot) || skip.includes(key)
+    if (!Number.isFinite(base) || !attacksNow(actorRecord, slot, castManaBase) || skip.includes(key)
       || distance > held.stacks || distance === slot.stacks) continue;
     const pool = castPool(actorRecord, held);
     const intensity = Number.isInteger(slot.intensity) ? slot.intensity : 1;
@@ -1667,9 +1695,9 @@ function weapons(actorRecord) {
 }
 
 /** Those it has not seen take nothing from `targetId` lately. */
-function weaponsLeft(actorRecord, targetId, spentCasts) {
+function weaponsLeft(actorRecord, targetId, spentCasts, castManaBase) {
   const spent = spentSlots(spentCasts, targetId);
-  return weapons(actorRecord).filter((slot) => !spent.includes(`${slot.kind}:${slot.expression}`));
+  return weapons(actorRecord).filter((slot) => !spent.includes(`${slot.kind}:${slot.expression}`) && !takesNothingNow(actorRecord, slot, castManaBase));
 }
 
 /** What pays for a cast of the held pair: its own charge when it has one (#971), else the actor's mana. */
@@ -1747,10 +1775,9 @@ const SPENT_CAST_TURNS = 8;
  * #830: the casts this actor saw take nothing at all from a target (a same-kind slot cancelled
  * them, say), as `{ targetId: { "kind:expression": tick } }`. A cast that takes any vital clears
  * its slot, and an entry lapses after SPENT_CAST_TURNS: what cancelled it may have been unequipped.
- * Nothing is learned from a restoring kind's pull: it also takes nothing while its caster is full
- * (#537) or the target's pool is empty, and neither says the next one will fail.
+ * `primer` is the pull cast last turn only to make room in a full pool (#1100): it was bound to take nothing.
  */
-function learnSpentCasts(known, dealt, tick) {
+function learnSpentCasts(known, dealt, tick, primer = null) {
   const now = Number.isFinite(tick) ? tick : 0;
   const learned = {};
   for (const [targetId, slots] of Object.entries(known ?? {})) {
@@ -1758,7 +1785,7 @@ function learnSpentCasts(known, dealt, tick) {
     if (kept.length > 0) learned[targetId] = Object.fromEntries(kept);
   }
   for (const cast of Array.isArray(dealt) ? dealt : []) {
-    if (affinityTableRow(cast.kind)?.outward === "restore") continue;
+    if (primer === `${cast.kind}:${cast.expression}` && cast.took === false) continue;
     const { [`${cast.kind}:${cast.expression}`]: _, ...others } = learned[cast.targetId] ?? {};
     const slots = cast.took !== false ? others : { ...others, [`${cast.kind}:${cast.expression}`]: now };
     if (Object.keys(slots).length > 0) learned[cast.targetId] = slots;
@@ -2157,8 +2184,8 @@ function buildWayOutProposal({ steps, actorRecord, view, payload, simConfig, spe
   const skip = Object.keys(spentCasts?.[structure.id] ?? {});
   const strike = buildAffinityCastProposal({ actor: actorRecord, actorRecord, hostile: { actor: structure, distance: 1 }, castManaBase, skip })
     ?? buildCastRangeProposal({ actorRecord, distance: 1, castManaBase, skip });
-  if (strike || !actorRecord.capabilities?.canEquip || castableSlots(actorRecord).some((slot) => !restoresTarget(slot))) return strike;
-  const packed = (actorRecord.affinities ?? []).find((pair) => isCastableExpression(pair.expression) && !restoresTarget(pair)
+  if (strike || !actorRecord.capabilities?.canEquip || castableSlots(actorRecord).some((slot) => attacksNow(actorRecord, slot, castManaBase))) return strike;
+  const packed = (actorRecord.affinities ?? []).find((pair) => isCastableExpression(pair.expression) && attacksNow(actorRecord, pair, castManaBase)
     && !skip.includes(`${pair.kind}:${pair.expression}`));
   return packed ? { kind: "equip_affinity", params: { affinityKey: `${packed.kind}:${packed.expression}` } } : null;
 }
@@ -2450,18 +2477,15 @@ function takeableSteps(proposals, { record, view, simConfig }) {
 /**
  * #1093 — a goal's turn against `target`, by the attacker rules of #830: it sets its range, clears
  * structures in the way and passes over casts that took nothing. `prefer` are the kinds that counter
- * what it has read of the target. A restoring kind's pull is never learned as spent, so here the
- * slots in `futile` (#758) stand in for it. Null when it has nothing left to hurt the target with.
+ * what it has read of the target. Null when it has nothing left to hurt the target with.
  */
-function fightTarget({ target, futile = [], prefer = [], record, actor, actorId, view, observation, payload, simConfig, spentCasts }) {
-  const restoring = futile.filter((key) => affinityTableRow(key.split(":")[0])?.outward === "restore");
-  const spent = { ...spentCasts, [target.id]: { ...spentCasts[target.id], ...Object.fromEntries(restoring.map((key) => [key, 0])) } };
+function fightTarget({ target, prefer = [], record, actor, actorId, view, observation, payload, simConfig, spentCasts }) {
   const hostile = { actor: target, distance: chebyshev(actor.position, target.position) };
   const armed = weapons(record).length > 0;
-  const left = weaponsLeft(record, target.id, spent);
+  const left = weaponsLeft(record, target.id, spentCasts, simConfig?.actionCosts?.castManaBase);
   if (armed && left.length === 0) return null;
   const proposals = takeableSteps(buildCombatProposals({ observation, payload, simConfig, view, actor, actorId, kinds: ["attacking"],
-    holdsPosition: record?.capabilities?.canMove === false, rememberedContact: null, spentCasts: spent, target: hostile, prefer }),
+    holdsPosition: record?.capabilities?.canMove === false, rememberedContact: null, spentCasts, target: hostile, prefer }),
   { record, view, simConfig });
   if (proposals.length > 0) return proposals;
   // It waits only for mana that will pay for a cast, not for one it can never afford.
@@ -2525,7 +2549,7 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
     && ![STRATEGY_STATUS.DONE, STRATEGY_STATUS.STALLED].includes(entry.status);
   // #1141: no hostile is prey to an actor with nothing it could ever harm one with.
   const prey = holdsAnAttack(record, simConfig?.actionCosts?.castManaBase) && resolveThreats(observationView, actorId).find((threat) => weapons(record).length === 0
-    || weaponsLeft(record, threat.actor.id, spentCasts).length > 0);
+    || weaponsLeft(record, threat.actor.id, spentCasts, simConfig?.actionCosts?.castManaBase).length > 0);
   // #1118: one that walks out by itself first does what the level asks for. Its step is read anew each
   // turn, so a search stops at what it finds; only an attacker's fight with whoever is in sight comes first.
   const answersLevel = actorCanExit(record) && !mobilityPlacesActor(kinds) && !kinds.every((kind) => motivationHoldsPosition(kind));
@@ -2819,8 +2843,9 @@ function moveWasRefused(entry, position, tick) {
     && entry.from.x === position.x && entry.from.y === position.y);
 }
 
-/** What next turn needs: whether this turn's move (#457) or take (#478) was refused, or that it set a heal's range (#1117); else null. */
-function lastTurnEntry(action, position, tick, fromBack) {
+/** What next turn needs: whether this turn's move (#457) or take (#478) was refused, that it set a heal's range (#1117), or cast a pull into its own full pool to make room there (#1100); else null. */
+function lastTurnEntry(action, record, tick, fromBack) {
+  const position = record?.position;
   if (action?.kind === "equip_affinity" && Number.isInteger(action.params?.stacks)) {
     const [kind, expression] = String(action.params.affinityKey).split(":");
     return restoresTarget({ kind, expression }) ? { tick, setsHeal: true } : null;
@@ -2828,8 +2853,15 @@ function lastTurnEntry(action, position, tick, fromBack) {
   if (action?.kind === "move" && position) return { tick, from: { x: position.x, y: position.y } };
   if (action?.kind === "take") return { tick, take: { targetId: action.params.targetId, holdingId: action.params.holdingId,
     ...(fromBack ? { fromBack } : {}) } };
+  if (action?.kind === "cast_affinity") {
+    const slot = castableSlots(record).find((entry) => !action.params?.affinityKey || `${entry.kind}:${entry.expression}` === action.params.affinityKey);
+    return slot && fillsFullPool(record, slot) ? { tick, primes: `${slot.kind}:${slot.expression}` } : null;
+  }
   return null;
 }
+
+/** #1100: the pull this actor cast last turn into its own full pool, or null. */
+const primerCast = (entry, tick) => (entry?.primes && entry.tick === tick - 1 ? entry.primes : null);
 
 function keepProposalsNear(proposals, { center, distance }) {
   return proposals.filter((proposal) => proposal?.kind !== "move" || !proposal.params?.target
@@ -2908,6 +2940,11 @@ function buildCombatProposals({
 
   // An adopted `defeat` goal names whom it fights (#1092); otherwise every threat in sight.
   const threats = target ? [target] : resolveThreats(view, actorId);
+  const armed = weapons(record).length > 0;
+  // #1100: holding only pulls that would take nothing now, it does not chase; a lit emit or draw it keeps on.
+  if (armed && weapons(record).every((slot) => takesNothingNow(record, slot, castManaBase))) {
+    return threats.length > 0 && pursues ? holdFieldOn({ record, view, hostile: threats[0], tileKinds, baseTiles }) : [];
+  }
   if (threats.length === 0) {
     // #516 — out of sight is not out of mind: an attacker walks to where it last saw one.
     return rememberedContact && pursues ? approach(rememberedContact.position) : [];
@@ -2915,8 +2952,7 @@ function buildCombatProposals({
 
   // #830: it goes for the nearest threat it has a weapon left for. A target it saw every one of
   // its casts take nothing from is passed over until it tries again.
-  const armed = weapons(record).length > 0;
-  const hostile = threats.find((threat) => !armed || weaponsLeft(record, threat.actor.id, spentCasts).length > 0);
+  const hostile = threats.find((threat) => !armed || weaponsLeft(record, threat.actor.id, spentCasts, castManaBase).length > 0);
   if (!hostile) return [];
 
   const proposals = [];
@@ -3017,7 +3053,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     const strategyActorId = payload.actorId || observation?.actorId;
     // #830 — what its casts did last turn, folded in on the turn it proposes.
     const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
-      ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick)
+      ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick, primerCast(view().context.moves?.[strategyActorId], tick))
       : null;
     let strategyEntry = null;
     let strategyTurn = null;
@@ -3294,7 +3330,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       // turn can tell it was refused.
       ...(shouldEmitActions && strategyActorId && !commandProposals ? { moveEntry: { actorId: strategyActorId,
         entry: lastTurnEntry(runtimeDecisionEffect ? transitionProposals?.[0]
-          : actions.find((action) => action.actorId === strategyActorId), decidingActor?.position, tick,
+          : actions.find((action) => action.actorId === strategyActorId), decidingActor, tick,
         takesFromBack(view().context.moves?.[strategyActorId], strategyActorId, observationView, tick)) } } : {}),
     };
     const result = fsm.advance(event, fsmPayload);
