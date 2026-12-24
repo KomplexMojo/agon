@@ -14,9 +14,11 @@ export default {
    * Heads for the exit like exploring, but of the steps that keep to a shortest route it
    * takes the one furthest from the nearest hostile, then the one closest to the walls
    * (#311).
+   * With a mobility motivation that places the actor (#1110) it adds no walk of its own.
    * @returns {Array<{kind: string, params: object}>} candidates, never a decision.
    */
-  propose({ observation, payload, simConfig }) {
+  propose({ observation, payload, simConfig, placed }) {
+    if (placed) return [];
     const { fallback, steps } = buildExitSteps({ observation, payload, simConfig });
     if (steps.length < 2) return fallback;
     const view = resolveObservationView(observation);

@@ -37,6 +37,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- An escort steps aside when it and others wall in the ally it follows (#1107). A computer-controlled leader with three minions often never moved. Saves with an escort replay differently and are refused.
+- `stealthy` and `friendly` no longer walk a `stationary`, `patrolling`, `random` or `escorting` actor to the exit (#1110). They only rank the steps the mobility motivation offers. An escort, such as a minion, whose ally has left the level now stays in it. With `exploring`, or with no mobility motivation, nothing changes. Saves with such an actor replay differently and are refused.
 - An emit or draw field doubles against an opposite slot, and corrode's against a structure, at every distance, as a cast does (#990). Before, a field's harm was capped at its own strength, so within about half its reach the doubling was partly or wholly lost.
 - An emit or draw field reaches a barrier that blocks sight, and stops there (#991). Harmful fields wear a barrier down, fortify's emit repairs it, and draws steal from it. Before, no field touched one. What a barrier hides, and what can be seen of it, is unchanged.
 
@@ -46,11 +48,13 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- A `patrolling` actor walks a full circuit of its room (#1105). With a barrier on the edge, as on every generated level, it stepped back and forth between two cells. Saves with a patrolling actor replay differently and are refused.
 - Tactics that ask for more things than a small level has tiles for are shortened, and `placementReport` says so (#1041). The whole level was refused, `--tactic auto` included.
 - `agon create` lists a vital regen written as 0 in `vitalsReport` when it raises it to 1 (#1018). It raised it without saying so.
 - `agon create` with the `retinue`, `boss_room` or `auto` tactic builds large levels in seconds (#1004). One four-room level took over five minutes. Levels come out the same.
 - `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
 - The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
+- The winnable check settles levels where a field slowly wears down a barrier (#1066). Most of them came back `deferred`, so `--require-winnable` refused some that can be won, and the report did not say why the others cannot.
 - `agon run --actor` and `--tile-barrier` change only the actors they name (#1039). They raised the vitals of every trap and pickup in the level, up to ten times. An actor moved with `--actor` keeps its vitals too.
 - `agon run` with an override charges only for walls the override adds (#1078). It also charged for the furniture and cage walls the build places for free, so a level well inside its budget was reported over it: a 159-token level read as 768.
 - `agon run` with an override keeps charging for each actor's temperament, and files hazards and pickups under their own share of the budget (#1069). The new receipt left temperament out and filed both under wardens.
@@ -67,6 +71,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A fighter that is also walking to the exit draws a weapon from its pack, or sets its range, when a hostile is in reach (#1114). It used to walk off.
 - A delver's striker minion strikes a hostile within two tiles of it (#1117): it has `strategy_focused` in place of `goal_oriented` and starts with the `guard-the-leader` strategy. It still takes orders. Its motivation costs more, so a level or character with a striker costs more.
 - An actor with a restoring push heals an ally in reach that can use the whole heal, on its own, support minions included (#1117). It used to need a strategy or an order.
+- An attacker keeps at a target its own push or pull knocked out of its sight: it walks to where that cast sends it (#1102). It used to forget the target and stand still.
+- An attacker with an emit or draw stays where that reaches its target when it has nothing to cast (#1103). It used to walk back and forth beside it.
 - A cast that names an actor strikes that actor when it shares a tile with a trap or a resource, or stands on the caster's own (#999). It struck whichever id sorted first, or the caster. Saves with such a cast replay differently and are refused.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 - The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.

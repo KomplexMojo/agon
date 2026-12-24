@@ -1,4 +1,5 @@
 import {
+  FRIENDLY_REACH,
   buildExitSteps,
   buildMoveProposal,
   chebyshevDistance,
@@ -10,9 +11,6 @@ import {
   sideOf,
 } from "../proposal-helpers.js";
 
-/** How far a friendly actor lets its nearest ally get before it goes back to it. */
-export const FRIENDLY_REACH = 2;
-
 export default {
   kind: "friendly",
   /**
@@ -21,9 +19,11 @@ export default {
    * takes the step toward the exit that stays within reach of that ally, nearest first,
    * and waits when every such step would leave it behind. `friendly` is also what makes
    * an actor a companion the player may order (play session).
+   * With a mobility motivation that places the actor (#1110) it adds no walk of its own.
    * @returns {Array<{kind: string, params: object}>} candidates, never a decision.
    */
-  propose({ observation, payload, simConfig }) {
+  propose({ observation, payload, simConfig, placed }) {
+    if (placed) return [];
     const view = resolveObservationView(observation);
     const [ally] = sideOf(view, payload?.actorId).allies;
     if (!ally) return buildMoveProposal({ observation, payload, simConfig });
