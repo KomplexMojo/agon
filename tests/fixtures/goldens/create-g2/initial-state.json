@@ -7,7 +7,7 @@
     "createdAt": "2026-07-18T00:00:00.000Z",
     "producedBy": "configurator",
     "cost": {
-      "runTotalTokens": 188,
+      "runTotalTokens": 275,
       "budgetTokens": 5000,
       "receiptRef": {
         "id": "golden_g2_budget_receipt",
@@ -377,7 +377,7 @@
     },
     "resource_1": {
       "category": "resource",
-      "tokenCost": 124
+      "tokenCost": 211
     },
     "resource_2": {
       "category": "resource",

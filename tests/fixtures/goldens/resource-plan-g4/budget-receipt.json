@@ -28,8 +28,8 @@
     "schemaVersion": 1
   },
   "status": "approved",
-  "totalCost": 124,
-  "remaining": 4876,
+  "totalCost": 211,
+  "remaining": 4789,
   "lineItems": [
     {
       "id": "actor_spawn",
@@ -46,11 +46,11 @@
       }
     },
     {
-      "id": "affinity_base",
-      "kind": "affinity",
+      "id": "resource_affinity_base",
+      "kind": "resource",
       "quantity": 1,
-      "unitCost": 10,
-      "totalCost": 10,
+      "unitCost": 15,
+      "totalCost": 15,
       "status": "approved",
       "category": "resources",
       "subjectRef": {
@@ -60,10 +60,72 @@
       }
     },
     {
-      "id": "affinity_expression_localized",
-      "kind": "affinity",
+      "id": "resource_affinity_expression_localized",
+      "kind": "resource",
       "quantity": 1,
-      "unitCost": 25,
+      "unitCost": 38,
+      "totalCost": 38,
+      "status": "approved",
+      "category": "resources",
+      "subjectRef": {
+        "id": "resource_1",
+        "schema": "agon/ActorArtifact",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "id": "resource_affinity_intensity",
+      "kind": "resource",
+      "quantity": 1,
+      "unitCost": 15,
+      "totalCost": 15,
+      "status": "approved",
+      "category": "resources",
+      "subjectRef": {
+        "id": "resource_1",
+        "schema": "agon/ActorArtifact",
+        "schemaVersion": 1
+      },
+      "detail": {
+        "affinity": "water:emit"
+      }
+    },
+    {
+      "id": "resource_affinity_range",
+      "kind": "resource",
+      "quantity": 2,
+      "unitCost": 3,
+      "totalCost": 12,
+      "status": "approved",
+      "category": "resources",
+      "subjectRef": {
+        "id": "resource_1",
+        "schema": "agon/ActorArtifact",
+        "schemaVersion": 1
+      },
+      "detail": {
+        "affinity": "water:emit"
+      }
+    },
+    {
+      "id": "resource_vital_mana_point",
+      "kind": "resource",
+      "quantity": 50,
+      "unitCost": 2,
+      "totalCost": 100,
+      "status": "approved",
+      "category": "resources",
+      "subjectRef": {
+        "id": "resource_1",
+        "schema": "agon/ActorArtifact",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "id": "resource_vital_mana_regen_tick",
+      "kind": "resource",
+      "quantity": 5,
+      "unitCost": 5,
       "totalCost": 25,
       "status": "approved",
       "category": "resources",
@@ -74,73 +136,11 @@
       }
     },
     {
-      "id": "affinity_intensity",
-      "kind": "affinity",
-      "quantity": 1,
-      "unitCost": 10,
-      "totalCost": 10,
-      "status": "approved",
-      "category": "resources",
-      "subjectRef": {
-        "id": "resource_1",
-        "schema": "agon/ActorArtifact",
-        "schemaVersion": 1
-      },
-      "detail": {
-        "affinity": "water:emit"
-      }
-    },
-    {
-      "id": "affinity_range",
-      "kind": "affinity",
-      "quantity": 2,
-      "unitCost": 2,
-      "totalCost": 8,
-      "status": "approved",
-      "category": "resources",
-      "subjectRef": {
-        "id": "resource_1",
-        "schema": "agon/ActorArtifact",
-        "schemaVersion": 1
-      },
-      "detail": {
-        "affinity": "water:emit"
-      }
-    },
-    {
       "id": "vital_durability_point",
       "kind": "vital",
       "quantity": 1,
       "unitCost": 1,
       "totalCost": 1,
-      "status": "approved",
-      "category": "resources",
-      "subjectRef": {
-        "id": "resource_1",
-        "schema": "agon/ActorArtifact",
-        "schemaVersion": 1
-      }
-    },
-    {
-      "id": "vital_mana_point",
-      "kind": "vital",
-      "quantity": 50,
-      "unitCost": 1,
-      "totalCost": 50,
-      "status": "approved",
-      "category": "resources",
-      "subjectRef": {
-        "id": "resource_1",
-        "schema": "agon/ActorArtifact",
-        "schemaVersion": 1
-      }
-    },
-    {
-      "id": "vital_mana_regen_tick",
-      "kind": "vital",
-      "quantity": 5,
-      "unitCost": 3,
-      "totalCost": 15,
       "status": "approved",
       "category": "resources",
       "subjectRef": {
@@ -175,8 +175,8 @@
     {
       "id": "resources",
       "capTokens": 5000,
-      "spentTokens": 124,
-      "remainingTokens": 4876,
+      "spentTokens": 211,
+      "remainingTokens": 4789,
       "status": "approved"
     },
     {
@@ -189,8 +189,8 @@
   ],
   "scenarioSpendReport": {
     "budget": 5000,
-    "totalSpend": 124,
-    "remainingBudget": 4876,
+    "totalSpend": 211,
+    "remainingBudget": 4789,
     "overBudget": false,
     "categories": {
       "rooms": {
@@ -209,9 +209,9 @@
         "usagePercent": 0
       },
       "resources": {
-        "actual": 124,
+        "actual": 211,
         "target": 5000,
-        "usagePercent": 2
+        "usagePercent": 4
       },
       "delvers": {
         "actual": 0,
@@ -229,7 +229,7 @@
         "usagePercent": 0
       }
     },
-    "totalBudgetUsagePercent": 2,
+    "totalBudgetUsagePercent": 4,
     "incentive": {
       "actualRatio": 0,
       "targetRatio": 0.8,

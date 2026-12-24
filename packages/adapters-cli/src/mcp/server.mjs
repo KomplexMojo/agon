@@ -1,5 +1,5 @@
 import { mkdtempSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { basename, join, dirname } from "node:path";
 import os from "node:os";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -144,16 +144,20 @@ function resolveDefaultOutDir(tool, args) {
 // was invisible to these three tools even though agon_show found it immediately. When a remembered
 // "run" command outDir exists for this runId, pass its parent through as an explicit override —
 // tick-session.mjs's functions all expect a base runDir and append "run/<file>.json" themselves,
-// matching the canonical layout, and the remembered "run" outDir already IS ".../run".
+// matching the canonical layout, and a remembered "run" outDir named "run" already IS ".../run".
+// Any other outDir (#1013) is the run's own directory, which is how agon_run without a runId
+// ("run-<random>") or with a caller's outDir writes it; tick-session.mjs reads the frames there.
+// A scenario's outDir is already a base directory, with its frames under "run/".
 const TICK_TOOL_NAMES = new Set(["agon_tick_forward", "agon_tick_backward", "agon_show_state"]);
 
 function resolveRememberedRunDirOverride(tool, args) {
   if (!TICK_TOOL_NAMES.has(tool.name)) return null;
   const runId = normalizeNonEmptyString(args?.runId);
   if (!runId) return null;
-  const runOutDir = REMEMBERED_RUNS.get(runId)?.commands.get("run");
-  if (!runOutDir) return null;
-  return dirname(runOutDir);
+  const commands = REMEMBERED_RUNS.get(runId)?.commands;
+  const runOutDir = commands?.get("run");
+  if (!runOutDir) return commands?.get("scenario") ?? null;
+  return basename(runOutDir) === "run" ? dirname(runOutDir) : runOutDir;
 }
 
 async function maybeResolveRememberedInputs(tool, rawArgs) {
@@ -384,7 +388,23 @@ server.setRequestHandler(ListToolsRequestSchema, async () => enqueueCommand(() =
   })),
 })));
 
+// Every schema says additionalProperties: false, but the SDK does not check it, and a dropped
+// argument looks like a followed one (#1011).
+function refuseUnknownArguments(tool, args) {
+  const known = Object.keys(tool.inputSchema.properties ?? {});
+  const unknown = Object.keys(args).filter((name) => !known.includes(name));
+  if (unknown.length === 0) return null;
+  const refusal = {
+    ok: false,
+    command: tool.command ?? tool.name,
+    error: `${tool.name} does not take ${unknown.join(", ")}. It takes: ${known.join(", ") || "no arguments"}.`,
+  };
+  return { content: [{ type: "text", text: JSON.stringify(refusal, null, 2) }], structuredContent: refusal, isError: true };
+}
+
 async function executeToolRequest(tool, requestedArgs) {
+  const refused = refuseUnknownArguments(tool, requestedArgs);
+  if (refused) return refused;
   const rememberedResult = await maybeHandleRememberedTool(tool, requestedArgs);
   if (rememberedResult) {
     return {

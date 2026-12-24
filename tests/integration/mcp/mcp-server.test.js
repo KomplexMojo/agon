@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
-const { existsSync, mkdtempSync, readFileSync, writeFileSync } = require("node:fs");
+const { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } = require("node:fs");
 const { resolve, join } = require("node:path");
 const os = require("node:os");
 
@@ -530,6 +530,26 @@ test("mcp hazard-plan and resource-plan tools produce cardSet entries the Design
     assert.equal(resourceCardSet.some((card) => card.type === "resource"), true);
   } finally {
     await harness.close();
+  }
+});
+
+// #1011: a misspelt argument used to be dropped and answered ok, so the caller could not tell.
+test("mcp server refuses an argument no schema names, and does nothing", async () => {
+  const harness = new McpServerHarness();
+  const outDir = mkdtempSync(join(os.tmpdir(), "agon-mcp-unknown-"));
+  try {
+    await harness.initialize();
+    const call = async (name, args) => (await harness.request("tools/call", { name, arguments: args }));
+    const refused = await call("agon_create", { room: ["size=small;count=1"], budgetToken: 100, outDir });
+    assert.equal(refused.isError, true);
+    assert.equal(refused.structuredContent.ok, false);
+    assert.match(refused.structuredContent.error, /^agon_create does not take budgetToken\. It takes: .*budgetTokens/);
+    assert.deepEqual(readdirSync(outDir), []);
+    assert.match((await call("agon_show_state", { runId: "x", tick: 3 })).structuredContent.error, /does not take tick/);
+    assert.match((await call("agon_runs_list", { limit: 3 })).structuredContent.error, /It takes: no arguments\./);
+  } finally {
+    await harness.close();
+    rmSync(outDir, { recursive: true, force: true });
   }
 });
 

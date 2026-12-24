@@ -45,7 +45,7 @@
  */
 import { PERSONA_IDS, stampPersona } from "../_shared/persona-stamp.js";
 import { UNUSED_CLOCK } from "../_shared/require-clock.js";
-import { buildPriceMap, normalizePriceItems, validateSpendProposal, calculatePriceTotal } from "./validate-spend.js";
+import { buildPriceMap, lastingSlotRanks, normalizePriceItems, validateSpendProposal, calculatePriceTotal } from "./validate-spend.js";
 // CR.9 M4: this module used to `import { createAllocatorPersona } from "./persona.js"`
 // and construct a whole Allocator just to reach the default price map. That closed a
 // real import CYCLE — persona → controller → allocator-services → budget-fulfillment →
@@ -101,6 +101,8 @@ const AFFINITY_EXPRESSION_IDS = Object.freeze({
   emit: "affinity_expression_localized",
   draw: "affinity_expression_sustain",
 });
+/** The expressions that stay on every turn while equipped (#650). */
+const LASTING_EXPRESSIONS = new Set(["emit", "draw"]);
 const VITAL_POINT_IDS = Object.freeze({
   health: "vital_health_point",
   mana: "vital_mana_point",
@@ -368,14 +370,15 @@ function extractResourceGrantPriceEntries(resource) {
   if (affinity && typeof affinity === "object") {
     const stacks = Number.isInteger(affinity.stacks) && affinity.stacks > 0 ? affinity.stacks : 1;
     entries.push({ priceId: "resource_affinity_base", quantity: 1 });
-    entries.push({ priceId: "resource_affinity_range", quantity: stacks });
-    entries.push({ priceId: "resource_affinity_intensity", quantity: readIntensity(affinity) });
+    // Keyed by affinity (#340), so a resource granting two pays each one's square, not their sum's.
+    const detail = { affinity: `${affinity.kind || "affinity"}:${affinity.expression}` };
+    entries.push({ priceId: "resource_affinity_range", quantity: stacks, detail });
+    entries.push({ priceId: "resource_affinity_intensity", quantity: readIntensity(affinity), detail });
     const expressionId = RESOURCE_AFFINITY_EXPRESSION_IDS[affinity.expression];
     if (expressionId) entries.push({ priceId: expressionId, quantity: 1 });
     const mana = Number.isFinite(affinity.mana) ? Math.abs(affinity.mana) : 0;
     if (mana > 0) entries.push({ priceId: "resource_vital_mana_point", quantity: mana });
-    // Quadratic at the price list — this is what makes permanence expensive, and
-    // therefore what makes permanent resources naturally scarce within a budget.
+    // Linear at the price list, as an actor's mana regen is (#834).
     const manaRegen = Number.isFinite(affinity.manaRegen) ? affinity.manaRegen : 0;
     if (manaRegen > 0) {
       entries.push({ priceId: "resource_vital_mana_regen_tick", quantity: manaRegen });
@@ -392,6 +395,27 @@ function extractResourceGrantPriceEntries(resource) {
 
   return entries;
 }
+
+const holdingsOf = (actor) => (Array.isArray(actor?.holdings) ? actor.holdings : []);
+const sameAffinity = (a, b) => a.kind === b.kind && a.expression === b.expression;
+
+/**
+ * #1043: the affinities a placed resource offers on the floor (#970), in the shape a resource spec has,
+ * so the pickup is priced as the grant it is. An affinity holding with no `stacks` is not authored: core
+ * derives it when an actor falls, and nobody pays for that.
+ */
+function grantedAffinities(actor, own) {
+  return holdingsOf(actor)
+    .filter((holding) => holding?.kind === "affinity" && Number.isInteger(holding.stacks))
+    .map(({ affinity: kind, expression, stacks, mana, manaRegen }) => ({ kind, expression, stacks, mana, manaRegen,
+      intensity: own.find((entry) => sameAffinity(entry, { kind, expression }))?.intensity }));
+}
+
+/** A resource's body carries each affinity it grants. The grant pays for that one, unless the body runs it further. */
+const isPaidByGrant = (entry, granted) => granted.some((grant) => sameAffinity(entry, grant) && entry.stacks <= grant.stacks);
+
+/** The mana (or, with `manaRegen`, the regen) a resource's grants pay for, which its body carries too. */
+const grantedMana = (granted, field) => granted.reduce((sum, grant) => sum + (Number.isInteger(grant[field]) ? grant[field] : 0), 0);
 
 function extractResourcePriceEntries(resource) {
   // V3: { permanenceMode, vitals: [{ key, delta }] }
@@ -630,8 +654,8 @@ function buildSpendItems({ layoutData, actors, hazards, resources, normalizeMoti
         accumulateItem(counts, priceId, "resource", Math.floor(quantity), { category: "resources", subjectRef });
       });
       // Affinity payload + vital regen: previously charged nothing at all.
-      extractResourceGrantPriceEntries(resource).forEach(({ priceId, quantity }) => {
-        accumulateItem(counts, priceId, "resource", Math.floor(quantity), { category: "resources", subjectRef });
+      extractResourceGrantPriceEntries(resource).forEach(({ priceId, quantity, detail }) => {
+        accumulateItem(counts, priceId, "resource", Math.floor(quantity), { category: "resources", subjectRef, detail });
       });
     });
   }
@@ -639,6 +663,8 @@ function buildSpendItems({ layoutData, actors, hazards, resources, normalizeMoti
   if (Array.isArray(actors)) {
     actors.forEach((actor, index) => {
       const category = inferActorCategory(actor);
+      const ownAffinities = extractAffinities(actor);
+      const granted = grantedAffinities(actor, ownAffinities);
       const subjectRef = buildSubjectRef(actor?.id || `actor_${index + 1}`, ACTOR_ARTIFACT_SCHEMA);
       const vitals = actor?.vitals;
       if (vitals && typeof vitals === "object") {
@@ -650,13 +676,15 @@ function buildSpendItems({ layoutData, actors, hazards, resources, normalizeMoti
             : Number.isInteger(vital.current)
               ? vital.current
               : 0;
-          accumulateItem(counts, `vital_${key}_point`, "vital", max, { category, subjectRef });
-          const regen = Number.isInteger(vital.regen) ? vital.regen : 0;
+          const paidPoints = key === "mana" ? grantedMana(granted, "mana") : 0;
+          accumulateItem(counts, `vital_${key}_point`, "vital", max - paidPoints, { category, subjectRef });
+          const paidRegen = key === "mana" ? grantedMana(granted, "manaRegen") : 0;
+          const regen = (Number.isInteger(vital.regen) ? vital.regen : 0) - paidRegen;
           accumulateItem(counts, `vital_${key}_regen_tick`, "vital", regen, { category, subjectRef, detail: regenDetail(regen, max) });
         });
       }
 
-      const affinities = extractAffinities(actor);
+      const affinities = ownAffinities.filter((entry) => !isPaidByGrant(entry, granted));
       if (affinities.length > 0) {
         // P1.4 unified model, mirroring the resource branch: base ×1 +
         // stacks (quadratic via the list formula) + expression ×1, per
@@ -666,28 +694,33 @@ function buildSpendItems({ layoutData, actors, hazards, resources, normalizeMoti
         // Range and intensity (#340) are keyed by affinity, so a multi-affinity
         // actor pays each entry's square, exactly as
         // calculateActorConfigurationUnitCost does, never the square of the sum.
+        // #1051: an actor with several lasting affinities marks their lines, base and expression
+        // included, so the receipt can charge the k-th k times. A hazard is priced as its card is (#281).
+        const severalLasting = category !== "hazards" && category !== "resources"
+          && affinities.filter((entry) => LASTING_EXPRESSIONS.has(entry.expression)).length > 1;
         affinities.forEach((entry) => {
-          const detail = { affinity: `${entry.kind || "affinity"}:${entry.expression}` };
-          accumulateItem(counts, "affinity_base", "affinity", 1, { category, subjectRef });
+          const key = `${entry.kind || "affinity"}:${entry.expression}`;
+          const lasting = severalLasting && LASTING_EXPRESSIONS.has(entry.expression);
+          const detail = lasting ? { affinity: key, lasting: true } : { affinity: key };
+          const attribution = lasting ? { category, subjectRef, detail } : { category, subjectRef };
+          accumulateItem(counts, "affinity_base", "affinity", 1, attribution);
           accumulateItem(counts, "affinity_range", "affinity", entry.stacks, { category, subjectRef, detail });
           accumulateItem(counts, "affinity_intensity", "affinity", entry.intensity, { category, subjectRef, detail });
           const expressionId = AFFINITY_EXPRESSION_IDS[entry.expression];
           if (!expressionId) return;
-          accumulateItem(counts, expressionId, "affinity", 1, { category, subjectRef });
+          accumulateItem(counts, expressionId, "affinity", 1, attribution);
         });
       }
 
-      // Loot carried as a holding (a placed floor resource), priced as on the
-      // resource-spec path above: a vital grant's
-      // delta at its permanence tier and its regen per tick (#242).
-      (Array.isArray(actor?.holdings) ? actor.holdings : []).forEach((holding) => {
-        if (holding?.kind === "vital") {
-          [...extractResourcePriceEntries(holding), ...extractResourceGrantPriceEntries(holding)]
-            .forEach(({ priceId, quantity }) => {
-              accumulateItem(counts, priceId, "resource", Math.floor(quantity), { category, subjectRef });
-            });
-          return;
-        }
+      // Loot carried as a holding (a placed floor resource), priced as on the resource-spec path
+      // above: a vital grant's delta at its permanence tier and its regen per tick (#242), and an
+      // affinity grant with its mana (#1043).
+      const vitalGrants = holdingsOf(actor).filter((holding) => holding?.kind === "vital");
+      [
+        ...vitalGrants.flatMap((holding) => [...extractResourcePriceEntries(holding), ...extractResourceGrantPriceEntries(holding)]),
+        ...granted.flatMap((affinity) => extractResourceGrantPriceEntries({ affinity })),
+      ].forEach(({ priceId, quantity, detail }) => {
+        accumulateItem(counts, priceId, "resource", Math.floor(quantity), { category, subjectRef, detail });
       });
 
       const motivations = extractMotivations(actor, normalizeMotivations);
@@ -906,8 +939,6 @@ function actorTemperament(actor) {
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
 
-const LASTING_EXPRESSIONS = new Set(["emit", "draw"]);
-
 export function calculateActorConfigurationUnitCost({
   entry,
   priceMap,
@@ -1006,11 +1037,10 @@ export function calculateActorConfigurationUnitCost({
     if (LASTING_EXPRESSIONS.has(affinity.expression)) lastingLines.push(affinityLine);
   });
 
-  // #650: a lasting slot (emit, draw) stays on every turn, so keeping several on is what makes a kit
-  // strong. The k-th lasting slot, cheapest first, costs k times its price; one slot is unchanged.
-  [...lastingLines].sort((a, b) => a.spendTokens - b.spendTokens).forEach((line, index) => {
-    const extra = line.spendTokens * index;
-    if (extra <= 0) return;
+  // #650: the k-th lasting slot, cheapest first, costs k times its price.
+  lastingSlotRanks(lastingLines.map((line) => line.spendTokens)).forEach((rank, index) => {
+    const line = lastingLines[index];
+    const extra = line.spendTokens * (rank - 1);
     line.unitCostTokens += extra;
     line.spendTokens += extra;
     affinityCost += extra;

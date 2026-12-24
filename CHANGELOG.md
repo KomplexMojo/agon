@@ -21,6 +21,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed
 
+- A level charges for several always-on affinities as the character sheet does (#1051, decided in #650): an actor's second emit or draw, cheapest first, costs twice its price, the third three times. The receipt left this out, so `tokenCost` could be lower than the sheet's total. Actors with two or more emits or draws are dearer and a level built close to its budget can be refused. No bundled scenario or simulation is; of the bundled recipes at grades H to D, one is newly refused: a `spellward` warden at grade G, 54 tokens over the wardens' share. Hazards are unchanged. The receipt lines concerned carry `detail.lasting` and `detail.lastingRank`.
+- An affinity pickup pays the resource premium (#1043): its base, expression, range, intensity, mana and mana regen are charged at the `resource_*` prices (1.5 times an actor's, rounded to whole tokens, so a mana point goes from 1 to 2), as its vital grants already were. A level with affinity pickups is dearer, and one built close to its budget can be refused; no bundled scenario or simulation is. A caged pickup is harder to break out, because a cage is as tough as its loot is dear.
 - `agon replay` takes the seed from the `run-proof.json` beside the tick frames when `--seed` is not given (#925). It used 0.
 - A tick's `summarize` frame in `tick-frames.json` holds that tick's telemetry record only, not every earlier one again (#968). A 250-tick run of one test level writes 8.6 MB instead of 26.2 MB.
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
@@ -43,6 +45,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 - The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.
+- A resumed or replayed game keeps what the saved one knew (#1008): `inspect` readings with their age, watched readings and `lastSeen` markers. They were lost on every call of a CLI or MCP game. Sight is now noted for each party member after each tick, not when a client draws. Every logged turn names its seat; captures without one replay as before.
+- A game with a seat change before a multi-actor tick (`actTick`, `agon_play_tick`) resumes to the same state (#1023). The tick now logs who was seated; the CLI and MCP game no longer moves the wrong party member between calls. Saves from before the fix replay as they did.
 - The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
 
 ### Fixed
@@ -51,6 +55,9 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
 - `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
 - A process that builds many levels no longer runs out of solver memory (#1017). The MCP server stopped answering after about 180 `agon_create` calls, and a hard placement could crash, hang, or answer differently for the same level and seed.
+- The MCP tick tools (`agon_show_state`, `agon_tick_forward`, `agon_tick_backward`) find every run and scenario made in the session, whatever directory it was written to (#1013).
+- MCP tools refuse an argument their schema does not name, instead of dropping it and answering `ok` (#1011). Schemas no longer offer arguments their command ignores: `dryRun` on `agon_configure`, the planner's fields on `agon_llm` and `agon_ollama`, and `out`, `createdAt` or `runId` where they did nothing. A vitals object keeps its `current`.
+- `agon sandbox-move` (`agon_sandbox_move`) refuses a step into another actor (#1025), as a run does. It wrote a level that no longer loaded.
 
 ## 0.15.0
 
