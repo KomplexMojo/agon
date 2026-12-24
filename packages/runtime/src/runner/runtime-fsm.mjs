@@ -894,6 +894,8 @@ export function createFsmRuntime({
       ...(Object.keys(readings).length > 0 ? { readings } : {}),
       ...(receivedHits.length > 0 ? { receivedHits } : {}),
       ...(dealtCasts.length > 0 ? { dealtCasts } : {}),
+      // #1118: the cells this actor sees, for searching a level that asks for more than its exit.
+      ...(Array.isArray(simConfig?.objectives) && actorRegistry ? { visibleCells: readVisibleCellsForActor(observingActorId) } : {}),
       baseTiles,
       ...(Array.isArray(reservedTargets) && reservedTargets.length > 0 ? { reservedTargets } : {}),
       ...(command !== undefined ? { command } : {}),
