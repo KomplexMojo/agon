@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-24T00-32-06-855Z-8aa706d50b64-1f13f91eed60",
-    "key": "1f13f91eed6071c08d5c70991fc8538861da50ba7c3453629b177b488b6615c2",
+    "id": "2026-12-24T01-13-45-888Z-4ddcef20cf2a-ca08181c9037",
+    "key": "ca08181c9037256fdf25859c8cb2ccea759a8ad3401c48498a74592cd6b33c80",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-24T00:32:06.855Z",
-    "completedAt": "2026-12-24T00:32:32.815Z",
-    "durationMs": 25960,
+    "startedAt": "2026-12-24T01:13:45.888Z",
+    "completedAt": "2026-12-24T01:14:12.246Z",
+    "durationMs": 26358,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "8aa706d50b64ecdbe8d91719f7abe31d541c6f84",
-    "tree": "9554d0a6966dbd94722649268c6891ca4178cbaf"
+    "commit": "4ddcef20cf2ad9e4e82bc61fc0d8d6924ca4eb86",
+    "tree": "be8f4b9f778c8ca9062b01d5b69e2ed128b0bf8a"
   },
   "harness": {
     "repository": "agon-ops",
@@ -55,6 +55,10 @@
       "packages/adapters-cli/src/mcp/tools/shared.mjs",
       "packages/adapters-cli/src/mcp/tools/simulation.mjs",
       "packages/core-ts/src/rules/actor-cast.ts",
+      "packages/core-ts/src/rules/actor-exposure.ts",
+      "packages/core-ts/src/rules/actor-fields.ts",
+      "packages/core-ts/src/rules/actor-observation.ts",
+      "packages/core-ts/src/rules/actor-spread.ts",
       "packages/core-ts/src/rules/actor-turn.ts",
       "packages/core-ts/src/rules/actor-upkeep.ts",
       "packages/core-ts/src/state/actor-holdings.ts",
@@ -91,7 +95,9 @@
       "packages/runtime/src/controls/messages.js",
       "packages/runtime/src/controls/panel-model.js",
       "packages/runtime/src/personas/_shared/persona-helpers.mts",
+      "packages/runtime/src/personas/actor/README.md",
       "packages/runtime/src/personas/actor/controller.js",
+      "packages/runtime/src/personas/actor/state-machine.js",
       "packages/runtime/src/personas/actor/strategy.js",
       "packages/runtime/src/personas/allocator/README.md",
       "packages/runtime/src/personas/allocator/allocator-services.js",
@@ -105,6 +111,7 @@
       "packages/runtime/src/personas/annotator/controller.js",
       "packages/runtime/src/personas/annotator/run-proof.js",
       "packages/runtime/src/personas/configurator/README.md",
+      "packages/runtime/src/personas/configurator/actor-placement.js",
       "packages/runtime/src/personas/configurator/affinity-effects.js",
       "packages/runtime/src/personas/configurator/affinity-rules.js",
       "packages/runtime/src/personas/configurator/artifact-builders.js",
@@ -124,6 +131,8 @@
       "packages/runtime/src/personas/configurator/object-placement.js",
       "packages/runtime/src/personas/configurator/recipes/configuration-recipes.json",
       "packages/runtime/src/personas/configurator/retinue.js",
+      "packages/runtime/src/personas/configurator/shrine.js",
+      "packages/runtime/src/personas/configurator/tactic-fit.js",
       "packages/runtime/src/personas/configurator/tactic-params.js",
       "packages/runtime/src/personas/configurator/tactic-report.js",
       "packages/runtime/src/personas/configurator/torch.js",
@@ -209,7 +218,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/1f13f91eed6071c08d5c70991fc8538861da50ba7c3453629b177b488b6615c2"
+    "retentionId": "preflights/ca08181c9037256fdf25859c8cb2ccea759a8ad3401c48498a74592cd6b33c80"
   },
   "qualifies": false
 }
