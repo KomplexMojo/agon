@@ -268,7 +268,7 @@ export function raisedBarrierCells(from: ActorPosition, target: ActorPosition, w
 
 export interface ActorTileCastResult extends ActorCastResult {
   raised: string[];
-  /** #463: the cells the cast crossed, the struck actor's cell included; empty for a self-cast. */
+  /** #463: the cells the cast crossed, the struck actor's cell included; empty for a cast on the caster's own tile. */
   path?: ActorPosition[];
   /** #463: the actor the cast struck, if any. */
   struckId?: string;
@@ -300,11 +300,13 @@ function tileCastPair(registry: TileCastRegistry, sourceId: string, target: Acto
  * cell it crossed (`leaveCastTrail`): light lights it, a harmful kind harms whoever is in it
  * when the tick's fields resolve. A pull that meets no actor does nothing. The price is the
  * same whether it hits or not. A cast at the caster's own tile is a cast at itself. A turn's cast
- * aimed at another actor (`targetId`) travels this same line to that actor's tile (#538).
+ * aimed at another actor (`targetId`) travels this same line to that actor's tile (#538), and there
+ * strikes the actor it names, whoever shares the tile (#999): `aimedId`. On the caster's own tile
+ * it strikes that actor at once.
  */
 export function castActorAffinityAtTile(
   registry: TileCastRegistry,
-  sourceId: string, target: ActorPosition, manaCosts: ActorCastPrices, castKey?: ActorAffinityKey,
+  sourceId: string, target: ActorPosition, manaCosts: ActorCastPrices, castKey?: ActorAffinityKey, aimedId?: string,
 ): ActorTileCastResult {
   assertActorCastPrices(manaCosts);
   const reject = (rejection: string): ActorTileCastResult => ({ accepted: false, changes: [], raised: [], rejection });
@@ -313,14 +315,15 @@ export function castActorAffinityAtTile(
   const source = registry.getActor(sourceId)!;
   const hit = (targetId: string, path: ActorPosition[]): ActorTileCastResult =>
     ({ ...castFocusedActorAffinity(registry, sourceId, targetId, manaCosts, affinityKey(pair)), raised: [], path, struckId: targetId });
-  if (source.position.x === target.x && source.position.y === target.y) return hit(sourceId, []);
+  if (source.position.x === target.x && source.position.y === target.y) return hit(aimedId ?? sourceId, []);
   const cost = castManaCost(manaCosts, pair);
   if (cost === undefined) return reject('InvalidActionValue');
   if (affinityPayableMana(source, affinityKey(pair)) < cost) return reject('InsufficientMana');
   const crossed: ActorPosition[] = [];
   for (const { cell, corner } of lineOfSightSteps(source.position, target)) {
     if (corner && (registry.isWall(corner[0]) || registry.isWall(corner[1]))) break;
-    const struck = registry.getActorsAt(cell).find(actor => actor.lifecycle === 'alive' && actor.id !== sourceId);
+    const here = registry.getActorsAt(cell).filter(actor => actor.lifecycle === 'alive' && actor.id !== sourceId);
+    const struck = here.find(actor => actor.id === aimedId) ?? here[0];
     if (struck) return hit(struck.id, [...crossed, { x: cell.x, y: cell.y }]);
     if (registry.isWall(cell)) break;
     crossed.push(cell);

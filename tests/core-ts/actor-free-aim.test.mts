@@ -151,6 +151,54 @@ test('a cast at the caster\'s own tile is a cast at itself', () => {
   expect(registry.getActor('me')!.vitals.health!.current).toBeGreaterThan(20);
 });
 
+// #999: traps and resources do not block movement, so an actor can share a tile with one. A cast that
+// names its target strikes that actor, whatever the ids sort like.
+const trapAt = (id: string, x: number) => ({ ...actor(id, x, 0, 'water', 'push', 1, 1, 'dungeon'), defeatVital: 'durability',
+  capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false, canExit: false, blocksMovement: false, blocksSight: false } }) as ActorRecord;
+const castAt = (targetId: string) => ({ actorId: 'me', tick: 0, kind: 'cast_affinity' as const, params: { targetId } });
+
+for (const expression of ['push', 'pull'] as const) {
+  for (const trapId of ['a_trap', 'z_trap']) {
+    test(`a ${expression} at the ${trapId} under the caster strikes the trap, not the caster`, () => {
+      const registry = corridor([actor('me', 1, 0, 'fire', expression), trapAt(trapId, 1)]);
+      const turn = createActorTurn(registry, 0, costs);
+      expect([turn.apply(castAt(trapId)), turn.lastRejection()]).toEqual([true, null]);
+      const [recorded] = turn.snapshot().casts!;
+      expect([recorded.targetId, recorded.path]).toEqual([trapId, []]);
+      expect(registry.getActor(trapId)!.vitals.durability!.current).toBeLessThan(20);
+      expect(registry.getActor('me')!.vitals.durability!.current).toBeGreaterThanOrEqual(20);
+    });
+
+    test(`a ${expression} at whoever stands on the ${trapId}, and at the trap itself, strikes the one named`, () => {
+      for (const [named, other] of [['foe', trapId], [trapId, 'foe']]) {
+        const registry = corridor([actor('me', 0, 0, 'fire', expression), actor('foe', 2, 0, 'wind', 'push', 1, 1, 'dungeon'), trapAt(trapId, 2)]);
+        const turn = createActorTurn(registry, 0, costs);
+        expect(turn.apply(castAt(named))).toBe(true);
+        expect(turn.snapshot().casts![0].targetId).toBe(named);
+        expect(registry.getActor(named)!.vitals.durability!.current).toBeLessThan(20);
+        expect(registry.getActor(other)!.vitals.durability!.current).toBe(20);
+      }
+    });
+  }
+}
+
+test('someone met on an earlier cell is still struck first, and a cast at oneself still strikes oneself', () => {
+  const registry = corridor([actor('me', 0, 0, 'fire', 'push'), trapAt('early', 1), actor('foe', 2, 0, 'wind', 'push', 1, 1, 'dungeon')]);
+  const turn = createActorTurn(registry, 0, costs);
+  expect(turn.apply(castAt('foe'))).toBe(true);
+  expect(turn.snapshot().casts![0].targetId).toBe('early');
+  const alone = corridor([actor('me', 1, 0, 'fire', 'push'), trapAt('a_trap', 1)]);
+  const own = createActorTurn(alone, 0, costs);
+  expect(own.apply(castAt('me'))).toBe(true);
+  expect(own.snapshot().casts![0].targetId).toBe('me');
+});
+
+test('a fire push underfoot leaves its creeping field on that tile', () => {
+  const registry = corridor([actor('me', 1, 0, 'fire', 'push'), trapAt('a_trap', 1)]);
+  createActorTurn(registry, 0, costs).apply(castAt('a_trap'));
+  expect(registry.spreadEmbers().map(ember => ember.position)).toEqual([{ x: 1, y: 0 }]);
+});
+
 // ## TODO: Test Permutations
 // - two casters' trails of opposite kinds on one cell cancel like lasting fields
 // - a trail from a caster defeated later the same tick does nothing
