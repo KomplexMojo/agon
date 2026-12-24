@@ -25,7 +25,8 @@ import {
   getMotivationReasoningClass,
 } from "../../../../core-ts/src/index.ts";
 import { projectActorEquipmentFields, projectActorFieldsAt, previewActorFieldChanges } from "../../../../core-ts/src/rules/actor-fields.ts";
-import { actorCastManaPrice, isCastableExpression } from "../../../../core-ts/src/rules/actor-cast.ts";
+import { actorCastManaPrice, isCastableExpression, RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
+import { affinityUpkeepMana, isLastingAffinityExpression } from "../../../../core-ts/src/rules/actor-upkeep.ts";
 import { computeActorMoveStaminaCost } from "../../../../core-ts/src/rules/move.ts";
 import { equipActorAffinity, equippedActorAffinityKeys } from "../../../../core-ts/src/state/actor-inventory.ts";
 import { VitalKind } from "../../../../core-ts/src/state/vitals.ts";
@@ -1670,7 +1671,7 @@ function canEverCast(actorRecord, slot, distance, castManaBase) {
   // Where the actor may set a slot's range it pays for the distance alone, else for the level it runs at.
   const reach = actorRecord.capabilities?.canEquip ? distance : Math.max(distance, slot.stacks ?? 1);
   const price = actorCastManaPrice(base, reach, Number.isInteger(slot.intensity) ? slot.intensity : 1);
-  return (pool?.current ?? 0) >= price || ((pool?.regen ?? 0) > 0 && (pool?.max ?? 0) >= price);
+  return canEverPay(pool, price);
 }
 
 /** What a push of `slot` would give `ally` of the vital it restores, by core's receiver rules (#831, #900). */
@@ -2104,8 +2105,10 @@ function structureShuttingExit({ actorRecord, exit, view, payload, tileKinds, ba
   const structures = blockingStructures(view, payload, tileKinds);
   const walls = baseTiles.map((row, y) => [...String(row)].map((_, x) => (isPassable({ x, y }, null, baseTiles) ? 0 : 1)));
   for (const { position } of structures) walls[position.y][position.x] = 1;
+  // A raised barrier counts as wall, corners and all: `findPath` squeezes past no corner of one (#1147).
+  const solid = baseTiles.map((row, y) => [...String(row)].map((cell, x) => (tileKinds[y]?.[x] === RAISED_BARRIER_TILE_KIND ? "#" : cell)).join(""));
   // `findPath` takes its goal cell as open, so a structure standing on it is asked about apart.
-  if (walls[exit.y]?.[exit.x] === 0 && findPath(actorRecord.position, exit, walls, baseTiles)) return null;
+  if (walls[exit.y]?.[exit.x] === 0 && findPath(actorRecord.position, exit, walls, solid)) return null;
   const stepsLeft = (from) => findPath(from, exit, null, baseTiles)?.length ?? Infinity;
   const own = stepsLeft(actorRecord.position);
   return structures.filter((other) => (view?.actors ?? []).includes(other)
@@ -2484,9 +2487,10 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   const replans = depth === STRATEGY_DEPTH.FULL;
   const keeps = !replans && entry?.adopted && tracked(entry.adopted)
     && ![STRATEGY_STATUS.DONE, STRATEGY_STATUS.STALLED].includes(entry.status);
-  const prey = resolveThreats(observationView, actorId).find((threat) => weapons(record).length === 0
+  // #1141: no hostile is prey to an actor with nothing it could ever harm one with.
+  const prey = holdsAnAttack(record, simConfig?.actionCosts?.castManaBase) && resolveThreats(observationView, actorId).find((threat) => weapons(record).length === 0
     || weaponsLeft(record, threat.actor.id, spentCasts).length > 0);
-  const goal = keeps ? entry.adopted : defaultCognitionGoal(kinds, prey?.actor, actorCanExit(record));
+  const goal = keeps ? entry.adopted : defaultCognitionGoal(kinds, prey ? prey.actor : null, actorCanExit(record));
   if (!goal) return null;
   const sameGoal = Boolean(entry?.adopted) && JSON.stringify(entry.adopted) === JSON.stringify(goal);
   const walker = () => {
@@ -2757,6 +2761,34 @@ function keepProposalsNear(proposals, { center, distance }) {
     || chebyshevDistance(proposal.params.target, center) <= distance);
 }
 
+/** Whether a pool can pay this price, now or once it has refilled. */
+const canEverPay = (pool, price) => (pool?.current ?? 0) >= price || ((pool?.regen ?? 0) > 0 && (pool?.max ?? 0) >= price);
+
+/**
+ * #1141: whether this actor holds an attack it could ever use, now or after waiting for mana:
+ * - an equipped push or pull that does not restore its target, at the intensity it runs at and the
+ *   shortest range it can be set to (the one it runs at, for an actor that cannot equip);
+ * - a packed one, at all it holds, as that is how it would be drawn;
+ * - an equipped emit or draw that attacks and whose upkeep it can pay (#441 keeps a dearer one off for good).
+ */
+function holdsAnAttack(actorRecord, castManaBase) {
+  if (actorRecord?.capabilities?.canCast === false) return false;
+  const running = new Map(equippedSlots(actorRecord).map((slot) => [`${slot.kind}:${slot.expression}`, slot]));
+  const canEquip = Boolean(actorRecord?.capabilities?.canEquip);
+  return (actorRecord?.affinities ?? []).some((held) => {
+    const key = `${held.kind}:${held.expression}`;
+    const slot = running.get(key);
+    const pool = castPool(actorRecord, held);
+    if (isLastingAffinityExpression(held.expression)) {
+      return Boolean(slot) && affinityRole(held.kind, held.expression) === "attack" && canEverPay(pool, affinityUpkeepMana({ castManaBase }, slot));
+    }
+    if (restoresTarget(held) || (!slot && !canEquip)) return false;
+    const base = castManaBase?.[key];
+    const { stacks = 1, intensity = 1 } = slot ?? held;
+    return !Number.isFinite(base) || canEverPay(pool, actorCastManaPrice(base, slot && canEquip ? 1 : stacks, intensity));
+  });
+}
+
 function buildCombatProposals({
   observation,
   payload,
@@ -2778,6 +2810,7 @@ function buildCombatProposals({
   const castManaBase = simConfig?.actionCosts?.castManaBase;
   const baseTiles = resolveBaseTiles(payload, view, simConfig);
   const tileKinds = resolveTileKinds(view, payload);
+  if (!holdsAnAttack(record, castManaBase)) return [];
   const pursues = !holdsPosition && combatKinds.some(motivationPursues);
   // The slots it saw take nothing from `target` (learnSpentCasts).
   const spentOn = (other) => spentSlots(spentCasts, other.id);

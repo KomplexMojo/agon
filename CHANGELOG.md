@@ -76,12 +76,14 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A creeping field or a cast trail harms at its own strength (#1014). An older, weaker one of the same caster and kind weakened every other. A field of the opposite kind no longer puts a creeping field out through a wall. Both keep harming after their caster unequips the affinity or spends its last charge; they were drawn and did nothing.
 - An actor whose move was refused can wait next turn even when `wait` was its first candidate (#1000). An escorting minion could try the same blocked step for ever.
 - When the way to the exit is held or sealed, an actor walking there goes to the nearest open cell facing what holds it and waits (#1113). It used to pace between two tiles for the rest of the run.
+- An actor with no other way open steps diagonally between two others, as the rules allow (#1147). Since the change above it waited beside them.
 - A fighter that is also walking to the exit draws a weapon from its pack, or sets its range, when a hostile is in reach (#1114). It used to walk off.
 - A delver's striker minion strikes a hostile within two tiles of it (#1117): it has `strategy_focused` in place of `goal_oriented` and starts with the `guard-the-leader` strategy. It still takes orders. Its motivation costs more, so a level or character with a striker costs more.
 - An actor that fights breaks off at a quarter of its health or less (#1119): one that can leave goes for the exit, a warden steps away and rests until half healed. Cornered, it fights. Guards that hold their position, and wardens that do not regenerate, never retreat. It used to fight on until defeated.
 - An actor walking to the exit breaks a barrier that shuts the only way out, if it holds a cast that can (#1116). It used to wait there for ever.
 - An actor with a restoring push heals an ally in reach that can use the whole heal, on its own, support minions included (#1117). It used to need a strategy or an order.
 - An attacker keeps at a target its own push or pull knocked out of its sight: it walks to where that cast sends it (#1102). It used to forget the target and stand still.
+- An attacker that holds no attack it could ever pay for no longer walks up to a hostile (#1141), except with runtime decisioning on. It paced beside it and never left.
 - An attacker with an emit or draw stays where that reaches its target when it has nothing to cast (#1103). It used to walk back and forth beside it.
 - A `friendly` character remembers where it last saw its ally and goes back there (#1099). In the dark it used to lose its ally at the first gap and leave alone.
 - A guard that the `ambush` tactic seats no longer takes the loot it guards (#1097). `InitialState` gains an optional `baits` map from guard to loot. Other wardens loot as before.

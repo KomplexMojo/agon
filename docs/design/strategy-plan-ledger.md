@@ -69,6 +69,7 @@ casts that did nothing, which a self-adopted goal drops when it changes.
 #1119 then added one difference: a badly hurt companion on its own goal retreats, and one under orders does not.
 Measured with both, 11 of the 140 end differently, and the ordered side ends better in all 11. In encounter 2001 the
 same side wins, with one more companion standing and three turns sooner under orders. The verdict was not run again.
+After #1144 and #1147, 19 of the 140 end differently: 16 end better under orders and 3 worse.
 
 **A first run was thrown out.** It gave 38 better and 59 worse on other encounters. Review found that its estimate
 counted a stamina or mana hit as lost health while those pools were too deep to empty, so water, wind and dark

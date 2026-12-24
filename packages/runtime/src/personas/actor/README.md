@@ -10,7 +10,8 @@ Only active push/pull equipment supplies focused casting and its range. Cast
 ranking reads shared actor mana. Ordinary walls and floors remain terrain.
 When every route to the exit is held or sealed (wardens in a corridor, barriers
 across it), the exit walk goes to the open cell nearest the exit, facing whoever or
-whatever holds the way, and waits there (#1113). A threat it can reach from there is fought by
+whatever holds the way, and waits there (#1113). A diagonal step between two actors is a way,
+used when there is no other (#1147). A threat it can reach from there is fought by
 the usual rules. When it is barriers that shut every route, and someone moving on would not
 open one, it breaks the barrier beside it on the way (#1116): it draws a weapon from its
 pack if none is equipped, sets the range, and passes over a cast that took nothing (#830). It
@@ -168,6 +169,7 @@ Dynamic actors express behavior through **stackable motivations** organised into
 - **No step into a hostile's cell.** Core refuses it, so the actor waits beside a hostile that holds the way. A step up behind an ally is still proposed, since the ally may have moved on by then.
 - **Range is set to the target.** When it cannot cast at the level a slot runs at, the actor re-equips its first harmful push or pull at the target's distance, keeping its intensity: range multiplies the price and adds nothing to the hit. It waits instead when the next turn's mana pays for the cast anyway, and sets a longer range only when that mana pays for it.
 - **An emit or draw is kept on its target** (#1103). Beside its target with nothing to cast, an attacker with a lit emit or draw that attacks waits where that field reaches, or takes the one step from which it does, instead of walking on.
+- **Without an attack there is no fight** (#1141). An attacker closes on a hostile, or adopts its defeat as a goal, only when it holds an attack it could ever pay for, waiting for mana included: an equipped push or pull as it runs, a packed one as it would be drawn, or an equipped emit or draw that attacks. Otherwise its other motivations and the way out get the turn. With runtime decisioning on, the solver may still choose the step towards the hostile (#1125).
 - **A cast that took nothing is passed over** for eight turns (`SPENT_CAST_TURNS`), and the next nearest threat is attacked meanwhile; with none, its other motivations and the way out get the turn. This reads `took` in `payload.dealtCasts` (any vital lost, so a drain that has not spilled yet still counts as working) and is kept per actor in the view's `spentCasts` (`{ targetId: { "kind:expression": tick } }`). The table's restoring kinds (growth, fortify, light) are the exception: their pull teaches nothing, because it also takes nothing while its caster is full or the target's pool is empty, so those attackers do keep casting at an immune target.
 
 **Healing allies (#1117).** An actor with a motivation of its own and an equipped push of a restoring kind (growth, fortify, light) casts it at a hurt ally in reach, whichever motivations it has. An open attack comes first, as do commands, orders, a reflex and leaving a lethal field; walking and following wait.
