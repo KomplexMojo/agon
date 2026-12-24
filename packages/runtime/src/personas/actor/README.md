@@ -348,7 +348,11 @@ play by accident.
   legality: a move into a wall is proposed and core rejects it. Likewise an equip of an unknown
   affinity, a cast out of range or without mana, or a take with nothing to claim is proposed, and core
   rejects it with a ValidationError name the play session reports.
-- The actor still surfaces an intention, so the Moderator orders it among the others as usual.
+- The actor still surfaces an intention, so the Moderator orders it among the others. A command is
+  classed by **what it does**, whatever the actor's motivations (#1128): a cast at a hostile in reach (by
+  name or at its tile) is combat, and so is a cast at a named actor it cannot see itself, since its commander
+  may (a party shares its sight); a step towards the nearest hostile is pursuit, a step towards the exit is
+  exit progress, any other step a sidestep or a retreat, and everything else ranks with waiting.
 
 The runner only routes `actorCommands` to the named actor's payload (an unknown id throws); it does not
 interpret them; it does call this persona's exported `normalizeActorCommand` first, so a malformed command

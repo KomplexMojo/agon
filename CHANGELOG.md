@@ -37,6 +37,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- A commanded actor (`user_controlled`, `ai_controlled`, or any actor given a command) takes its place in the turn by what it does (#1128): a cast at a hostile in reach resolves with the other casts, before movement. Commanded casts and moves used to resolve after every other actor, so a computer-played attacker always struck first. A recorded play session that depends on the old order plays out differently.
 - An emit or draw field doubles against an opposite slot, and corrode's against a structure, at every distance, as a cast does (#990). Before, a field's harm was capped at its own strength, so within about half its reach the doubling was partly or wholly lost.
 - An emit or draw field reaches a barrier that blocks sight, and stops there (#991). Harmful fields wear a barrier down, fortify's emit repairs it, and draws steal from it. Before, no field touched one. What a barrier hides, and what can be seen of it, is unchanged.
 

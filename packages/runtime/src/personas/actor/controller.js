@@ -225,27 +225,39 @@ const ACTOR_INTENT_CLASS = Object.freeze({
  * already paid to remove once, and `moderator/actor-ordering.js` claimed in its own header
  * that no second derivation existed while one sat 200 lines away.
  *
+ * `commanded` (#1128): the action was ordered by whoever controls the actor, so its motivations
+ * had no say in it and their profile does not limit what it may mean. It is classed by what it
+ * does, and what is neither combat nor movement ranks with waiting.
+ *
  * Pure: positions, profile and the visible-actor list in, `{ intentClass, intentTag }` out.
  */
-export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit } = {}) {
+export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, commanded = false } = {}) {
   const none = { intentClass: ACTOR_INTENT_CLASS.NONE, intentTag: "profile_mismatch" };
-  if (!action || !actorPosition || !motivationProfile) return none;
+  if (!action || !actorPosition || !(motivationProfile || commanded)) return none;
+  const fights = commanded || motivationProfile.combatTier > 0;
+  const pursues = commanded || motivationProfile.combatTier === 1;
+  const moves = commanded || motivationProfile.mobilityTier > 0;
   const seen = Array.isArray(visibleActors) ? visibleActors : [];
   const endPosition = candidateEndPosition(action, actorPosition);
   const beforeHostile = nearestHostile(actorPosition, seen);
   const afterHostile = nearestHostile(endPosition, seen);
   const explicitTargetId = typeof action?.params?.targetId === "string" ? action.params.targetId : null;
+  // A cast at a tile (#413) is aimed at the hostile standing on it.
+  const castTile = action.kind === "cast_affinity" ? action.params?.target : null;
   const explicitTarget = explicitTargetId
     ? seen.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
-    : null;
+    : seen.find((entry) => entry?.hostile === true && chebyshevDistance(castTile, entry.position) === 0);
 
+  // A commander may see what the actor does not (a party shares its sight): it takes their word.
+  const onTheirWord = commanded && explicitTargetId !== null && explicitTargetId !== actorRecord?.id
+    && !seen.some((entry) => entry?.id === explicitTargetId);
   if (action.kind === "cast_affinity"
-    && motivationProfile.combatTier > 0
-    && actionCanReachTarget(action, actorPosition, explicitTarget, actorRecord)) {
+    && fights
+    && (onTheirWord || actionCanReachTarget(action, actorPosition, explicitTarget, actorRecord))) {
     return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "in_range_combat" };
   }
-  if (action.kind === "move" && motivationProfile.mobilityTier > 0) {
-    const hostileProgress = motivationProfile.combatTier === 1
+  if (action.kind === "move" && moves) {
+    const hostileProgress = pursues
       && beforeHostile && afterHostile && afterHostile.distance < beforeHostile.distance;
     if (hostileProgress) {
       return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "hostile_progress" };
@@ -268,6 +280,7 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   if (action.kind === "wait") {
     return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: "wait" };
   }
+  if (commanded) return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
   return none;
 }
 
@@ -2407,7 +2420,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           continue;
         }
         actions.push(selected.action);
-        selectedRanks.set(actorId, winner);
+        // A command was not ranked against anything; it is classified as commanded below.
+        if (!commandProposals) selectedRanks.set(actorId, winner);
       }
     }
     const fsmPayload = {
@@ -2482,7 +2496,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (action.kind === "emit_log" || action.kind === "emit_telemetry") continue;
       if (!chosenByActor.has(actorId)) chosenByActor.set(actorId, action);
     }
-    // Effect-only output has no selected gameplay row; retain its classifier.
+    // A command and effect-only output have no selected row; the same classifier reads them.
     const intentions = [...chosenByActor.entries()].map(([actorId, action]) => buildActorIntention({
       actorId,
       ...(selectedRanks.has(actorId) ? {
@@ -2495,6 +2509,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         motivationProfile: buildMotivationProfile(observationView, actorId, payload),
         visibleActors: resolveVisibleActors(observationView, actorId),
         exit,
+        commanded: commandProposals !== null,
       })),
       tick,
     }));
