@@ -445,6 +445,12 @@ reads anything else.
 `user_controlled` (on turns it is not commanded) follow the goals and the tactics. What an actor
 does not follow is ignored and reported (`actorStrategyIgnoredParts`), never refused.
 
+**When its action resolves (#1132).** An action a goal gave (a strategy, a standing order, escort duty or
+an adopted goal) reports **what it does** to the Moderator, as a command does (see *Commanded actors*),
+whatever the actor's motivations: a cast at a hostile in reach is combat. The candidate ranking still uses
+the motivations' class, so the choice between a goal's own proposals is unchanged. On turns a goal gives no
+action, the actor's motivations choose and class it as usual.
+
 **Sight bounds it.** A goal whose target the actor cannot see is `searching` and hands the turn to
 its motivations (a `follow` that saw its target first walks to the last-seen spot instead); one that cannot be met is `stalled` with a reason (`unknown_target`, `no_route`,
 `target_gone`). Strategy proposals replace the motivated candidates for that turn; the decision

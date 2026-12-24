@@ -37,6 +37,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- An actor following a strategy, a standing order, escort duty or a goal it adopted takes its place in the turn by what it does, as a commanded one does (#1132). Its casts used to resolve last unless it was also `attacking` or `defending`. A recorded run that depends on the old order plays out differently.
 - A commanded actor (`user_controlled`, `ai_controlled`, or any actor given a command) takes its place in the turn by what it does (#1128): a cast at a hostile in reach, or at a named actor the caster cannot see itself, resolves with the other casts, before movement. It used to resolve after every other actor, so a computer-played attacker always struck first. A recorded play session that depends on the old order plays out differently.
 - An escort steps aside when it and others wall in the ally it follows (#1107). A computer-controlled leader with three minions often never moved. Saves with an escort replay differently and are refused.
 - `stealthy` and `friendly` no longer walk a `stationary`, `patrolling`, `random` or `escorting` actor to the exit (#1110). They only rank the steps the mobility motivation offers. An escort, such as a minion, whose ally has left the level now stays in it. With `exploring`, or with no mobility motivation, nothing changes. Saves with such an actor replay differently and are refused.
