@@ -43,7 +43,7 @@ function turn(name, { affinities = ["fire:push:4"], equipped, vitals = {}, actor
     },
     exitStep: () => [{ kind: "move", params: { target: { x: 6, y: 5 } } }],
     exitPlace: () => ({ x: 10, y: 5 }),
-    onExit: () => false,
+    onExit: () => false, canExit: true, canAffordCast: () => true,
     commandProposal: (command) => command,
   };
   const recipe = actorStrategyRecipe(name);

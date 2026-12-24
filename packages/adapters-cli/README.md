@@ -671,7 +671,7 @@ Inputs/outputs:
   Configurator derives each loadout from the delver (a shield emits its kind, a support pushes the restoring kind
   for its health, a striker its kind in a harmful form it lacks); each minion is a delver at the viability floor
   with one slot, `escorting` + `friendly` + `goal_oriented` (it follows the leader and takes orders), seated beside it, and priced from
-  the delver share. A role the delver cannot fill (no affinity kind) is left out and the tactic row says so.
+  the delver share. A striker has `strategy_focused` instead, which costs more, and strikes a hostile within two tiles until it is given an order (#1117). A role the delver cannot fill (no affinity kind) is left out and the tactic row says so.
   ```bash
   node packages/adapters-cli/src/cli/agon.mjs create --room "size=medium;count=2" \
     --delver "count=1;id=hero;affinities=fire:emit:2,fire:push:3;equip=fire:emit;motivation=user_controlled;minions=shield+support"

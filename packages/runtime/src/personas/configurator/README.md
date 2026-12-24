@@ -622,7 +622,8 @@ the roles in order instead of `size` (a role the leader cannot fill is left out,
 named `leader` may be a delver (the player's own minions, set on the character sheet): its minions
 are delvers that escort it and take its orders (`escorting` + `friendly` + `goal_oriented`, an
 `escort` on the leader at distance 1, since bare sight is one tile; without `goal_oriented`, Actor
-reports mid-game orders as `ignored`),
+reports mid-game orders as `ignored`). Its striker thinks with `strategy_focused` instead and starts with the Actor's
+`guard-the-leader` strategy (#1117), so it strikes a hostile within two tiles; an order still replaces that. They come
 with the same loadouts, floor and slot, and `fitRetinues` checks the Allocator's
 `delverShareApproved` too. `composeRetinue` is published so the character sheet prices exactly the
 minions the build adds. When InitialState carries `escorts`, the Configurator also stamps

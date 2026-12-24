@@ -33,7 +33,7 @@ assert.equal(flagsToBitmask(null), 0);
 // resolvePatternCode
 assert.equal(resolvePatternCode("attacking", "melee"), 0, "attacking has no patterns");
 assert.equal(resolvePatternCode("patrolling", "loop"), 1);
-assert.equal(resolvePatternCode("patrolling", "ping_pong"), 2);
+assert.equal(resolvePatternCode("patrolling", "ping_pong"), 0, "removed (#1111)");
 assert.equal(resolvePatternCode("defending", "hold_point"), 1);
 assert.equal(resolvePatternCode("defending", "bodyguard"), 2);
 assert.equal(resolvePatternCode("attacking", "unknown"), 0);
@@ -175,8 +175,8 @@ assert.equal(resolvePatternCode("attacking", "melee"), 0, "attacking has no patt
 assert.equal(resolvePatternCode("defending", "hold_point"), 1);
 assert.equal(resolvePatternCode("defending", "bodyguard"), 2);
 assert.equal(resolvePatternCode("patrolling", "loop"), 1);
-assert.equal(resolvePatternCode("patrolling", "ping_pong"), 2);
-assert.equal(resolvePatternCode("patrolling", "random_walk"), 3);
+assert.equal(resolvePatternCode("patrolling", "ping_pong"), 0, "removed (#1111)");
+assert.equal(resolvePatternCode("patrolling", "random_walk"), 0, "removed (#1111)");
 
 for (let mask = 0; mask < 16; mask += 1) {
   const roundTrip = flagsToBitmask(bitmaskToFlags(mask));
