@@ -265,6 +265,10 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
     }
     return { intentClass: ACTOR_INTENT_CLASS.MOBILE_LATERAL, intentTag: "mobile_lateral" };
   }
+  if (action.kind === "equip_affinity" && motivationProfile.combatTier > 0
+    && equipReachesHostile(action, actorPosition, actorRecord, seen)) {
+    return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "readies_cast" };
+  }
   if (action.kind === "equip_affinity" || action.kind === "take" || action.kind === "watch") {
     return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
   }
@@ -642,6 +646,19 @@ function actionCanReachTarget(action, origin, target, actorRecord) {
 }
 
 /**
+ * Whether this equip readies an attack on a hostile already in its reach: drawing a weapon from the
+ * pack, or setting a slot's range to the target (#830). It closes on the hostile as a step towards it
+ * does, so it is ranked as one; ranked with waiting, it lost to every step to the exit.
+ */
+function equipReachesHostile(action, origin, actorRecord, visibleActors) {
+  if (!actorRecord || actorRecord.capabilities?.canCast === false) return false;
+  const nearest = nearestHostile(origin, visibleActors.filter((entry) => entry.remembered !== true));
+  const slot = castableSlots(recordAfterEquip(actorRecord, action.params))
+    .find((entry) => `${entry.kind}:${entry.expression}` === action.params?.affinityKey);
+  return Boolean(nearest && slot && !restoresTarget(slot) && nearest.distance <= slot.stacks);
+}
+
+/**
  * The record's equipped affinity entries, in equip order (the first is the active key), at
  * the stacks they run at: a slot run below what is held reaches and costs that level (#230).
  */
@@ -854,7 +871,6 @@ function buildProfileDecisionObjective({
     const explicitTarget = explicitTargetId
       ? visibleActors.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
       : null;
-    const target = explicitTarget || (action?.kind === "move" ? afterHostile?.actor : null);
     const actorProposal = proposalSignatures.has(candidateSignature(action?.kind, action?.params));
     const { intentClass, intentTag } = classifyActorIntent({
       action,
@@ -864,6 +880,8 @@ function buildProfileDecisionObjective({
       visibleActors,
       exit,
     });
+    // #1114: an equip that readies a cast is aimed at the hostile it reaches, as a step towards one is.
+    const target = explicitTarget || (action?.kind === "move" || intentTag === "readies_cast" ? afterHostile?.actor : null);
     // Raw counts, not scaled: each is its own lexicographic member now, so nothing can
     // swamp anything. An actor without the flag scores 0 and is simply indifferent.
     const coverRank = flags.includes("PrefersCover")
@@ -1552,7 +1570,7 @@ function buildTakingProposals(receiver, view, { lastTurn = null, tick } = {}) {
     .map(holding => ({ kind: "take", params: { targetId: source.id, holdingId: holding.id } })));
 }
 
-function buildEquipmentProposals(actorRecord, observation, view, payload) {
+function buildEquipmentProposals(actorRecord, observation, view, payload, spentCasts = {}) {
   if (actorRecord?.lifecycle !== "alive" || !actorRecord.capabilities?.canEquip
     || !Array.isArray(observation?.affinityContributions)) return [];
   const evaluation = { endPosition: actorRecord.position, actorRecord,
@@ -1564,7 +1582,9 @@ function buildEquipmentProposals(actorRecord, observation, view, payload) {
   // cast uses); a loadout whose cast lands one of them ranks above one that does not.
   const prefer = hostile ? counterKinds({ kinds: (payload?.readings?.[hostile.actor.id] ?? []).map((item) => String(item.kind)) }) : [];
   const castFor = (receiver) => hostile && buildAffinityCastProposal({ actor: receiver, actorRecord: receiver, hostile,
-    castManaBase: payload?.simConfig?.actionCosts?.castManaBase, prefer });
+    castManaBase: payload?.simConfig?.actionCosts?.castManaBase, prefer,
+    // A weapon it saw take nothing from this hostile (#830) is not worth drawing on it.
+    skip: Object.keys(spentCasts[hostile.actor.id] ?? {}) });
   const counters = (receiver) => {
     if (prefer.length === 0) return 0;
     const cast = castFor(receiver);
@@ -1697,7 +1717,7 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
     }));
   }
 
-  pushUnique(buildEquipmentProposals(record, observation, view, payload));
+  pushUnique(buildEquipmentProposals(record, observation, view, payload, spentCasts));
   pushUnique(buildTakingProposals(record, view, { lastTurn, tick: payload?.tick }));
 
   // Combat stays owned by the controller for now (MC.3/MC.5): collect proposals
