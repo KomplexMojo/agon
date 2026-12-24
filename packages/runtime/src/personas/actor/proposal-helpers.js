@@ -200,19 +200,32 @@ export function isDiagonalStepAllowed(current, next, tileKinds, baseTiles) {
 }
 
 /**
- * A route from `start` to `goal`. A raised barrier (#413) blocks now but erodes in time:
- * the route goes round one when it can, and through it only when there is no other way,
- * so the actor waits it out at the barrier rather than deciding the goal is unreachable.
+ * A diagonal step that may squeeze between two actors (#1147). Core checks no corners; the Actor
+ * keeps clear of those of a wall or a raised barrier. The movement grid closes an actor's cell, the
+ * terrain does not.
+ */
+function isSqueezeAllowed(current, next, tileKinds, baseTiles) {
+  const leavesRoom = (cell) => isPassable(cell, tileKinds, baseTiles)
+    || (isPassable(cell, null, baseTiles) && tileKinds?.[cell.y]?.[cell.x] !== RAISED_BARRIER_TILE_KIND);
+  return leavesRoom({ x: next.x, y: current.y }) && leavesRoom({ x: current.x, y: next.y });
+}
+
+/**
+ * A route from `start` to `goal`. It keeps clear of other actors' corners when it can and squeezes
+ * between two of them when that is the only way (#1147). A raised barrier (#413) blocks now but
+ * erodes in time: the route goes round one when it can, and through it only when there is no other
+ * way, so the actor waits it out at the barrier rather than deciding the goal is unreachable.
  */
 export function findPath(start, goal, tileKinds, baseTiles) {
-  const route = findOpenPath(start, goal, tileKinds, baseTiles);
+  const route = findOpenPath(start, goal, tileKinds, baseTiles)
+    ?? (tileKinds && baseTiles ? findOpenPath(start, goal, tileKinds, baseTiles, isSqueezeAllowed) : null);
   if (route || !tileKinds?.some?.((row) => Array.isArray(row) && row.includes(RAISED_BARRIER_TILE_KIND))) return route;
   const opened = tileKinds.map((row) => (Array.isArray(row)
     ? row.map((kind) => (kind === RAISED_BARRIER_TILE_KIND ? 0 : kind)) : row));
   return findOpenPath(start, goal, opened, baseTiles);
 }
 
-function findOpenPath(start, goal, tileKinds, baseTiles) {
+function findOpenPath(start, goal, tileKinds, baseTiles, stepAllowed = isDiagonalStepAllowed) {
   if (!start || !goal) return null;
   if (start.x === goal.x && start.y === goal.y) return [start];
   const height = tileKinds ? tileKinds.length : baseTiles ? baseTiles.length : 0;
@@ -249,7 +262,7 @@ function findOpenPath(start, goal, tileKinds, baseTiles) {
       if (parent[index] !== NONE) continue;
       const isGoal = index === goalIndex;
       if ((!isPassable(next, tileKinds, baseTiles) && !isGoal)
-        || !isDiagonalStepAllowed(current, next, tileKinds, baseTiles)) {
+        || !stepAllowed(current, next, tileKinds, baseTiles)) {
         continue;
       }
       parent[index] = currentIndex;
@@ -374,8 +387,7 @@ function withoutMobileActors(tileKinds, view, actorId, baseTiles) {
  *
  * `step` is the move `buildMoveProposal` planned. "Held" means the shortest route, with every
  * actor that can move taken away, has another actor on its next cell. Actors that cannot move
- * (barrier furniture) stay walls: they hold nothing for a moment, and they bar the diagonal
- * squeeze past them. Terrain, raised barriers and a free route are never "held".
+ * (barrier furniture) stay walls: they hold nothing for a moment. Terrain, raised barriers and a free route are never "held".
  */
 export function holdsForHeldRoute({ observation, payload, simConfig, step, personaSeed }) {
   const target = step?.params?.target;
@@ -448,11 +460,14 @@ export function buildExitSteps({ observation, payload, simConfig }) {
   if (route.slice(1).some((cell) => payload?.knownHarm?.[`${cell.x},${cell.y}`])) {
     return { fallback, steps: [fallback[0].params.target] };
   }
+  // Its own cell is free once it has stepped off; closed, a dead end beside it would seem to lead on (#1147).
+  const vacated = tileKinds?.map((row, y) => (y === actor.position.y && Array.isArray(row)
+    ? row.map((kind, x) => (x === actor.position.x ? 0 : kind)) : row)) ?? null;
   const steps = [];
   for (const delta of DEFAULT_DELTAS) {
     const to = { x: actor.position.x + delta.dx, y: actor.position.y + delta.dy };
     if (!isPassable(to, tileKinds, baseTiles) || !isDiagonalStepAllowed(actor.position, to, tileKinds, baseTiles)) continue;
-    const onward = findPath(to, exit, tileKinds, baseTiles);
+    const onward = findPath(to, exit, vacated, baseTiles);
     if (onward && onward.length === route.length - 1) steps.push(to);
   }
   return { fallback, steps: steps.length > 0 ? steps : [fallback[0].params.target] };
@@ -482,7 +497,7 @@ function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   const open = openCells(width, tileKinds, baseTiles);
   const terrain = openCells(width, null, baseTiles);
   // With the live grid closing the corners, a cell round the corner from a holder counts as further
-  // than the one facing it, since no one can cut that corner.
+  // than the one facing it: had squeezing past the corner led to the goal, findPath had found it.
   const facing = stepsFrom(goal, width, terrain, open);
   const byTerrain = stepsFrom(goal, width, terrain, terrain);
   const reachable = stepsFrom(start, width, open, open);

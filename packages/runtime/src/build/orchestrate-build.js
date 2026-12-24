@@ -849,6 +849,8 @@ export async function orchestrateBuild({
       tokenCosts: buildAllocator.elementTokenCosts(budgetReceipt),
       // #977: the role each retinue minion was given, so a client can draw it.
       minionRoles: configuratorBuild.minionRolesOf(compiledTacticReport),
+      // #1097: the loot each ambush guard was seated to guard, which it leaves alone.
+      baits: configuratorBuild.baitsOf(compiledTacticReport),
     });
     // #302 — each favoured room judged on the level as it starts, wardens and barriers included.
     if (favour.length > 0) {
