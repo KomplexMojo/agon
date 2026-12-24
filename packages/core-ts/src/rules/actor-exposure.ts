@@ -1,5 +1,5 @@
 import type { createActorRegistry } from '../state/actor-registry.ts';
-import type { ActorAffinityKey, AffinityExpression, AffinityKind } from '../state/actor-types.ts';
+import type { ActorAffinityEntry, ActorAffinityKey, AffinityExpression, AffinityKind } from '../state/actor-types.ts';
 import { activeActorAffinity, affinityKey, equippedActorAffinities } from '../state/actor-inventory.ts';
 import { getActorAffinityEffect, resolveActorAffinity, type ActorVitalChange } from './actor-affinity.ts';
 import { receiverAbsorbedAmount } from './actor-receiver.ts';
@@ -9,6 +9,11 @@ export interface ActorExposureSource {
   sourceId: string;
   /** The equipped slot this field comes from; omitted means the active (first) one. */
   affinityKey?: ActorAffinityKey;
+  /**
+   * A field already in flight (a cast trail, a creeping field) carries what was cast. It was paid
+   * for then, so it harms whether or not its caster still holds or equips the affinity (#1014).
+   */
+  cast?: ActorAffinityEntry;
   /** The slot's strength this turn. Only whether it has any matters here: a slot with none exposes nobody. */
   budget: number;
   /** What each receiver takes, its receiver rules already applied. */
@@ -67,8 +72,8 @@ export function resolveActorExposures(
   }
   for (const source of sources) {
     const actor = registry.getActor(source.sourceId);
-    const pair = actor && (source.affinityKey === undefined ? activeActorAffinity(actor)
-      : equippedActorAffinities(actor).find(entry => affinityKey(entry) === source.affinityKey));
+    const pair = actor && (source.cast ?? (source.affinityKey === undefined ? activeActorAffinity(actor)
+      : equippedActorAffinities(actor).find(entry => affinityKey(entry) === source.affinityKey)));
     if (!pair || !actor?.capabilities.canCast || source.budget <= 0) continue;
     const effect = getActorAffinityEffect(pair.kind, pair.expression);
     const targets = [...source.targets].sort((a, b) => a.targetId < b.targetId ? -1 : a.targetId > b.targetId ? 1 : 0);
