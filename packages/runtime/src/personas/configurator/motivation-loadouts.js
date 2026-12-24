@@ -25,7 +25,7 @@ import {
 import { findMotivationConflict } from "./logical-validation.js";
 
 export const MOTIVATION_PATTERNS = Object.freeze({
-  patrolling: Object.freeze(["loop", "ping_pong", "random_walk"]),
+  patrolling: Object.freeze(["loop"]),
   defending: Object.freeze(["hold_point", "bodyguard"]),
 });
 

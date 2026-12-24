@@ -55,6 +55,9 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (context.escorts) copy.escorts = structuredClone(context.escorts);
     if (context.moves) copy.moves = structuredClone(context.moves);
     if (context.contacts) copy.contacts = structuredClone(context.contacts);
+    if (context.fields) copy.fields = structuredClone(context.fields);
+    if (context.retreats) copy.retreats = structuredClone(context.retreats);
+    if (context.allies) copy.allies = structuredClone(context.allies);
     if (context.patrols) copy.patrols = structuredClone(context.patrols);
     if (context.spentCasts) copy.spentCasts = structuredClone(context.spentCasts);
     return { state, context: copy };
@@ -83,7 +86,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (strategyEntry && typeof strategyEntry.actorId === "string" && strategyEntry.actorId) {
       nextContext.strategies = { ...(context.strategies || {}), [strategyEntry.actorId]: structuredClone(strategyEntry.entry) };
     }
-    // #308 — the goal a thinking actor adopted on its own (no order, no level strategy).
+    // #308 — the goal a thinking actor adopted on its own (no order or strategy, or one it has finished).
     // Kept apart from `strategies`, which hold only what someone ordered or authored.
     const cognitionEntry = payload.cognitionEntry;
     if (cognitionEntry && typeof cognitionEntry.actorId === "string" && cognitionEntry.actorId) {
@@ -105,6 +108,15 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete nextContext.moves;
     }
 
+    // #1119: what an actor remembers of the retreat it is in: whom it flees, where it has stood, whether it stands.
+    const retreatEntry = payload.retreatEntry;
+    if (retreatEntry && typeof retreatEntry.actorId === "string" && retreatEntry.actorId) {
+      const retreats = { ...(context.retreats || {}) };
+      if (retreatEntry.entry) retreats[retreatEntry.actorId] = structuredClone(retreatEntry.entry);
+      else delete retreats[retreatEntry.actorId];
+      if (Object.keys(retreats).length > 0) nextContext.retreats = retreats;
+      else delete nextContext.retreats;
+    }
     // #516 — per actor, where it last saw a hostile (null: it has none to pursue).
     const contactEntry = payload.contactEntry;
     if (contactEntry && typeof contactEntry.actorId === "string" && contactEntry.actorId) {
@@ -113,6 +125,26 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete contacts[contactEntry.actorId];
       if (Object.keys(contacts).length > 0) nextContext.contacts = contacts;
       else delete nextContext.contacts;
+    }
+
+    // #1109 — per actor walking out: harmful cells it remembers, and its rest after a lethal field.
+    const fieldEntry = payload.fieldEntry;
+    if (fieldEntry && typeof fieldEntry.actorId === "string" && fieldEntry.actorId) {
+      const fields = { ...(context.fields || {}) };
+      if (Object.keys(fieldEntry.entry ?? {}).length > 0) fields[fieldEntry.actorId] = structuredClone(fieldEntry.entry);
+      else delete fields[fieldEntry.actorId];
+      if (Object.keys(fields).length > 0) nextContext.fields = fields;
+      else delete nextContext.fields;
+    }
+
+    // #1099 — per friendly actor, where it last saw its ally (null: it knows of none).
+    const allyEntry = payload.allyEntry;
+    if (allyEntry && typeof allyEntry.actorId === "string" && allyEntry.actorId) {
+      const allies = { ...(context.allies || {}) };
+      if (allyEntry.entry) allies[allyEntry.actorId] = structuredClone(allyEntry.entry);
+      else delete allies[allyEntry.actorId];
+      if (Object.keys(allies).length > 0) nextContext.allies = allies;
+      else delete nextContext.allies;
     }
 
     // #1105 — per actor, the ring cell its patrol is heading for (null: it can reach none).

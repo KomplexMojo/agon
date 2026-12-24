@@ -17,13 +17,14 @@ export { ACTOR_INTENTION_SCHEMA };
 export const ACTOR_INTENTION_SCHEMA_VERSION = 1;
 
 /** Build the intention an Actor surfaces to the Moderator. */
-export function buildActorIntention({ actorId, intentClass, intentTag, tick } = {}) {
+export function buildActorIntention({ actorId, intentClass, intentTag, targetId, tick } = {}) {
   return {
     schema: ACTOR_INTENTION_SCHEMA,
     schemaVersion: ACTOR_INTENTION_SCHEMA_VERSION,
     actorId,
     intentClass: Number.isFinite(intentClass) ? intentClass : 0,
     intentTag: typeof intentTag === "string" && intentTag.trim() ? intentTag : "unknown",
+    ...(typeof targetId === "string" && targetId ? { targetId } : {}),
     tick: Number.isInteger(tick) ? tick : 0,
   };
 }

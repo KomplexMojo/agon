@@ -363,7 +363,7 @@ export const DEFAULT_MOTIVATION_RULES_ARTIFACT = Object.freeze({
       profile: Object.freeze({ mobility: "patrolling", combat: "none", cognition: "reflexive" }),
       exclusiveGroup: "mobility",
       displayGroup: "mobility_route",
-      patterns: Object.freeze(["loop", "ping_pong", "random_walk"]),
+      patterns: Object.freeze(["loop"]),
       defaultPattern: "loop",
       defaultFlags: DEFAULT_MOTIVATION_FLAGS,
     }),

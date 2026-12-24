@@ -1676,9 +1676,7 @@
             "exclusiveGroup": "mobility",
             "displayGroup": "mobility_route",
             "patterns": [
-              "loop",
-              "ping_pong",
-              "random_walk"
+              "loop"
             ],
             "defaultPattern": "loop",
             "defaultFlags": {

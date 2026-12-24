@@ -27,6 +27,9 @@
  * The contested cases measured here are mostly equal intents (two delvers making exit
  * progress), so they still fall to the id tie-break and the rates did not move.
  *
+ * SINCE #1129 a tie in RESOLUTION order ends in a coin drawn from the actor's id, so renaming an
+ * actor changes that coin too. The rate here now counts those flips as well as decide order's.
+ *
  * THIS CHANGES NO BEHAVIOUR. Run: `node scripts/testing/logic-decide-order.mjs`
  * (`--json` for the full report).
  */

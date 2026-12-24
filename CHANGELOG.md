@@ -38,6 +38,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 ### Changed (rules)
 
 - An actor following a strategy, a standing order, escort duty or a goal it adopted takes its place in the turn by what it does, as a commanded one does (#1132). Its casts used to resolve last unless it was also `attacking` or `defending`; its steps are now classed the same way, so one that closes on a hostile resolves earlier. A recorded run that depends on the old order plays out differently.
+- Actors that do the same kind of thing in one turn no longer go in name order (#1129). First comes a caster its target could not see when the turn started, then whoever has more stamina, then a coin from the run's seed, so a replay still matches. A recorded play session with such a tie plays out differently.
+- An actor walking to the exit by itself goes round harmful fields when that costs up to four more steps, and rests after leaving a lethal one until its health is full or stops rising (#1109). It walked straight through, or stepped in and out for ever. Saves with such an actor near a harmful field replay differently and are refused.
+- The `ping_pong` and `random_walk` patrol patterns are gone (#1111). No level could be authored with them; `random` does what `random_walk` did. An older level that names one still loads, and its patroller walks the circuit.
+- An escort that loses sight of its ally goes on the way it was heading for up to 8 turns (#1108). It stopped at the first corner, even with a lit ally. An escort standing in a doorway its ally needs also gets out of it.
 - A commanded actor (`user_controlled`, `ai_controlled`, or any actor given a command) takes its place in the turn by what it does (#1128): a cast at a hostile in reach, or at a named actor the caster cannot see itself, resolves with the other casts, before movement. It used to resolve after every other actor, so a computer-played attacker always struck first. A recorded play session that depends on the old order plays out differently.
 - An escort steps aside when it and others wall in the ally it follows (#1107). A computer-controlled leader with three minions often never moved. Saves with an escort replay differently and are refused.
 - `stealthy` and `friendly` no longer walk a `stationary`, `patrolling`, `random` or `escorting` actor to the exit (#1110). They only rank the steps the mobility motivation offers. An escort, such as a minion, whose ally has left the level now stays in it. With `exploring`, or with no mobility motivation, nothing changes. Saves with such an actor replay differently and are refused.
@@ -50,6 +54,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- A `goal_oriented` or `strategy_focused` actor carries out the goal it adopts by the rules of the motivations it came from (#1092): it leaves lethal fields, sets its range to its target, lets go of a target its casts take nothing from, and turns on whoever holds its way. It used to wait beside such a target for good. A warden no longer adopts the exit it cannot use.
+- An ordered or authored goal that fights (`defeat`, `guard`, `take`) does so by the same rules as an attacker (#1093), so a water or dark push fights on. It used to cast once and wait. Goals report `stalled` with the new reasons `no_effect`, `no_step` and `cannot_exit`.
+- A minion returns to its leader once an order is finished, stalled or ignored, and a thinking actor adopts goals again after one (#1094).
+- A tactic that names a slot is passed over when mana does not cover the cast or it does not reach the target (#1095).
 - A `patrolling` actor walks a full circuit of its room (#1105). With a barrier on the edge, as on every generated level, it stepped back and forth between two cells. Saves with a patrolling actor replay differently and are refused.
 - Tactics that ask for more things than a small level has tiles for are shortened, and `placementReport` says so (#1041). The whole level was refused, `--tactic auto` included.
 - `agon create` lists a vital regen written as 0 in `vitalsReport` when it raises it to 1 (#1018). It raised it without saying so.
@@ -71,8 +79,13 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - An actor whose move was refused can wait next turn even when `wait` was its first candidate (#1000). An escorting minion could try the same blocked step for ever.
 - When the way to the exit is held or sealed, an actor walking there goes to the nearest open cell facing what holds it and waits (#1113). It used to pace between two tiles for the rest of the run.
 - A fighter that is also walking to the exit draws a weapon from its pack, or sets its range, when a hostile is in reach (#1114). It used to walk off.
+- A delver's striker minion strikes a hostile within two tiles of it (#1117): it has `strategy_focused` in place of `goal_oriented` and starts with the `guard-the-leader` strategy. It still takes orders. Its motivation costs more, so a level or character with a striker costs more.
+- An actor that fights breaks off at a quarter of its health or less (#1119): one that can leave goes for the exit, a warden steps away and rests until half healed. Cornered, it fights. Guards that hold their position, and wardens that do not regenerate, never retreat. It used to fight on until defeated.
+- An actor walking to the exit breaks a barrier that shuts the only way out, if it holds a cast that can (#1116). It used to wait there for ever.
+- An actor with a restoring push heals an ally in reach that can use the whole heal, on its own, support minions included (#1117). It used to need a strategy or an order.
 - An attacker keeps at a target its own push or pull knocked out of its sight: it walks to where that cast sends it (#1102). It used to forget the target and stand still.
 - An attacker with an emit or draw stays where that reaches its target when it has nothing to cast (#1103). It used to walk back and forth beside it.
+- A `friendly` character remembers where it last saw its ally and goes back there (#1099). In the dark it used to lose its ally at the first gap and leave alone.
 - A cast that names an actor strikes that actor when it shares a tile with a trap or a resource, or stands on the caster's own (#999). It struck whichever id sorted first, or the caster. Saves with such a cast replay differently and are refused.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 - The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.

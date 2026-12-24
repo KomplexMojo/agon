@@ -1,5 +1,7 @@
 import { EIGHT_WAY_DELTAS } from "../_shared/movement-directions.js";
+import { deterministicRandom, hashRandomInputs } from "../_shared/seeded-random.js";
 import { ASCII_TERRAIN_GLYPHS } from "../../render/visualization-snapshot.js";
+import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
 
@@ -11,6 +13,8 @@ import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.t
  */
 
 const DEFAULT_DELTAS = EIGHT_WAY_DELTAS;
+
+const sameCell = (a, b) => a.x === b.x && a.y === b.y;
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -262,6 +266,53 @@ function findOpenPath(start, goal, tileKinds, baseTiles) {
   return null;
 }
 
+/** How many steps more than the shortest an actor walks to the exit to take less harm (#1109). */
+const SAFER_ROUTE_EXTRA_STEPS = 4;
+
+/**
+ * #1109: the route that takes the least harm among those at most SAFER_ROUTE_EXTRA_STEPS longer than
+ * `shortest`, the shorter first on a tie. `knownHarm` maps "x,y" to the harm the actor saw there.
+ * Walking it and planning again never turns back: what is left of a route is still on offer from its
+ * next cell, so each turn's choice is no worse and one step shorter.
+ */
+function leastHarmRoute(shortest, tileKinds, baseTiles, knownHarm) {
+  const harmAt = (cell) => knownHarm?.[`${cell.x},${cell.y}`]?.harm ?? 0;
+  if (!knownHarm || !Array.isArray(baseTiles) || !shortest.slice(1).some((cell) => harmAt(cell) > 0)) return shortest;
+  const start = shortest[0];
+  const goal = shortest.at(-1);
+  const height = baseTiles.length;
+  const width = String(baseTiles[0]).length;
+  const open = openCells(width, tileKinds, baseTiles);
+  const canStep = (from, to) => isDiagonalStepAllowed(from, to, tileKinds, baseTiles);
+  const out = stepsFrom(start, width, open, open);
+  const back = stepsFrom(goal, width, open, open);
+  const limit = shortest.length - 1 + SAFER_ROUTE_EXTRA_STEPS;
+  const goalIndex = goal.y * width + goal.x;
+  // Least harm to stand on each cell after exactly `step` steps.
+  let layer = new Map([[start.y * width + start.x, { harm: 0, cell: start, from: null }]]);
+  let best = null;
+  for (let step = 1; step <= limit && layer.size > 0; step += 1) {
+    const next = new Map();
+    for (const node of layer.values()) {
+      for (const delta of DEFAULT_DELTAS) {
+        const cell = { x: node.cell.x + delta.dx, y: node.cell.y + delta.dy };
+        const index = cell.y * width + cell.x;
+        if (cell.x < 0 || cell.y < 0 || cell.x >= width || cell.y >= height || out[index] < 0 || back[index] < 0
+          || step + back[index] > limit || !canStep(node.cell, cell)) continue;
+        const harm = node.harm + harmAt(cell);
+        if (harm < (next.get(index)?.harm ?? Infinity)) next.set(index, { harm, cell, from: node });
+      }
+    }
+    const arrived = next.get(goalIndex);
+    if (arrived && arrived.harm < (best?.harm ?? Infinity)) best = arrived;
+    next.delete(goalIndex);
+    layer = next;
+  }
+  const route = [];
+  for (let node = best; node; node = node.from) route.push(node.cell);
+  return route.length > 1 ? route.reverse() : shortest;
+}
+
 export function buildMoveProposal({ observation, payload, simConfig }) {
   const view = resolveObservationView(observation);
   if (!view) return [];
@@ -289,8 +340,9 @@ export function buildMoveProposal({ observation, payload, simConfig }) {
     && chebyshevDistance(actor.position, portal) === 1) {
     return [{ kind: "move", params: { target: portal } }];
   }
-  const path = findPath(actor.position, exit, tileKinds, baseTiles)
-    ?? findWayUpToHolder(actor.position, exit, tileKinds, baseTiles);
+  const shortest = findPath(actor.position, exit, tileKinds, baseTiles);
+  const path = shortest ? leastHarmRoute(shortest, tileKinds, baseTiles, payload?.knownHarm)
+    : findWayUpToHolder(actor.position, exit, tileKinds, baseTiles);
   if (!path || path.length < 2) return [];
   const to = path[1];
   return [{ kind: "move", params: { target: to } }];
@@ -393,6 +445,10 @@ export function buildExitSteps({ observation, payload, simConfig }) {
   const tileKinds = resolveTileKinds(view, payload);
   const route = findPath(actor.position, exit, tileKinds, baseTiles);
   if (!route || route.length < 2) return { fallback, steps: [] };
+  // #1109: with harm on the shortest way the planned step went round it, or could not: no choice left.
+  if (route.slice(1).some((cell) => payload?.knownHarm?.[`${cell.x},${cell.y}`])) {
+    return { fallback, steps: [fallback[0].params.target] };
+  }
   const steps = [];
   for (const delta of DEFAULT_DELTAS) {
     const to = { x: actor.position.x + delta.dx, y: actor.position.y + delta.dy };
@@ -419,7 +475,7 @@ export function wallsNear(position, tileKinds, baseTiles) {
  * cell the terrain puts nearest the goal: the actor closes in on whoever or whatever holds the way
  * instead of waiting out the run. The cell is the same from every step on the way there, so the
  * walk ends beside the holder rather than pacing between two cells. Null when terrain itself has
- * no route, or the actor already stands on that cell.
+ * no route, or the actor already stands on that cell. `start` may be a portal nobody may step onto.
  */
 function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
@@ -431,7 +487,6 @@ function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   const facing = stepsFrom(goal, width, terrain, open);
   const byTerrain = stepsFrom(goal, width, terrain, terrain);
   const reachable = stepsFrom(start, width, open, open);
-  if (!(byTerrain[start.y * width + start.x] >= 0)) return null;
   // Ties go to the cell nearer by terrain alone, so an actor still steps round a partner (#368), then to the nearest.
   const before = (a, b) => facing[a] - facing[b] || byTerrain[a] - byTerrain[b] || reachable[a] - reachable[b];
   let best = -1;
@@ -514,18 +569,8 @@ export function resolveRooms(payload, view, simConfig) {
   return Array.isArray(fromView) ? fromView : [];
 }
 
-/** `ping_pong`: the ring cell of this tick, reversing at the ring's ends (a triangle wave over tick). */
-function pingPongRingTarget(ring, tick) {
-  const span = ring.length - 1;
-  const period = span * 2;
-  const phase = ((tick % period) + period) % period;
-  return ring[phase <= span ? phase : period - phase];
-}
-
 /** The salt of the patrol's hold-or-detour coin, apart from the actor's other seeded draws. */
 const PATROL_HOLD_SALT = 1105;
-
-const sameCell = (a, b) => a.x === b.x && a.y === b.y;
 
 /**
  * Routes from `start` to every cell of `room` it can walk to without leaving it, from one flood
@@ -598,20 +643,14 @@ export function resolvePatrolHeading({ observation, payload, simConfig, previous
  * The step of a patrol. When an actor that can move holds the shorter way to the heading, going the
  * long way round means turning back, so it waits or detours on a seeded coin, as an explorer does (#645).
  */
-export function buildPatrolProposals({ observation, payload, simConfig, personaSeed, params = null, heading = null }) {
+export function buildPatrolProposals({ observation, payload, simConfig, personaSeed, heading = null }) {
   const circuit = patrolCircuit({ observation, payload, simConfig });
   if (!circuit) return [];
-  const { view, position, room, ring, tileKinds, baseTiles, routeTo } = circuit;
+  const { view, position, room, tileKinds, baseTiles, routeTo } = circuit;
   const tick = Number.isFinite(payload?.tick) ? payload.tick : 0;
-  let target = heading;
-  if (params?.pattern === "ping_pong") {
-    // Inside the room it walks out to the ring first, as a loop does.
-    const onRing = roomPerimeterCells(room).some((cell) => sameCell(cell, position));
-    target = onRing && ring.length > 1 ? pingPongRingTarget(ring, tick) : nearestRingCell(position, ring);
-  }
-  const route = target ? routeTo(target) : null;
+  const route = heading ? routeTo(heading) : null;
   if (!route) return [];
-  const shortest = routesInRoom(position, room, withoutMobileActors(tileKinds, view, payload?.actorId, baseTiles), baseTiles)(target);
+  const shortest = routesInRoom(position, room, withoutMobileActors(tileKinds, view, payload?.actorId, baseTiles), baseTiles)(heading);
   if (shortest && shortest.length < route.length && isOccupied(shortest.first, view, payload?.actorId)
     && deterministicRandom(resolveActorRandomSeed(view, payload?.actorId, payload, personaSeed), payload?.actorId, tick, PATROL_HOLD_SALT) < 0.5) {
     return [{ kind: "wait" }];
@@ -656,24 +695,7 @@ export function resolveActorRandomSeed(view, actorId, payload, personaSeed) {
   return 0;
 }
 
-export function hashRandomInputs(seed, actorId, tick) {
-  const text = `${String(seed)}:${String(actorId)}:${String(Number.isFinite(tick) ? tick : 0)}`;
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  // Final mix (mulberry32-style) so nearby hashes decorrelate before use.
-  hash ^= hash << 13;
-  hash ^= hash >>> 17;
-  hash ^= hash << 5;
-  return hash >>> 0;
-}
-
-export function deterministicRandom(seed, actorId, tick, salt = 0) {
-  const hashed = hashRandomInputs(seed, actorId, (Number.isFinite(tick) ? tick : 0) * 2654435761 + salt);
-  return hashed / 4294967296;
-}
+export { deterministicRandom, hashRandomInputs };
 
 export function isOccupied(position, view, actorId) {
   if (!view?.actors || !Array.isArray(view.actors)) return false;
@@ -712,8 +734,52 @@ export function isReserved(position, reservedTargets) {
   return reservedTargets.some((target) => target && target.x === position.x && target.y === position.y);
 }
 
-/** How many cells `start` can walk to, and whether any is more than `radius` tiles from it (the count stops there). */
-function roomToWalk(start, radius, tileKinds, baseTiles) {
+/** Whether a straight look from one cell to another crosses nothing that closes a cell. */
+function inPlainSight(from, to, tileKinds, baseTiles) {
+  const shut = (cell) => !(cell.x === to.x && cell.y === to.y) && !isPassable(cell, tileKinds, baseTiles);
+  return lineOfSightSteps(from, to).every(({ cell, corner }) => !shut(cell) && !(corner && (shut(corner[0]) || shut(corner[1]))));
+}
+
+/**
+ * #1108: where an escort looks for an ally that went out of sight while moving by `heading`: the
+ * nearest cell further that way that it cannot see from here, such as the one behind a doorway; with
+ * all of it in plain sight, the cell furthest that way. Where that way ends, the ally turned off it,
+ * so the nearest cell out of sight in any direction. Never back through `came`, the cell it came from.
+ * Null when there is none within `steps`.
+ */
+export function trailEnd({ from, came = null, heading, steps, tileKinds, baseTiles }) {
+  const progress = (cell) => (cell.x - from.x) * heading.dx + (cell.y - from.y) * heading.dy;
+  const walked = new Map([[`${from.x},${from.y}`, 0]]);
+  if (came) walked.set(`${came.x},${came.y}`, steps);
+  const queue = [from];
+  let hidden = null;
+  let furthest = null;
+  let turnedOff = null;
+  for (let head = 0; head < queue.length; head += 1) {
+    const cell = queue[head];
+    const length = walked.get(`${cell.x},${cell.y}`);
+    if (hidden && length > hidden.length) break;
+    const gain = progress(cell);
+    if ((gain > (hidden?.gain ?? 0) || !turnedOff) && !inPlainSight(from, cell, tileKinds, baseTiles)) {
+      turnedOff ??= { cell };
+      if (gain > 0) hidden = { cell, length, gain };
+    }
+    if (gain > (furthest?.gain ?? 0)) furthest = { cell, gain };
+    if (length === steps) continue;
+    for (const delta of DEFAULT_DELTAS) {
+      const next = { x: cell.x + delta.dx, y: cell.y + delta.dy };
+      const key = `${next.x},${next.y}`;
+      if (walked.has(key) || !isPassable(next, tileKinds, baseTiles)
+        || !isDiagonalStepAllowed(cell, next, tileKinds, baseTiles)) continue;
+      walked.set(key, length + 1);
+      queue.push(next);
+    }
+  }
+  return (hidden ?? furthest ?? turnedOff)?.cell ?? null;
+}
+
+/** The cells `start` can walk to without going more than `radius` tiles from it. */
+function cellsWithin(start, radius, tileKinds, baseTiles) {
   const seen = new Set([`${start.x},${start.y}`]);
   const queue = [start];
   for (let head = 0; head < queue.length; head += 1) {
@@ -721,33 +787,35 @@ function roomToWalk(start, radius, tileKinds, baseTiles) {
     for (const delta of DEFAULT_DELTAS) {
       const next = { x: from.x + delta.dx, y: from.y + delta.dy };
       const key = `${next.x},${next.y}`;
-      if (seen.has(key) || !isPassable(next, tileKinds, baseTiles)
+      if (seen.has(key) || chebyshevDistance(start, next) > radius || !isPassable(next, tileKinds, baseTiles)
         || !isDiagonalStepAllowed(from, next, tileKinds, baseTiles)) continue;
       seen.add(key);
-      if (chebyshevDistance(start, next) > radius) return { cells: seen.size, beyond: true };
       queue.push(next);
     }
   }
-  return { cells: seen.size, beyond: false };
+  return seen;
 }
 
 /**
- * #1107: the step an escort takes to let `ally` out when its escorts wall it in, or null. Walled in
- * means the ally cannot walk out of its escorts' reach, and would have more room if the actors this
- * escort sees that can move were gone. It then steps to the free cell furthest from the ally, and
- * never closer or level.
+ * #1107: the step an escort takes to let `ally` out when its escorts shut a way it has, or null. A way
+ * is shut when a free cell just beyond the escorts' reach, or nearer, could be walked to if the actors
+ * this escort sees that can move were gone. It then steps to the free cell furthest from the ally,
+ * never closer, and level only when no cell is further (a corridor's bend).
  */
 export function stepAsideFor(ally, { actor, view, reach, tileKinds, baseTiles }) {
   const beyond = reach + 1;
-  const now = roomToWalk(ally, beyond, tileKinds, baseTiles);
-  if (now.beyond) return null;
-  const cleared = roomToWalk(ally, beyond, withoutMobileActors(tileKinds, view, null, baseTiles), baseTiles);
-  if (!cleared.beyond && cleared.cells <= now.cells) return null;
+  const now = cellsWithin(ally, beyond, tileKinds, baseTiles);
+  const cleared = cellsWithin(ally, beyond, withoutMobileActors(tileKinds, view, null, baseTiles), baseTiles);
+  const isShut = [...cleared].some((key) => {
+    const [x, y] = key.split(",").map(Number);
+    return !now.has(key) && isPassable({ x, y }, tileKinds, baseTiles);
+  });
+  if (!isShut) return null;
   const here = chebyshevDistance(actor.position, ally);
   let best = null;
   for (const { params: { target } } of buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })) {
     const distance = chebyshevDistance(target, ally);
-    if (distance <= here || (best && distance <= best.distance) || isOccupied(target, view, actor.id)
+    if (distance < here || (best && distance <= best.distance) || isOccupied(target, view, actor.id)
       || !isDiagonalStepAllowed(actor.position, target, tileKinds, baseTiles)) continue;
     best = { target, distance };
   }
