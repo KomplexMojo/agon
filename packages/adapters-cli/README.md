@@ -1256,8 +1256,11 @@ When overrides are provided, `run` writes `resolved-sim-config.json` and
 prices the overridden level again (#278), against the budget of the `budget-receipt.json`
 `agon create` wrote beside `--sim-config` (the reference budget when there is none), and
 writes the new `budget-receipt.json` and `price-list.json` with them; the resolved
-SimConfig names that receipt. A level the overrides take over budget still runs: the
-output carries `pricingReport: [{ code: "overrides_over_budget", message }]`.
+SimConfig names that receipt. The furniture and cage walls the build put
+in for free stay free, even when an override moves or strengthens one; a wall an override
+adds is charged (#1078).
+A level the overrides take over budget still runs: the output carries
+`pricingReport: [{ code: "overrides_over_budget", message }]`.
 
 ## Configurator artifacts (affinities + hazards)
 

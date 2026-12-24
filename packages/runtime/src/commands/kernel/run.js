@@ -126,6 +126,8 @@ export function createRunCommands(ctx) {
       walls: tileWalls,
       floors: tileFloors,
     });
+    // What was in the level before the overrides: a wall it already had is not a purchase (#1078).
+    const builtPresentation = initialState.presentation;
     const actorOverrideResult = applyActorOverrides(initialState, simConfig, {
       actorSpecs: [...actorSpecs, ...barrierSpecs],
       vitalSpecs,
@@ -146,6 +148,7 @@ export function createRunCommands(ctx) {
       overridePricing = createAllocatorPersona({ clock: UNUSED_CLOCK }).priceLevelOverrides({
         simConfig,
         initialState,
+        builtPresentation,
         levelReceipt: levelPricing.budgetReceipt,
         priceList: levelPricing.priceList ?? undefined,
         budgetMeta: pricingMeta("budget"),
