@@ -18,6 +18,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - TypeScript declarations for every module a game imports (#822). They name every export; an option or value the source does not describe is `any`. JavaScript games are not affected.
 - `blocksMovement` on `view().actors` and `view().hazards`, and `sprintDiagonal` on `view().player.moveStamina` (#1007).
 - `endedBy` on `status()` and `view().status` (#893): `"exited"`, `"defeated"`, `"won"` or null.
+- `view().ownBarriers`, the barriers in sight that the seat raised, and `view().player.canMove` (#1044).
+- `view().spentBlockers`, the emptied resources in sight that still block (#1057). The legal-command list no longer offers a step onto one. Only a level written by hand can have such a resource.
 
 ### Changed
 
@@ -47,6 +49,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A resumed or replayed game keeps what the saved one knew (#1008): `inspect` readings with their age, watched readings and `lastSeen` markers. They were lost on every call of a CLI or MCP game. Sight is now noted for each party member after each tick, not when a client draws. Every logged turn names its seat; captures without one replay as before.
 - A game with a seat change before a multi-actor tick (`actTick`, `agon_play_tick`) resumes to the same state (#1023). The tick now logs who was seated; the CLI and MCP game no longer moves the wrong party member between calls. Saves from before the fix replay as they did.
 - The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
+- The legal-command list offers a move through a barrier the seat raised itself, which core allows, and no move to a seat that cannot move, such as a trap an AI drives (#1044).
 
 ### Fixed
 
