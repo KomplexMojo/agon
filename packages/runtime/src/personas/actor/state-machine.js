@@ -55,6 +55,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (context.escorts) copy.escorts = structuredClone(context.escorts);
     if (context.moves) copy.moves = structuredClone(context.moves);
     if (context.contacts) copy.contacts = structuredClone(context.contacts);
+    if (context.fields) copy.fields = structuredClone(context.fields);
     if (context.retreats) copy.retreats = structuredClone(context.retreats);
     if (context.allies) copy.allies = structuredClone(context.allies);
     if (context.patrols) copy.patrols = structuredClone(context.patrols);
@@ -125,6 +126,16 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete contacts[contactEntry.actorId];
       if (Object.keys(contacts).length > 0) nextContext.contacts = contacts;
       else delete nextContext.contacts;
+    }
+
+    // #1109 — per actor walking out: harmful cells it remembers, and its rest after a lethal field.
+    const fieldEntry = payload.fieldEntry;
+    if (fieldEntry && typeof fieldEntry.actorId === "string" && fieldEntry.actorId) {
+      const fields = { ...(context.fields || {}) };
+      if (Object.keys(fieldEntry.entry ?? {}).length > 0) fields[fieldEntry.actorId] = structuredClone(fieldEntry.entry);
+      else delete fields[fieldEntry.actorId];
+      if (Object.keys(fields).length > 0) nextContext.fields = fields;
+      else delete nextContext.fields;
     }
 
     // #1099 — per friendly actor, where it last saw its ally (null: it knows of none).
