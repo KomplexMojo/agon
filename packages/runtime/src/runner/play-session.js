@@ -1517,8 +1517,16 @@ export function buildPlayView({ snapshot, presentation = {}, legend: baseLegend,
           .reduce((sum, bond) => sum + (bond.lapsed ? 0 : bond.upkeep), 0),
         ...(player.minionOf ? { leader: player.minionOf, ...(player.bondLapsed ? { bondLapsed: true } : {}) } : {}),
         position: { ...player.position },
+        // #1044: false for a seat that stays where it is, such as a trap an AI drives.
+        canMove: player.capabilities?.canMove !== false,
       }
       : null,
+    // #1044: the barriers in sight that this seat raised. They stop everyone else; core lets it through its own.
+    ownBarriers: snapshot.actors.filter((actor) => player && actor.lifecycle === "alive" && actor.raisedBy === player.id && inSight(actor))
+      .map((actor) => ({ ...actor.position })),
+    // #1057: an emptied resource leaves `actors`, but one authored to block still stands in the way.
+    spentBlockers: others.filter((actor) => isSpent(actor, presentation) && actor.capabilities?.blocksMovement)
+      .map((actor) => ({ ...actor.position })),
     // What the player could `take` this turn: unclaimed holdings of defeated actors and
     // intact resources next to it. Whether a take succeeds is still core's call.
     loot: player && player.lifecycle === "alive" ? lootNextTo(snapshot, player) : [],

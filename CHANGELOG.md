@@ -18,6 +18,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - TypeScript declarations for every module a game imports (#822). They name every export; an option or value the source does not describe is `any`. JavaScript games are not affected.
 - `blocksMovement` on `view().actors` and `view().hazards`, and `sprintDiagonal` on `view().player.moveStamina` (#1007).
 - `endedBy` on `status()` and `view().status` (#893): `"exited"`, `"defeated"`, `"won"` or null.
+- `view().ownBarriers`, the barriers in sight that the seat raised, and `view().player.canMove` (#1044).
+- `view().spentBlockers`, the emptied resources in sight that still block (#1057). The legal-command list no longer offers a step onto one. Only a level written by hand can have such a resource.
 
 ### Changed
 
@@ -43,11 +45,14 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - The `torch`, `shrine` and `minefield` tactics no longer ask for a tile that is already taken, such as the spawn or exit tile, which refused the whole level (#1002). `--tactic auto` failed this way in every small one-room level tried.
 - `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
+- An actor whose move was refused can wait next turn even when `wait` was its first candidate (#1000). An escorting minion could try the same blocked step for ever.
+- A cast that names an actor strikes that actor when it shares a tile with a trap or a resource, or stands on the caster's own (#999). It struck whichever id sorted first, or the caster. Saves with such a cast replay differently and are refused.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 - The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.
 - A resumed or replayed game keeps what the saved one knew (#1008): `inspect` readings with their age, watched readings and `lastSeen` markers. They were lost on every call of a CLI or MCP game. Sight is now noted for each party member after each tick, not when a client draws. Every logged turn names its seat; captures without one replay as before.
 - A game with a seat change before a multi-actor tick (`actTick`, `agon_play_tick`) resumes to the same state (#1023). The tick now logs who was seated; the CLI and MCP game no longer moves the wrong party member between calls. Saves from before the fix replay as they did.
 - The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
+- The legal-command list offers a move through a barrier the seat raised itself, which core allows, and no move to a seat that cannot move, such as a trap an AI drives (#1044).
 
 ### Fixed
 
