@@ -45,7 +45,10 @@ export const authoringProperties = withCommonOutput({
   priceList: pathSchema("Price list artifact path."),
   emitIntermediates: booleanSchema("Persist non-canonical sidecar artifacts."),
   dryRun: booleanSchema("Validate inputs without writing artifacts when supported. The result's `valid` field (with `errors`) says whether the inputs pass; `ok` only says the check ran."),
-});
+}, ["runId", "createdAt"]);
+
+// The CLI's `configure` has no dry run.
+const { dryRun: _dryRun, ...configureProperties } = authoringProperties;
 
 // Exported so the benchmark harness can import and reuse the same argv
 // builder rather than maintaining a parallel translation layer.
@@ -126,7 +129,7 @@ export const authoringTools = [
     description: "Configure authored build artifacts from structured object specs, recording the configure action.",
     command: "configure",
     inputSchema: {
-      properties: authoringProperties,
+      properties: configureProperties,
     },
     buildArgs: (args) => buildArgv(args, authoringSpec.filter((entry) => entry.key !== "dryRun")),
   }),
@@ -144,7 +147,7 @@ export const authoringTools = [
         budget: pathSchema("Budget artifact path."),
         priceList: pathSchema("Price list artifact path."),
         emitIntermediates: booleanSchema("Persist non-canonical sidecar artifacts."),
-      }),
+      }, ["runId", "createdAt"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "room", repeatable: true },
@@ -173,7 +176,7 @@ export const authoringTools = [
         budget: pathSchema("Budget artifact path."),
         priceList: pathSchema("Price list artifact path."),
         emitIntermediates: booleanSchema("Persist non-canonical sidecar artifacts."),
-      }),
+      }, ["runId", "createdAt"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "delver", repeatable: true },
@@ -202,7 +205,7 @@ export const authoringTools = [
         budget: pathSchema("Budget artifact path."),
         priceList: pathSchema("Price list artifact path."),
         emitIntermediates: booleanSchema("Persist non-canonical sidecar artifacts."),
-      }),
+      }, ["runId", "createdAt"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "warden", repeatable: true },
@@ -231,7 +234,7 @@ export const authoringTools = [
         budget: pathSchema("Budget artifact path."),
         priceList: pathSchema("Price list artifact path."),
         emitIntermediates: booleanSchema("Persist non-canonical sidecar artifacts."),
-      }),
+      }, ["runId", "createdAt"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "hazard", repeatable: true },
@@ -260,7 +263,7 @@ export const authoringTools = [
         budget: pathSchema("Budget artifact path."),
         priceList: pathSchema("Price list artifact path."),
         emitIntermediates: booleanSchema("Persist non-canonical sidecar artifacts."),
-      }),
+      }, ["runId", "createdAt"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "resource", repeatable: true, format: resourceSpecToString },

@@ -21,6 +21,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed
 
+- A level charges for several always-on affinities as the character sheet does (#1051, decided in #650): an actor's second emit or draw, cheapest first, costs twice its price, the third three times. The receipt left this out, so `tokenCost` could be lower than the sheet's total. Actors with two or more emits or draws are dearer and a level built close to its budget can be refused. No bundled scenario or simulation is; of the bundled recipes at grades H to D, one is newly refused: a `spellward` warden at grade G, 54 tokens over the wardens' share. Hazards are unchanged. The receipt lines concerned carry `detail.lasting` and `detail.lastingRank`.
 - `agon replay` takes the seed from the `run-proof.json` beside the tick frames when `--seed` is not given (#925). It used 0.
 - A tick's `summarize` frame in `tick-frames.json` holds that tick's telemetry record only, not every earlier one again (#968). A 250-tick run of one test level writes 8.6 MB instead of 26.2 MB.
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
@@ -41,6 +42,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
 - The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
+- `agon run --actor` and `--tile-barrier` change only the actors they name (#1039). They raised the vitals of every trap and pickup in the level, up to ten times. An actor moved with `--actor` keeps its vitals too.
 - `agon run --actor` and `--tile-barrier` work on a level with minions (#979). Each minion keeps its leader, its escort and its role.
 - `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
@@ -54,6 +56,9 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
 - `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
 - A process that builds many levels no longer runs out of solver memory (#1017). The MCP server stopped answering after about 180 `agon_create` calls, and a hard placement could crash, hang, or answer differently for the same level and seed.
+- The MCP tick tools (`agon_show_state`, `agon_tick_forward`, `agon_tick_backward`) find every run and scenario made in the session, whatever directory it was written to (#1013).
+- MCP tools refuse an argument their schema does not name, instead of dropping it and answering `ok` (#1011). Schemas no longer offer arguments their command ignores: `dryRun` on `agon_configure`, the planner's fields on `agon_llm` and `agon_ollama`, and `out`, `createdAt` or `runId` where they did nothing. A vitals object keeps its `current`.
+- `agon sandbox-move` (`agon_sandbox_move`) refuses a step into another actor (#1025), as a run does. It wrote a level that no longer loaded.
 
 ## 0.15.0
 

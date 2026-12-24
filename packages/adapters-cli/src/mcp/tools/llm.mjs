@@ -11,21 +11,27 @@ import {
   withCommonOutput,
 } from "./shared.mjs";
 
-const llmProperties = withCommonOutput({
+const modelProperties = {
   model: stringSchema("LLM model name.", { default: DEFAULT_LLM_MODEL }),
   prompt: stringSchema("Prompt text."),
+  baseUrl: stringSchema("LLM base URL.", { default: DEFAULT_LLM_BASE_URL }),
+  fixture: pathSchema("Fixture response path."),
+};
+
+const promptProperties = withCommonOutput(modelProperties, ["runId", "out"]);
+
+const planProperties = withCommonOutput({
+  ...modelProperties,
   text: stringSchema("Freeform text input."),
   scenario: pathSchema("Scenario fixture path."),
   catalog: pathSchema("Catalog path."),
   goal: stringSchema("Goal override."),
   budgetTokens: integerSchema("Hard budget cap in tokens.", { minimum: 1 }),
-  baseUrl: stringSchema("LLM base URL.", { default: DEFAULT_LLM_BASE_URL }),
-  fixture: pathSchema("Fixture response path."),
   budgetLoop: booleanSchema("Enable budget loop."),
   budgetPool: stringArraySchema("Budget pool entries in id=weight form."),
   budgetReserve: integerSchema("Budget reserve before pooling.", { minimum: 0 }),
   emitIntermediates: booleanSchema("Persist non-canonical sidecar artifacts."),
-});
+}, ["runId", "createdAt"]);
 
 export const llmTools = [
   createTool({
@@ -34,7 +40,7 @@ export const llmTools = [
     command: "llm",
     inputSchema: {
       required: ["prompt"],
-      properties: llmProperties,
+      properties: promptProperties,
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "model", defaultValue: DEFAULT_LLM_MODEL },
@@ -51,7 +57,7 @@ export const llmTools = [
     command: "ollama",
     inputSchema: {
       required: ["prompt"],
-      properties: llmProperties,
+      properties: promptProperties,
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "model", defaultValue: DEFAULT_LLM_MODEL },
@@ -67,7 +73,7 @@ export const llmTools = [
     description: "Generate runnable artifacts from a scenario or freeform text via the LLM planner.",
     command: "llm-plan",
     inputSchema: {
-      properties: llmProperties,
+      properties: planProperties,
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "scenario" },

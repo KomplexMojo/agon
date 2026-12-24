@@ -52,8 +52,9 @@ export function specObjectToString(spec) {
     if (v === undefined || v === null) continue;
     if (k === "vitals" && typeof v === "object" && !Array.isArray(v)) {
       const vparts = Object.entries(v).map(([vk, vv]) => {
-        if (typeof vv === "object") return `${vk}:${vv.max ?? 1}:${vv.regen ?? 0}`;
-        return `${vk}:${vv}`;
+        if (vv === null || typeof vv !== "object") return `${vk}:${vv}`;
+        const max = vv.max ?? vv.current ?? 1;
+        return [vk, ...(vv.current == null ? [] : [vv.current]), max, vv.regen ?? 0].join(":");
       });
       if (vparts.length) parts.push(`vitals=${vparts.join(",")}`);
     } else if (k === "affinities" && Array.isArray(v)) {
@@ -185,16 +186,19 @@ export function buildArgv(args = {}, spec = []) {
   return argv;
 }
 
-export const commonOutputProperties = {
-  outDir: pathSchema("Output directory override. When omitted, the MCP server uses a writable temp folder and remembers it for follow-up tool calls."),
-  out: pathSchema("Output file override when supported by the command."),
-  runId: stringSchema("Run id override."),
+// Which of these a tool's command takes differs, so each tool names its own (#1011). A command that
+// reports no run id may still offer `runId`: the server files the output under it.
+const optionalOutputProperties = {
+  runId: stringSchema("Run id for this call's output; agon_show lists the output under it."),
+  out: pathSchema("Output file override."),
   createdAt: stringSchema("Created-at timestamp override.", { format: "date-time" }),
 };
 
-export function withCommonOutput(properties = {}) {
+/** `properties`, `outDir`, and the other shared output ones the tool takes: by default only `runId`. */
+export function withCommonOutput(properties = {}, also = ["runId"]) {
   return {
     ...properties,
-    ...commonOutputProperties,
+    outDir: pathSchema("Output directory override. When omitted, the MCP server uses a writable temp folder and remembers it for follow-up tool calls."),
+    ...Object.fromEntries(also.map((name) => [name, optionalOutputProperties[name]])),
   };
 }

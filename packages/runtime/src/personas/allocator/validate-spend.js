@@ -68,6 +68,46 @@ export function calculatePriceTotal(price, quantity) {
   return unitCost * q;
 }
 
+/**
+ * #650: a lasting slot (emit, draw) stays on every turn, so keeping several on is what makes a kit
+ * strong. The k-th lasting slot of one actor, cheapest first, costs k times its price; one slot is
+ * unchanged. Takes each slot's own price and gives each its k, in the order given. The one rule behind
+ * an actor's quote and its receipt lines (#1051).
+ */
+export function lastingSlotRanks(costs) {
+  const ranks = new Array(costs.length);
+  costs.map((cost, index) => ({ cost, index }))
+    .sort((a, b) => a.cost - b.cost || a.index - b.index)
+    .forEach(({ index }, position) => { ranks[index] = position + 1; });
+  return ranks;
+}
+
+/**
+ * #1051: charge the rule above on the receipt. A proposal marks every line of an actor's lasting
+ * affinities (`detail.lasting`, with the `affinity` it belongs to) when the actor has more than one; the
+ * marked lines of one affinity are its price at this list. Each line's total is multiplied by the
+ * affinity's k, which the line then says (`detail.lastingRank`).
+ */
+function chargeLastingSlots(lineItems) {
+  const byActor = new Map();
+  for (const line of lineItems) {
+    if (line.detail?.lasting !== true) continue;
+    const actorId = line.subjectRef?.id;
+    if (!byActor.has(actorId)) byActor.set(actorId, new Map());
+    const slots = byActor.get(actorId);
+    if (!slots.has(line.detail.affinity)) slots.set(line.detail.affinity, []);
+    slots.get(line.detail.affinity).push(line);
+  }
+  for (const slots of byActor.values()) {
+    const affinities = [...slots.values()];
+    const ranks = lastingSlotRanks(affinities.map((lines) => lines.reduce((sum, line) => sum + line.totalCost, 0)));
+    affinities.forEach((lines, index) => lines.forEach((line) => {
+      line.totalCost *= ranks[index];
+      line.detail = { ...line.detail, lastingRank: ranks[index] };
+    }));
+  }
+}
+
 function buildAllocationRef(allocation) {
   return allocation ? buildRef(allocation, BUDGET_ALLOCATION_SCHEMA) : undefined;
 }
@@ -246,6 +286,8 @@ export function validateSpendProposal({
     }
     return lineItem;
   });
+
+  chargeLastingSlots(lineItems);
 
   const totalCost = lineItems.reduce((sum, item) => sum + item.totalCost, 0);
   const remaining = isFiniteNumber(budgetTokens) ? budgetTokens - totalCost : 0;
