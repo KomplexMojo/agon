@@ -2031,9 +2031,22 @@ function fightTarget({ target, futile = [], prefer = [], record, actor, actorId,
 }
 
 /**
+ * #1096 — whether an equipped push or pull that attacks could reach a threat in sight, at the range
+ * the actor holds it at. Mana is not asked: what to do when it runs short is the combat path's.
+ */
+function threatInAttackReach(view, actorId) {
+  const threat = resolveNearestHostile(view, actorId);
+  const record = view?.actors?.find((actor) => actor?.id === actorId);
+  return Boolean(threat) && weapons(record).some((slot) => record.affinities.some((held) => held.kind === slot.kind
+    && held.expression === slot.expression && held.stacks >= threat.distance));
+}
+
+/**
  * #308 — a thinking actor's turn with no order and no strategy, or one it has finished (#1094). `goal_oriented` adopts a
  * goal once and follows it to the end (a planned route, not one-step ranking);
  * `strategy_focused` re-plans every turn, so it changes goal when the situation changes.
+ * A `defending` actor with a threat in its reach leaves the turn to its motivations, which cast at
+ * it (#1096); no goal of its own names that threat, and the goal it has adopted waits where it was.
  * A `user_controlled` or `ai_controlled` actor is its driver's, so it adopts nothing. Returns null when no
  * goal applies; the turn then goes to the actor's motivations. #1092: `goal_oriented` also lets go of
  * a target it has lost track of (neither in sight nor its remembered contact, #516). The exit walk is
@@ -2050,6 +2063,7 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   if (!actor?.position) return null;
   const tracked = (goal) => goal.kind !== "defeat" || contact?.targetId === goal.target
     || (observationView?.actors ?? []).some((other) => other?.id === goal.target);
+  if (kinds.includes("defending") && threatInAttackReach(observationView, actorId)) return null;
   const replans = depth === STRATEGY_DEPTH.FULL;
   const keeps = !replans && entry?.adopted && tracked(entry.adopted)
     && ![STRATEGY_STATUS.DONE, STRATEGY_STATUS.STALLED].includes(entry.status);
