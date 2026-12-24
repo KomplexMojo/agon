@@ -420,7 +420,7 @@ export function wallsNear(position, tileKinds, baseTiles) {
  * cell the terrain puts nearest the goal: the actor closes in on whoever or whatever holds the way
  * instead of waiting out the run. The cell is the same from every step on the way there, so the
  * walk ends beside the holder rather than pacing between two cells. Null when terrain itself has
- * no route, or the actor already stands on that cell.
+ * no route, or the actor already stands on that cell. `start` may be a portal nobody may step onto.
  */
 function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
@@ -432,7 +432,6 @@ function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   const facing = stepsFrom(goal, width, terrain, open);
   const byTerrain = stepsFrom(goal, width, terrain, terrain);
   const reachable = stepsFrom(start, width, open, open);
-  if (!(byTerrain[start.y * width + start.x] >= 0)) return null;
   // Ties go to the cell nearer by terrain alone, so an actor still steps round a partner (#368), then to the nearest.
   const before = (a, b) => facing[a] - facing[b] || byTerrain[a] - byTerrain[b] || reachable[a] - reachable[b];
   let best = -1;

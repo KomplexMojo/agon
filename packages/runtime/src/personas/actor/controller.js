@@ -30,6 +30,8 @@ import { computeActorMoveStaminaCost } from "../../../../core-ts/src/rules/move.
 import { equipActorAffinity, equippedActorAffinityKeys } from "../../../../core-ts/src/state/actor-inventory.ts";
 import { VitalKind } from "../../../../core-ts/src/state/vitals.ts";
 import { actorHoldingsClaimableBy, actorHoldingsOpen } from "../../../../core-ts/src/state/actor-holdings.ts";
+import { actorAffinityMagnitude } from "../../../../core-ts/src/rules/actor-affinity.ts";
+import { receiverAbsorbedAmount, receiverUnabsorbedAmount } from "../../../../core-ts/src/rules/actor-receiver.ts";
 import { affinityRole, affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
 import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { actorConditionBand } from "../../../../core-ts/src/rules/actor-condition.ts";
@@ -261,6 +263,10 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
     && (targetUnseenByCaster || actionCanReachTarget(action, actorPosition, explicitTarget, actorRecord))) {
     return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "in_range_combat" };
   }
+  // #1117: a heal is worth the turn an attack is; an open attack is listed first, so it wins a tie.
+  if (action.kind === "cast_affinity" && castHealsAlly(action, actorPosition, actorRecord, seen)) {
+    return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "heals_ally" };
+  }
   if (action.kind === "move" && profile.mobilityTier > 0) {
     const hostileProgress = profile.combatTier === 1
       && beforeHostile && afterHostile && afterHostile.distance < beforeHostile.distance;
@@ -282,6 +288,10 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   if (action.kind === "equip_affinity" && profile.combatTier > 0
     && equipReachesHostile(action, actorPosition, actorRecord, seen)) {
     return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "readies_cast" };
+  }
+  // #1117: a heal's range set to the ally it is for. No other equip of a held heal names a range.
+  if (action.kind === "equip_affinity" && Number.isInteger(action.params?.stacks) && namedHeal(action, actorRecord)) {
+    return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "readies_heal" };
   }
   if (action.kind === "equip_affinity" || action.kind === "take" || action.kind === "watch") {
     return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
@@ -673,6 +683,16 @@ function actionCanReachTarget(action, origin, target, actorRecord) {
     : equippedSlots(actorRecord).find(entry => `${entry.kind}:${entry.expression}` === named);
   return actorRecord?.capabilities?.canCast !== false
     && Boolean(pair && ["push", "pull"].includes(pair.expression) && distance <= pair.stacks);
+}
+
+/** The equipped push of a restoring kind this action names, or undefined. */
+const namedHeal = (action, actorRecord) => castableSlots(actorRecord)
+  .find((entry) => `${entry.kind}:${entry.expression}` === action.params?.affinityKey && restoresTarget(entry));
+
+/** Whether this cast is a restoring push that reaches an actor on its own side. */
+function castHealsAlly(action, origin, actorRecord, visibleActors) {
+  const ally = visibleActors.find((entry) => entry?.id === action.params?.targetId && entry.hostile === false);
+  return Boolean(ally && namedHeal(action, actorRecord) && actionCanReachTarget(action, origin, ally, actorRecord));
 }
 
 /**
@@ -1249,6 +1269,11 @@ function resolveActorMotivationKinds(view, actorId, payload) {
   return single ? [single] : [];
 }
 
+/** Whether an actor has a motivation of its own: not an object, and not only someone else's to drive. */
+function isSelfDirected(view, actorId, payload) {
+  return resolveActorMotivationKinds(view, actorId, payload).some((kind) => kind !== "user_controlled" && kind !== "ai_controlled");
+}
+
 function resolveActorMotivationParams(view, actorId, payload, kind) {
   const fromView = Array.isArray(view?.actors)
     ? view.actors.find((a) => a && a.id === actorId)
@@ -1559,6 +1584,55 @@ function buildCastRangeProposal({ actorRecord, distance, castManaBase, skip = []
     return { kind: "equip_affinity", params: { affinityKey: key, stacks: distance, intensity } };
   }
   return null;
+}
+
+/** What a push of `slot` would give `ally` of the vital it restores, by core's receiver rules (#831, #900). */
+function healGain(slot, ally) {
+  const amount = actorAffinityMagnitude("push", Number.isInteger(slot.intensity) ? slot.intensity : 1);
+  return receiverUnabsorbedAmount(ally, slot, amount - receiverAbsorbedAmount(ally, slot, amount));
+}
+
+/**
+ * The turn that brings a heal to an ally `distance` away, or null. Every push shoves what it hits, but
+ * never past the caster's range (#482). So the push is set to the ally's distance first, as an
+ * attacker's is (#830): that leaves the ally where it stands and costs less mana. Having just set it
+ * (`justSet`), the healer casts if it reaches at all, so an ally stepping in and out is still healed.
+ */
+function healAction({ actorRecord, slot, targetId, distance, justSet, castManaBase }) {
+  const affinityKey = `${slot.kind}:push`;
+  const held = actorRecord.affinities.find((pair) => `${pair.kind}:${pair.expression}` === affinityKey);
+  const affords = (stacks) => canAffordCast(actorRecord, { ...slot, stacks }, castManaBase);
+  const canSetRange = actorRecord.capabilities?.canEquip === true && distance >= 1 && distance !== slot.stacks
+    && distance <= held.stacks && affords(distance);
+  const reaches = distance <= slot.stacks && affords(slot.stacks);
+  if (reaches && (justSet || !canSetRange)) return { kind: "cast_affinity", params: { targetId, affinityKey } };
+  return canSetRange ? { kind: "equip_affinity", params: { affinityKey, stacks: distance, intensity: slot.intensity ?? 1 } } : null;
+}
+
+/**
+ * #1117 (Darren, 2026-12-24): the turn to spend on healing an ally, or null. An ally is hurt when it
+ * can use all that the push would give it, so no mana goes on topping up a scratch; the one with the
+ * smallest share of that vital left comes first, then the nearest. An ally's vitals are its own side's
+ * to know. The line must be free: core gives a cast to the first living actor on it, a trap included.
+ * Only actors with motivations are healed, never a barrier or a trap that shares the side.
+ */
+function buildHealProposal({ actorRecord, view, castManaBase, justSet = false }) {
+  if (actorRecord?.lifecycle !== "alive" || !actorRecord.position || actorRecord.capabilities?.canCast === false) return null;
+  const living = (view?.actors ?? []).filter((other) => other?.position && other.lifecycle === "alive" && other.id !== actorRecord.id);
+  const lineIsFree = (ally) => !lineOfSightSteps(actorRecord.position, ally.position).slice(0, -1).some(({ cell }) =>
+    living.some((other) => other.position.x === cell.x && other.position.y === cell.y));
+  const allies = living.filter((other) => (other.motivations ?? []).length > 0
+    && alignmentsAreAllied(actorRecord.alignment, other.alignment) && lineIsFree(other));
+  const options = castableSlots(actorRecord).filter(restoresTarget).flatMap((slot) => allies.flatMap((ally) => {
+    const pool = ally.vitals?.[affinityTableRow(slot.kind).primaryVital];
+    const gain = healGain(slot, ally);
+    if (!(pool?.max > 0) || !(gain > 0) || pool.max - pool.current < Math.min(pool.max, gain)) return [];
+    const distance = chebyshev(actorRecord.position, ally.position);
+    const action = healAction({ actorRecord, slot, targetId: ally.id, distance, justSet, castManaBase });
+    return action ? [{ action, targetId: ally.id, share: pool.current / pool.max, distance }] : [];
+  }));
+  options.sort((a, b) => a.share - b.share || a.distance - b.distance || (a.targetId < b.targetId ? -1 : a.targetId > b.targetId ? 1 : 0));
+  return options[0]?.action ?? null;
 }
 
 /** #830: how many turns an actor passes over a cast it saw take nothing before it tries it again. */
@@ -2232,8 +2306,12 @@ function moveWasRefused(entry, position, tick) {
     && entry.from.x === position.x && entry.from.y === position.y);
 }
 
-/** What next turn needs to tell this turn's move (#457) or take (#478) was refused; else null. */
+/** What next turn needs: whether this turn's move (#457) or take (#478) was refused, or that it set a heal's range (#1117); else null. */
 function lastTurnEntry(action, position, tick, fromBack) {
+  if (action?.kind === "equip_affinity" && Number.isInteger(action.params?.stacks)) {
+    const [kind, expression] = String(action.params.affinityKey).split(":");
+    return restoresTarget({ kind, expression }) ? { tick, setsHeal: true } : null;
+  }
   if (action?.kind === "move" && position) return { tick, from: { x: position.x, y: position.y } };
   if (action?.kind === "take") return { tick, take: { targetId: action.params.targetId, holdingId: action.params.holdingId,
     ...(fromBack ? { fromBack } : {}) } };
@@ -2450,6 +2528,9 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       && deterministicRandom(resolveActorRandomSeed(observationView, strategyActorId, payload, personaSeed),
         strategyActorId, tick, YIELD_SALT) < 0.5;
     if (shouldEmitActions) {
+      // #1117 — whatever else it would do, an actor that is not commanded or under orders weighs a heal,
+      // unless it is getting itself out of harm.
+      let healsAllies = !commandProposals && !(followsStrategy && strategyTurn.proposals);
       if (commandProposals) derivedProposals = commandProposals;
       else if (followsStrategy && strategyTurn.proposals) derivedProposals = strategyTurn.proposals;
       else if (escortTurn?.proposals) derivedProposals = escortTurn.proposals;
@@ -2460,12 +2541,22 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           ? buildReflexProposals({ record: resolveActorRecord(observationView, strategyActorId, observation),
             observation, view: observationView, payload, baseTiles })
           : [];
+        if (reflex.length > 0) healsAllies = false;
         derivedProposals = reflex.length > 0
           ? reflex
           : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null });
         if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
         if (escortTurn?.keepNear) derivedProposals = keepProposalsNear(derivedProposals, escortTurn.keepNear);
+      }
+      if (healsAllies && isSelfDirected(observationView, strategyActorId, payload)) {
+        const last = view().context.moves?.[strategyActorId];
+        const heal = buildHealProposal({ actorRecord: decidingActor, view: observationView,
+          castManaBase: simConfig?.actionCosts?.castManaBase, justSet: Boolean(last?.setsHeal) && last.tick === tick - 1 });
+        // In a lethal field (#622) the guard gives back the step out instead of the cast.
+        const [kept] = heal ? guardLethalFields([heal], { record: decidingActor, observation, view: observationView, payload, simConfig }) : [];
+        const attacks = derivedProposals.some((proposal) => proposal.kind === "cast_affinity");
+        if (kept === heal && heal) derivedProposals = attacks ? [...derivedProposals, heal] : [heal, ...derivedProposals];
       }
       // #516 — a move core would refuse for stamina is not proposed; with none left, the actor
       // waits, which is how stamina recovers.
@@ -2477,8 +2568,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       // An actor with a strategy always takes its turn, so its progress is always kept. #522 —
       // so does any actor with a motivation of its own that finds nothing it can do (boxed in,
       // say): it says it waits rather than nothing. Objects and the player's actor stay silent.
-      if (derivedProposals.length === 0 && (strategyTurn || resolveActorMotivationKinds(observationView, strategyActorId, payload)
-        .some((kind) => kind !== "user_controlled" && kind !== "ai_controlled"))) derivedProposals = [{ kind: "wait" }];
+      if (derivedProposals.length === 0 && (strategyTurn || isSelfDirected(observationView, strategyActorId, payload))) derivedProposals = [{ kind: "wait" }];
       if (yieldsMove && derivedProposals[0]?.kind === "move") derivedProposals = [{ kind: "wait" }];
     }
     // CR.6 — the Actor derives CANDIDATE proposals. Budget admissibility used to
