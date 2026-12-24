@@ -110,9 +110,6 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A game with a seat change before a multi-actor tick (`actTick`, `agon_play_tick`) resumes to the same state (#1023). The tick now logs who was seated; the CLI and MCP game no longer moves the wrong party member between calls. Saves from before the fix replay as they did.
 - The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
 - The legal-command list offers a move through a barrier the seat raised itself, which core allows, and no move to a seat that cannot move, such as a trap an AI drives (#1044).
-
-### Fixed
-
 - `agon play`, `agon play-session` and the drawn runs of `agon tick` work in the published package (#994). The terminal client they start, and its bundled levels, were not in it.
 - The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
 - `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
@@ -123,7 +120,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Known issues
 
-- A duel can go on for ever when the attacker and a defender that holds its ground both push each other away: water against fire and wind against earth, at some seeds (#1164).
+- A duel between a fortify attacker and a corrode defender can go on for ever: each heals what the other does (#1168). Earlier versions do the same.
 
 ## 0.15.0
 
