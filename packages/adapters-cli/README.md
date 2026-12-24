@@ -624,7 +624,8 @@ Inputs/outputs:
   ```
 - Authored `vitals=` on `--delver` and `--warden` are kept as written (#371): the movement and cast floors fill only
   a stamina regen or mana pool left at 0. A value you set that a floor still raises (a pool below one step, a vital
-  below the viability floor) is listed in the result's `vitalsReport` as `{ actorId, vital, field, set, built, floor }`.
+  below the viability floor of max 10 and regen 1, a regen written as 0) is listed in the result's `vitalsReport` as `{ actorId, vital, field, set, built, floor }`.
+  A vital written exactly as the default (`health:1:0`, `mana:0:0`, `stamina:0:0`, `durability:1:0`) counts as unset.
   A held push or pull that costs more mana than the actor's mana max can never be cast; it is kept, warned on stderr,
   and listed in the result's `unaffordableCasts` as `{ actorId, affinity, range, intensity, mana, manaMax }` (#732).
 - `--delver` and `--warden` accept `strategy=`: standing orders each actor the card makes follows on its own turns.
@@ -1195,6 +1196,7 @@ Expected outputs (defaults when `--out-dir` is set):
 - solve: `solver-request.json`, `solver-result.json`; with `--question`, `solve-answer.json` (and the solver pair only when the adapter was asked)
 - run: `tick-frames.json`, `effects-log.json`, `runtime-decision-captures.json`, `run-summary.json`, `run-proof.json`, `action-log.json`, and `deferred-coordination.json` **only when the run deferred something** (P5.5)
 - replay: `replay-summary.json`, `replay-tick-frames.json`, `run-proof.json`
+- `tick-frames.json` and every `bundle.json` are written without indentation, because a long run's are large (#1016). To read one by eye: `node -p 'JSON.stringify(require("./tick-frames.json"), null, 2)'`.
 - `run-proof.json` (`agon/RunProof`, #925) is what a third party needs to check a run: content ids of the level it played and of the actions and final state it reached, with the seed, engine version and outcome. `replay` proves the run again, and the two proofs are equal except for `meta` timestamps when it is given the run's own inputs: the same level files with their `budget-receipt.json` and `price-list.json` beside them (for a run with overrides, its `resolved-sim-config.json` and `resolved-initial-state.json`), the same ticks and the same `--execution-policy`. When `run-proof.json` lies beside `--tick-frames`, `replay` takes the seed from it unless `--seed` is given, and `replay-summary.json` reports `runProof: { match, differences }`: `match` says whether the replay did what the proof claims, and `differences` names every field that differs, inputs such as a missing receipt or policy included. Without a proof `runProof` is null.
 - room-plan / hazard-plan / resource-plan / delver-plan / warden-plan: build handoff artifacts plus command-specific sidecars such as `hazard-<n>.json` and `resource-artifact-<n>.json`
 - configurator: `sim-config.json`, `initial-state.json` (plus `budget-receipt.json` when `--budget` + `--price-list` are provided)

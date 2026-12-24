@@ -76,7 +76,27 @@ describe("one world for every mover", () => {
   it("prices a holding at the Allocator's resource price, and refuses one it cannot price", async () => {
     const price = await createHoldingPricer();
     expect(price({ id: "r", kind: "vital", permanenceMode: "permanent", vitals: [{ key: "mana", delta: 3 }] })).toBeGreaterThan(0);
-    expect(() => price({ id: "a", kind: "affinity" })).toThrow(/prices vital holdings only/);
+    for (const holding of [{ id: "x", kind: "relic" }, { id: "a", kind: "affinity" }, { id: "a", kind: "affinity", affinity: "fire", expression: "shove" }]) {
+      expect(() => price(holding), JSON.stringify(holding)).toThrow(/cannot price/);
+    }
+  });
+
+  it("prices an affinity holding as the pickup it is: what its taker gains, at the resource price (#1055)", async () => {
+    const { calculateObjectCardUnitCost } = await import("../../packages/runtime/src/personas/allocator/controller.js");
+    const price = await createHoldingPricer();
+    const card = (affinity) => calculateObjectCardUnitCost({ card: { type: "resource", id: "r", vitals: [], affinity } }).cost;
+    const KINDS = ["fire", "water", "earth", "wind", "growth", "decay", "corrode", "fortify", "light", "dark"];
+    for (const kind of KINDS) {
+      for (const expression of ["push", "pull", "emit", "draw"]) {
+        const looted = { id: `affinity:${kind}:${expression}`, kind: "affinity", affinity: kind, expression, claimedBy: "delver" };
+        // A fallen actor's affinity carries no stacks, and its taker gains one (core's takeActorHolding).
+        expect(price(looted), looted.id).toBe(card({ kind, expression, stacks: 1 }));
+        expect(price(looted), looted.id).toBeGreaterThan(0);
+        const placed = { ...looted, stacks: 3, mana: 20, manaRegen: 2 };
+        expect(price(placed), looted.id).toBe(card({ kind, expression, stacks: 3, mana: 20, manaRegen: 2 }));
+        expect(price(placed), looted.id).toBeGreaterThan(price(looted));
+      }
+    }
   });
 
   it("precondition: the policy exits an open board, and a take goal claims the resource beside it", async () => {
