@@ -6,7 +6,7 @@ import type { ActorExposureContact } from './actor-exposure.ts';
 import { affinitySpreads, creepSpreadEmbers } from './actor-spread.ts';
 import { affinityIntensity, affinityKey, explainEquipActorAffinity, explainUnequipActorAffinity } from '../state/actor-inventory.ts';
 import { explainTakeActorHolding } from '../state/actor-holdings.ts';
-import { assertActorCastPrices, castActorAffinityAtTile, castFocusedActorAffinity, raiseActorBarriersAt, selectActorCastAffinity,
+import { assertActorCastPrices, castActorAffinityAtTile, castFocusedActorAffinity, castOrigin, raiseActorBarriersAt, selectActorCastAffinity,
   RAISED_BARRIER_EROSION, RAISED_BARRIER_UPKEEP, type ActorCastManaBases } from './actor-cast.ts';
 import { computeActorMoveStaminaCost } from './move.ts';
 
@@ -19,6 +19,8 @@ export interface ActorTurnSnapshot {
   soakedActorIds?: string[];
   /** #463: the casts accepted this turn, in order, for a surface to show. Absent when none. */
   casts?: ActorTurnCast[];
+  /** #1164: where each actor that a cast moved this turn stood before the first one did. Absent when none. */
+  shovedFrom?: Record<string, ActorPosition>;
   /** #410: per actor and vital, what hit it this turn (fields and others' casts) and what it regenerated. Absent when none. */
   vitalChanges?: ActorTurnVitalChange[];
   /**
@@ -136,6 +138,8 @@ export function createActorTurn(
     || state.soakedActorIds !== undefined && (!Array.isArray(state.soakedActorIds)
       || state.soakedActorIds.some(id => typeof id !== 'string'))
     || state.casts !== undefined && !Array.isArray(state.casts)
+    || state.shovedFrom !== undefined && Object.values(state.shovedFrom).some(cell =>
+      !Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y))
     || state.vitalChanges !== undefined && !Array.isArray(state.vitalChanges)
     || state.fieldContacts !== undefined && !Array.isArray(state.fieldContacts)) {
     throw new Error('invalid turn snapshot');
@@ -229,7 +233,8 @@ export function createActorTurn(
           const aimed = tile ? null : registry.getActor(action.params.targetId!);
           const along = aimed && aimed.id !== actor.id && aimed.lifecycle === 'alive' ? aimed.position : tile;
           const result = along
-            ? castActorAffinityAtTile(registry, actor.id, { x: along.x, y: along.y }, castPrices(prices), key, aimed?.id)
+            ? castActorAffinityAtTile(registry, actor.id, { x: along.x, y: along.y }, castPrices(prices), key, aimed?.id,
+              castOrigin(registry, actor, along, pair, state.shovedFrom?.[actor.id]))
             : castFocusedActorAffinity(registry, actor.id, action.params.targetId!, castPrices(prices), key);
           accepted = result.accepted;
           if (!accepted) lastRejection = result.rejection ?? null;
@@ -251,6 +256,7 @@ export function createActorTurn(
                 intensity: affinityIntensity(pair), position: { ...landing }, fresh: true });
             }
           }
+          for (const { actorId, from } of result.displaced ?? []) (state.shovedFrom ??= {})[actorId] ??= from;
           for (const soak of result.soaked ?? []) (state.soakedActorIds ??= []).push(soak.actorId);
           break;
         }

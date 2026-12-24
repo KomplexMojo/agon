@@ -113,7 +113,9 @@ is taken after a cast's effect, so mana the cast brings back to its caster (a ma
 restore on itself) never refunds it: every use costs mana (#369). Every landed
 push or pull (#419, #482) also moves what it hits: a push away from the caster, a pull toward it,
 one cell per point of intensity, each step only into a free cell; the result lists the move as
-`displaced`. A landed push of a `soak`-trait kind (#420) soaks its target for
+`displaced`. A caster moved that way earlier in the turn does not waste its own cast (#1164): if its target
+is out of its range or line from the new cell, the cast leaves from where it stood when the turn began
+(`castOrigin`, `ActorTurnSnapshot.shovedFrom`). A landed push of a `soak`-trait kind (#420) soaks its target for
 its intensity in turns (`soaked` on the result and the actor); so does standing in that kind's
 emit field, which keeps the actor soaked while it stays. Each move costs one more stamina while
 soaked. A run's
