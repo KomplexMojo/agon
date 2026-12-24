@@ -49,6 +49,7 @@ import {
   buildAdjacentMoveProposals,
   chebyshevDistance,
   findPath,
+  findWayUpToHolder,
   actorCanExit,
   isDiagonalStepAllowed,
   isOccupied,
@@ -2189,19 +2190,19 @@ function blockingStructures(view, payload, tileKinds) {
 }
 
 /**
- * #1116: the structure to break to open the way to the exit, or null while there is one, or would be
- * once everyone who can move has moved on. It is next to the actor and no further from the exit than
+ * #1116: the structure to break to open the way to `place`, or null while there is one, or would be
+ * once everyone who can move has moved on. It is next to the actor and no further from there than
  * the actor is, and never one of its own side's (a barrier its player raised, say).
  */
-function structureShuttingExit({ actorRecord, exit, view, payload, tileKinds, baseTiles }) {
+function structureShutting({ actorRecord, place, view, payload, tileKinds, baseTiles }) {
   const structures = blockingStructures(view, payload, tileKinds);
   const walls = baseTiles.map((row, y) => [...String(row)].map((_, x) => (isPassable({ x, y }, null, baseTiles) ? 0 : 1)));
   for (const { position } of structures) walls[position.y][position.x] = 1;
   // A raised barrier counts as wall, corners and all: `findPath` squeezes past no corner of one (#1147).
   const solid = baseTiles.map((row, y) => [...String(row)].map((cell, x) => (tileKinds[y]?.[x] === RAISED_BARRIER_TILE_KIND ? "#" : cell)).join(""));
   // `findPath` takes its goal cell as open, so a structure standing on it is asked about apart.
-  if (walls[exit.y]?.[exit.x] === 0 && findPath(actorRecord.position, exit, walls, solid)) return null;
-  const stepsLeft = (from) => findPath(from, exit, null, baseTiles)?.length ?? Infinity;
+  if (walls[place.y]?.[place.x] === 0 && findPath(actorRecord.position, place, walls, solid)) return null;
+  const stepsLeft = (from) => findPath(from, place, null, baseTiles)?.length ?? Infinity;
   const own = stepsLeft(actorRecord.position);
   return structures.filter((other) => (view?.actors ?? []).includes(other)
     && !alignmentsAreAllied(actorRecord.alignment, other.alignment)
@@ -2226,9 +2227,13 @@ function buildWayOutProposal({ steps, actorRecord, view, payload, simConfig, spe
   // A route through a raised barrier (#413) is planned as open, so its step is one that cannot be taken yet.
   const takeable = ({ kind, params }) => kind !== "move" || tileKinds[params.target.y]?.[params.target.x] === 0;
   if (steps.some(takeable)) return null;
-  const structure = structureShuttingExit({ actorRecord, exit, view, payload, tileKinds, baseTiles });
+  const structure = structureShutting({ actorRecord, place: exit, view, payload, tileKinds, baseTiles });
   if (!structure) return null;
-  const castManaBase = simConfig?.actionCosts?.castManaBase;
+  return strikeStructure({ structure, actorRecord, spentCasts, castManaBase: simConfig?.actionCosts?.castManaBase });
+}
+
+/** The turn that strikes a structure beside the actor by the attacker's rules, a weapon in the pack drawn first, or null. */
+function strikeStructure({ structure, actorRecord, castManaBase, spentCasts }) {
   const skip = Object.keys(spentCasts?.[structure.id] ?? {});
   const strike = buildAffinityCastProposal({ actor: actorRecord, actorRecord, hostile: { actor: structure, distance: 1 }, castManaBase, skip })
     ?? buildCastRangeProposal({ actorRecord, distance: 1, castManaBase, skip });
@@ -2236,6 +2241,53 @@ function buildWayOutProposal({ steps, actorRecord, view, payload, simConfig, spe
   const packed = (actorRecord.affinities ?? []).find((pair) => isCastableExpression(pair.expression) && attacksNow(actorRecord, pair, castManaBase)
     && !skip.includes(`${pair.kind}:${pair.expression}`));
   return packed ? { kind: "equip_affinity", params: { affinityKey: `${packed.kind}:${packed.expression}` } } : null;
+}
+
+/** The pushes and pulls that could break a structure beside this actor, mana it would have to wait for included. */
+function breakingSlots(record, castManaBase) {
+  if (record?.capabilities?.canCast === false) return [];
+  const equipped = castableSlots(record).filter((slot) => attacksNow(record, slot, castManaBase));
+  const held = equipped.length > 0 || !record?.capabilities?.canEquip ? equipped
+    : (record.affinities ?? []).filter((pair) => isCastableExpression(pair.expression) && attacksNow(record, pair, castManaBase));
+  return held.filter((slot) => canEverCast(record, slot, 1, castManaBase));
+}
+
+/**
+ * #1161: whether structures shut the way to `place`, and breaking those not on this actor's side would
+ * open it. Whoever can move and stands in the way is left to move on: no barrier is broken for that.
+ */
+function shutByBreakable({ place, actorRecord, view, payload, tileKinds, baseTiles }) {
+  const structures = blockingStructures(view, payload, tileKinds);
+  const leads = (standing) => {
+    const walls = baseTiles.map((row, y) => [...String(row)].map((_, x) => (isPassable({ x, y }, null, baseTiles) ? 0 : 1)));
+    for (const { position } of standing) walls[position.y][position.x] = 1;
+    return walls[place.y]?.[place.x] === 0 && Boolean(findPath(actorRecord.position, place, walls, baseTiles));
+  };
+  return !leads(structures) && leads(structures.filter((other) => alignmentsAreAllied(actorRecord.alignment, other.alignment)));
+}
+
+/**
+ * #1161 (Darren, 2026-12-24): the turn that opens the cage round the chest at `place`, once no way leads
+ * there: a step through a gap between barriers, a step up to the barrier in the way, a strike at it, or
+ * a wait for the mana. Null when this actor cannot open it.
+ */
+function buildOpenWayProposals({ place, actorRecord, view, payload, simConfig, baseTiles, spentCasts }) {
+  const castManaBase = simConfig?.actionCosts?.castManaBase;
+  const slots = breakingSlots(actorRecord, castManaBase);
+  const tileKinds = resolveTileKinds(view, payload);
+  if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
+  // Between two barriers it may squeeze through (#1147), which a goal's own step does not look for.
+  const [, ...squeeze] = findPath(actorRecord.position, place, tileKinds, baseTiles) ?? [];
+  if (squeeze.length > 0 && squeeze.every(({ x, y }) => tileKinds[y]?.[x] === 0)) return [{ kind: "move", params: { target: squeeze[0] } }];
+  if (slots.length === 0 || !shutByBreakable({ place, actorRecord, view, payload, tileKinds, baseTiles })) return null;
+  const up = findWayUpToHolder(actorRecord.position, place, tileKinds, baseTiles);
+  if (up?.length > 1) return [{ kind: "move", params: { target: up[1] } }];
+  const structure = structureShutting({ actorRecord, place, view, payload, tileKinds, baseTiles });
+  if (!structure) return null;
+  const strike = strikeStructure({ structure, actorRecord, castManaBase, spentCasts });
+  if (strike) return [strike];
+  const spent = spentSlots(spentCasts, structure.id);
+  return slots.some((slot) => !spent.includes(`${slot.kind}:${slot.expression}`)) ? [{ kind: "wait" }] : null;
 }
 
 /**
@@ -2436,7 +2488,7 @@ export function actorStrategyIgnoredParts(strategy, motivationKinds) {
  * order, kept in the Actor context) or else the level's (`initialState.strategies`).
  * Returns null for an actor with no strategy.
  */
-function resolveStrategyTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, baseTiles, adopted, depth: fixedDepth, personaSeed, spentCasts = {}, walker, actOnWay }) {
+function resolveStrategyTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, baseTiles, adopted, depth: fixedDepth, personaSeed, spentCasts = {}, walker, actOnWay, opensCage = false }) {
   const strategy = adopted ?? entry?.order ?? payload?.initialState?.strategies?.[actorId];
   if (!strategy) return null;
   const actor = resolveActor(observationView, actorId, observation);
@@ -2487,6 +2539,9 @@ function resolveStrategyTurn({ entry, payload, observation, observationView, sim
     canAffordCast: (slot) => canAffordCast(record, slot, castManaBase),
     canExit: actorCanExit(record),
     ...(actOnWay ? { actOnWay } : {}),
+    // #1161: a `take` opens the cage of its chest; a walk does only when the level's search is for one.
+    opensCage,
+    openWay: (place) => buildOpenWayProposals({ place, actorRecord: record, view: observationView, payload, simConfig, baseTiles, spentCasts }),
     exitStep: () => {
       // #1092: an adopted walk is its motivation's own, and stalls when that has no step to take.
       if (walker) return walker();
@@ -2602,7 +2657,8 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   const answersLevel = actorCanExit(record) && !mobilityPlacesActor(kinds) && !kinds.every((kind) => motivationHoldsPosition(kind));
   const asked = answersLevel ? nextObjectiveStep({ simConfig, presentation: payload?.initialState?.presentation, record, view: observationView,
     tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles,
-    dealtCasts: payload?.dealtCasts, visibleCells: payload?.visibleCells, memory: entry?.level }) : null;
+    dealtCasts: payload?.dealtCasts, visibleCells: payload?.visibleCells, memory: entry?.level,
+    opensBarriers: breakingSlots(record, simConfig?.actionCosts?.castManaBase).length > 0 }) : null;
   const fightsFirst = kinds.includes("attacking") && prey && asked?.goal && !(asked.goal.target === prey.actor.id);
   // A turn spent on something else (a fight, a retreat, a rest) costs its step nothing.
   const followsStep = Boolean(asked?.goal) && !fightsFirst && !paused;
@@ -2621,7 +2677,7 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
     return steps.length > 0 ? steps : null;
   };
   const turn = resolveStrategyTurn({ ...rest, payload, observation, observationView, simConfig, actorId, tick, personaSeed, spentCasts,
-    entry: sameGoal ? entry : {}, adopted: { goals: [goal] }, walker,
+    entry: sameGoal ? entry : {}, adopted: { goals: [goal] }, walker, opensCage: followsStep && Boolean(asked.opensCage),
     actOnWay: (fight) => actionsOnWay({ kinds, record, view: observationView, actorId, lastTurn, tick, payload, simConfig, spentCasts, fight }) });
   if (!turn) return null;
   const safe = turn.proposals && guardLethalFields(turn.proposals, { record, observation, view: observationView, payload, simConfig });
