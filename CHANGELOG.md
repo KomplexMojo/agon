@@ -37,6 +37,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- A `goal_oriented` or `strategy_focused` actor on its way to an exit it adopted casts at a hostile in reach, if its posture fights, and takes the loot beside it, without leaving its route (#1121). It used to walk past both.
 - An emit or draw field doubles against an opposite slot, and corrode's against a structure, at every distance, as a cast does (#990). Before, a field's harm was capped at its own strength, so within about half its reach the doubling was partly or wholly lost.
 - An emit or draw field reaches a barrier that blocks sight, and stops there (#991). Harmful fields wear a barrier down, fortify's emit repairs it, and draws steal from it. Before, no field touched one. What a barrier hides, and what can be seen of it, is unchanged.
 

@@ -99,9 +99,11 @@ test("goal_oriented: a held way stalls the walk, and the actor turns on whoever 
   assert.equal(goalOf(actor).adopted.kind, "reach");
   // The warden stands on the exit itself: there is no step to take.
   const holder = warden("w1", { x: 0, y: 3 });
-  turn(actor, self, [holder], 1);
+  // It casts from where it stands (#1121); after eight such turns with no step to take the walk stalls.
+  for (let tick = 1; tick <= 8; tick += 1) assert.equal(turn(actor, self, [holder], tick).kind, "cast_affinity");
+  turn(actor, self, [holder], 9);
   assert.equal(goalOf(actor).status, "stalled");
-  turn(actor, self, [holder], 2);
+  turn(actor, self, [holder], 10);
   assert.deepEqual(goalOf(actor).adopted, { kind: "defeat", target: "w1" });
 });
 

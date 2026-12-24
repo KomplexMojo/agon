@@ -309,6 +309,8 @@ function stepAway(from, threat, context) {
 }
 
 const WAIT = Object.freeze({ kind: "wait" });
+/** #1121: how many turns in a row an adopted exit walk may fight or loot before it takes a step. */
+const ACT_ON_WAY_TURNS = 8;
 const gone = (actor) => actor?.lifecycle === "defeated" || actor?.lifecycle === "exited";
 
 function visibleActor(view, id) {
@@ -336,8 +338,12 @@ function evaluateGoal(goal, entry, context) {
   };
   // #1093: only an actor that can leave by the exit can meet a goal that ends there.
   if (goal.place === "exit" && !context.canExit) return stalled("cannot_exit");
-  // An exit walk with no step to take (`exitStep` gives null) is stalled (#1092).
+  // An exit walk with no step to take (`exitStep` gives null) is stalled (#1092). An adopted one acts on
+  // what is in reach first (#1121), for so many turns in a row at most, so it always walks on.
   const exitWalk = (extra) => {
+    const turnsActing = entry.actingOnWay ?? 0;
+    const acts = turnsActing < ACT_ON_WAY_TURNS ? context.actOnWay?.(context.fight) ?? [] : [];
+    if (acts.length > 0) return active(acts, { ...extra, actingOnWay: turnsActing + 1 });
     const steps = context.exitStep();
     return steps ? active(steps, extra) : stalled("no_step");
   };
@@ -602,12 +608,13 @@ function tacticProposal(action, context, goal) {
  *                                 tick, tileKinds, baseTiles, reservedTargets, actorId, received,
  *                                 castAt(target, distance) for a tactic, fight(target) for a goal
  *                                 (null: nothing left to hurt it with), canAffordCast(slot),
- *                                 canExit, exitStep() (null: no step to take), exitPlace(), onExit(), commandProposal(command)
+ *                                 canExit, actOnWay(fight) for an adopted walk, exitStep() (null: no step to take), exitPlace(), onExit(), commandProposal(command)
  * @returns {{ proposals: object[] | null, keepNear?: object, entry: object }}
  */
 // What a goal remembers between turns, kept in its progress entry until the goal changes:
 // when a hold began, where a target was last seen, since when an ally has been out of sight.
-const GOAL_MEMORY = Object.freeze(["heldSince", "lastSeen", "unseenSince"]);
+// and for how many turns in a row an adopted exit walk has acted instead of stepping (#1121).
+const GOAL_MEMORY = Object.freeze(["heldSince", "lastSeen", "unseenSince", "actingOnWay"]);
 const goalMemory = (from) => Object.fromEntries(GOAL_MEMORY.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]));
 
 /**
