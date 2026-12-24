@@ -37,6 +37,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- A `goal_oriented` or `strategy_focused` actor that walks out by itself first takes on the level's required objectives (#1118): it searches the rooms for what it is to defeat or collect, gives up what it cannot find or do, and then leaves. It used to walk straight out and lose the level. Saves with such an actor on a level with objectives replay differently and are refused.
 - A `reflexive` actor flinches once from each field that harms it, then plays on for eight turns (#1120). It used to pace at the edge of a harmful field on its way, or stand in it, and never leave the level. Saves with such an actor replay differently and are refused.
 - Actors that do the same kind of thing in one turn no longer go in name order (#1129). First comes a caster its target could not see when the turn started, then whoever has more stamina, then a coin from the run's seed, so a replay still matches. A recorded play session with such a tie plays out differently.
 - An actor walking to the exit by itself goes round harmful fields when that costs up to four more steps, and rests after leaving a lethal one until its health is full or stops rising (#1109). It walked straight through, or stepped in and out for ever. Saves with such an actor near a harmful field replay differently and are refused.
@@ -55,6 +56,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- An actor following a goal walks over a fallen actor (#1118). It waited behind the body for good when that was the only way. A cast made for a goal by an actor without a fighting posture resolves with the other casts, so it is no longer pushed out of range first.
 - A `goal_oriented` or `strategy_focused` actor carries out the goal it adopts by the rules of the motivations it came from (#1092): it leaves lethal fields, sets its range to its target, lets go of a target its casts take nothing from, and turns on whoever holds its way. It used to wait beside such a target for good. A warden no longer adopts the exit it cannot use.
 - An ordered or authored goal that fights (`defeat`, `guard`, `take`) does so by the same rules as an attacker (#1093), so a water or dark push fights on. It used to cast once and wait. Goals report `stalled` with the new reasons `no_effect`, `no_step` and `cannot_exit`.
 - A minion returns to its leader once an order is finished, stalled or ignored, and a thinking actor adopts goals again after one (#1094).

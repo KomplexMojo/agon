@@ -82,6 +82,7 @@ import {
   strategyConditionHolds,
   strategyDepth,
 } from "./strategy.js";
+import { afterStall, nextObjectiveStep } from "./objective-goals.js";
 import { createStrategyRecipeCatalogue } from "./strategy-recipes.js";
 
 export { LAST_ATTACKER, NEAREST_ALLY, NEAREST_HOSTILE, RETREAT, ROUTE_STRUCTURE, STRATEGY_DEPTH, STRATEGY_GOAL_KINDS, STRATEGY_STATUS };
@@ -2502,7 +2503,7 @@ function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, payload, s
  * that of its posture (stealthy, friendly, #311) or of `exploring`, held ways included (#645). Like every
  * motivated actor it leaves a lethal field first (#622), and a goal whose every step is lethal stalls.
  */
-function resolveCognitionTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, personaSeed, contact, rememberedAlly, lastTurn, spentCasts, ...rest }) {
+function resolveCognitionTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, personaSeed, contact, rememberedAlly, lastTurn, spentCasts, paused = false, ...rest }) {
   const kinds = resolveActorMotivationKinds(observationView, actorId, payload);
   if (kinds.includes("user_controlled") || kinds.includes("ai_controlled")) return null;
   const depth = strategyDepth(kinds);
@@ -2518,7 +2519,20 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   // #1141: no hostile is prey to an actor with nothing it could ever harm one with.
   const prey = holdsAnAttack(record, simConfig?.actionCosts?.castManaBase) && resolveThreats(observationView, actorId).find((threat) => weapons(record).length === 0
     || weaponsLeft(record, threat.actor.id, spentCasts).length > 0);
-  const goal = keeps ? entry.adopted : defaultCognitionGoal(kinds, prey ? prey.actor : null, actorCanExit(record));
+  // #1118: one that walks out by itself first does what the level asks for. Its step is read anew each
+  // turn, so a search stops at what it finds; only an attacker's fight with whoever is in sight comes first.
+  const answersLevel = actorCanExit(record) && !mobilityPlacesActor(kinds) && !kinds.every((kind) => motivationHoldsPosition(kind));
+  const asked = answersLevel ? nextObjectiveStep({ simConfig, presentation: payload?.initialState?.presentation, record, view: observationView,
+    tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles,
+    dealtCasts: payload?.dealtCasts, visibleCells: payload?.visibleCells, memory: entry?.level }) : null;
+  const fightsFirst = kinds.includes("attacking") && prey && asked?.goal && !(asked.goal.target === prey.actor.id);
+  // A turn spent on something else (a fight, a retreat, a rest) costs its step nothing.
+  const followsStep = Boolean(asked?.goal) && !fightsFirst && !paused;
+  const level = asked && !followsStep && asked.goal ? { ...asked.level, budgets: entry?.level?.budgets ?? {}, step: entry?.level?.step }
+    : asked?.level ?? null;
+  const wasAsked = Boolean(entry?.level?.step) && !fightsFirst;
+  const goal = asked?.goal && !fightsFirst ? asked.goal
+    : keeps && !wasAsked ? entry.adopted : defaultCognitionGoal(kinds, prey?.actor, actorCanExit(record));
   if (!goal) return null;
   const sameGoal = Boolean(entry?.adopted) && JSON.stringify(entry.adopted) === JSON.stringify(goal);
   const walker = () => {
@@ -2534,8 +2548,11 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   if (!turn) return null;
   const safe = turn.proposals && guardLethalFields(turn.proposals, { record, observation, view: observationView, payload, simConfig });
   const blocked = safe && safe.every((proposal) => proposal.kind === "wait") && turn.proposals.some((proposal) => proposal.kind !== "wait");
-  return { ...turn, proposals: blocked ? null : safe,
-    entry: { ...turn.entry, adopted: goal, ...(blocked ? { status: STRATEGY_STATUS.STALLED, reason: "no_step" } : {}) } };
+  // A step that stalls waits rather than leaving the turn to a motivation that walks out of the level.
+  const proposals = blocked ? null : safe;
+  return { ...turn, proposals: proposals ?? (followsStep ? [{ kind: "wait" }] : null),
+    entry: { ...turn.entry, adopted: goal, ...(level ? { level: followsStep && turn.entry.status === STRATEGY_STATUS.STALLED
+      ? afterStall(level, turn.entry.reason) : level } : {}), ...(blocked ? { status: STRATEGY_STATUS.STALLED, reason: "no_step" } : {}) } };
 }
 
 /** #675: the salt of the temperament coin, apart from the actor's other seeded draws. */
@@ -3064,7 +3081,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       && !escortTurn && payload.strategyOrder === undefined
       ? resolveCognitionTurn({ entry: view().context.cognition?.[strategyActorId], payload: walkPayload, observation,
         observationView, simConfig, actorId: strategyActorId, tick, baseTiles, personaSeed,
-        contact: view().context.contacts?.[strategyActorId], lastTurn: view().context.moves?.[strategyActorId] ?? null, rememberedAlly, spentCasts: spentCasts ?? {} })
+        contact: view().context.contacts?.[strategyActorId], lastTurn: view().context.moves?.[strategyActorId] ?? null, rememberedAlly, spentCasts: spentCasts ?? {},
+        paused: Boolean(retreatTurn?.proposals || rest) })
       : null;
     // #1105 — a patroller keeps the ring cell it is heading for until it gets there. So does a warden roaming its room (#1098).
     const mobilityKinds = shouldEmitActions && strategyActorId && !commandProposals
@@ -3326,10 +3344,15 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (action.kind === "emit_log" || action.kind === "emit_telemetry") continue;
       if (!chosenByActor.has(actorId)) chosenByActor.set(actorId, action);
     }
+    // A cast made for a goal is an attack whatever the actor's posture, as a commanded one is (#1128), so it
+    // resolves with the others; classed by a posture that does not fight, it came after them and missed.
+    const followsGoal = Boolean((followsStrategy && strategyTurn.proposals) || cognitionTurn?.proposals);
+    const castsForGoal = (action) => followsGoal && action.kind === "cast_affinity"
+      && !isInertStructure((observationView?.actors ?? []).find((other) => other?.id === action.params?.targetId));
     // A command and effect-only output have no selected row; the same classifier reads them.
     const intentions = [...chosenByActor.entries()].map(([actorId, action]) => buildActorIntention({
       actorId,
-      ...(selectedRanks.has(actorId) ? {
+      ...(selectedRanks.has(actorId) && !castsForGoal(action) ? {
         intentClass: selectedRanks.get(actorId).rank[0],
         intentTag: selectedRanks.get(actorId).rationaleTags[0],
         ...castTargetOf(selectedRanks.get(actorId)),
@@ -3340,7 +3363,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         motivationProfile: buildMotivationProfile(observationView, actorId, payload),
         visibleActors: resolveVisibleActors(observationView, actorId),
         exit,
-        commanded: commandProposals !== null,
+        commanded: commandProposals !== null || castsForGoal(action),
       })),
       tick,
     }));

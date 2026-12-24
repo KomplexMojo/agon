@@ -340,10 +340,14 @@ function evaluateGoal(goal, entry, context) {
   if (goal.place === "exit" && !context.canExit) return stalled("cannot_exit");
   // An exit walk with no step to take (`exitStep` gives null) is stalled (#1092). An adopted one acts on
   // what is in reach first (#1121), for so many turns in a row at most, so it always walks on.
-  const exitWalk = (extra) => {
+  const actsOnWay = (extra) => {
     const turnsActing = entry.actingOnWay ?? 0;
     const acts = turnsActing < ACT_ON_WAY_TURNS ? context.actOnWay?.(context.fight) ?? [] : [];
-    if (acts.length > 0) return active(acts, { ...extra, actingOnWay: turnsActing + 1 });
+    return acts.length > 0 ? active(acts, { ...extra, actingOnWay: turnsActing + 1 }) : null;
+  };
+  const exitWalk = (extra) => {
+    const acts = actsOnWay(extra);
+    if (acts) return acts;
     const steps = context.exitStep();
     return steps ? active(steps, extra) : stalled("no_step");
   };
@@ -354,6 +358,8 @@ function evaluateGoal(goal, entry, context) {
       // Standing on the exit, the last wait leaves the level: the goal is met.
       if (goal.place === "exit") return context.onExit() ? { status: STRATEGY_STATUS.DONE, proposals: [WAIT] } : exitWalk();
       if (samePosition(self.position, goal.place)) return { done: true };
+      const acts = actsOnWay();
+      if (acts) return acts;
       const step = stepToward(self.position, goal.place, context);
       if (!step.route) return stalled("no_route");
       return active(step.move ? [step.move] : [WAIT]);
