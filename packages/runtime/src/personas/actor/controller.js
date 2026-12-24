@@ -58,6 +58,7 @@ import {
   resolveActorRandomSeed,
   resolvePatrolHeading,
   stepAsideFor,
+  trailEnd,
 } from "./proposal-helpers.js";
 import { getMotivationModule } from "./motivations/index.js";
 import {
@@ -2238,6 +2239,74 @@ export const ESCORT_DEFAULT_DISTANCE = 2;
 /** #1107 — how long an escort that made way holds out of its ally's sight before it goes back to look. */
 const ESCORT_ASIDE_TURNS = 8;
 
+const samePlace = (a, b) => a.x === b.x && a.y === b.y;
+
+/** #1108 — how many turns an escort goes on the way its ally was heading once it has lost sight of it. */
+const ESCORT_TRAIL_TURNS = 8;
+
+/**
+ * #1108: an escort's memory of the way its ally goes, and its turn once it has lost it. While the
+ * ally is in sight the entry keeps its last step (`heading`). From where it was last seen, the escort
+ * goes on that way, cell by cell of `trail`, until it sees the ally or its turns are spent; then it
+ * holds as it does with no heading.
+ */
+function followTrail({ turn, entry, position, observationView, actorId, tick, tileKinds, baseTiles }) {
+  if (!position) return turn;
+  const from = entry?.lastSeen;
+  const came = entry?.at && !samePlace(entry.at, position) ? entry.at : entry?.came;
+  const keep = (heading, more = {}) => ({ ...turn, ...more,
+    entry: { ...turn.entry, heading, at: { ...position }, ...(came ? { came } : {}), ...more.entry } });
+  if (turn.entry?.status !== STRATEGY_STATUS.SEARCHING) {
+    const to = turn.entry?.lastSeen;
+    const heading = from && to && !samePlace(from, to) ? { dx: to.x - from.x, dy: to.y - from.y } : entry?.heading;
+    return heading ? keep(heading) : turn;
+  }
+  if (!entry?.heading) return turn;
+  const { heading, trail } = entry;
+  // Another escort may stand where the ally was last seen: next to it is near enough.
+  const arrived = trail || !turn.proposals
+    || (from && chebyshevDistance(position, from) <= 1 && isOccupied(from, observationView, actorId));
+  if (!arrived) return keep(heading);
+  const until = trail?.until ?? tick + ESCORT_TRAIL_TURNS;
+  if (tick >= until) return turn;
+  const to = trail && !samePlace(position, trail.to) ? trail.to
+    : trailEnd({ from: position, came, heading, steps: until - tick, tileKinds, baseTiles });
+  const path = to ? findPath(position, to, tileKinds, baseTiles) : null;
+  // The way on may be taken for a moment, by the ally itself say: it waits and looks again.
+  if (!path || path.length < 2) return keep(heading, { proposals: [{ kind: "wait" }], entry: { trail: { to: { ...position }, until } } });
+  return keep(heading, { proposals: [{ kind: "move", params: { target: path[1] } }], entry: { trail: { to, until } } });
+}
+
+/**
+ * #1107: within reach an escort holds, unless its side has shut its ally's way: then it steps aside
+ * and stays there until the ally moves. It still fights, and takes what steps its other motivations
+ * offer within reach. In the dark that step can take the ally out of sight, and walking back would shut
+ * it in again; the ally passes beside the escort on its way out, so it waits before it goes to look,
+ * and the second time for the same place it does not go back. Null when there is no way to make.
+ */
+function makeWay({ turn, entry, actor, observationView, reach, tick, tileKinds, baseTiles }) {
+  if (!actor?.position) return null;
+  const { aside } = entry ?? {};
+  const searching = turn.entry?.status === STRATEGY_STATUS.SEARCHING;
+  const allyAt = turn.entry?.lastSeen;
+  if (aside && !aside.looking) {
+    const waits = searching ? aside.again || tick - aside.tick <= ESCORT_ASIDE_TURNS
+      : allyAt && samePlace(allyAt, aside.ally) && chebyshevDistance(actor.position, allyAt) <= reach + 1;
+    if (waits) {
+      const distance = Math.max(reach, chebyshevDistance(actor.position, aside.ally));
+      return { ...turn, proposals: null, keepNear: { center: aside.ally, distance }, entry: { ...turn.entry, lastSeen: aside.ally,
+        aside, ...(entry.heading ? { heading: entry.heading } : {}) } };
+    }
+  }
+  if (searching) return aside ? { ...turn, proposals: turn.proposals ?? [{ kind: "wait" }],
+    entry: { ...turn.entry, aside: { ...aside, looking: true } } } : null;
+  if (turn.proposals || !turn.keepNear || (entry?.lastSeen && !samePlace(entry.lastSeen, allyAt))) return null;
+  const step = stepAsideFor(allyAt, { actor, view: observationView, reach, tileKinds, baseTiles });
+  if (!step) return null;
+  const again = Boolean(aside && samePlace(aside.ally, allyAt));
+  return { ...turn, keepNear: undefined, proposals: [step], entry: { ...turn.entry, aside: { tick, ally: allyAt, again } } };
+}
+
 /**
  * #251 — an `escorting` actor's turn: it runs the `follow` goal on its ally whatever its
  * thinking motivation, so it keeps within reach as the ally moves and, out of sight, walks
@@ -2255,22 +2324,15 @@ function resolveEscortTurn({ entry, payload, observationView, actorId, ...rest }
     && Array.isArray(other?.motivations) && other.motivations.includes("user_controlled"))?.id;
   if (!target) return null;
   const goal = { kind: "follow", target, distance: authored.distance ?? ESCORT_DEFAULT_DISTANCE };
-  const turn = resolveStrategyTurn({ ...rest, payload, observationView, actorId, entry: entry ?? {},
+  const followed = resolveStrategyTurn({ ...rest, payload, observationView, actorId, entry: entry ?? {},
     adopted: { goals: [goal] }, depth: STRATEGY_DEPTH.GOALS });
-  if (!turn || turn.entry?.status === STRATEGY_STATUS.STALLED) return null;
-  // #1107: within reach it holds, unless its side has walled the ally in: then it makes way.
-  if (!turn.proposals && turn.keepNear) {
-    const aside = stepAsideFor(turn.keepNear.center, { actor: resolveActor(observationView, actorId, rest.observation),
-      view: observationView, reach: goal.distance, tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles });
-    if (aside) return { ...turn, keepNear: undefined, proposals: [aside], entry: { ...turn.entry, aside: rest.tick } };
-  }
-  // In the dark that step takes the ally out of sight, and walking back would wall it in again. The
-  // ally passes beside the escort on its way out, so it holds for a while before it goes to look.
-  if (turn.entry?.status === STRATEGY_STATUS.SEARCHING && Number.isFinite(entry?.aside)
-    && rest.tick - entry.aside <= ESCORT_ASIDE_TURNS) {
-    return { ...turn, proposals: [{ kind: "wait" }], entry: { ...turn.entry, aside: entry.aside,
-      ...(entry.lastSeen ? { lastSeen: entry.lastSeen } : {}) } };
-  }
+  if (!followed || followed.entry?.status === STRATEGY_STATUS.STALLED) return null;
+  const actor = resolveActor(observationView, actorId, rest.observation);
+  const tileKinds = resolveTileKinds(observationView, payload);
+  const turn = followTrail({ turn: followed, entry, position: actor?.position, observationView, actorId, tick: rest.tick,
+    tileKinds, baseTiles: rest.baseTiles });
+  const madeWay = makeWay({ turn, entry, actor, observationView, reach: goal.distance, tick: rest.tick, tileKinds, baseTiles: rest.baseTiles });
+  if (madeWay) return madeWay;
   // Lost where it last saw its ally, it holds there and looks again rather than wandering
   // off on its other motivations (seed-11 playtest, 2026-10-29: minions walked out the exit).
   if (!turn.proposals && turn.entry?.status === STRATEGY_STATUS.SEARCHING) return { ...turn, proposals: [{ kind: "wait" }] };
