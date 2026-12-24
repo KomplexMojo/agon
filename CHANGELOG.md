@@ -37,6 +37,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- Actors that want the same tile no longer get it in name order (#1138). When they meant to do the same kind of thing last turn, a coin from the run's seed decides who chooses first, so a replay still matches. A recorded play session with such a tie plays out differently.
 - An actor following a strategy, a standing order, escort duty or a goal it adopted takes its place in the turn by what it does, as a commanded one does (#1132). Its casts used to resolve last unless it was also `attacking` or `defending`; its steps are now classed the same way, so one that closes on a hostile resolves earlier. A recorded run that depends on the old order plays out differently.
 - A `goal_oriented` or `strategy_focused` actor that walks out by itself first takes on the level's required objectives (#1118): it searches the rooms for what it is to defeat or collect, gives up what it cannot find or do, and then leaves. It used to walk straight out and lose the level. Saves with such an actor on a level with objectives replay differently and are refused.
 - A `reflexive` actor flinches once from each field that harms it, then plays on for eight turns (#1120). It used to pace at the edge of a harmful field on its way, or stand in it, and never leave the level. Saves with such an actor replay differently and are refused.

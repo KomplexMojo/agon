@@ -36,8 +36,9 @@
  * so every step reads only the run's own state and seed; the actor list's order decides nothing.
  * The runner supplies the facts (`facts`), the Actor names the target; the rule is here.
  *
- * DECIDE ORDER KEEPS THE ID TIE (#164). It is sorted on last tick's intentions, and #1129 covers
- * resolution only.
+ * DECIDE ORDER TIES GO TO A COIN ALONE (#1138, Darren, 2026-12-24). It is sorted on last tick's
+ * intentions (#164) and settles who claims a contested tile, which an ambush or stamina has no
+ * bearing on. Its coin is a draw of its own, so first to claim is not also first to strike.
  *
  * WHERE INTENTIONS COME FROM — two paths, because an Actor has two. On the plain route it
  * classifies the action it emitted. On the runtime-decision route it emits no action during
@@ -56,8 +57,9 @@ import { isActorIntention } from "../../contracts/actor-intention.js";
 import { deterministicRandom } from "../_shared/seeded-random.js";
 
 const isIntention = isActorIntention;
-/** Names the first-strike coin among the run's seeded draws. */
+/** Name the first-strike and the proposing-order coins among the run's seeded draws. */
 const FIRST_STRIKE_SALT = 1129;
+const DECIDE_ORDER_SALT = 1138;
 
 const byId = (left, right) => String(left).localeCompare(String(right));
 const knownIds = (actorIds) => (Array.isArray(actorIds) ? actorIds.filter((id) => typeof id === "string" && id) : []);
@@ -72,21 +74,6 @@ function intentionsByActor(intentions) {
     if (isIntention(intention) && !byActor.has(intention.actorId)) byActor.set(intention.actorId, intention);
   }
   return byActor;
-}
-
-/**
- * Order actors by intent class, ties on id: the decide order's rule.
- *
- * `actorIds` is the full set the runner tracks. Every one of them comes back exactly once,
- * whether or not it surfaced an intention — an actor that failed to report must still act, or
- * ordering would silently drop it from the tick. Unreported actors sort as intent class 0,
- * behind everything that did report, which is the same position `profile_mismatch` already
- * occupies in the Actor's own scale.
- */
-export function orderActorsByIntention({ actorIds = [], intentions = [] } = {}) {
-  const byActor = intentionsByActor(intentions);
-  const classOf = (id) => byActor.get(id)?.intentClass ?? 0;
-  return knownIds(actorIds).sort((left, right) => classOf(right) - classOf(left) || byId(left, right));
 }
 
 /** What the first-strike rule reads for each actor, in the order it compares. */
@@ -116,7 +103,13 @@ function resolutionStandings({ actorIds, intentions, facts, seed, tick }) {
  *
  * `facts` is keyed by actor id, as the turn started: `stamina`, its current stamina (an actor
  * without the vital counts as having none), and `seenByTarget`, whether the actor its intention
- * names (`targetId`) could see it. Every actor comes back exactly once, as above.
+ * names (`targetId`) could see it.
+ *
+ * `actorIds` is the full set the runner tracks. Every one of them comes back exactly once,
+ * whether or not it surfaced an intention — an actor that failed to report must still act, or
+ * ordering would silently drop it from the tick. Unreported actors sort as intent class 0,
+ * behind everything that did report, which is the same position `profile_mismatch` already
+ * occupies in the Actor's own scale.
  */
 export function orderActorsForResolution({ actorIds = [], intentions = [], facts = {}, seed = 0, tick = 0 } = {}) {
   return resolutionStandings({ actorIds, intentions, facts, seed, tick }).map(({ actorId }) => actorId);
@@ -128,12 +121,17 @@ export function orderActorsForResolution({ actorIds = [], intentions = [], facts
  * Decide order is not cosmetic: each actor sees the tiles claimed by actors that decided
  * earlier in the same tick, so whoever decides first takes a contested tile. This tick's
  * intentions do not exist until actors have decided, so the ruling reads the PREVIOUS
- * tick's, the class resolution order uses, one tick stale. Tick 1 has none, and every
- * actor sorts at class 0, which is id order. An actor that reported nothing last tick (new,
+ * tick's, the class resolution order uses, one tick stale. Ties go to a coin from the run's
+ * seed, the tick and the actor (#1138); tick 1 has no intentions, so the coin orders everyone. An actor that reported nothing last tick (new,
  * or silent) decides behind every actor that did, as in resolution order.
  */
-export function orderActorsForDecision({ actorIds = [], previousIntentions = [] } = {}) {
-  return orderActorsByIntention({ actorIds, intentions: previousIntentions });
+export function orderActorsForDecision({ actorIds = [], previousIntentions = [], seed = 0, tick = 0 } = {}) {
+  const byActor = intentionsByActor(previousIntentions);
+  return knownIds(actorIds).map((actorId) => ({ actorId, intentClass: byActor.get(actorId)?.intentClass ?? 0,
+    coin: deterministicRandom(seed, actorId, tick, DECIDE_ORDER_SALT) }))
+    .sort((left, right) => right.intentClass - left.intentClass || right.coin - left.coin
+      || byId(left.actorId, right.actorId)) // only if two draws are equal
+    .map(({ actorId }) => actorId);
 }
 
 /** Diagnostic view: the resolution order and why, for telemetry and replay inspection. */
