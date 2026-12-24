@@ -154,7 +154,7 @@ spec that brings its own receipt and no budget is taken as already priced. `--em
 `schemas` list for emitted artifacts.
 Every build's `telemetry.json` carries `data.solverDecisions` (#299): one entry per solver-hosted
 decision (object placement, and budget fit for `llm-plan --budget-loop`), each with its `domain`,
-`decision` (`solver` when the solver's answer was used, `fallback` when the persona's characterized
+`decision` (`solver` when the solver's answer was used, or it stopped at its limit and the level was refused, `fallback` when the persona's characterized
 fallback answered, `none` when no search was posed), the `status` and `reason` behind it (e.g.
 `deferred` / `solver_domain_unavailable`), and the solver's `objectiveValues` when it answered.
 Every build command hosts the solver (`build`, `llm-plan`, `create`, `configure` and the `*-plan`
