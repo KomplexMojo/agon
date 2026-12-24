@@ -289,7 +289,7 @@ export function buildMoveProposal({ observation, payload, simConfig }) {
     return [{ kind: "move", params: { target: portal } }];
   }
   const path = findPath(actor.position, exit, tileKinds, baseTiles)
-    ?? findTerrainRoute(actor.position, exit, tileKinds, baseTiles, fixtureCells(tileKinds, view, payload));
+    ?? findTerrainRoute(actor.position, exit, tileKinds, baseTiles);
   if (!path || path.length < 2) return [];
   const to = path[1];
   return [{ kind: "move", params: { target: to } }];
@@ -414,46 +414,26 @@ export function wallsNear(position, tileKinds, baseTiles) {
 }
 
 /**
- * The cells taken by actors that block the way and cannot move (barrier furniture, cages): those in
- * sight and those the level was authored with. Not one that broke, nor one an actor stands on.
- */
-function fixtureCells(tileKinds, view, payload) {
-  const seen = view?.actors ?? [];
-  const actors = [...seen, ...(payload?.initialState?.actors ?? []).filter((other) => !seen.some((entry) => entry.id === other.id))];
-  const isFixture = (other) => other.capabilities?.canMove === false && other.capabilities?.blocksMovement !== false
-    && !["defeated", "exited"].includes(other.lifecycle);
-  return actors.filter((other) => other?.position && other.id !== payload?.actorId && isFixture(other)
-    && !isPassable(other.position, tileKinds, null)
-    && !seen.some((entry) => entry.position && entry.capabilities?.canMove !== false && sameCell(entry.position, other.position)))
-    .map((other) => other.position);
-}
-
-/**
  * When actors plug every route (wardens seated around the exit), walk the terrain
  * route as far as it is free: the actor closes in on whoever holds the way instead
- * of waiting out the run. `fixtures` (actors that cannot move) will not clear the way,
- * so the route goes round them (#1106); when only fixtures shut it, the walk goes up to
- * them and stops, since a sidestep that gains nothing would be undone next turn. Null when terrain itself has no route or the first step is occupied.
+ * of waiting out the run. Null when terrain itself has no route or the first step
+ * is occupied.
  */
-function findTerrainRoute(start, goal, tileKinds, authoredTiles, fixtures = []) {
-  if (!tileKinds || !authoredTiles) return null;
-  const furnished = authoredTiles.map((row, y) => [...String(row)].map((cell, x) =>
-    (fixtures.some((at) => at.x === x && at.y === y) ? "#" : cell)).join(""));
-  const planTiles = findPath(start, goal, null, furnished) ? furnished : authoredTiles;
-  const route = findPath(start, goal, null, planTiles);
+function findTerrainRoute(start, goal, tileKinds, baseTiles) {
+  if (!tileKinds || !baseTiles) return null;
+  const route = findPath(start, goal, null, baseTiles);
   if (!route || route.length < 2) return null;
-  if (isPassable(route[1], tileKinds, planTiles)) return route;
+  if (isPassable(route[1], tileKinds, baseTiles)) return route;
   // #368: the shortest route's next tile is taken (a partner stands on it). Another free
   // first step keeps the actor moving round it: one that closes in if there is one, else a
   // sidestep that loses no ground.
-  const shutByFixture = fixtures.some((at) => sameCell(at, route[1]));
   let sidestep = null;
   for (const delta of DEFAULT_DELTAS) {
     const next = { x: start.x + delta.dx, y: start.y + delta.dy };
-    if (!isPassable(next, tileKinds, planTiles) || !isDiagonalStepAllowed(start, next, tileKinds, planTiles)) continue;
-    const rest = findPath(next, goal, null, planTiles);
+    if (!isPassable(next, tileKinds, baseTiles) || !isDiagonalStepAllowed(start, next, tileKinds, baseTiles)) continue;
+    const rest = findPath(next, goal, null, baseTiles);
     if (rest && rest.length < route.length) return [start, ...rest];
-    if (rest && rest.length === route.length && !sidestep && !shutByFixture) sidestep = [start, ...rest];
+    if (rest && rest.length === route.length && !sidestep) sidestep = [start, ...rest];
   }
   return sidestep;
 }

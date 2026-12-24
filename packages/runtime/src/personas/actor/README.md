@@ -11,8 +11,6 @@ ranking reads shared actor mana. Ordinary walls and floors remain terrain.
 When other actors plug every route to the exit (wardens seated around it), the
 exit walk follows the terrain route as far as it is free instead of waiting, so
 the actor closes in on whoever holds the way.
-That route goes round blocking actors that cannot move, such as barriers (#1106); when
-they alone shut the way, the actor walks up to them and waits.
 
 An attacker remembers where it last saw a hostile (#516), per actor in the view's
 `contacts` (`{ targetId, position, tick }`). Levels are unlit, so a push or pull of
