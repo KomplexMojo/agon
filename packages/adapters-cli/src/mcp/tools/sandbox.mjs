@@ -32,6 +32,7 @@ import {
   ACTION_SEQUENCE_SCHEMA,
   BUDGET_ARTIFACT_SCHEMA,
 } from "../../../../runtime/src/contracts/artifacts.ts";
+import { applyActorStep } from "../../../../runtime/src/runner/core-facade.js";
 import { createConfiguratorPersona } from "../../../../runtime/src/personas/configurator/persona.js";
 import { createAllocatorPersona, evaluateConfiguratorSpend } from "../../../../runtime/src/personas/allocator/persona.js";
 
@@ -44,9 +45,9 @@ async function readJson(filePath) {
   return JSON.parse(text);
 }
 
-async function writeJson(filePath, value) {
+async function writeJson(filePath, value, { compact = false } = {}) {
   await mkdir(dirname(filePath), { recursive: true });
-  await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  await writeFile(filePath, `${JSON.stringify(value, null, compact ? 0 : 2)}\n`, "utf8");
 }
 
 function isNonEmptyString(value) {
@@ -610,7 +611,7 @@ export async function executeSandboxPlace({ session: sessionPath, entityType, sp
   // resolveActorAssetId(...) call returned null).
   const bundlePath = join(sessionDir, "bundle.json");
   if (!existsSync(bundlePath)) {
-    await writeJson(bundlePath, { schemas: [], artifacts: [resourceBundle] });
+    await writeJson(bundlePath, { schemas: [], artifacts: [resourceBundle] }, { compact: true });
   }
 
   // Validation passed — write the four session files atomically (best-effort; no temp-file
@@ -655,18 +656,29 @@ const DIRECTION_MAP = {
   northwest: { dx: -1, dy: -1, value: 7 },
 };
 
+// Core's refusals, by its own names, in this tool's words and flags.
+const MOVE_REFUSALS = {
+  OutOfBounds: { flag: "outOfBounds", error: ({ to }) => `Move out of bounds: ${to.x},${to.y} is outside the level.` },
+  BlockedByWall: { flag: "blockedByWall", error: ({ to }) => `Move blocked by wall tile at ${to.x},${to.y}.` },
+  ActorCollision: { flag: "blockedByActor", error: ({ to }) => `Move blocked by the actor standing at ${to.x},${to.y}.` },
+  InsufficientStamina: {
+    flag: "insufficientStamina",
+    error: ({ step }) => `Insufficient stamina: need ${step.cost}, have ${step.stamina} (after regen).`,
+  },
+};
+
 /**
- * Compose a single-tile cardinal move into an ActionSequence file.
+ * Compose a single-tile move into an ActionSequence file.
  *
  * - Loads SimConfig and InitialState from the session directory.
- * - Validates that the target tile is walkable (not a wall).
+ * - Asks core for the move; a refused one writes nothing.
  * - Appends an Action to the ActionSequence at `actionsOut` (creating it if absent).
  * - Updates the actor's position in InitialState for subsequent calls.
  *
  * @param {object} options
  * @param {string} options.session     Absolute path to sandbox-session.json.
  * @param {string} options.actorId     ID of the actor to move.
- * @param {string} options.direction   Cardinal direction: north|east|south|west.
+ * @param {string} options.direction   One of DIRECTION_MAP's eight.
  * @param {string} options.actionsOut  Path for the ActionSequence JSON file (created or appended).
  * @returns {Promise<object>}
  */
@@ -797,80 +809,22 @@ export async function executeSandboxMove({
   // Compute target position
   const to = { x: from.x + dirInfo.dx, y: from.y + dirInfo.dy };
 
-  // Bounds check against room dimensions
-  const room = Array.isArray(session.rooms) ? session.rooms[0] : null;
-  const roomWidth = room?.width ?? 0;
-  const roomHeight = room?.height ?? 0;
-  if (to.x < 0 || to.x >= roomWidth || to.y < 0 || to.y >= roomHeight) {
+  // Core judges the step and charges it (#1025); this only reports what core answered.
+  let step;
+  try {
+    step = applyActorStep({ simConfig, initialState, actorId, target: to });
+  } catch (err) {
+    return { ok: false, command: "sandbox-move", error: `Core cannot load this session: ${err.message}` };
+  }
+  if (!step.accepted) {
+    const refused = MOVE_REFUSALS[step.reason];
     return {
       ok: false,
       command: "sandbox-move",
-      error: `Move out of bounds: target ${to.x},${to.y} exceeds room ${roomWidth}×${roomHeight}.`,
-      outOfBounds: true,
-    };
-  }
-
-  // Wall check — target terrain cell must not be a wall
-  const layout = simConfig.layout?.data;
-  const terrain = layout?.terrain;
-  const layoutWidth = layout?.width;
-  if (Array.isArray(terrain) && Number.isInteger(layoutWidth) && layoutWidth > 0) {
-    const kind = terrain[to.y * layoutWidth + to.x];
-    if (kind === "wall") {
-      return {
-        ok: false,
-        command: "sandbox-move",
-        error: `Move blocked by wall tile at ${to.x},${to.y}.`,
-        blockedByWall: true,
-      };
-    }
-  }
-
-  // ------------------------------------------------------------------
-  // Stamina check — mirrors the core-ts computeMovementCost formula.
-  // Only enforced when the actor has capabilities.movementCost > 0.
-  // Actors without movementCost (or with 0) get free movement so that
-  // un-configured sandbox entities always work out of the box.
-  // ------------------------------------------------------------------
-  const cardinalCost =
-    typeof simConfig.actionCosts?.movementStamina?.[actorId] === "number" &&
-    Number.isFinite(simConfig.actionCosts.movementStamina[actorId])
-      ? simConfig.actionCosts.movementStamina[actorId]
-      : 0;
-
-  let staminaDeducted = null; // null → no stamina tracking on this actor
-
-  if (cardinalCost > 0) {
-    const isDiagonal = dirInfo.dx !== 0 && dirInfo.dy !== 0;
-    const diagonalExtra = isDiagonal
-      ? cardinalCost > 1
-        ? Math.max(1, Math.trunc(cardinalCost / 2))
-        : 1
-      : 0;
-    const movementCost = cardinalCost + diagonalExtra;
-
-    const sv = actor.vitals?.stamina ?? { current: 0, max: 0, regen: 0 };
-    const sc = Number.isFinite(sv.current) ? sv.current : 0;
-    const sm = Number.isFinite(sv.max) ? sv.max : 0;
-    const sr = Number.isFinite(sv.regen) ? sv.regen : 0;
-    const staminaAfterRegen = Math.min(sc + sr, sm);
-
-    if (staminaAfterRegen < movementCost) {
-      return {
-        ok: false,
-        command: "sandbox-move",
-        error: `Insufficient stamina: need ${movementCost}, have ${staminaAfterRegen} (after regen).`,
-        insufficientStamina: true,
-        movementCost,
-        staminaAfterRegen,
-      };
-    }
-
-    staminaDeducted = {
-      remaining: staminaAfterRegen - movementCost,
-      max: sm,
-      regen: sr,
-      movementCost,
+      error: refused?.error({ to, step }) ?? `Move to ${to.x},${to.y} refused: ${step.reason}.`,
+      reason: step.reason,
+      ...(refused ? { [refused.flag]: true } : {}),
+      ...(step.reason === "InsufficientStamina" ? { movementCost: step.cost, staminaAfterRegen: step.stamina } : {}),
     };
   }
 
@@ -921,26 +875,12 @@ export async function executeSandboxMove({
   // Write ActionSequence
   await writeJson(actionsOutAbs, updatedSequence);
 
-  // Update actor position (and stamina when tracked) in InitialState
-  let updatedActor = { ...actor, position: to };
-  if (staminaDeducted !== null) {
-    updatedActor = {
-      ...updatedActor,
-      vitals: {
-        ...(actor.vitals ?? {
-          health: { current: 0, max: 0, regen: 0 },
-          mana: { current: 0, max: 0, regen: 0 },
-          durability: { current: 0, max: 0, regen: 0 },
-        }),
-        stamina: {
-          current: staminaDeducted.remaining,
-          max: staminaDeducted.max,
-          regen: staminaDeducted.regen,
-        },
-      },
-    };
-  }
-  actors[actorIdx] = updatedActor;
+  const paid = step.cost > 0;
+  actors[actorIdx] = {
+    ...actor,
+    position: step.position,
+    ...(paid ? { vitals: { ...actor.vitals, stamina: { ...actor.vitals.stamina, current: step.stamina } } } : {}),
+  };
   initialState.actors = actors;
   await writeJson(initialStatePath, initialState);
 
@@ -953,9 +893,7 @@ export async function executeSandboxMove({
     to,
     tick,
     actionsFile: actionsOutAbs,
-    ...(staminaDeducted !== null
-      ? { staminaRemaining: staminaDeducted.remaining, movementCost: staminaDeducted.movementCost }
-      : {}),
+    ...(paid ? { staminaRemaining: step.stamina, movementCost: step.cost } : {}),
   };
 }
 
@@ -1051,6 +989,7 @@ export const sandboxTools = [
       "Supports directions: north (dy=-1), east (dx=+1), south (dy=+1), west (dx=-1). " +
       "The produced ActionSequence is a valid input for the run --actions flag, which copies it to the run's files and does not play it. " +
       "Returns ok: false with blockedByWall: true when the target tile is a wall, " +
+      "blockedByActor: true when an actor or a barrier stands there, " +
       "actorNotFound: true when the actorId is not in InitialState, " +
       "outOfBounds: true when the target position exceeds room dimensions. " +
       "Supports all 8 directions: north, northeast, east, southeast, south, southwest, west, northwest.",

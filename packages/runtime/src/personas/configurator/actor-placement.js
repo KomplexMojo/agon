@@ -501,7 +501,10 @@ function buildPlacementResult(actors, assignedById, unresolvedReason) {
   return { actors: normalized, changed };
 }
 
-export function placeActors({ actors, layout, reservedActors = [], delverCount = 1, pinnedPositions = {} } = {}) {
+export function placeActors({ actors, layout, reservedActors = [], delverCount = 1, pinnedPositions = {}, dividers = [], cages = [] } = {}) {
+  if (dividers.length + cages.length > 0) {
+    return placeActorsAmongBarriers({ actors, layout, reservedActors, delverCount, pinnedPositions, dividers, cages });
+  }
   if (!Array.isArray(actors) || actors.length === 0) return { actors, changed: false };
   // #301: an actor a placement constraint positioned keeps that cell; the others are seated
   // around it as usual.
@@ -605,4 +608,22 @@ export function placeActors({ actors, layout, reservedActors = [], delverCount =
     assignedById.set(actor.id, assigned);
   });
   return buildPlacementResult(actors, assignedById, "unresolved strategic placement");
+}
+
+/**
+ * The seating around the build's own barriers (#1041). In a full level a pickup's cage or a room's
+ * divider could take the last tiles, and the level was refused for furniture nobody asked for. So when
+ * the actors cannot all be seated the cages go first, then the dividers. Returns the seating and the
+ * `barriers` still standing; when no barrier is to blame it throws what `placeActors` threw.
+ */
+function placeActorsAmongBarriers({ dividers, cages, reservedActors = [], ...args }) {
+  let refusal = null;
+  for (const barriers of [[...dividers, ...cages], dividers, []]) {
+    try {
+      return { ...placeActors({ ...args, reservedActors: [...reservedActors, ...barriers] }), barriers };
+    } catch (error) {
+      refusal ??= error;
+    }
+  }
+  throw refusal;
 }

@@ -239,8 +239,9 @@ Authored vitals stand (#371). The stamina regen floor and the cast floor (`apply
 mana max raised to one cast) fill only a value left unset at 0; a regen of 1 means more rest turns, and a pool
 smaller than one cast keeps that affinity off, both as the author wrote. `applyAuthoredActorVitalFloors` applies
 the movement, cast and viability floors to each authored actor in `agon create` and returns every max or regen
-someone set (anything other than `DEFAULT_VITALS`) that a floor still raised, such as a pool below one step or
-health below the viability floor; the create result lists them under `vitalsReport`.
+someone set that a floor still raised, such as a pool below one step, health below the viability floor or a
+regen written as 0 (#1018: raised, and reported). A delver's or warden's vital counts as set, in every field, when
+any field differs from `DEFAULT_VITALS`; the create result lists them under `vitalsReport`.
 `reportUnaffordableCasts` (#732) names each push or pull an actor with a motivation holds whose cast price
 is above its mana max: core never pays more than the pool holds, so that cast is never made and the Actor
 falls through to a weaker slot. It reports and changes nothing; `agon create` lists the rows under
@@ -416,6 +417,8 @@ total. Actor role/group/placement policy remains outside this capability until R
 power fallback, legacy leader/support grouping and distant anchors, alignment-aware room
 placement, affinity-room preference, and occupancy. It is stateless and pure: it never mutates the
 caller-owned actor list or layout and returns `{ actors, changed }` in authored actor order.
+The build also passes its own barriers as `dividers` and `cages` (#1041): when a full level cannot seat every actor
+around them, the cages are left out, then the dividers, before it is refused; `barriers` lists those still standing.
 
 The strategic path reserves spawn/exit **wall portals**, hazards, and resources. Delvers seat on
 the spawn approach (entry doorway floor), then prefer the entry room. No dungeon-aligned actor seats
@@ -455,13 +458,15 @@ The problem is sized by the objects, not the grid (#331). An object that cannot 
 gets variables for only its first `(2R + 1)² × others + 1` candidate cells (in row-major order, R the
 widest field reach, at least 1): each other object rules out at most that neighbourhood, so one of
 them touches nothing and sits in no field, and the answer never lies beyond them (#370 widened this
-from `pending`, #403 from 3x3). When nothing seals the route and no relational constraint applies,
-seating each object on its first candidate that touches nothing and sits in no field is the answer
-itself, so each object stops at that cell. The solver lands on the same cells as with the whole grid. Only a route-sealing object
+from `pending`, #403 from 3x3). When nothing seals the route, `first-seating.js` first looks for the
+answer itself: each object in turn takes its earliest cell that touches nothing, sits in no field,
+holds every `near` and `far` (#1004) and leaves the rest somewhere to go. If it finds one, each object
+stops at that cell. It gives up on a level too full to keep everything apart, or after a set number of looks. The solver lands on the same cells as with the whole grid. Only a route-sealing object
 keeps every candidate cell, and only then is the path-flow network posed. A 5,700-cell level with
 21 objects poses a few hundred variables rather than over a hundred thousand.
 
-When the domain is unavailable, deferred, or errors, completion uses the characterized
+A search that reaches the solver's limit (`solve_limit_reached`, #1004) is refused with that reason: the fallback would
+seat a different level. When the domain is otherwise unavailable, deferred, or errors, completion uses the characterized
 hazards-first row-major fallback. A solver `unsat` is final and reports one actionable family:
 `capacity`, `containment`, `collision`, or `path_obstruction`.
 
@@ -539,7 +544,8 @@ It covers one delver with walls, hazards, blockers and resources. `not_winnable`
 sprinting in a line, casting at an actor in reach, equipping at any level held, unequipping and taking; the actions it leaves out are
 listed in the module's header. The bound counts core turns, never time;
 a delver that can chip at many barriers reaches it soonest (on one generated level 60,000 core turns did not settle
-what 741 did once its attack was taken away). Z3 was measured against the search and
+what 741 did once its attack was taken away), and so does a level where a hazard's field slowly wears a barrier
+down (#991, #1066). Z3 was measured against the search and
 the verdict is in `docs/design/winnability-solver-ledger.md`. Pinned by
 `tests/personas/configurator/configurator-winnable.test.mjs`.
 
@@ -558,8 +564,9 @@ A constraint whose other side is already in place narrows the subject's candidat
 relating two things still to be placed is linear on their coordinates (each object's X and Y are
 linear in its own cell variables), and `far`, a count against an unplaced target and `spread` use
 a binary per alternative with a big-M row. `spread` (maximise the closest pair) and `clump`
-(minimise the farthest pair) come before the default cell-order objectives. An object a relational
-constraint names keeps every candidate cell (the #331 trim does not apply to it).
+(minimise the farthest pair) come before the default cell-order objectives. An object a `count`,
+`spread` or `clump` constraint names keeps every candidate cell (the #331 trim does not apply to it), and so does
+one named by any relation when `first-seating.js` finds no answer; a large level is then slow to solve, or refused at the solver's limit.
 
 A delver or warden a constraint names is placed by this search: its cell comes back in
 `actorPositions`, and `placeActors({ pinnedPositions })` keeps it while seating the rest as usual.
@@ -577,6 +584,10 @@ compiles each it knows into #301 placement constraints over the level's own ward
 placement search seats them. Every tactic gets a report row, which the build returns as
 `tacticReport` and `agon create` appends to its `placementReport`; one not compiled yet is
 `{ tactic, params?, applied: false, note }`, so an asked-for tactic is never silently dropped.
+What the tactics add together must fit the level (#1041, `tactic-fit.js`): while the placement could not give
+every thing and every actor a tile (`levelSeats`, which counts by the rules of `placeActors`), the tactic adding the most gives one up, and its row says
+`the level has tiles for k of n minions` (or `hazards`). When giving things up does not help, nothing is, and the
+placement refuses the level.
 `validateTactics(tactics, { wardens, resources })` (#402) checks a plan the Configurator didn't author (the
 model's, under `--tactic llm`) before the build: params through the same readers the compile uses, and the
 wardens and resources it claims against the level's; it returns the reasons, `[]` when valid.
@@ -629,7 +640,9 @@ one picked from the seed, inner rooms first, with at least two doorways) gets `h
 (default 4) new emit hazards of range `range=<n>` (default 1). The safe line runs from the doorway
 the route enters by to the one it leaves by, along the room's edge: the long way round first, so
 the short way through is left for the minefield, then the short way, then the short route itself,
-whichever seats everything first. Each hazard is seated on a chosen cell (a `cells` near-target,
+whichever seats everything first. No divider, cage or sealing hazard is built on it (`minefieldOpenCells`,
+#1027); an actor may still stand there, and a hazard authored
+with coordinates keeps them. Each hazard is seated on a chosen cell (a `cells` near-target,
 #301's internal form) at least the *clearance* from every line cell: the Chebyshev distance at which
 core's `computeAffinityFalloff` reaches zero, so the line carries no field for any kind. The seats
 cluster around the cell nearest the short route and never touch (#370), so neighbouring fields
@@ -684,6 +697,11 @@ interior cells, `range=<n>` (1), `burn=<turns>` (2), `sustain=1` (regen = upkeep
 its own upkeep, so it lights for a couple of turns, goes dark, and refills (#412). Hazards are never raised to the actor
 viability floor, so no exemption is needed; the Allocator prices it through the hazard path at far less than a
 `composeFieldHazard` hazard. `fitTacticHazards` drops torches the hazard share cannot afford. Not in the Director's auto plan.
+
+A torch, shrine or minefield asks the placement search for one exact cell each, so it never picks one the
+search will find taken: the spawn and exit approaches, what is already in the layout, and whatever was
+authored with a position (`heldPlacementCells`, `object-placement.js`, #1002). A room that cannot seat them all seats what fits
+and its `placementReport` row says so.
 
 ### Configuration recipes (#713, tracker #726)
 

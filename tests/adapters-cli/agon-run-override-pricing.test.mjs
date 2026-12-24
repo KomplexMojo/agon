@@ -39,8 +39,7 @@ test("an added actor is priced by the Allocator against the level's own budget",
   assert.equal(result.status, 0, result.stderr);
 
   const receipt = readJson(join(outDir, "budget-receipt.json"));
-  const spawns = receipt.lineItems.filter((item) => item.id === "actor_spawn").map((item) => item.subjectRef.id)
-    .filter((id) => !/^barrier_\d+_\d+$/.test(id));
+  const spawns = receipt.lineItems.filter((item) => item.id === "actor_spawn").map((item) => item.subjectRef.id);
   assert.deepEqual(spawns.sort(), ["card_delver_1-1", "extra_1"]);
   assert.equal(receipt.totalCost + receipt.remaining, original.totalCost + original.remaining);
   assert.ok(receipt.totalCost > original.totalCost);
@@ -74,6 +73,57 @@ test("an overridden level's token costs come from its new receipt", () => {
   const before = readJson(join(level, "initial-state.json")).presentation["card_delver_1-1"].tokenCost;
   const after = readJson(join(dir, "cost-vital", "resolved-initial-state.json")).presentation["card_delver_1-1"].tokenCost;
   assert.notEqual(after, before, "a changed vital changed the price");
+});
+
+// #1069: a built level keeps temperament and category beside the roster; pricing it again must read them.
+test("an override that changes nothing charges each element what the build did, from the same share", () => {
+  const cast = join(dir, "cast");
+  const created = agon(["create", "--room", "size=medium;count=1", "--seed", "3", "--budget-tokens", "20000",
+    "--delver", "count=1;id=hero;affinity=fire;motivation=user_controlled;temperament=3",
+    "--warden", "count=1;id=guard;affinity=dark;motivation=defending;temperament=1",
+    "--hazard", "id=trap;affinity=fire;expression=emit;proximityRadius=1;stacks=1",
+    "--resource", "id=loot;affinity=water;expression=emit;stacks=2;mana=50", "--out-dir", cast]);
+  assert.equal(created.status, 0, created.stderr);
+  const { health } = readJson(join(cast, "initial-state.json")).actors.find(({ id }) => id === "hero-1").vitals;
+  const again = agon(["run", "--sim-config", join(cast, "sim-config.json"), "--initial-state", join(cast, "initial-state.json"),
+    "--ticks", "0", "--vital", `hero-1,health,${health.current},${health.max},${health.regen}`, "--out-dir", join(cast, "again")]);
+  assert.equal(again.status, 0, again.stderr);
+
+  const spend = (path) => {
+    const byElement = {};
+    for (const { subjectRef, category, totalCost } of readJson(path).lineItems) {
+      const key = `${subjectRef?.id} from ${category}`;
+      byElement[key] = (byElement[key] ?? 0) + totalCost;
+    }
+    return byElement;
+  };
+  const built = spend(join(cast, "budget-receipt.json"));
+  assert.deepEqual(spend(join(cast, "again", "budget-receipt.json")), built);
+  const walls = Object.values(readJson(join(cast, "initial-state.json")).presentation).filter(({ category }) => category === "barrier");
+  assert.ok(walls.length > 0, "the build put walls in, and they stay free (#1078)");
+  assert.deepEqual(lastJson(again.stdout).pricingReport, [], "so the level is not reported over budget");
+  assert.ok(["hero-1 from delvers", "loot from resources"].every((key) => built[key] > 0), Object.keys(built).join(", "));
+  const temperament = readJson(join(cast, "again", "budget-receipt.json")).lineItems.filter(({ id }) => id === "actor_temperament");
+  assert.deepEqual(temperament.map(({ totalCost }) => totalCost).sort((a, b) => a - b), [5, 45]);
+});
+
+// #1078, Darren: an override pays for the walls it adds, never for the ones the level already had.
+test("--tile-barrier charges the wall it adds and no other", () => {
+  const { layout } = readJson(join(level, "sim-config.json"));
+  const { actors, presentation } = readJson(join(level, "initial-state.json"));
+  const taken = new Set(actors.map(({ position }) => `${position.x},${position.y}`));
+  const { width, terrain } = layout.data;
+  const free = terrain.flatMap((kind, at) => (kind === "floor" ? [`${at % width},${Math.floor(at / width)}`] : [])).find((cell) => !taken.has(cell));
+  const { result, outDir } = run("wall", ["--tile-barrier", free]);
+  assert.equal(result.status, 0, result.stderr);
+  const added = `barrier_${free.replace(",", "_")}`;
+  assert.equal(presentation[added], undefined);
+  const receipt = readJson(join(outDir, "budget-receipt.json"));
+  const charged = new Set(receipt.lineItems.map(({ subjectRef }) => subjectRef?.id).filter((id) => id?.startsWith("barrier_")));
+  assert.deepEqual([...charged], [added]);
+  const wall = receipt.lineItems.filter(({ subjectRef }) => subjectRef?.id === added).reduce((sum, line) => sum + line.totalCost, 0);
+  assert.ok(wall > 0);
+  assert.equal(receipt.totalCost, readJson(join(level, "budget-receipt.json")).totalCost + wall);
 });
 
 test("a run with no overrides writes no new receipt", () => {

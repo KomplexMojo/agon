@@ -11,9 +11,11 @@ import {
   buildConstraintProblem,
   CONSTRAINT_DOMAINS,
   normalizeConstraintResult,
+  SOLVE_LIMIT_REASON,
 } from "../../contracts/constraint-problem.js";
 import { UNUSED_CLOCK } from "../_shared/require-clock.js";
 import { leftoverCategory } from "./unified-actors.js";
+import { firstSeating } from "./first-seating.js";
 import { resolveRoomRef } from "./tactic-params.js";
 import { cellsSeenFromDoorways } from "./doorway-sight.js";
 import {
@@ -115,6 +117,40 @@ function existingPlacementState(layout, actors = [], placedActorIds = new Set())
   (Array.isArray(data.hazards) ? data.hazards : []).forEach((hazard) => add(hazard, sealsRoute(hazard)));
   (Array.isArray(data.resources) ? data.resources : []).forEach((resource) => add(resource));
   return { occupied, blocking };
+}
+
+/**
+ * The cells a tactic must not ask for, as `"x,y"` keys: what the placement search will find taken. The
+ * spawn and exit approaches, whatever is already in the layout, and every actor, hazard and resource
+ * authored with a position. A tactic that asks for one exact cell reads this first, or the whole level
+ * is refused (#1002). An actor that a constraint will move still counts here; its cell is only avoided.
+ */
+export function heldPlacementCells(layout, { actors = [], hazards = [], resources = [] } = {}) {
+  const { occupied } = existingPlacementState(layout, actors);
+  [...hazards, ...resources].map(normalizePoint).filter(Boolean).forEach((point) => occupied.add(pointKey(point)));
+  return occupied;
+}
+
+/**
+ * Whether the level has a tile for every object and for every actor seated after them (#1041), by the
+ * rules of `placeActors`: an authored position is not a request, the first delver may stand on the
+ * spawn approach, and a warden stands in a room. Each count is one the level must meet to build, so a
+ * level that builds is never told it does not fit.
+ */
+export function levelSeats({ actors = [], ...args }) {
+  // `create` gives every actor a stand-in position, which must not hold a tile here.
+  const unseated = actors.map(({ position: _position, x: _x, y: _y, ...actor }) => actor);
+  const context = buildPlacementContext({ ...args, actors: unseated });
+  if (context.status === "unsat") return false;
+  if (context.status === "error") return true;
+  const placedHere = new Set(context.objects.filter((object) => object.kind === "actor").map(({ id }) => id));
+  const waiting = unseated.filter((actor) => !placedHere.has(actor.id));
+  const delvers = waiting.filter((actor) => actorPlacementKind(actor) === "delver").length;
+  const wardens = waiting.length - delvers;
+  const rooms = dataOf(args.layout)?.rooms ?? [];
+  const roomTiles = context.freeCells.filter((cell) => rooms.some((room) => roomContains(room, cell))).length;
+  return context.freeCells.length - context.pending.length >= wardens + Math.max(0, delvers - 1)
+    && (rooms.length === 0 || roomTiles >= wardens);
 }
 
 function pathExists(cells, spawn, exit, blocking = new Set()) {
@@ -375,6 +411,7 @@ function buildPlacementContext({ layout, hazards = [], resources = [], actors = 
     return { status: "unsat", reason: "path_obstruction" };
   }
   return { status: pending.length === 0 ? "bypass" : "ready", layout, objects, pending, fixed, cells, candidates, blocking, spawn, exit,
+    freeCells: cells.filter((cell) => !occupied.has(pointKey(cell))),
     affinityRules, constraints: resolved, relational, involved, cutCells, seenFrom };
 }
 
@@ -400,6 +437,7 @@ export function buildObjectPlacementProblem(args = {}) {
   // it depends on the route, not only on who else is placed.
   // #301: an object a relational constraint names keeps every candidate too, since its
   // worth depends on where the others go.
+  // #1004: none of that is needed when the answer can be read off first (firstApartCells).
   // #370: hazards and resources are kept from touching (below), so a free cell for an object
   // must also be clear of every other one's 3x3 neighbourhood: each other object rules out at
   // most 9 cells, so 9 x (others) + 1 candidates always hold one that touches nothing.
@@ -410,10 +448,13 @@ export function buildObjectPlacementProblem(args = {}) {
     ...context.pending.map((object) => (object.kind === "actor" ? 0 : fieldReach(object.value))));
   const reach = Math.max(context.pending.length, others > 0 ? (2 * widest + 1) ** 2 * others + 1 : 0);
   const apart = firstApartCells(context, spacedFixed);
+  const usefulCandidates = (object, pendingIndex) => {
+    const list = context.candidates[pendingIndex];
+    if (apart) return list.filter((cellIndex) => cellIndex <= apart[pendingIndex]);
+    return object.sealsRoute || context.involved.has(`obj:${object.index}`) ? list : list.slice(0, reach);
+  };
   const placementVariableIds = context.pending.map((object, pendingIndex) => (
-    (object.sealsRoute || context.involved.has(`obj:${object.index}`)
-      ? context.candidates[pendingIndex]
-      : context.candidates[pendingIndex].slice(0, apart ? apart[pendingIndex] + 1 : reach)).map((cellIndex) => {
+    usefulCandidates(object, pendingIndex).map((cellIndex) => {
       const id = `object_${object.index}_cell_${cellIndex}`;
       variables.push({ id, kind: "integer", min: 0, max: 1 });
       return { id, cellIndex };
@@ -521,30 +562,31 @@ export function buildObjectPlacementProblem(args = {}) {
 }
 
 /**
- * #370: when nothing seals the route and no relational constraint applies, seat the objects in
- * order, each on its first candidate touching nothing already seated. If every one finds such a
- * cell, that is the answer the objective picks (nothing touches, and no object can sit earlier
- * without touching one seated before it), so no object needs candidates past its own. Returns
- * the position in each object's candidate list, or null when the bound does not apply.
+ * #370, #1004: the cells the answer uses, when they can be read off without the solver
+ * (first-seating.js): nothing pending seals the route, and every relation is a plain `near` or `far`
+ * between two things. No object then needs a candidate past its own. Null when that does not apply.
  */
 function firstApartCells(context, spacedFixed) {
-  if (context.pending.some((object) => object.sealsRoute || object.kind === "actor"
-    || context.involved.has(`obj:${object.index}`))) return null;
-  const seated = [...spacedFixed];
-  const used = new Set();
-  const positions = [];
-  for (const [pendingIndex, object] of context.pending.entries()) {
-    const list = context.candidates[pendingIndex];
-    const own = fieldReach(object.value);
-    const at = list.findIndex((cellIndex) => !used.has(cellIndex)
-      && seated.every((point) => Math.max(Math.abs(point.x - context.cells[cellIndex].x),
-        Math.abs(point.y - context.cells[cellIndex].y)) > Math.max(1, own, point.reach)));
-    if (at < 0) return null;
-    used.add(list[at]);
-    seated.push({ ...context.cells[list[at]], reach: own });
-    positions.push(at);
-  }
-  return positions;
+  if (context.pending.some((object) => object.sealsRoute)) return null;
+  if (context.relational.some(({ entry }) => entry.constraint.count !== undefined || entry.constraint.arrange)) return null;
+  const pendingIndexOf = new Map(context.pending.map((object, index) => [`obj:${object.index}`, index]));
+  const relations = context.relational.flatMap(({ entry, binaryFields }) => binaryFields.flatMap((field) => {
+    const { target, distance } = entry[field];
+    return entry.subjects.filter((subject) => subject !== target.key)
+      .map((subject) => ({ left: subject, right: target.key, [field]: distance }));
+  }));
+  // A thing already in place whose relation is to one still pending: leave it to the solver.
+  if (relations.some(({ left, right }) => !pendingIndexOf.has(left) || !pendingIndexOf.has(right))) return null;
+  return firstSeating({
+    cells: context.cells,
+    things: context.pending.map((object, index) => ({
+      actor: object.kind === "actor", reach: fieldReach(object.value), candidates: context.candidates[index],
+    })),
+    relations: relations.map((relation) => ({
+      ...relation, left: pendingIndexOf.get(relation.left), right: pendingIndexOf.get(relation.right),
+    })),
+    fixedPoints: spacedFixed,
+  });
 }
 
 /**
@@ -1060,6 +1102,12 @@ export function completeObjectPlacement({ prepared: supplied, solverResult, ...a
     return { ok: false, status: "unsat", reason: prepared.reason, ...(prepared.detail ? { detail: prepared.detail } : {}) };
   }
   if (prepared.status === "bypass") return prepared.result;
+  // #1004: a search stopped at its limit is refused, never placed another way behind the author's back.
+  if (solverResult?.status === "error" && solverResult.reason === SOLVE_LIMIT_REASON) {
+    return { ok: false, status: "error", reason: SOLVE_LIMIT_REASON,
+      detail: "this level is too hard to place: the solver reached its limit without an answer. Use smaller or fewer rooms, "
+        + `or fewer things and ${constrained ? "placement constraints (spread, clump and count are the hardest)" : "blocking hazards"}` };
+  }
   if (!solverResult || solverResult.status === "deferred" || solverResult.status === "error") {
     if (constrained) {
       return { ok: false, status: "error", reason: "placement_constraints_need_solver",

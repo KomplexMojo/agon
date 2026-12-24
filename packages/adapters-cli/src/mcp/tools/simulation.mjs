@@ -19,7 +19,7 @@ export const simulationTools = [
       properties: withCommonOutput({
         spec: pathSchema("Build spec JSON path."),
         emitIntermediates: booleanSchema("Persist non-canonical sidecar artifacts."),
-      }),
+      }, []),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "spec" },
@@ -146,7 +146,7 @@ export const simulationTools = [
         priceList: pathSchema("Price list artifact path."),
         receipt: pathSchema("Budget receipt artifact path."),
         receiptOut: pathSchema("Output path for budget receipt JSON."),
-      }),
+      }, ["runId", "out"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "budget" },
@@ -205,7 +205,7 @@ export const simulationTools = [
         seed: integerSchema("Initialization seed.", { minimum: 0 }),
         emitIntermediates: booleanSchema("Persist non-canonical llm-plan sidecar artifacts."),
         dryRun: booleanSchema("Validate scenario inputs without executing. The result's `valid` field (with `errors`) says whether the inputs pass; `ok` only says the check ran."),
-      }),
+      }, ["runId", "createdAt"]),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "text" },

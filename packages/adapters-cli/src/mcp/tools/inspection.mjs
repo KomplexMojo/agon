@@ -28,7 +28,7 @@ export const inspectionTools = [
         tickFrames: pathSchema("Tick frames path."),
         effectsLog: pathSchema("Effects log path."),
         buildDir: pathSchema("Build output directory; adds its solver decisions line."),
-      }),
+      }, []),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "tickFrames", flag: "tick-frames" },
@@ -46,7 +46,7 @@ export const inspectionTools = [
       properties: withCommonOutput({
         tickFrames: pathSchema("Tick frames path."),
         initialState: pathSchema("Initial state path."),
-      }),
+      }, []),
     },
     buildArgs: (args) => buildArgv(args, [
       { key: "tickFrames", flag: "tick-frames" },

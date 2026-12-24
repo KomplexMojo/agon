@@ -11,7 +11,7 @@
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { ansiToHtml } from "./html.js";
-import { intentForKey, splitKeys } from "./keymap.js";
+import { intentForKey, splitKeys, terminalKeysForLogicalKeys } from "./keymap.js";
 import { DEFAULT_REALTIME_MS, REALTIME_TOGGLE_KEY, realtimeBeat, realtimeLine } from "./realtime.js";
 
 export { ansiToHtml };
@@ -71,7 +71,10 @@ screen.addEventListener("click", (event) => {
     + "<br>field: " + (field.map((f) => esc(f.kind + " x" + f.stacks + " from " + (f.sources || []).join(","))).join("; ") || "none");
 });`;
 
-// Browser key names -> the keys the terminal keymap reads.
+// Browser key names -> the keys the terminal keymap reads, Shift+arrow (a sprint, #1062) included.
+const ARROWS = ["ArrowUp", "ArrowDown", "ArrowRight", "ArrowLeft"];
+const PAGE_KEYS = Object.fromEntries([...ARROWS, ...ARROWS.map((name) => `Shift+${name}`), "Enter", "Escape", "Tab"]
+  .map((name) => [name, terminalKeysForLogicalKeys([name])]));
 const pageFor = (debug) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agon</title>
@@ -95,15 +98,14 @@ ${debug ? DEBUG_STYLE : ""}
 <div id="touch"><div id="pad">${PAD.map(button).join("")}</div><div id="actions">${ACTIONS.map(button).join("")}</div></div>
 <div id="note">Same keys as the terminal; ? shows them. On a phone, use the buttons.</div></div>${debug ? DEBUG_PANEL : ""}</main>
 <script>
-const KEYS = { ArrowUp: "\\u001b[A", ArrowDown: "\\u001b[B", ArrowRight: "\\u001b[C", ArrowLeft: "\\u001b[D",
-  Enter: "\\r", Escape: "\\u001b", Tab: "\\t" };
+const KEYS = ${JSON.stringify(PAGE_KEYS)};
 const screen = document.getElementById("screen");
 const show = (html) => { screen.innerHTML = html; if (window.refreshDebug) window.refreshDebug(); };
 let queue = Promise.resolve();
 const send = (key) => { queue = queue.then(() => fetch("/key", { method: "POST", body: key }).then((r) => r.text()).then(show)).catch(() => {}); };
 document.addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  const key = KEYS[event.key] ?? (event.key.length === 1 ? event.key : null);
+  const key = (event.shiftKey ? KEYS["Shift+" + event.key] : undefined) ?? KEYS[event.key] ?? (event.key.length === 1 ? event.key : null);
   if (key === null) return;
   event.preventDefault();
   send(key);
@@ -119,9 +121,10 @@ ${debug ? DEBUG_SCRIPT.replace("async function refreshDebug", "window.refreshDeb
 /**
  * Serve `game` on `port` (0 picks a free one). Keys run strictly in order on one
  * chain, as in the terminal; real time (`t`, or `realtimeMs`) beats on the same chain.
- * `q` does not quit (the tab is closed instead). Resolves with the server once listening.
+ * `q` does not quit (the tab is closed instead), so `onPlayed` runs after every key and every
+ * beat that played a turn, for a caller that keeps a record. Resolves with the server once listening.
  */
-export function startWebGame(game, { port = DEFAULT_WEB_PORT, host = "127.0.0.1", realtimeMs = null, debug = false } = {}) {
+export function startWebGame(game, { port = DEFAULT_WEB_PORT, host = "127.0.0.1", realtimeMs = null, debug = false, onPlayed = () => {} } = {}) {
   const page = pageFor(debug);
   const realtime = { on: realtimeMs !== null, intervalMs: realtimeMs ?? DEFAULT_REALTIME_MS, timer: null };
   const listeners = new Set();
@@ -134,7 +137,7 @@ export function startWebGame(game, { port = DEFAULT_WEB_PORT, host = "127.0.0.1"
   const schedule = () => {
     if (realtime.timer) clearInterval(realtime.timer);
     realtime.timer = realtime.on ? setInterval(() => {
-      pending = pending.then(async () => { if (await realtimeBeat(game)) broadcast(); });
+      pending = pending.then(async () => { if (await realtimeBeat(game)) { onPlayed(); broadcast(); } });
     }, realtime.intervalMs) : null;
   };
   schedule();
@@ -184,6 +187,7 @@ export function startWebGame(game, { port = DEFAULT_WEB_PORT, host = "127.0.0.1"
       request.on("end", () => {
         pending = pending.then(async () => {
           await press(body.slice(0, 64));
+          onPlayed();
           const html = render();
           response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
           response.end(html);

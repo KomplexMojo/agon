@@ -173,6 +173,85 @@ test("spread pushes things apart and clump draws them together", async () => {
   assert.equal(clump.placementReport[0].farthestPair, 1);
 });
 
+test("a retinue in a large level poses a small problem (#1004)", async () => {
+  const { configurator, placer } = await load();
+  const minions = ["m1", "m2", "m3", "m4", "m5", "m6"];
+  const args = {
+    layout: openBoard(48, 40), hazards: [hazard("trap", "fire")], resources: [resource("r1")],
+    actors: [warden("boss"), ...minions.map(warden)], placement: minions.map((id) => `warden:${id};near=warden:boss:2`),
+  };
+  // Every cell for each of the seven was over 12,000 variables.
+  const { problem } = configurator.prepareObjectPlacement({ ...args, clock: () => CREATED_AT });
+  assert.ok(problem.variables.length < 300, `${problem.variables.length} variables`);
+  const result = await placer()(args);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.placementReport.every(({ held }) => held), true);
+});
+
+// Every seating with nothing touching, in objective order; the first is what the solver would pick.
+function firstByExhaustion({ cells, things, relations, fixedPoints }) {
+  const gap = (a, b) => (a.actor && b.actor ? 0 : a.actor ? a.reach : b.actor ? b.reach : Math.max(1, a.reach, b.reach));
+  const seated = [];
+  const seat = () => {
+    const index = seated.length;
+    if (index === things.length) return true;
+    return things[index].candidates.some((cell) => {
+      const at = cells[cell];
+      if (fixedPoints.some((point) => chebyshev(at, point) <= gap(things[index], point))) return false;
+      if (seated.some((other, i) => chebyshev(at, cells[other]) <= gap(things[index], things[i]))) return false;
+      seated.push(cell);
+      const holds = relations.every(({ left, right, near = Infinity, far = 0 }) => {
+        if (Math.max(left, right) >= seated.length) return true;
+        const distance = chebyshev(cells[seated[left]], cells[seated[right]]);
+        return distance <= near && distance >= far;
+      });
+      if (holds && seat()) return true;
+      seated.pop();
+      return false;
+    });
+  };
+  return seat() ? seated : null;
+}
+
+test("the seating read off first is the first one there is, on many small boards (#1004)", async () => {
+  const { firstSeating } = await import("../../../packages/runtime/src/personas/configurator/first-seating.js");
+  let seed = 1;
+  const pick = (count) => { seed = (seed * 48271) % 2147483647; return seed % count; };
+  const seen = { found: 0, none: 0 };
+  for (let round = 0; round < 300; round += 1) {
+    const width = 4 + pick(3);
+    const cells = Array.from({ length: width * (3 + pick(3)) }, (_, i) => ({ x: i % width, y: Math.floor(i / width) }))
+      .filter(() => pick(6) > 0);
+    const things = Array.from({ length: 2 + pick(4) }, () => ({
+      actor: pick(2) === 0, reach: pick(3), candidates: cells.map((_cell, index) => index).filter(() => pick(5) > 0),
+    }));
+    const relations = Array.from({ length: pick(4) }, () => ({ left: pick(things.length), right: pick(things.length), [pick(3) ? "near" : "far"]: 1 + pick(3) }))
+      .filter(({ left, right }) => left !== right);
+    const problem = { cells, things, relations, fixedPoints: pick(3) ? [] : [{ x: pick(width), y: 0, reach: pick(3) }] };
+    const expected = firstByExhaustion(problem);
+    assert.deepEqual(firstSeating(problem), expected, JSON.stringify({ round, problem }));
+    seen[expected ? "found" : "none"] += 1;
+  }
+  assert.ok(seen.found > 50 && seen.none > 50, JSON.stringify(seen));
+});
+
+test("a search stopped at the solver's limit is refused and says so, with or without constraints (#1004)", async () => {
+  const { placer } = await load();
+  const { createHybridConstraintSolverAdapter } = await import("../../../packages/adapters-cli/src/adapters/z3/index.js");
+  const place = placer(createHybridConstraintSolverAdapter({ workLimit: 500 }));
+  const args = { layout: openBoard(12, 10), hazards: [], resources: [resource("r1"), resource("r2"), resource("r3")], actors: [] };
+  const spread = await place({ ...args, placement: ["resource:*;spread"] });
+  assert.deepEqual([spread.ok, spread.status, spread.reason], [false, "error", "solve_limit_reached"]);
+  const { describeSolverDecision, summarizeSolverDecisions } = await import("../../../packages/runtime/src/commands/solver-host.js");
+  const decision = describeSolverDecision({ domain: "configurator_satisfiability", prepared: { status: "ready" },
+    solverResult: { status: "error", reason: "solve_limit_reached" }, outcome: spread });
+  assert.equal(summarizeSolverDecisions([decision]), "placement: solver (error: solve_limit_reached)");
+  assert.match(spread.detail, /too hard to place: the solver reached its limit.*spread, clump and count/);
+  // The reading-order fallback would build a different level than the solver's, so it does not step in.
+  const plain = await place(args);
+  assert.deepEqual([plain.ok, plain.reason], [false, "solve_limit_reached"]);
+});
+
 test("a constraint that cannot hold is refused with the constraint named", async () => {
   const { placer } = await load();
   const layout = openBoard(16, 12);

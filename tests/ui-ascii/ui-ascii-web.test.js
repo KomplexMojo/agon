@@ -55,6 +55,89 @@ test("arrow keys arrive as the terminal's escape sequences", async () => {
   }
 });
 
+test("the page sends shift+arrow as the terminal does, so it sprints (#1062)", async () => {
+  const { runInNewContext } = require("node:vm");
+  const { intentForKey } = require("../../packages/ui-ascii/src/keymap.js");
+  const { base, stop } = await serve();
+  try {
+    const page = await (await fetch(`${base}/`)).text();
+    const sent = [];
+    let press;
+    runInNewContext(/<script>([\s\S]*)<\/script>/.exec(page)[1], {
+      window: {},
+      document: { getElementById: () => ({}), querySelectorAll: () => [], addEventListener: (type, handler) => { press = handler; } },
+      EventSource: class {},
+      fetch: async (url, { body }) => { sent.push(body); return { text: async () => "" }; },
+    });
+    const keys = [["ArrowRight", false], ["ArrowRight", true], ["ArrowUp", true], ["Tab", true], ["D", true], ["Enter", false]];
+    for (const [key, shiftKey] of keys) press({ key, shiftKey, preventDefault() {} });
+    await vi.waitFor(() => assert.equal(sent.length, keys.length));
+    const intents = sent.map(intentForKey);
+    assert.deepEqual(intents.slice(0, 3), [
+      { type: "move", direction: "east" }, { type: "move", direction: "east", sprint: true }, { type: "move", direction: "north", sprint: true }]);
+    assert.deepEqual(sent.slice(3), ["\t", "D", "\r"]);
+  } finally {
+    await stop();
+  }
+});
+
+test("--web --record keeps the played game in its file, key by key (#1062)", async () => {
+  const { spawn } = require("node:child_process");
+  const { mkdtempSync, readFileSync, rmSync } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join, resolve } = require("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "agon-web-record-"));
+  const file = join(dir, "game.json");
+  const child = spawn(process.execPath, [resolve(__dirname, "../../packages/ui-ascii/src/cli.mjs"), "--web", "--port", "0", "--record", file]);
+  try {
+    const port = await new Promise((found, failed) => {
+      child.stdout.on("data", (text) => { const at = /localhost:(\d+)/.exec(text); if (at) found(at[1]); });
+      child.on("exit", (code) => failed(new Error(`the server stopped (${code})`)));
+    });
+    const commands = () => JSON.parse(readFileSync(file, "utf8")).payload.commands;
+    assert.equal(commands().length, 0);
+    for (const turns of [1, 2]) {
+      await fetch(`http://127.0.0.1:${port}/key`, { method: "POST", body: "." });
+      assert.equal(commands().length, turns);
+    }
+  } finally {
+    child.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("--web refuses a --record path it cannot write before the game starts (#1062)", async () => {
+  const { spawnSync } = require("node:child_process");
+  const { resolve } = require("node:path");
+  const result = spawnSync(process.execPath, [resolve(__dirname, "../../packages/ui-ascii/src/cli.mjs"), "--web", "--port", "0", "--record", resolve(__filename, "game.json")],
+    { encoding: "utf8", timeout: 15_000 });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^Cannot write --record /);
+});
+
+test("--web leaves an earlier recording alone until a key is played (#1062)", async () => {
+  const { spawn } = require("node:child_process");
+  const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join, resolve } = require("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "agon-web-record-"));
+  const file = join(dir, "game.json");
+  writeFileSync(file, "an earlier game");
+  const child = spawn(process.execPath, [resolve(__dirname, "../../packages/ui-ascii/src/cli.mjs"), "--web", "--port", "0", "--record", file]);
+  try {
+    const port = await new Promise((found, failed) => {
+      child.stdout.on("data", (text) => { const at = /localhost:(\d+)/.exec(text); if (at) found(at[1]); });
+      child.on("exit", (code) => failed(new Error(`the server stopped (${code})`)));
+    });
+    assert.equal(readFileSync(file, "utf8"), "an earlier game");
+    await fetch(`http://127.0.0.1:${port}/key`, { method: "POST", body: "." });
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).payload.commands.length, 1);
+  } finally {
+    child.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the page carries touch buttons that send the terminal's keys", async () => {
   const { base, stop } = await serve();
   try {

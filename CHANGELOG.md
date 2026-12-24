@@ -18,15 +18,27 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - TypeScript declarations for every module a game imports (#822). They name every export; an option or value the source does not describe is `any`. JavaScript games are not affected.
 - `blocksMovement` on `view().actors` and `view().hazards`, and `sprintDiagonal` on `view().player.moveStamina` (#1007).
 - `endedBy` on `status()` and `view().status` (#893): `"exited"`, `"defeated"`, `"won"` or null.
+- `view().ownBarriers`, the barriers in sight that the seat raised, and `view().player.canMove` (#1044).
+- `view().spentBlockers`, the emptied resources in sight that still block (#1057). The legal-command list no longer offers a step onto one. Only a level written by hand can have such a resource.
 
 ### Changed
 
+- A level charges for several always-on affinities as the character sheet does (#1051, decided in #650): an actor's second emit or draw, cheapest first, costs twice its price, the third three times. The receipt left this out, so `tokenCost` could be lower than the sheet's total. Actors with two or more emits or draws are dearer and a level built close to its budget can be refused. No bundled scenario or simulation is; of the bundled recipes at grades H to D, one is newly refused: a `spellward` warden at grade G, 54 tokens over the wardens' share. Hazards are unchanged. The receipt lines concerned carry `detail.lasting` and `detail.lastingRank`.
+- An affinity pickup pays the resource premium (#1043): its base, expression, range, intensity, mana and mana regen are charged at the `resource_*` prices (1.5 times an actor's, rounded to whole tokens, so a mana point goes from 1 to 2), as its vital grants already were. A level with affinity pickups is dearer, and one built close to its budget can be refused; no bundled scenario or simulation is. A caged pickup is harder to break out, because a cage is as tough as its loot is dear.
+- A character sheet opened from a spec with `equip=` keeps the affinities it leaves out in the pack, as `agon create` does (#1052). A free slot used to take them, so saving and reopening a character could equip something the player had packed. A spec without `equip=` still fills every slot.
+- A level whose placement is too hard for the solver is refused with `solve_limit_reached` (#1004). It ran for minutes, or never ended. The limit counts work, not time, so a level that builds on one machine builds on all.
 - `agon replay` takes the seed from the `run-proof.json` beside the tick frames when `--seed` is not given (#925). It used 0.
+- `tick-frames.json` and `bundle.json` are written without indentation (#1016), about 60% smaller on big levels. The values are the same.
 - A tick's `summarize` frame in `tick-frames.json` holds that tick's telemetry record only, not every earlier one again (#968). A 250-tick run of one test level writes 8.6 MB instead of 26.2 MB.
 - Ticks on big levels are faster (#361): about 30% less time per tick on a 210x210 test level with 1,100 actors. Results are the same.
 - Four default messages no longer name a terminal key (#1001): `rejection.NoActiveAffinity`, `take.stillStanding`, `level.last` and `relevel.equipFirst`. `REJECTION_MESSAGES`, `rejectionMessage()` and `takeRefusal()` follow. `createGame()` keeps the old words through `TERMINAL_MESSAGES` (new on `/terminal`), since it is the terminal's; a client with no keys that runs it passes `messages: DEFAULT_MESSAGES`.
 - The `agon_create` schema, the harness author schema (`HARNESS_AUTHOR_PARAMETERS`) and `buildHarnessDesignPrompt` say that a delver the player moves needs `user_controlled`, and that a warden an AI is to control during play needs `ai_controlled` (#969).
 - A level won without leaving it, such as by a `survive` objective, now ends there (#893). `advance` stops with `stoppedBy: "won"`; the game controller refuses further turns (`reason: "won"`), says `level.won`, and `next_level` goes on; with `carry`, the character as it stands arrives in the next level. Before, play went on and the next level could not be reached without the exit. A client that waits for `status.exited` to offer the next level should test `endedBy`. Older saves still resume.
+
+### Changed (rules)
+
+- An emit or draw field doubles against an opposite slot, and corrode's against a structure, at every distance, as a cast does (#990). Before, a field's harm was capped at its own strength, so within about half its reach the doubling was partly or wholly lost.
+- An emit or draw field reaches a barrier that blocks sight, and stops there (#991). Harmful fields wear a barrier down, fortify's emit repairs it, and draws steal from it. Before, no field touched one. What a barrier hides, and what can be seen of it, is unchanged.
 
 ### Deprecated
 
@@ -34,15 +46,30 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- Tactics that ask for more things than a small level has tiles for are shortened, and `placementReport` says so (#1041). The whole level was refused, `--tactic auto` included.
+- `agon create` lists a vital regen written as 0 in `vitalsReport` when it raises it to 1 (#1018). It raised it without saying so.
+- `agon create` with the `retinue`, `boss_room` or `auto` tactic builds large levels in seconds (#1004). One four-room level took over five minutes. Levels come out the same.
 - `agon run --vital-default` sets only the vitals it names, and only on actors that have them (#1026). It also reset the ones it did not name: mana and stamina to 0, durability to 1.
 - The status line (`screen({ parts }).status` and the terminal) no longer says `Mind the traps` when every hazard in sight only restores (#989).
 - `agon run --actor` and `--tile-barrier` change only the actors they name (#1039). They raised the vitals of every trap and pickup in the level, up to ten times. An actor moved with `--actor` keeps its vitals too.
+- `agon run` with an override charges only for walls the override adds (#1078). It also charged for the furniture and cage walls the build places for free, so a level well inside its budget was reported over it: a 159-token level read as 768.
+- `agon run` with an override keeps charging for each actor's temperament, and files hazards and pickups under their own share of the budget (#1069). The new receipt left temperament out and filed both under wardens.
+- In a browser (`agon play --web`), Shift+arrow sprints as it does in the terminal, and `--record` writes the game (#1062). It stepped, and no file was written.
+- A game kept in a session file (`agon play-session`, `agon_play_*`) reopens on the level it has reached (#1061). After going on to the next bundled level, the next call reopened the first one, played the later level's moves on it and saved that.
 - `agon run --actor` and `--tile-barrier` work on a level with minions (#979). Each minion keeps its leader, its escort and its role.
+- No barrier is built on a `minefield`'s safe line (#1027). A pickup's cage or a divider could close it. A warden may still stand on it.
+- The `torch`, `shrine` and `minefield` tactics no longer ask for a tile that is already taken, such as the spawn or exit tile, which refused the whole level (#1002). `--tactic auto` failed this way in every small one-room level tried.
 - `agon replay` no longer reports `match: true` for a run it did not reproduce (#1010). It compared only how many effects each frame had; it now compares actions, refusals, effects and the board, and `firstMismatch` names the tick and the first field that differs.
 - `agon diff` reports when two runs diverge and the damage each actor took (#1012). It said "no divergence" for any two runs of the same length with the same number of effects, and always 0 damage. It also gives each actor's `finalVitalsA` and `finalVitalsB`; `vitalsA` and `vitalsB` are still the starting ones.
+- A creeping field or a cast trail harms at its own strength (#1014). An older, weaker one of the same caster and kind weakened every other. A field of the opposite kind no longer puts a creeping field out through a wall. Both keep harming after their caster unequips the affinity or spends its last charge; they were drawn and did nothing.
+- An actor whose move was refused can wait next turn even when `wait` was its first candidate (#1000). An escorting minion could try the same blocked step for ever.
+- A cast that names an actor strikes that actor when it shares a tile with a trap or a resource, or stands on the caster's own (#999). It struck whichever id sorted first, or the caster. Saves with such a cast replay differently and are refused.
 - A tick's `emit` frame in `tick-frames.json` holds its telemetry once (#1006). From tick 2 on it held it twice, and the second copy could miss a defeat.
 - The legal-command list (`agon play-session legal`, `agon_play_legal`) agrees with core about traps, pickups and diagonal sprints (#1007): it offers a step or sprint onto a trap or a pickup and says what is there, offers a diagonal sprint only with the stamina for it, and marks a sprint `unseen` when either cell is out of sight. A refused diagonal sprint now names its real cost, and the terminal's "Move costs" line shows it.
+- A resumed or replayed game keeps what the saved one knew (#1008): `inspect` readings with their age, watched readings and `lastSeen` markers. They were lost on every call of a CLI or MCP game. Sight is now noted for each party member after each tick, not when a client draws. Every logged turn names its seat; captures without one replay as before.
+- A game with a seat change before a multi-actor tick (`actTick`, `agon_play_tick`) resumes to the same state (#1023). The tick now logs who was seated; the CLI and MCP game no longer moves the wrong party member between calls. Saves from before the fix replay as they did.
 - The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
+- The legal-command list offers a move through a barrier the seat raised itself, which core allows, and no move to a seat that cannot move, such as a trap an AI drives (#1044).
 
 ### Fixed
 
@@ -50,6 +77,9 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
 - `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
 - A process that builds many levels no longer runs out of solver memory (#1017). The MCP server stopped answering after about 180 `agon_create` calls, and a hard placement could crash, hang, or answer differently for the same level and seed.
+- The MCP tick tools (`agon_show_state`, `agon_tick_forward`, `agon_tick_backward`) find every run and scenario made in the session, whatever directory it was written to (#1013).
+- MCP tools refuse an argument their schema does not name, instead of dropping it and answering `ok` (#1011). Schemas no longer offer arguments their command ignores: `dryRun` on `agon_configure`, the planner's fields on `agon_llm` and `agon_ollama`, and `out`, `createdAt` or `runId` where they did nothing. A vitals object keeps its `current`.
+- `agon sandbox-move` (`agon_sandbox_move`) refuses a step into another actor (#1025), as a run does. It wrote a level that no longer loaded.
 
 ## 0.15.0
 

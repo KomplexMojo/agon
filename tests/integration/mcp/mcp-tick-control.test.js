@@ -516,3 +516,47 @@ test("mcp agon_show_state after backward to tick 0 matches initial ascii layout"
     await harness.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// Runs made in this session (#1013): agon_run without a runId writes to run-<random>
+// ---------------------------------------------------------------------------
+
+const LEVEL = {
+  room: [{ size: "small", count: 1 }],
+  delver: [{ count: 1, id: "hero", affinity: "fire", motivation: "attacking" }],
+  budgetTokens: 20000,
+  seed: 3,
+};
+
+async function assertTickToolsWork(client, runId) {
+  const start = await client.callTool("agon_show_state", { runId, visualization: "ascii" });
+  assert.equal(start.tick, 0);
+  assert.ok(start.ascii.includes("@"), `no board drawn:\n${start.ascii}`);
+  assert.ok(start.visualization, "the layered view needs the level the run recorded");
+  const forward = await client.callTool("agon_tick_forward", { runId });
+  assert.deepEqual([forward.previousTick, forward.tick, forward.maxTick], [0, 1, start.maxTick]);
+  assert.equal((await client.callTool("agon_show_state", { runId })).tickFrame.tick, 1);
+  assert.equal((await client.callTool("agon_tick_backward", { runId })).tick, 0);
+}
+
+test("mcp tick tools find a run made by agon_create then agon_run, wherever it was written", async () => {
+  const workDir = makeTempDir("agon-mcp-tick-session-");
+  const client = new McpServerHarness({ AGON_ARTIFACTS_DIR: join(workDir, "artifacts") });
+  try {
+    await client.initialize();
+    await client.callTool("agon_create", { ...LEVEL, runId: "tick_session" });
+    await client.callTool("agon_run", { fromRun: "tick_session", ticks: 4 });
+    await assertTickToolsWork(client, "tick_session");
+
+    await client.callTool("agon_run", { fromRun: "tick_session", runId: "tick_own_dir", ticks: 4, outDir: join(workDir, "mine") });
+    await assertTickToolsWork(client, "tick_own_dir");
+
+    await client.callTool("agon_run", { fromRun: "tick_session", runId: "tick_named", ticks: 4 });
+    await assertTickToolsWork(client, "tick_named");
+
+    await client.callTool("agon_scenario", { fromRun: "tick_session", runId: "tick_scenario", ticks: 4 });
+    await assertTickToolsWork(client, "tick_scenario");
+  } finally {
+    await client.close();
+  }
+}, 60000);

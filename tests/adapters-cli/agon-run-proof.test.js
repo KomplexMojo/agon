@@ -32,13 +32,13 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test("a run writes a proof of its own files, lists it, and a replay proves it equal", () => {
   const level = [at("level", "sim-config.json"), at("level", "initial-state.json")];
-  const output = play("run", level, at("run"), "--ticks", String(TICKS), "--seed", "3");
+  const output = play("run", level, at("run"), "--ticks", String(TICKS), "--seed", "4");
   assert.equal(output.artifactPaths.run_proof, at("run", "run-proof.json"));
   const proof = readJson(at("run", "run-proof.json"));
   assert.deepEqual(validateRunProof(proof).errors, []);
   assert.equal(proof.meta.producedBy, "annotator");
   assert.equal(proof.ticks, TICKS);
-  assert.equal(proof.seed, 3);
+  assert.equal(proof.seed, 4);
   assert.equal(proof.outcome.status, "won");
 
   // An attester who holds the files computes the same ids.
@@ -51,18 +51,18 @@ test("a run writes a proof of its own files, lists it, and a replay proves it eq
   const { meta, ...world } = readJson(at("run", "world-state.json"));
   assert.equal(proof.finalStateHash, contentIdOf(world));
 
-  play("replay", level, at("replay"), "--tick-frames", at("run", "tick-frames.json"), "--seed", "3");
+  play("replay", level, at("replay"), "--tick-frames", at("run", "tick-frames.json"), "--seed", "4");
   assert.deepEqual(timeless(readJson(at("replay", "run-proof.json"))), timeless(proof));
 
   // The seed is read from the run's own proof when it is not given, and a wrong one is reported.
   play("replay", level, at("seedless"), "--tick-frames", at("run", "tick-frames.json"));
   assert.deepEqual(readJson(at("seedless", "replay-summary.json")).runProof, { match: true, differences: [] });
-  play("replay", level, at("wrong-seed"), "--tick-frames", at("run", "tick-frames.json"), "--seed", "4");
+  play("replay", level, at("wrong-seed"), "--tick-frames", at("run", "tick-frames.json"), "--seed", "5");
   // Here the wrong seed moves a creeping ember and changes nothing it ends with: only the frames tell.
   const { match, firstMismatch, runProof } = readJson(at("wrong-seed", "replay-summary.json"));
   assert.equal(match, false);
   assert.match(firstMismatch.difference.path, /^registry\.spreadEmbers/);
-  assert.ok(runProof.differences.includes("seed"));
+  assert.deepEqual(runProof.differences, ["seed"]);
 });
 
 test("a run with overrides is proved from its resolved level, and that is what replays equal", () => {

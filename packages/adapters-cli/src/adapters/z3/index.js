@@ -8,6 +8,7 @@
  */
 
 import { init } from "z3-solver";
+import { SOLVE_LIMIT_REASON } from "../../../../runtime/src/contracts/constraint-problem.js";
 
 const RUNTIME_DECISION_CONTRACT = "runtime-decision-v1";
 const ACTOR_DECISION_OBJECTIVE_CONTRACTS = new Set([
@@ -24,6 +25,16 @@ const CONFIGURATOR_DOMAIN = "configurator_satisfiability";
 /** Z3_lbool, what `optimize_check` answers. */
 const Z3_TRUE = 1;
 const Z3_FALSE = -1;
+
+/**
+ * #1004: the most work one solve may do, in z3's own `rlimit` units. A count, never a clock: the same
+ * problem uses the same units on every machine, so a level that builds here builds everywhere.
+ *
+ * Measured 2026-12-23: the heaviest of 77 ordinary placements used 0.92 million and the heaviest
+ * hand-written relation that still answered 5.4 million, in 12 seconds. A `spread` over a large
+ * four-room level had used 3 million after 39 seconds, and never answered.
+ */
+const MAX_SOLVE_WORK = 6_000_000;
 
 let sharedZ3Promise;
 
@@ -263,6 +274,25 @@ function evaluateExpression(node, assignments) {
   return node.kind === "absolute_linear" ? Math.abs(value) : value;
 }
 
+function limitWork(Z3, ctx, optimizer, limit) {
+  const params = Z3.mk_params(ctx);
+  Z3.params_inc_ref(ctx, params);
+  Z3.params_set_uint(ctx, params, Z3.mk_string_symbol(ctx, "rlimit"), limit);
+  Z3.optimize_set_params(ctx, optimizer, params);
+}
+
+/** z3 words a stop at the limit several ways ("unknown", "sat.canceled"), so its own count decides. */
+function workDone(Z3, ctx, optimizer) {
+  const stats = Z3.optimize_get_statistics(ctx, optimizer);
+  Z3.stats_inc_ref(ctx, stats);
+  for (let index = 0; index < Z3.stats_size(ctx, stats); index += 1) {
+    if (Z3.stats_get_key(ctx, stats, index) !== "rlimit count") continue;
+    return Z3.stats_is_uint(ctx, stats, index)
+      ? Z3.stats_get_uint_value(ctx, stats, index) : Z3.stats_get_double_value(ctx, stats, index);
+  }
+  return 0;
+}
+
 /**
  * ONE CONTEXT PER SOLVE, DELETED WHEN THE SOLVE ENDS (#1017).
  *
@@ -282,7 +312,7 @@ function evaluateExpression(node, assignments) {
  *
  * Solves take turns. z3's build runs one asynchronous call at a time and throws on a second.
  */
-function createGenericZ3Solver(getZ3) {
+function createGenericZ3Solver(getZ3, workLimit) {
   let lastSolve = Promise.resolve();
 
   async function solveOnOwnContext(Z3, generic) {
@@ -320,12 +350,20 @@ function createGenericZ3Solver(getZ3) {
         if (priority.sense === "maximize") Z3.optimize_maximize(ctx, optimizer, compiled);
         else Z3.optimize_minimize(ctx, optimizer, compiled);
       }
+      limitWork(Z3, ctx, optimizer, workLimit);
       // The low-level calls record an error instead of throwing it.
       const errorCode = Z3.get_error_code(ctx);
       if (errorCode !== 0) throw new Error(Z3.get_error_msg(ctx, errorCode));
 
       const status = await Z3.optimize_check(ctx, optimizer, []);
       if (status === Z3_FALSE) return { status: "unsat", reason: "constraint_unsatisfiable" };
+      if (status !== Z3_TRUE && workDone(Z3, ctx, optimizer) >= workLimit) {
+        return {
+          status: "error",
+          reason: SOLVE_LIMIT_REASON,
+          message: `the solver stopped at its limit of ${workLimit} units of work with no answer`,
+        };
+      }
       if (status !== Z3_TRUE) {
         return {
           status: "error",
@@ -383,7 +421,7 @@ export function createHybridConstraintSolverAdapter(options = {}) {
         };
       })()
     : getSharedZ3;
-  const solveGeneric = createGenericZ3Solver(getZ3);
+  const solveGeneric = createGenericZ3Solver(getZ3, options.workLimit ?? MAX_SOLVE_WORK);
 
   async function solve(request) {
     const domain = request?.problem?.domain;

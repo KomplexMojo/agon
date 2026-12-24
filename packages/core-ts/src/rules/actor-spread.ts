@@ -3,7 +3,7 @@ import type { ActorPosition, ActorSpreadEmber, AffinityKind } from '../state/act
 import { AFFINITY_KIND_BY_CODE } from '../affinity-readers.ts';
 import { getOppositeAffinityKind } from '../state/affinity.ts';
 import { affinityTableRow } from '../state/affinity-table.ts';
-import { projectActorFieldsAt } from './actor-fields.ts';
+import { projectLastingFieldsAt } from './actor-fields.ts';
 
 type Registry = Pick<ReturnType<typeof createActorRegistry>, 'isWall' | 'snapshot' | 'spreadEmbers' | 'replaceSpreadEmbers'>;
 
@@ -28,12 +28,12 @@ function spreadPick(seed: number, tick: number, ember: ActorSpreadEmber, choices
 /**
  * Each new tick, every creeping field moves on (#421): to a seeded random neighbour that is
  * not a wall, one intensity weaker. It goes out at 0, with nowhere to go, or on a cell where
- * a lasting field of the opposite kind is at least as strong. Costs no mana.
+ * a lasting field of the opposite kind is at least as strong; a wall stops that field here too. Costs no mana.
  */
 export function creepSpreadEmbers(registry: Registry, tick: number, seed: number): void {
   const embers = registry.spreadEmbers();
   if (embers.length === 0) return;
-  const alive = registry.snapshot().actors.filter(actor => actor.lifecycle === 'alive');
+  const snapshot = registry.snapshot();
   const next: ActorSpreadEmber[] = [];
   for (const ember of embers) {
     const intensity = ember.intensity - 1;
@@ -43,7 +43,7 @@ export function creepSpreadEmbers(registry: Registry, tick: number, seed: number
     if (open.length === 0) continue;
     const cell = open[spreadPick(seed, tick, ember, open.length)];
     const opposite = AFFINITY_KIND_BY_CODE[getOppositeAffinityKind(KIND_CODES[ember.kind])];
-    if (projectActorFieldsAt(alive, cell).some(field => field.kind === opposite && field.intensity >= intensity)) continue;
+    if (projectLastingFieldsAt(snapshot, cell).some(field => field.kind === opposite && field.intensity >= intensity)) continue;
     const { fresh: _landed, ...moved } = ember;
     next.push({ ...moved, intensity, position: cell });
   }

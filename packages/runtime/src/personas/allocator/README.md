@@ -143,10 +143,13 @@ issued `budget-receipt.json` and `price-list.json` beside the session.
 
 ### It re-prices `agon run` overrides (#278)
 
-`priceLevelOverrides({ simConfig, initialState, levelReceipt, priceList, ... })` prices an
+`priceLevelOverrides({ simConfig, initialState, builtPresentation, levelReceipt, priceList, ... })` prices an
 overridden level's layout and actors with `evaluateConfiguratorSpend`, against the level's own
 budget (`levelReceipt.totalCost + levelReceipt.remaining`, or the reference budget without a
-receipt), and returns `{ receipt, priceList, report }`. `report` holds one `overrides_over_budget`
+receipt), and returns `{ receipt, priceList, report }`. It reads each actor's temperament and
+category from beside the roster, where a built level keeps them (#1069). A wall the
+overrides add is charged. A wall the build put in for free (in `builtPresentation`, the level before the overrides,
+with no `tokenCost`) stays free, even when an override moves or strengthens it (#1078). `report` holds one `overrides_over_budget`
 finding when the receipt is not approved; the run is not refused.
 
 ### It totals what each element cost (#976)
@@ -162,6 +165,15 @@ An affinity's range (`stacks`) and intensity are priced apart (#340): `affinity_
 the base and expression. Receipt lines for both carry `detail.affinity` (`kind:expression`), so an actor
 with two affinities pays each entry's square, never the square of their sum. An entry without an
 intensity is priced at 1.
+
+**Several always-on affinities (#650, #1051).** An emit or a draw stays on every turn, so an actor's k-th one,
+cheapest first, costs k times its price: the second twice, the third three times. Casts (push, pull) never pay
+this, and neither does an actor's only emit or draw, or a hazard. `lastingSlotRanks` (`validate-spend.js`) is the
+one rule, used by an actor's quote and by the receipt, so the character sheet and a built level charge the same
+(`tests/personas/allocator/allocator-sheet-and-receipt-agree.test.js`). On a receipt those affinities have their own
+base and expression lines, and each line's `detail` says `lasting: true` and its `lastingRank`; the line's
+`totalCost` is already multiplied by it. An actor holds each kind and expression once: the Configurator merges repeats
+before anything is priced.
 
 `calculateObjectCardUnitCost({ card, priceList })`, published from `controller.js`, prices one hazard or
 resource design card from the same spend items its build receipt charges (`hazard_basic`, affinity base,
@@ -451,6 +463,10 @@ Formulas applied to each item (`validate-spend.js`):
 Resource items (`resource_*`) are **derived in code** from the ids they mirror at
 `round(freeFloatingPremium × base)`, inheriting the mirrored id's linear/quadratic shape — the
 premium changes price, never scaling. Hazards pay no premium: a hazard threatens, a resource grants.
+A placed resource pays it for everything it grants: a vital holding (#242) and an affinity holding with its mana
+(#1043). Its body carries the same affinity and mana, as any actor's does, and is not charged for them again;
+what the body has beyond its grants keeps the actor price. `agon create` and `resource-plan` charge the same
+(`allocator-golden-receipts.test.js`, g2 and g4).
 
 A resource placed by `agon create` reaches the Allocator as an actor, and its loot is a holding.
 The actor loop prices each holding through the same extractors as the resource-spec path, so no
@@ -470,14 +486,6 @@ holding (#242) is charged its delta at the permanence tier and its regen as
 > file does not exist** — it was renamed or absorbed and the citation was never updated, so the doc
 > pointed at a guard nobody could run. Verified 2026-08-12 against the code, not the citation.
 
-> **Known bug — `agon create` does not charge affinity-only resources.** Found 2026-07-18 while
-> building P0.2 goldens: `create` charges an affinity-only resource **zero tokens** (empty receipt)
-> while `resource-plan` charges the identical payload 538. The two commands assemble spend
-> proposals through different glue paths and only resource-plan's extracts the affinity payload.
-> Pinned by `tests/personas/allocator/allocator-golden-receipts.test.js` (g2 vs g4). Fix lands in
-> the Persona Enforcement Program P1 (single Allocator entry point) — do not spot-patch the create
-> path separately; that would add a sixth divergence.
->
 > **Dead code DELETED (P1.2, 2026-07-18).** `calculateMotivationStackCostFromCore` and core-ts's
 > entire motivation cost surface (unit/profile/design cost lookups, the cost accumulator,
 > `readMotivationCost`) had zero production consumers and are gone. Pricing is Allocator policy;

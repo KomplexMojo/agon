@@ -37,8 +37,8 @@ to the solver request path.
 
 Field scoring now consumes unified projected cells through core's receiver forecast.
 It uses the active pair, common vital routing, actual vital capacity, and terminal
-defeat. The forecast is local to this receiver and uses residual source stacks as
-a conservative budget; it does not predict competing receivers. Observations retain
+defeat. The forecast is local to this receiver, which is all the tick reads too (#347),
+and doubles for an opposite slot or a breach as the tick does (#990). Observations retain
 pre-cancellation contributions for visible cells, including unseen emitters.
 Field-driven equip candidates replace the actor's contribution and reuse core's
 opposition projection. Equipment comparison uses focused-cast readiness, then field
@@ -144,13 +144,20 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 `escorting` (#251) keeps near one ally: the one named in `initialState.escorts`, else the playable delver (the first `user_controlled` actor). It runs the `follow` goal on that ally whatever the actor's thinking, before motivations are asked: further than its distance (default 2 tiles, `ESCORT_DEFAULT_DISTANCE`) it steps toward the ally; within it, it holds, and any other motivation's moves are kept within reach. Out of sight it walks to where it last saw the ally and holds there, looking again, rather than wandering off on its other motivations; with no ally, or the ally gone, the turn goes to its other motivations. Its affinities play no part. Bare sight in an unlit level is one tile, so an escort keeps sight of an ally further off only where the ally stands in light.
 
-**Yielding in a crowd (#457).** The Actor keeps, per actor, where it last proposed a move from (`context.moves`). If the actor still stands there next turn, core refused the move (another actor took the cell first); on a seeded coin (`deterministicRandom`, salt 457) it waits this turn instead of trying again, so a crowd sorts itself out and two actors yielding to each other don't fall in step. A commanded actor never yields.
+**Yielding in a crowd (#457).** The Actor keeps, per actor, where it last proposed a move from (`context.moves`). If the actor still stands there next turn, core refused the move (another actor took the cell first); on a seeded coin (`deterministicRandom`, salt 457) it waits this turn instead of trying again, so a crowd sorts itself out and two actors yielding to each other don't fall in step. It is the chosen move that yields, wherever it stood among the candidates (#1000); when a solver chooses, only a move listed first does. A commanded actor never yields.
 
 **A held way (#645).** An `exploring` actor sees only what is adjacent, so a warden patrolling a one-wide gateway is in sight from one cell and out of sight from the next; re-planning every turn with no memory, it used to step back along the longer detour, lose sight, and walk back in: a two-cycle that never arrived. When another actor that can move holds the next cell of the shortest route, the only route round it is longer, and the step it would take does not close on the exit, it waits or takes the detour on a seeded coin (`deterministicRandom`, salt 645). Stateless, so the context stays serializable; the same for a seed and tick; a detour that closes on the exit, a way round that loses nothing, and actors that cannot move (barrier furniture) are unchanged.
 
 **`ai_controlled` (2026-11-02).** The same `control` family as `user_controlled`, for any actor including hazards: an AI, not a player, holds the controls. It proposes nothing of its own, follows strategies in full, and is seated, commanded and ordered through the play session's legal list (`agon_play_*`); a level lists such actors under `view().aiControlled`, apart from the player's party and its shared sight. One actor has one controller, so it refuses both kinds together. The Allocator prices it as the playable premium (dearest autonomous stack + 1).
 
 **Nothing to do (#522).** An actor with a motivation of its own (anything but `user_controlled` or `ai_controlled`) that finds nothing it can do, boxed into a dead end for instance, proposes `wait` rather than nothing, so its turn and the telemetry say it waited. Objects and the player's actor still propose nothing. On the solver route every wait is the candidate `wait_here`.
+
+**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`), as in strategies (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Four rules follow:
+
+- **Structures are struck only in the way.** When structures shut every route to the threat (or to where it was last seen), an attacker casts at the first one on the route, and walks up to it first if it is out of reach. A structure it can walk over (a chest) or through (a barrier it raised) is not in the way.
+- **No step into a hostile's cell.** Core refuses it, so the actor waits beside a hostile that holds the way. A step up behind an ally is still proposed, since the ally may have moved on by then.
+- **Range is set to the target.** When it cannot cast at the level a slot runs at, the actor re-equips its first harmful push or pull at the target's distance, keeping its intensity: range multiplies the price and adds nothing to the hit. It waits instead when the next turn's mana pays for the cast anyway, and sets a longer range only when that mana pays for it.
+- **A cast that took nothing is passed over** for eight turns (`SPENT_CAST_TURNS`), and the next nearest threat is attacked meanwhile; with none, its other motivations and the way out get the turn. This reads `took` in `payload.dealtCasts` (any vital lost, so a drain that has not spilled yet still counts as working) and is kept per actor in the view's `spentCasts` (`{ targetId: { "kind:expression": tick } }`). The table's restoring kinds (growth, fortify, light) are the exception: their pull teaches nothing, because it also takes nothing while its caster is full or the target's pool is empty, so those attackers do keep casting at an immune target.
 
 **Sharing a source (#478).** The same memory keeps which holding a take claimed. If another actor holds it next turn, the take was refused, and the actor switches ends: it works through the sources and their holdings from the other end of id order, and stays there until refused again. Two takers beside one source, who often cannot see each other, then split its holdings from both ends instead of one being refused turn after turn. A taker never refused takes holdings in id order.
 
@@ -267,9 +274,8 @@ Owned inactive alternatives confer neither. Matching draw credits mana up to its
 capacity; it never heals health. Missing vitals produce no changes, and terminal
 defeat stops subsequent changes. Field inputs no longer carry legacy `vitalEffects`.
 
-The forecast follows stable source-ID order, bounds each source by its observed
-residual stacks, and prevents repeated source credit. This is a receiver-local
-estimate before other receivers compete for exposure, not a full future tick.
+The forecast follows stable source-ID order and counts each source's slot once. It is
+receiver-local: other receivers change nothing (#347), but it is not a full future tick.
 Equipment candidates reproject from observed contributions, replacing only the
 actor's own source. This preserves unseen emitters and reveals contributions that
 the previous equipment canceled. Harm and benefit remain tuple members after

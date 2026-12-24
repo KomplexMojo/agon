@@ -338,9 +338,10 @@ export async function readText(filePath) {
   return readFile(filePath, "utf8");
 }
 
-export async function writeJson(filePath, value) {
+/** `compact` leaves out the indentation: over half of a big run's `tick-frames.json` and `bundle.json` (#1016). */
+export async function writeJson(filePath, value, { compact = false } = {}) {
   await mkdir(dirname(filePath), { recursive: true });
-  const content = `${JSON.stringify(value, null, 2)}\n`;
+  const content = `${JSON.stringify(value, null, compact ? 0 : 2)}\n`;
   await writeFile(filePath, content, "utf8");
 }
 
