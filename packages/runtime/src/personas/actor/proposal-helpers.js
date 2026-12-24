@@ -713,10 +713,12 @@ export function deterministicRandom(seed, actorId, tick, salt = 0) {
   return hashed / 4294967296;
 }
 
+/** Whether another actor holds the cell, as core has it: a fallen or departed one, or one that does not block, does not. */
 export function isOccupied(position, view, actorId) {
   if (!view?.actors || !Array.isArray(view.actors)) return false;
   return view.actors.some(
-    (other) => other && other.id !== actorId && other.position
+    (other) => other && other.id !== actorId && other.position && other.capabilities?.blocksMovement !== false
+      && !["defeated", "exited"].includes(other.lifecycle)
       && other.position.x === position.x && other.position.y === position.y,
   );
 }

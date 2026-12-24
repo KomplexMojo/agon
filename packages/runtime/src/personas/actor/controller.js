@@ -3237,10 +3237,13 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (action.kind === "emit_log" || action.kind === "emit_telemetry") continue;
       if (!chosenByActor.has(actorId)) chosenByActor.set(actorId, action);
     }
+    // A cast made for a goal is an attack whatever the actor's posture, as a commanded one is (#1128), so it
+    // resolves with the others; classed by a posture that does not fight, it came after them and missed.
+    const castsForGoal = Boolean((followsStrategy && strategyTurn.proposals) || cognitionTurn?.proposals);
     // A command and effect-only output have no selected row; the same classifier reads them.
     const intentions = [...chosenByActor.entries()].map(([actorId, action]) => buildActorIntention({
       actorId,
-      ...(selectedRanks.has(actorId) ? {
+      ...(selectedRanks.has(actorId) && !(castsForGoal && action.kind === "cast_affinity") ? {
         intentClass: selectedRanks.get(actorId).rank[0],
         intentTag: selectedRanks.get(actorId).rationaleTags[0],
       } : classifyActorIntent({
@@ -3250,7 +3253,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         motivationProfile: buildMotivationProfile(observationView, actorId, payload),
         visibleActors: resolveVisibleActors(observationView, actorId),
         exit,
-        commanded: commandProposals !== null,
+        commanded: commandProposals !== null || castsForGoal,
       })),
       tick,
     }));
