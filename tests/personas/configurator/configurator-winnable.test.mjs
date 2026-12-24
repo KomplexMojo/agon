@@ -19,6 +19,9 @@ async function replays(level, plan) {
   return view?.status ?? session.view().status;
 }
 
+// A search never yields, and a worker that goes a minute without doing so is taken for dead.
+afterEach(() => new Promise((resolve) => { setImmediate(resolve); }));
+
 test("an open walk to the exit is winnable, and the plan replays through the play session", async () => {
   const level = drawnLevel(["#######", "#@...E#", "#######"]);
   const result = check(level);
@@ -161,14 +164,18 @@ test.each(HARMFUL)("a gate a %s field wears down is waited out, and the plan rep
 
 const push = (kind) => ({ kind, expression: "push", stacks: 1, intensity: 1 });
 
-test.each(HARMFUL)("a gate in a %s field is settled however thick it is (#1066)", async (kind) => {
+test.each([
+  // The search alone would settle 20 at its default bound; at this one it runs out.
+  ...HARMFUL.map((kind) => [kind, 1_000, [20]]),
+  ["fire", undefined, [4, 20, 60]],
+])("a gate in a %s field is settled however thick it is (search bound %s, #1066)", async (kind, maxCoreTurns, falling) => {
   // The delver chips at the gate while the field behind it wears it down: every turn is a new state.
   const level = (durability) => drawnLevel(["#######", "#@...E#", "#######"], {
     delver: { vitals: { health: pool(20), stamina: pool(20, 5) }, affinities: [push(kind === "decay" ? "wind" : "decay")] },
     others: [blocker("gate", 3, 1, durability), hazard("trap", 4, 1, kind, { stacks: 2, intensity: 1 })],
   });
-  const ask = { withinTurns: 60, nameLimits: false };
-  for (const durability of [4, 20, 60]) {
+  const ask = { withinTurns: 60, nameLimits: false, ...(maxCoreTurns ? { maxCoreTurns } : {}) };
+  for (const durability of falling) {
     const falls = check(level(durability), ask);
     assert.equal(falls.status, "winnable", `${durability}: ${falls.reason}`);
     assert.equal((await replays(level(durability), falls.plan)).exited, true);
