@@ -25,7 +25,7 @@ import {
   getMotivationReasoningClass,
 } from "../../../../core-ts/src/index.ts";
 import { projectActorEquipmentFields, projectActorFieldsAt, previewActorFieldChanges } from "../../../../core-ts/src/rules/actor-fields.ts";
-import { actorCastManaPrice } from "../../../../core-ts/src/rules/actor-cast.ts";
+import { actorCastManaPrice, isCastableExpression } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { computeActorMoveStaminaCost } from "../../../../core-ts/src/rules/move.ts";
 import { equipActorAffinity, equippedActorAffinityKeys } from "../../../../core-ts/src/state/actor-inventory.ts";
 import { VitalKind } from "../../../../core-ts/src/state/vitals.ts";
@@ -266,6 +266,11 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   // #1117: a heal is worth the turn an attack is; an open attack is listed first, so it wins a tie.
   if (action.kind === "cast_affinity" && castHealsAlly(action, actorPosition, actorRecord, seen)) {
     return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "heals_ally" };
+  }
+  // #1116: an actor with no fight in it breaks a structure only to get past it.
+  if (action.kind === "cast_affinity" && explicitTarget && isInertStructure(explicitTarget)
+    && actionCanReachTarget(action, actorPosition, explicitTarget, actorRecord)) {
+    return { intentClass: ACTOR_INTENT_CLASS.EXIT_PROGRESS, intentTag: "breaks_structure" };
   }
   if (action.kind === "move" && profile.mobilityTier > 0) {
     const hostileProgress = profile.combatTier === 1
@@ -1865,11 +1870,72 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
   const filtered = holdsPosition
     ? composed.filter((proposal) => proposal.kind !== "move")
     : composed;
-  if (filtered.length > 0) return withoutStepsIntoHostiles(filtered, view, record);
   // #1110: with nothing to propose, only an actor nobody placed, or one that pursues, heads for the exit.
-  if (holdsPosition || (placed && !kinds.some(motivationPursues))) return [];
+  if (holdsPosition || (placed && !kinds.some(motivationPursues))) return withoutStepsIntoHostiles(filtered, view, record);
+  // #1116: with no step left to take to the exit, what stands there may be a barrier to break. Taking
+  // and equipping are not steps, so they do not say whether one is left.
+  const acts = filtered.some((proposal) => !["take", "equip_affinity"].includes(proposal.kind));
+  const walk = acts ? filtered : buildMoveProposal({ observation, payload, simConfig });
+  const breaking = buildWayOutProposal({ steps: walk, actorRecord: record, view, payload, simConfig, spentCasts });
+  if (breaking) return [...filtered.filter((proposal) => proposal.kind !== "move"), breaking];
+  return withoutStepsIntoHostiles(filtered.length > 0 ? filtered : walk, view, record);
+}
 
-  return withoutStepsIntoHostiles(buildMoveProposal({ observation, payload, simConfig }), view, record);
+/** The structures that block a cell now: those in sight, and those the level was built with that it has not seen fall. */
+function blockingStructures(view, payload, tileKinds) {
+  const seen = view?.actors ?? [];
+  const seenIds = new Set(seen.map((other) => other?.id));
+  const built = (payload?.initialState?.actors ?? []).filter((other) => !seenIds.has(other?.id));
+  return [...seen, ...built].filter((other) => other?.position && isInertStructure(other) && other.capabilities.blocksMovement
+    && !["defeated", "exited"].includes(other.lifecycle) && tileKinds[other.position.y]?.[other.position.x] !== 0);
+}
+
+/**
+ * #1116: the structure to break to open the way to the exit, or null while there is one, or would be
+ * once everyone who can move has moved on. It is next to the actor and no further from the exit than
+ * the actor is, and never one of its own side's (a barrier its player raised, say).
+ */
+function structureShuttingExit({ actorRecord, exit, view, payload, tileKinds, baseTiles }) {
+  const structures = blockingStructures(view, payload, tileKinds);
+  const walls = baseTiles.map((row, y) => [...String(row)].map((_, x) => (isPassable({ x, y }, null, baseTiles) ? 0 : 1)));
+  for (const { position } of structures) walls[position.y][position.x] = 1;
+  // `findPath` takes its goal cell as open, so a structure standing on it is asked about apart.
+  if (walls[exit.y]?.[exit.x] === 0 && findPath(actorRecord.position, exit, walls, baseTiles)) return null;
+  const stepsLeft = (from) => findPath(from, exit, null, baseTiles)?.length ?? Infinity;
+  const own = stepsLeft(actorRecord.position);
+  return structures.filter((other) => (view?.actors ?? []).includes(other)
+    && !alignmentsAreAllied(actorRecord.alignment, other.alignment)
+    && chebyshev(actorRecord.position, other.position) === 1
+    && isDiagonalStepAllowed(actorRecord.position, other.position, tileKinds, baseTiles))
+    .map((structure) => ({ structure, left: stepsLeft(structure.position) }))
+    .filter(({ left }) => left <= own).sort((a, b) => a.left - b.left)[0]?.structure ?? null;
+}
+
+/**
+ * #1116 (Darren, 2026-12-24): the turn that breaks the barrier shutting the way out, or null. Only for
+ * an actor that can leave and has walked as far as it can (`steps` holds no step it can take). It
+ * follows the attacker's rules (#830): range set to the barrier, no cast that took nothing. A pull of
+ * any kind takes a barrier down; a restoring push only mends it. A weapon in the pack is drawn first.
+ */
+function buildWayOutProposal({ steps, actorRecord, view, payload, simConfig, spentCasts }) {
+  if (!actorRecord?.position || !actorCanExit(actorRecord) || actorRecord.capabilities?.canCast === false) return null;
+  const baseTiles = resolveBaseTiles(payload, view, simConfig);
+  const tileKinds = resolveTileKinds(view, payload);
+  const exit = resolveExit(payload, view, baseTiles, simConfig);
+  if (!exit || !Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
+  // A route through a raised barrier (#413) is planned as open, so its step is one that cannot be taken yet.
+  const takeable = ({ kind, params }) => kind !== "move" || tileKinds[params.target.y]?.[params.target.x] === 0;
+  if (steps.some(takeable)) return null;
+  const structure = structureShuttingExit({ actorRecord, exit, view, payload, tileKinds, baseTiles });
+  if (!structure) return null;
+  const castManaBase = simConfig?.actionCosts?.castManaBase;
+  const skip = Object.keys(spentCasts?.[structure.id] ?? {});
+  const strike = buildAffinityCastProposal({ actor: actorRecord, actorRecord, hostile: { actor: structure, distance: 1 }, castManaBase, skip })
+    ?? buildCastRangeProposal({ actorRecord, distance: 1, castManaBase, skip });
+  if (strike || !actorRecord.capabilities?.canEquip || castableSlots(actorRecord).some((slot) => !restoresTarget(slot))) return strike;
+  const packed = (actorRecord.affinities ?? []).find((pair) => isCastableExpression(pair.expression) && !restoresTarget(pair)
+    && !skip.includes(`${pair.kind}:${pair.expression}`));
+  return packed ? { kind: "equip_affinity", params: { affinityKey: `${packed.kind}:${packed.expression}` } } : null;
 }
 
 /**
