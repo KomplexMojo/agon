@@ -7,7 +7,7 @@
     "createdAt": "2026-07-18T00:00:00.000Z",
     "source": "cli-resource-plan",
     "cost": {
-      "runTotalTokens": 124,
+      "runTotalTokens": 211,
       "budgetTokens": 5000,
       "receiptRef": {
         "id": "golden_g4_budget_receipt",
@@ -1889,8 +1889,8 @@
           },
           "vitals": {
             "durability": {
-              "current": 124,
-              "max": 124,
+              "current": 211,
+              "max": 211,
               "regen": 1
             },
             "health": {

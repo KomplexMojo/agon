@@ -20,8 +20,8 @@
       }
     },
     {
-      "id": "affinity_base",
-      "kind": "affinity",
+      "id": "resource_affinity_base",
+      "kind": "resource",
       "quantity": 1,
       "category": "resources",
       "subjectRef": {
@@ -31,8 +31,8 @@
       }
     },
     {
-      "id": "affinity_expression_localized",
-      "kind": "affinity",
+      "id": "resource_affinity_expression_localized",
+      "kind": "resource",
       "quantity": 1,
       "category": "resources",
       "subjectRef": {
@@ -42,8 +42,8 @@
       }
     },
     {
-      "id": "affinity_intensity",
-      "kind": "affinity",
+      "id": "resource_affinity_intensity",
+      "kind": "resource",
       "quantity": 1,
       "category": "resources",
       "subjectRef": {
@@ -56,8 +56,8 @@
       }
     },
     {
-      "id": "affinity_range",
-      "kind": "affinity",
+      "id": "resource_affinity_range",
+      "kind": "resource",
       "quantity": 2,
       "category": "resources",
       "subjectRef": {
@@ -70,19 +70,8 @@
       }
     },
     {
-      "id": "vital_durability_point",
-      "kind": "vital",
-      "quantity": 1,
-      "category": "resources",
-      "subjectRef": {
-        "id": "resource_1",
-        "schema": "agon/ActorArtifact",
-        "schemaVersion": 1
-      }
-    },
-    {
-      "id": "vital_mana_point",
-      "kind": "vital",
+      "id": "resource_vital_mana_point",
+      "kind": "resource",
       "quantity": 50,
       "category": "resources",
       "subjectRef": {
@@ -92,9 +81,20 @@
       }
     },
     {
-      "id": "vital_mana_regen_tick",
-      "kind": "vital",
+      "id": "resource_vital_mana_regen_tick",
+      "kind": "resource",
       "quantity": 5,
+      "category": "resources",
+      "subjectRef": {
+        "id": "resource_1",
+        "schema": "agon/ActorArtifact",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "id": "vital_durability_point",
+      "kind": "vital",
+      "quantity": 1,
       "category": "resources",
       "subjectRef": {
         "id": "resource_1",

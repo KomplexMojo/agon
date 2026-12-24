@@ -457,10 +457,10 @@ Inputs/outputs:
 
   **Cost.** Resources are charged against the build budget by the price list, using `resource_*`
   items that carry a free-floating premium (`round(1.5 × base)`) — a resource grants power to
-  whoever takes it, unlike a hazard, which only threatens and pays no premium. Because regen is
-  priced quadratically, permanence is expensive: a permanent water+2 resource costs 538 tokens
-  against a temporary one's 338. That gap is what limits how many permanent resources a level can
-  afford; there is deliberately no hard per-level cap.
+  whoever takes it, unlike a hazard, which only threatens and pays no premium. An affinity payload pays it
+  too, for its base, expression, range, intensity, mana and mana regen (#1043). Placing the resource adds 6 tokens
+  for its body. So the permanent water+2 resource below costs 211 tokens and the temporary one 186. The budget is
+  what limits how many a level can afford; there is deliberately no hard per-level cap.
 
   ```bash
   # Temporary water affinity — held until its 50 mana is spent
