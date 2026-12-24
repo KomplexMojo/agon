@@ -164,6 +164,15 @@ const MOTIVATION_KIND_CODES = Object.freeze(
   }, {}),
 );
 
+/** #1098 — the postures that never start a fight but answer a hostile that struck them. */
+const ANSWERING_KINDS = new Set(["stealthy", "friendly"]);
+
+/** Whose casts struck this actor last turn, of those it can see (core's `receivedHits`). */
+function attackersLastTurn(payload) {
+  return new Set((Array.isArray(payload?.receivedHits) ? payload.receivedHits : [])
+    .filter((hit) => hit.event === "cast" && hit.sourceId).map((hit) => hit.sourceId));
+}
+
 function buildMotivationProfile(view, actorId, payload, rawKind = resolveActorMotivationKind(view, actorId, payload)) {
   const kind = typeof rawKind === "string" ? rawKind.trim().toLowerCase() : "";
   const kindCode = MOTIVATION_KIND_CODES[kind];
@@ -174,7 +183,9 @@ function buildMotivationProfile(view, actorId, payload, rawKind = resolveActorMo
   return {
     kind,
     mobilityTier: getMotivationMobilityTier(kindCode),
-    combatTier: getMotivationCombatTier(kindCode),
+    // #1098: a posture answering whoever struck it is a defender for that turn.
+    combatTier: ANSWERING_KINDS.has(kind) && actorId === payload?.actorId && attackersLastTurn(payload).size > 0
+      ? getMotivationCombatTier(MOTIVATION_KIND_CODES.defending) : getMotivationCombatTier(kindCode),
     cognitionTier: getMotivationCognitionTier(kindCode),
     reasoningClass,
     reasoningClassName: Object.entries(ReasoningClass).find(([, value]) => value === reasoningClass)?.[0],
@@ -1854,6 +1865,9 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
     || (kinds.length > 0 && kinds.every((kind) => motivationHoldsPosition(kind)));
   const hasCombatRole = kinds.some((kind) => motivationHasCombatRole(kind));
 
+  const answer = hasCombatRole ? null : answerAttacker({ kinds, record, view, payload, simConfig, spentCasts });
+  if (answer) return [answer];
+
   const placed = mobilityPlacesActor(kinds);
   // #1098: what stands in for the walk to the exit: the next step round its room, or nothing.
   const roam = roamsItsRoom(kinds, record) && patrolHeading
@@ -1982,6 +1996,24 @@ function buildWayOutProposal({ steps, actorRecord, view, payload, simConfig, spe
   const packed = (actorRecord.affinities ?? []).find((pair) => isCastableExpression(pair.expression) && !restoresTarget(pair)
     && !skip.includes(`${pair.kind}:${pair.expression}`));
   return packed ? { kind: "equip_affinity", params: { affinityKey: `${packed.kind}:${packed.expression}` } } : null;
+}
+
+/**
+ * #1098 — `stealthy` and `friendly` have no combat role and never start a fight, but they answer: a cast at
+ * the nearest hostile in reach whose own cast struck this actor last turn (core's `receivedHits`, which
+ * name only a source it can see), or the range set to it when mana falls short. Null otherwise.
+ */
+function answerAttacker({ kinds, record, view, payload, simConfig, spentCasts }) {
+  if (!record?.position || !kinds.some((kind) => ANSWERING_KINDS.has(kind))) return null;
+  const struckBy = attackersLastTurn(payload);
+  const castManaBase = simConfig?.actionCosts?.castManaBase;
+  for (const hostile of resolveThreats(view, record.id).filter((threat) => struckBy.has(threat.actor.id))) {
+    const skip = Object.keys(spentCasts?.[hostile.actor.id] ?? {});
+    const cast = buildAffinityCastProposal({ actor: record, actorRecord: record, hostile, castManaBase, skip })
+      ?? buildCastRangeProposal({ actorRecord: record, distance: hostile.distance, castManaBase, skip });
+    if (cast) return cast;
+  }
+  return null;
 }
 
 /**
