@@ -289,7 +289,7 @@ export function buildMoveProposal({ observation, payload, simConfig }) {
     return [{ kind: "move", params: { target: portal } }];
   }
   const path = findPath(actor.position, exit, tileKinds, baseTiles)
-    ?? findTerrainRoute(actor.position, exit, tileKinds, baseTiles);
+    ?? findWayUpToHolder(actor.position, exit, tileKinds, baseTiles);
   if (!path || path.length < 2) return [];
   const to = path[1];
   return [{ kind: "move", params: { target: to } }];
@@ -420,7 +420,7 @@ export function wallsNear(position, tileKinds, baseTiles) {
  * walk ends beside the holder rather than pacing between two cells. Null when terrain itself has
  * no route, or the actor already stands on that cell.
  */
-function findTerrainRoute(start, goal, tileKinds, baseTiles) {
+function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles) || !findPath(start, goal, null, baseTiles)) return null;
   const reachable = stepsFrom(start, tileKinds, baseTiles);
   // Ties go to the cell nearer by terrain alone, so an actor still steps round a partner (#368), then to the nearest.
@@ -430,8 +430,8 @@ function findTerrainRoute(start, goal, tileKinds, baseTiles) {
   reachable.forEach((row, y) => row.forEach((steps, x) => {
     if (steps < 0 || facing[y][x] < 0) return;
     const rank = [facing[y][x], byTerrain[y][x], steps];
-    const slot = best ? rank.findIndex((value, index) => value !== best.rank[index]) : 0;
-    if (slot >= 0 && (!best || rank[slot] < best.rank[slot])) best = { x, y, rank, steps };
+    const differs = best ? rank.findIndex((value, index) => value !== best.rank[index]) : 0;
+    if (differs >= 0 && (!best || rank[differs] < best.rank[differs])) best = { x, y, rank, steps };
   }));
   return best && best.steps > 0 ? findPath(start, { x: best.x, y: best.y }, tileKinds, baseTiles) : null;
 }

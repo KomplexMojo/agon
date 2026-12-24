@@ -17,12 +17,15 @@ const record = (id, alignment, x, affinities, motivations, overrides = {}) => ({
   capabilities: { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: true, blocksMovement: true, blocksSight: false },
   motivations, affinities, activeAffinityKey: null, holdings: [], ...overrides });
 
-function decide(motivations, self, { hostileAt = 4, castManaBase } = {}) {
+function decide(motivations, self, { hostileAt = 4, hostileHealth = 10, castManaBase, lit = false } = {}) {
   const registry = createActorRegistry({ dimensions: { width: 7, height: 3 },
     terrain: baseTiles.flatMap((row) => [...row].map((cell) => (cell === '#' ? 'wall' : cell === 'E' ? 'exit' : 'floor'))),
     actors: [
       record('delver', 'external', 3, self.affinities, motivations, self.overrides),
-      ...(hostileAt ? [record('warden', 'dungeon', hostileAt, [{ kind: 'growth', expression: 'emit', stacks: 1 }], ['stationary'])] : []),
+      ...(hostileAt ? [record('warden', 'dungeon', hostileAt, [{ kind: 'growth', expression: 'emit', stacks: 1 }], ['stationary'],
+        { vitals: { health: { current: hostileHealth, max: 10, regen: 0 }, mana: { current: 50, max: 50, regen: 0 } } })] : []),
+      ...(lit ? [record('lamp', 'external', 5, [{ kind: 'light', expression: 'emit', stacks: 4 }], [], { activeAffinityKey: 'light:emit',
+        capabilities: { canMove: false, canCast: true, canEquip: false, canTake: false, canExit: false, blocksMovement: false, blocksSight: false } })] : []),
     ] });
   const observation = scopeActorRegistryObservation(readActorRegistryObservation(registry, 0), 'delver');
   const payload = { actorId: 'delver', observation, baseTiles, exitApproach: { x: 1, y: 1 },
@@ -57,6 +60,15 @@ for (const motivations of [['exploring', 'attacking'], ['exploring', 'defending'
   });
 }
 
+for (const hostileHealth of [10, 5, 1]) {
+  test(`a hostile two tiles off at ${hostileHealth} of 10 health: the packed weapon that reaches it is drawn`, () => {
+    for (const motivations of [['attacking'], ['exploring', 'attacking']]) {
+      expect(decide(motivations, pack('fire:push'), { hostileAt: 5, hostileHealth, lit: true }))
+        .toMatchObject({ kind: 'equip_affinity', params: { affinityKey: 'fire:push' } });
+    }
+  });
+}
+
 test('an actor that does not fight walks on with its weapon packed', () => {
   expect(decide(['exploring'], pack('fire:push')).kind).toBe('move');
 });
@@ -72,5 +84,5 @@ test('a weapon that reaches now is cast, not swapped', () => {
 });
 
 // ## TODO: Test Permutations
-// - a hostile at the edge of the packed weapon's reach, and one step beyond it
+// - a hostile one step beyond the packed weapon's reach
 // - two packed weapons, only one of which reaches

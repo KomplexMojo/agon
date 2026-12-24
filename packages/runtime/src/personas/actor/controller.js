@@ -868,7 +868,6 @@ function buildProfileDecisionObjective({
     const explicitTarget = explicitTargetId
       ? visibleActors.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
       : null;
-    const target = explicitTarget || (action?.kind === "move" ? afterHostile?.actor : null);
     const actorProposal = proposalSignatures.has(candidateSignature(action?.kind, action?.params));
     const { intentClass, intentTag } = classifyActorIntent({
       action,
@@ -878,6 +877,8 @@ function buildProfileDecisionObjective({
       visibleActors,
       exit,
     });
+    // #1114: an equip that readies a cast is aimed at the hostile it reaches, as a step towards one is.
+    const target = explicitTarget || (action?.kind === "move" || intentTag === "readies_cast" ? afterHostile?.actor : null);
     // Raw counts, not scaled: each is its own lexicographic member now, so nothing can
     // swamp anything. An actor without the flag scores 0 and is simply indifferent.
     const coverRank = flags.includes("PrefersCover")
