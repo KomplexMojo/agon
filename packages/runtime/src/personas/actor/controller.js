@@ -1748,6 +1748,89 @@ function buildEquipmentProposals(actorRecord, observation, view, payload, spentC
 }
 
 /**
+ * #1109 — whether this actor is on its way out by its own motivations: it may leave, no mobility
+ * motivation puts it elsewhere, nobody drives it, and it is not after a hostile.
+ */
+function headsForExit({ record, kinds, threatened }) {
+  return Boolean(record?.position) && record.lifecycle === "alive" && record.capabilities?.canMove !== false && actorCanExit(record)
+    && kinds.length > 0 && !kinds.some((kind) => kind === "user_controlled" || kind === "ai_controlled")
+    && !mobilityPlacesActor(kinds) && !(threatened && kinds.some(motivationPursues))
+    && !kinds.every((kind) => motivationHoldsPosition(kind));
+}
+
+/** #1109 — how many turns an actor keeps a harmful cell in mind that it no longer sees. */
+const HARM_MEMORY_TURNS = 20;
+
+/**
+ * #1109: the harm of each cell this actor sees or remembers, as `{ "x,y": { harm, tick } }`. An
+ * unlit actor sees only the cells beside it, so a route planned from what it sees now would forget the
+ * field it is walking round. A cell beside it that no longer harms it is dropped at once.
+ */
+function learnHarm(known, { record, observation, tick }) {
+  const next = {};
+  for (const [key, entry] of Object.entries(known ?? {})) {
+    const [x, y] = key.split(",").map(Number);
+    if (tick - entry.tick <= HARM_MEMORY_TURNS && chebyshevDistance(record.position, { x, y }) > 1) next[key] = entry;
+  }
+  const { affinityFields, affinityContributions } = observation ?? {};
+  const cells = new Map();
+  for (const field of [...(affinityFields ?? []), ...(affinityContributions ?? [])]) {
+    if (field.position) cells.set(`${field.position.x},${field.position.y}`, field.position);
+  }
+  for (const [key, position] of cells) {
+    const { safety } = fieldUtilityRanks({ endPosition: position, actorRecord: record, affinityFields, affinityContributions });
+    if (safety < 0) next[key] = { harm: -safety, tick };
+    else delete next[key];
+  }
+  return next;
+}
+
+/**
+ * #1109: whether an actor that got out of a lethal field is still resting, as `{ value }` (its defeat
+ * vital last turn, null until it stands clear) or null. It rests until that vital is full or has not
+ * risen since last turn, so one with no regen does not rest at all.
+ */
+function restAfterField(rest, { record, harmHere }) {
+  const defeat = record.vitals?.[record.defeatVital];
+  if (!defeat || !(defeat.max > 0)) return null;
+  if (harmHere?.lethal) return { value: null };
+  if (!rest || defeat.current >= defeat.max) return null;
+  if (harmHere?.harm) return { value: null };
+  if (rest.value !== null && defeat.current <= rest.value) return null;
+  return { value: defeat.current };
+}
+
+/** What the fields on the actor's own cell do to it this turn. */
+function harmWhereItStands({ record, observation }) {
+  const defeat = record.vitals?.[record.defeatVital];
+  const code = Number(Object.keys(VITAL_KEYS_BY_CODE).find((key) => VITAL_KEYS_BY_CODE[key] === record.defeatVital));
+  const { safety, effects } = fieldUtilityRanks({ endPosition: record.position, actorRecord: record,
+    affinityFields: observation?.affinityFields, affinityContributions: observation?.affinityContributions });
+  const effect = effects.find((entry) => entry.vital === code)?.effect ?? 0;
+  return { harm: -safety, lethal: effect < 0 && defeat?.max > 0
+    && actorConditionBand(defeat.current + effect, defeat.max) === "near_defeat" };
+}
+
+/**
+ * #1109: a resting actor's proposals. Clear of harm, it steps into none. Still in harm, it steps to
+ * the neighbouring cell that harms it least, when one is better.
+ */
+function restProposals(proposals, { record, harmHere, knownHarm, view, payload, baseTiles }) {
+  const harmOf = (cell) => knownHarm?.[`${cell.x},${cell.y}`]?.harm ?? 0;
+  if (harmHere.lethal) return proposals;
+  if (harmHere.harm) {
+    const tileKinds = resolveTileKinds(view, payload);
+    const better = buildAdjacentMoveProposals({ actor: record, tileKinds, baseTiles })
+      .filter(({ params }) => harmOf(params.target) < harmHere.harm && !isOccupied(params.target, view, record.id)
+        && isDiagonalStepAllowed(record.position, params.target, tileKinds, baseTiles))
+      .sort((a, b) => harmOf(a.params.target) - harmOf(b.params.target));
+    return better.length > 0 ? [better[0]] : proposals;
+  }
+  const kept = proposals.filter((proposal) => proposal?.kind !== "move" || !proposal.params?.target || !harmOf(proposal.params.target));
+  return kept.length > 0 ? kept : [{ kind: "wait" }];
+}
+
+/**
  * #622 (Darren, 2026-11-01): an actor steps out of a lethal field instead of casting at its
  * emitter. A cell is lethal when the fields there, this turn, would harm the actor's defeat
  * vital and leave it near defeat (core's condition band: 25% of max or less). Standing in one,
@@ -2570,10 +2653,22 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ? resolveEscortTurn({ entry: view().context.escorts?.[strategyActorId], payload, observation,
         observationView, simConfig, actorId: strategyActorId, tick, baseTiles })
       : null;
+    // #1109 — what an actor walking out by itself knows of the fields on its way, and whether it rests.
+    const walksOut = shouldEmitActions && strategyActorId && !commandProposals && !strategyTurn && !escortTurn
+      && payload.strategyOrder === undefined && !rememberedContact
+      && headsForExit({ record: decidingActor, kinds: resolveActorMotivationKinds(observationView, strategyActorId, payload),
+        threatened: Boolean(resolveNearestHostile(observationView, strategyActorId)) });
+    const fieldEntry = walksOut ? view().context.fields?.[strategyActorId] ?? {} : null;
+    const knownHarm = walksOut ? learnHarm(fieldEntry.harm, { record: decidingActor, observation, tick }) : null;
+    const harmHere = walksOut ? harmWhereItStands({ record: decidingActor, observation }) : null;
+    const rest = walksOut ? restAfterField(fieldEntry.rest, { record: decidingActor, harmHere }) : null;
+    const walkPayload = walksOut ? { ...payload, knownHarm } : payload;
+    const resting = (proposals) => (rest ? restProposals(proposals, { record: decidingActor, harmHere, knownHarm,
+      view: observationView, payload, baseTiles }) : proposals);
     // #308 — with no order and no strategy, a thinking actor adopts a goal of its own.
     const cognitionTurn = shouldEmitActions && strategyActorId && !commandProposals && !strategyTurn
       && !escortTurn && payload.strategyOrder === undefined
-      ? resolveCognitionTurn({ entry: view().context.cognition?.[strategyActorId], payload, observation,
+      ? resolveCognitionTurn({ entry: view().context.cognition?.[strategyActorId], payload: walkPayload, observation,
         observationView, simConfig, actorId: strategyActorId, tick, baseTiles })
       : null;
     // #830 — what its casts did last turn, folded in on the turn it proposes.
@@ -2600,7 +2695,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (commandProposals) derivedProposals = commandProposals;
       else if (followsStrategy && strategyTurn.proposals) derivedProposals = strategyTurn.proposals;
       else if (escortTurn?.proposals) derivedProposals = escortTurn.proposals;
-      else if (cognitionTurn?.proposals) derivedProposals = cognitionTurn.proposals;
+      else if (cognitionTurn?.proposals) derivedProposals = resting(cognitionTurn.proposals);
       else {
         const reflex = strategyActorId
           && resolveActorMotivationKinds(observationView, strategyActorId, payload).includes("reflexive")
@@ -2610,8 +2705,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         if (reflex.length > 0) healsAllies = false;
         derivedProposals = reflex.length > 0
           ? reflex
-          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {}, patrolHeading,
-            lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null });
+          : resting(buildMotivatedProposals({ observation, payload: { ...walkPayload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {}, patrolHeading,
+            lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null }));
         if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
         if (escortTurn?.keepNear) derivedProposals = keepProposalsNear(derivedProposals, escortTurn.keepNear);
       }
@@ -2760,6 +2855,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(escortTurn ? { escortEntry: { actorId: strategyActorId, entry: escortTurn.entry } } : {}),
       ...(contactEntry ? { contactEntry } : {}),
       ...(patrolHeading !== undefined ? { patrolEntry: { actorId: strategyActorId, entry: patrolHeading } } : {}),
+      ...(shouldEmitActions && strategyActorId ? { fieldEntry: { actorId: strategyActorId,
+        entry: { ...(Object.keys(knownHarm ?? {}).length > 0 ? { harm: knownHarm } : {}), ...(rest ? { rest } : {}) } } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
       // #457 — where a move was proposed from, and #478 which holding a take claimed, so next
       // turn can tell it was refused.
