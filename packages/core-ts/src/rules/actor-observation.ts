@@ -34,7 +34,7 @@ export function readActorRegistryObservation(registry: Pick<ReturnType<typeof cr
   }
   const projection = projectActorFieldsFromSnapshot(snapshot);
   return { tick, actors: snapshot.actors.map(actor => ({ ...actor })),
-    tiles: { kinds: movementKinds }, sightKinds,
+    tiles: { kinds: movementKinds }, sightKinds, terrainKinds,
     affinityFields: projection.fields.map(field => ({ ...field })),
     affinityContributions: projection.contributions.map(field => ({ ...field })) };
 }
@@ -199,16 +199,17 @@ export function scopeActorRegistryObservation(observation: RegistryObservation, 
   const scoped = scopeObservation({ ...observation, tiles: { kinds: observation.sightKinds } }, actorId, radius, options);
   const contributions = scopeObservation({ ...observation, affinityFields: observation.affinityContributions,
     tiles: { kinds: observation.sightKinds } }, actorId, radius, options);
-  // The observer walks through the barriers it raised (#413); anything else blocking there still counts.
-  const own = observation.actors.filter(actor => actor.lifecycle === 'alive' && actor.raisedBy === actorId);
-  const kinds = own.length ? observation.tiles.kinds.map(row => [...row]) : observation.tiles.kinds;
-  for (const barrier of own) {
-    const { x, y } = barrier.position;
-    if (kinds[y][x] === RAISED_BARRIER_TILE_KIND && !observation.actors.some(other => other.lifecycle === 'alive'
-      && other.id !== barrier.id && other.raisedBy !== actorId && other.id !== actorId
-      && other.capabilities.blocksMovement && other.position.x === x && other.position.y === y)) kinds[y][x] = 0;
+  // #1104: the grid it plans on marks only the blockers it can see, never where unseen actors stand. It
+  // walks through the barriers it raised (#413). Rows nobody in sight stands on are shared, not copied.
+  const kinds = [...observation.terrainKinds];
+  for (const other of scoped.actors) {
+    if (other.lifecycle !== 'alive' || !other.capabilities.blocksMovement || other.raisedBy === actorId) continue;
+    const { x, y } = other.position;
+    if (kinds[y][x] === 1) continue;
+    if (kinds[y] === observation.terrainKinds[y]) kinds[y] = [...kinds[y]];
+    kinds[y][x] = other.raisedBy !== undefined ? RAISED_BARRIER_TILE_KIND : 1;
   }
-  return { ...scoped, tiles: own.length ? { kinds } : observation.tiles, affinityContributions: contributions.affinityFields };
+  return { ...scoped, tiles: { kinds }, affinityContributions: contributions.affinityFields };
 }
 
 /** #718: one hit an actor felt: what struck it and how (a hit reveals its affinity, #497). */

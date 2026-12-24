@@ -57,6 +57,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (context.contacts) copy.contacts = structuredClone(context.contacts);
     if (context.fields) copy.fields = structuredClone(context.fields);
     if (context.retreats) copy.retreats = structuredClone(context.retreats);
+    if (context.blockers) copy.blockers = structuredClone(context.blockers);
     if (context.allies) copy.allies = structuredClone(context.allies);
     if (context.patrols) copy.patrols = structuredClone(context.patrols);
     if (context.spentCasts) copy.spentCasts = structuredClone(context.spentCasts);
@@ -126,6 +127,16 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete contacts[contactEntry.actorId];
       if (Object.keys(contacts).length > 0) nextContext.contacts = contacts;
       else delete nextContext.contacts;
+    }
+
+    // #1104 — per actor, the cells it knows are blocked though it does not see them now.
+    const blockerEntry = payload.blockerEntry;
+    if (blockerEntry && typeof blockerEntry.actorId === "string" && blockerEntry.actorId) {
+      const blockers = { ...(context.blockers || {}) };
+      if (Object.keys(blockerEntry.entry ?? {}).length > 0) blockers[blockerEntry.actorId] = structuredClone(blockerEntry.entry);
+      else delete blockers[blockerEntry.actorId];
+      if (Object.keys(blockers).length > 0) nextContext.blockers = blockers;
+      else delete nextContext.blockers;
     }
 
     // #1109 — per actor walking out: harmful cells it remembers, and its rest after a lethal field.

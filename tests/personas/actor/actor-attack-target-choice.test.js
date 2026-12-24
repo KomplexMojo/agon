@@ -110,7 +110,8 @@ test("a chest or its own raised barrier on the route is not in the way", async (
     [{ kind: "move", params: { target: { x: 2, y: 1 } } }]);
   // Core shows a raiser its own barrier's cell as open.
   const own = { ...barrier({ x: 2, y: 1 }, "own"), raisedBy: "atk", alignment: "external" };
-  assert.deepEqual(turn(self, [own, warden({ x: 5, y: 1 })], { tiles: corridor, open: ["own"] }),
+  // Another level, so another Actor: this one remembers the plug (#1104).
+  assert.deepEqual((await load())(self, [own, warden({ x: 5, y: 1 })], { tiles: corridor, open: ["own"] }),
     [{ kind: "move", params: { target: { x: 2, y: 1 } } }]);
 });
 

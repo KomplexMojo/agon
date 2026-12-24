@@ -2836,21 +2836,79 @@ function moveWasRefused(entry, position, tick) {
     && entry.from.x === position.x && entry.from.y === position.y);
 }
 
+/** #1104 — how many turns an actor takes a cell to be held by someone who can move and whom it does not see there now. */
+const HELD_CELL_TURNS = 4;
+
+/**
+ * #1104 — the blocked cells an actor knows of besides those it sees now, by `"x,y"`: `{ id }` for something
+ * that cannot move (a barrier, a chest) it has seen; `{ id, until }` for someone who can, for a few turns
+ * after it saw them; `{ until }` for a cell its step was refused into twice running by someone it cannot see.
+ * What it saw is known afresh once it looks at the cell again, or sees that actor elsewhere or fallen.
+ */
+function learnBlockers({ known, view, self, lastMove, tick, tileKinds, baseTiles }) {
+  const seen = (view?.actors ?? []).filter((other) => other?.position && other.id !== self.id);
+  const seenIds = new Set(seen.map((other) => other.id));
+  // A corner can hide the cell diagonally beside it, so only one it could step into is looked at afresh.
+  const looksAt = (cell) => chebyshev(self.position, cell) <= 1 && isDiagonalStepAllowed(self.position, cell, tileKinds, baseTiles);
+  const learned = {};
+  for (const [key, entry] of Object.entries(known ?? {})) {
+    const [x, y] = key.split(",").map(Number);
+    if (entry.until !== undefined && tick > entry.until) continue;
+    if (entry.id === undefined || (!seenIds.has(entry.id) && !looksAt({ x, y }))) learned[key] = entry;
+  }
+  for (const other of seen) {
+    if (!other.capabilities?.blocksMovement || other.lifecycle !== "alive" || other.raisedBy !== undefined) continue;
+    learned[`${other.position.x},${other.position.y}`] = other.capabilities.canMove === false
+      ? { id: other.id } : { id: other.id, until: tick + HELD_CELL_TURNS };
+  }
+  if (lastMove?.fresh && lastMove.refused >= 2 && !seen.some((other) => other.position.x === lastMove.to.x && other.position.y === lastMove.to.y)) {
+    learned[`${lastMove.to.x},${lastMove.to.y}`] = { until: tick + HELD_CELL_TURNS };
+  }
+  return learned;
+}
+
+/** The observation with the cells an actor knows are blocked marked on its movement grid. */
+function withKnownBlockers(observation, known) {
+  const keys = Object.keys(known ?? {});
+  if (keys.length === 0 || !Array.isArray(observation?.tiles?.kinds)) return observation;
+  const kinds = [...observation.tiles.kinds];
+  const copied = new Set();
+  for (const key of keys) {
+    const [x, y] = key.split(",").map(Number);
+    if (!kinds[y] || kinds[y][x] !== 0) continue;
+    if (!copied.has(y)) { kinds[y] = [...kinds[y]]; copied.add(y); }
+    kinds[y][x] = 1;
+  }
+  return { ...observation, tiles: { ...observation.tiles, kinds } };
+}
+
+/** #1104 — the step refused last turn and how many times running, a turn it yielded (#457) not counted;
+ * `fresh` when last turn's own step was refused. Null when none was. */
+function refusedStep(entry, position, tick) {
+  if (moveWasRefused(entry, position, tick)) return entry.to ? { to: entry.to, refused: (entry.refused ?? 0) + 1, fresh: true } : null;
+  return entry?.refused && !entry.from && entry.tick === tick - 1 ? { to: entry.to, refused: entry.refused } : null;
+}
+
 /** What next turn needs: whether this turn's move (#457) or take (#478) was refused, that it set a heal's range (#1117), or cast a pull into its own full pool to make room there (#1100); else null. */
-function lastTurnEntry(action, record, tick, fromBack) {
+function lastTurnEntry(action, record, tick, fromBack, previous) {
   const position = record?.position;
   if (action?.kind === "equip_affinity" && Number.isInteger(action.params?.stacks)) {
     const [kind, expression] = String(action.params.affinityKey).split(":");
     return restoresTarget({ kind, expression }) ? { tick, setsHeal: true } : null;
   }
-  if (action?.kind === "move" && position) return { tick, from: { x: position.x, y: position.y } };
+  if (action?.kind === "move" && position) {
+    const { x, y } = action.params?.target ?? {};
+    const again = refusedStep(previous, position, tick);
+    return { tick, from: { x: position.x, y: position.y }, to: { x, y }, ...(again?.to.x === x && again.to.y === y ? { refused: again.refused } : {}) };
+  }
   if (action?.kind === "take") return { tick, take: { targetId: action.params.targetId, holdingId: action.params.holdingId,
     ...(fromBack ? { fromBack } : {}) } };
   if (action?.kind === "cast_affinity") {
     const slot = castableSlots(record).find((entry) => !action.params?.affinityKey || `${entry.kind}:${entry.expression}` === action.params.affinityKey);
     return slot && fillsFullPool(record, slot) ? { tick, primes: `${slot.kind}:${slot.expression}` } : null;
   }
-  return null;
+  const refused = action?.kind === "wait" ? refusedStep(previous, position, tick) : null;
+  return refused ? { tick, to: refused.to, refused: refused.refused } : null;
 }
 
 /** #1100: the pull this actor cast last turn into its own full pool, or null. */
@@ -3025,12 +3083,15 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       const snapshot = view();
       return { ...snapshot, tick, actions: [], effects: [], telemetry: null };
     }
-    const observation = resolveObservation(payload);
+    const shouldEmitActions = event === "propose";
+    const seen = resolveObservation(payload);
+    // #1104 — what it learned when it decided, on the grid it plans on when it proposes.
+    const observation = shouldEmitActions ? withKnownBlockers(seen, view().context.blockers?.[payload.actorId || seen?.actorId]) : seen;
+    if (observation !== seen && payload.observation === seen) payload = { ...payload, observation };
     const observationView = resolveObservationView(observation);
     const simConfig = payload.simConfig || null;
     const baseTiles = resolveBaseTiles(payload, observationView, simConfig);
 
-    const shouldEmitActions = event === "propose";
     const decidingActor = resolveActorRecord(observationView, payload.actorId || observation?.actorId, observation);
     if (shouldEmitActions && ["defeated", "exited"].includes(decidingActor?.lifecycle)) {
       return { ...view(), tick, actions: [], effects: [], telemetry: null };
@@ -3072,6 +3133,10 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     const rememberedContact = shouldEmitActions && strategyActorId && !commandProposals
       && !resolveNearestHostile(observationView, strategyActorId)
       ? view().context.contacts?.[strategyActorId] ?? null
+      : null;
+    const blockerEntry = event === "decide" && strategyActorId && decidingActor?.position
+      ? { actorId: strategyActorId, entry: learnBlockers({ known: view().context.blockers?.[strategyActorId], view: observationView,
+        self: decidingActor, lastMove: refusedStep(view().context.moves?.[strategyActorId], decidingActor.position, tick), tick, tileKinds: resolveTileKinds(observationView, payload), baseTiles }) }
       : null;
     // #1099 — a friendly actor's sighting of its ally, kept and used the same way.
     const allyEntry = event === "decide" && strategyActorId && payload.command === undefined
@@ -3310,6 +3375,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(contactEntry ? { contactEntry } : {}),
       ...(shouldEmitActions && strategyActorId ? { retreatEntry: { actorId: strategyActorId, entry: retreatTurn?.entry ?? null } } : {}),
       ...(allyEntry ? { allyEntry } : {}),
+      ...(blockerEntry ? { blockerEntry } : {}),
       ...(patrolHeading !== undefined ? { patrolEntry: { actorId: strategyActorId, entry: patrolHeading } } : {}),
       ...(flinches ? { flinchEntry: { actorId: strategyActorId, entry: flinches } } : {}),
       ...(shouldEmitActions && strategyActorId ? { fieldEntry: { actorId: strategyActorId,
@@ -3320,7 +3386,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(shouldEmitActions && strategyActorId && !commandProposals ? { moveEntry: { actorId: strategyActorId,
         entry: lastTurnEntry(runtimeDecisionEffect ? transitionProposals?.[0]
           : actions.find((action) => action.actorId === strategyActorId), decidingActor, tick,
-        takesFromBack(view().context.moves?.[strategyActorId], strategyActorId, observationView, tick)) } } : {}),
+        takesFromBack(view().context.moves?.[strategyActorId], strategyActorId, observationView, tick), view().context.moves?.[strategyActorId]) } } : {}),
     };
     const result = fsm.advance(event, fsmPayload);
     if (!shouldEmitActions) {
