@@ -39,6 +39,7 @@ import { ensureBudgetedFulfillmentFeasible, applyBudgetCappedFulfillment } from 
 import { reconcileBudget } from "./reconciliation.js";
 import { priceMixedRoomDesignSpend } from "./mixed-room-spend.js";
 import { LEVEL_GRADES, applyLevelGradePoolWeights, reportLevelGrade, resolveLevelGrade } from "./level-grades.js";
+import { ACTOR_TEMPERAMENT_FIELD } from "../../contracts/domain-constants.js";
 import { billedLayoutTiles, calculateActorConfigurationUnitCost, evaluateConfiguratorSpend } from "./spend-proposal.js";
 import { BUDGET_ARTIFACT_SCHEMA, BUDGET_RECEIPT_ARTIFACT_SCHEMA, RUNTIME_BUDGET_RECEIPT_SCHEMA } from "../../contracts/artifacts.ts";
 
@@ -642,17 +643,24 @@ export function attachAllocatorServices({
    * again, against the budget of the level's own receipt when there is one (its total cost
    * plus what remained) and the reference budget otherwise, and a new receipt is issued.
    * Reported, not refused: a level the overrides take over budget still runs.
+   *
+   * #1069: a built level keeps each actor's temperament and category beside the roster, where the
+   * records alone do not show them, so they are read back: temperament is priced, and the category
+   * says which share of the budget a line is spent from.
    */
   function priceLevelOverrides({ simConfig, initialState, levelReceipt, priceList, budgetMeta, proposalMeta, receiptMeta, normalizeMotivations } = {}) {
     const levelBudget = Number.isFinite(levelReceipt?.totalCost) && Number.isFinite(levelReceipt?.remaining)
       ? levelReceipt.totalCost + levelReceipt.remaining
       : REFERENCE_BUDGET_TOKENS;
     const resolvedPriceList = resolvePriceList(priceList);
+    const actors = (Array.isArray(initialState?.actors) ? initialState.actors : []).map((actor) => ({ ...actor,
+      category: initialState.presentation?.[actor.id]?.category ?? actor.category,
+      [ACTOR_TEMPERAMENT_FIELD]: initialState.temperaments?.[actor.id] ?? actor[ACTOR_TEMPERAMENT_FIELD] }));
     const { receipt } = evaluateConfiguratorSpend({
       budget: { schema: BUDGET_ARTIFACT_SCHEMA, schemaVersion: 1, meta: budgetMeta, budget: { tokens: levelBudget } },
       priceList: resolvedPriceList,
       layout: simConfig?.layout?.data,
-      actors: Array.isArray(initialState?.actors) ? initialState.actors : [],
+      actors,
       proposalMeta,
       receiptMeta,
       normalizeMotivations,
