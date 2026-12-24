@@ -8,8 +8,9 @@
  * (`within`) add no step.
  *
  * It judges by what it saw, not by the Moderator's verdict: a target counts as down once it has seen
- * it down. Every step has a deadline, a target or room is given up once, and an objective with nothing
- * left to try is given up too, so the search always ends and the actor leaves.
+ * it down. Every target and room has one budget of turns for the whole level, whatever interrupts it, and
+ * is given up when that is spent; an objective with nothing left to try is given up too. So the search
+ * always ends and the actor leaves.
  *
  * Pure: a function of the level, this turn's observation and the memory it returns, which the Actor
  * keeps in its serializable context (`cognition[actorId].level`).
@@ -19,7 +20,7 @@ import { actorHoldingsClaimableBy, actorHoldingsOpen } from "../../../../core-ts
 import { chebyshevDistance, isPassable } from "./proposal-helpers.js";
 import { distancesTo } from "./strategy.js";
 
-/** Turns a step may take beyond twice the walk to it, before the actor gives it up. */
+/** Turns a target or room may take beyond twice the walk to it (and a room's floor cells), before it is given up. */
 export const OBJECTIVE_PATIENCE_TURNS = 40;
 const LEAD_DISTANCE = 3;
 /** Off any map, so that `distancesTo` measures to every cell. */
@@ -72,35 +73,40 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tick,
   const seen = { ...memory?.seen };
   // Walking distance from where it stands to any cell; undefined when there is no way.
   const walkTo = distancesTo(record.position, NOWHERE, tileKinds, baseTiles);
+  // The same to a cell someone may stand on, which `walkTo` reads as closed.
+  const walkUpTo = (place) => distancesTo(place, record.position, tileKinds, baseTiles)(record.position);
   const sees = ({ x, y }) => (Array.isArray(visibleCells) && visibleCells.length > 0 ? visibleCells[y]?.[x] === 1
     : chebyshevDistance(record.position, { x, y }) <= 1);
   const visible = (id) => view.actors.find((other) => other.id === id && other.position);
 
-  // The last step ran out of time, or could not be done: whatever it was for is not tried again.
+  // What the last step was for has used up its turns, or could not be done: it is not tried again.
   const last = memory?.step;
-  if (last && (tick > last.until || last.failed)) givenUp.add(last.for);
+  const budgets = { ...memory?.budgets };
+  if (last && (last.failed || budgets[last.for] <= 0)) givenUp.add(last.for);
+  for (const purpose of givenUp) delete budgets[purpose];
 
+  // The room it is searching and the cells of it that it has seen, kept while a target interrupts the search.
+  let looking = memory?.looking && !givenUp.has(memory.looking.for) ? memory.looking : null;
   const levelWith = (step) => ({ down: [...known.down].sort(), gone: [...known.gone].sort(), taken: [...known.taken].sort(),
-    givenUp: [...givenUp].sort(), seen, ...(step ? { step } : {}) });
+    givenUp: [...givenUp].sort(), seen, budgets, ...(looking ? { looking } : {}), ...(step ? { step } : {}) });
   const take = (goal, purpose, place, more = {}, extraTurns = 0) => {
-    const continued = last && !last.failed && last.for === purpose;
-    const until = continued ? last.until : tick + OBJECTIVE_PATIENCE_TURNS + extraTurns + 2 * (walkTo(place) ?? 0);
-    return { goal, level: levelWith({ for: purpose, until, ...more }) };
+    budgets[purpose] = (budgets[purpose] ?? OBJECTIVE_PATIENCE_TURNS + extraTurns + 2 * (walkUpTo(place) ?? 0)) - 1;
+    return { goal, level: levelWith({ for: purpose, ...more }) };
   };
   // Where to look for `wanted`: where it last saw one of them, else the nearest room not searched for this objective.
   const look = (objective, wanted) => {
     for (const id of wanted) {
       const place = seen[id];
       if (!place) continue;
-      const purpose = `seen:${id}@${place.x},${place.y}`;
-      if (chebyshevDistance(record.position, place) <= 1 || givenUp.has(purpose) || walkTo(place) === undefined) delete seen[id];
+      const purpose = `seen:${id}`;
+      if (chebyshevDistance(record.position, place) <= 1 || givenUp.has(purpose) || walkUpTo(place) === undefined) delete seen[id];
       else return take({ kind: "reach", place }, purpose, place);
     }
     const rooms = [];
     for (const [index, room] of (simConfig?.layout?.data?.rooms ?? []).entries()) {
       const purpose = `room:${objective.id}/${room.id ?? index}`;
       if (givenUp.has(purpose) || ![room.x, room.y, room.width, room.height].every(Number.isInteger)) continue;
-      const looked = new Set(purpose === last?.for ? last.looked : []);
+      const looked = new Set(purpose === looking?.for ? looking.looked : []);
       const floor = floorOf(room, baseTiles);
       floor.filter(sees).forEach(({ x, y }) => looked.add(`${x},${y}`));
       let place = null;
@@ -112,9 +118,10 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tick,
       else givenUp.add(purpose);
     }
     // It finishes the room it set out for; a nearer one on the way would have it turn back and forth.
-    const next = rooms.find(({ purpose }) => purpose === last?.for)
+    const next = rooms.find(({ purpose }) => purpose === looking?.for)
       ?? rooms.sort((a, b) => a.place.steps - b.place.steps || (a.purpose < b.purpose ? -1 : 1))[0];
-    return next ? take({ kind: "reach", place: next.place.cell }, next.purpose, next.place.cell, { looked: [...next.looked].sort() }, next.size) : null;
+    looking = next ? { for: next.purpose, looked: [...next.looked].sort() } : null;
+    return next ? take({ kind: "reach", place: next.place.cell }, next.purpose, next.place.cell, {}, next.size) : null;
   };
 
   // Where it last saw whom the objectives name, so a target pushed out of its sight is looked for there first.
