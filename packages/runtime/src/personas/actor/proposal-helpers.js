@@ -289,7 +289,7 @@ export function buildMoveProposal({ observation, payload, simConfig }) {
     return [{ kind: "move", params: { target: portal } }];
   }
   const path = findPath(actor.position, exit, tileKinds, baseTiles)
-    ?? findTerrainRoute(actor.position, exit, tileKinds, baseTiles);
+    ?? findWayUpToHolder(actor.position, exit, tileKinds, baseTiles);
   if (!path || path.length < 2) return [];
   const to = path[1];
   return [{ kind: "move", params: { target: to } }];
@@ -414,28 +414,59 @@ export function wallsNear(position, tileKinds, baseTiles) {
 }
 
 /**
- * When actors plug every route (wardens seated around the exit), walk the terrain
- * route as far as it is free: the actor closes in on whoever holds the way instead
- * of waiting out the run. Null when terrain itself has no route or the first step
- * is occupied.
+ * When no route to the goal is open (wardens hold a corridor, barriers seal it), walk to the open
+ * cell the terrain puts nearest the goal: the actor closes in on whoever or whatever holds the way
+ * instead of waiting out the run. The cell is the same from every step on the way there, so the
+ * walk ends beside the holder rather than pacing between two cells. Null when terrain itself has
+ * no route, or the actor already stands on that cell.
  */
-function findTerrainRoute(start, goal, tileKinds, baseTiles) {
-  if (!tileKinds || !baseTiles) return null;
-  const route = findPath(start, goal, null, baseTiles);
-  if (!route || route.length < 2) return null;
-  if (isPassable(route[1], tileKinds, baseTiles)) return route;
-  // #368: the shortest route's next tile is taken (a partner stands on it). Another free
-  // first step keeps the actor moving round it: one that closes in if there is one, else a
-  // sidestep that loses no ground.
-  let sidestep = null;
-  for (const delta of DEFAULT_DELTAS) {
-    const next = { x: start.x + delta.dx, y: start.y + delta.dy };
-    if (!isPassable(next, tileKinds, baseTiles) || !isDiagonalStepAllowed(start, next, tileKinds, baseTiles)) continue;
-    const rest = findPath(next, goal, null, baseTiles);
-    if (rest && rest.length < route.length) return [start, ...rest];
-    if (rest && rest.length === route.length && !sidestep) sidestep = [start, ...rest];
+function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
+  if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
+  const width = String(baseTiles[0] ?? "").length;
+  const open = openCells(width, tileKinds, baseTiles);
+  const terrain = openCells(width, null, baseTiles);
+  // With the live grid closing the corners, a cell round the corner from a holder counts as further
+  // than the one facing it, since no one can cut that corner.
+  const facing = stepsFrom(goal, width, terrain, open);
+  const byTerrain = stepsFrom(goal, width, terrain, terrain);
+  const reachable = stepsFrom(start, width, open, open);
+  if (!(byTerrain[start.y * width + start.x] >= 0)) return null;
+  // Ties go to the cell nearer by terrain alone, so an actor still steps round a partner (#368), then to the nearest.
+  const before = (a, b) => facing[a] - facing[b] || byTerrain[a] - byTerrain[b] || reachable[a] - reachable[b];
+  let best = -1;
+  for (let cell = 0; cell < reachable.length; cell += 1) {
+    if (reachable[cell] >= 0 && facing[cell] >= 0 && (best < 0 || before(cell, best) < 0)) best = cell;
   }
-  return sidestep;
+  if (best < 0 || reachable[best] === 0) return null;
+  return findPath(start, { x: best % width, y: Math.floor(best / width) }, tileKinds, baseTiles);
+}
+
+/** The cells a walk may enter, as a flat grid of 1 and 0. */
+function openCells(width, tileKinds, baseTiles) {
+  return Uint8Array.from({ length: width * baseTiles.length }, (_, cell) =>
+    (isPassable({ x: cell % width, y: Math.floor(cell / width) }, tileKinds, baseTiles) ? 1 : 0));
+}
+
+/** Steps from `origin` to each cell a walk over `open` can reach, -1 where it cannot; `corners` closes diagonals. */
+function stepsFrom(origin, width, open, corners) {
+  const steps = new Int32Array(open.length).fill(-1);
+  if (!(origin.x >= 0 && origin.x < width && origin.y >= 0 && origin.y * width < open.length)) return steps;
+  const queue = new Int32Array(open.length);
+  steps[origin.y * width + origin.x] = 0;
+  queue[0] = origin.y * width + origin.x;
+  for (let head = 0, tail = 1; head < tail; head += 1) {
+    const x = queue[head] % width;
+    const y = Math.floor(queue[head] / width);
+    for (const { dx, dy } of DEFAULT_DELTAS) {
+      const next = (y + dy) * width + x + dx;
+      if (x + dx < 0 || x + dx >= width || next < 0 || next >= open.length || steps[next] !== -1 || !open[next]) continue;
+      if (dx !== 0 && dy !== 0 && !(corners[y * width + x + dx] && corners[(y + dy) * width + x])) continue;
+      steps[next] = steps[queue[head]] + 1;
+      queue[tail] = next;
+      tail += 1;
+    }
+  }
+  return steps;
 }
 
 export function roomPerimeterRing(room, tileKinds, baseTiles) {

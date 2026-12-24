@@ -47,6 +47,49 @@ test("with no free step that closes in, the delver still proposes something", as
   assert.ok(actions.length > 0, "never an empty turn");
 });
 
+// A wide room whose corridor to the exit is held, with a barrier across the straight line to it.
+// Walked turn after turn, each step from where the last one ended, as the runner would.
+const held = ["#####E###", "#####.###", "#####.###", "#.......#", "#.......#", "#.......#", "#########"];
+async function walk(motivations, { from, barriers, holder, turns = 24 }) {
+  const wall = barriers.map(([x, y], index) => actor(`barrier-${index}`, x, y, { alignment: "dungeon", motivations: [],
+    affinities: [], capabilities: { canMove: false, blocksMovement: true, blocksSight: true } }));
+  const holders = holder.map(([x, y], index) => actor(`w-${index}`, x, y, { alignment: "dungeon" }));
+  let at = { x: from[0], y: from[1] };
+  const steps = [];
+  for (let turn = 0; turn < turns; turn += 1) {
+    const [action] = await propose({ self: actor("d-1", at.x, at.y, { motivations }), unseen: [...wall, ...holders],
+      baseTiles: held, exit: { x: 5, y: 1 } });
+    if (action.kind === "move") at = action.params.target;
+    steps.push(`${at.x},${at.y}`);
+  }
+  return steps;
+}
+
+for (const motivations of [["exploring"], ["stealthy"], ["friendly"], ["attacking"], ["exploring", "attacking"], ["exploring", "goal_oriented"]]) {
+  test(`${motivations.join("+")}: a held corridor is walked up to, not paced in front of`, async () => {
+    const steps = await walk(motivations, { from: [5, 5], barriers: [[2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4]], holder: [[5, 2]] });
+    assert.deepEqual([...new Set(steps.slice(-8))], ["5,3"], `ends beside the holder and stays: ${steps.join(" ")}`);
+  });
+
+  test(`${motivations.join("+")}: a way sealed by barriers ends in a wait beside them`, async () => {
+    const steps = await walk(motivations, { from: [2, 5], barriers: [[4, 3], [4, 4], [5, 4], [6, 4], [6, 3]], holder: [] });
+    assert.equal(new Set(steps.slice(-8)).size, 1, `it does not pace: ${steps.join(" ")}`);
+  });
+}
+
+test("it stops facing the holder, not round a corner where it cannot see it", async () => {
+  // The holder stands at (2,2); a barrier at (2,3) closes the diagonal from (3,3) to it.
+  const tiles = ["##E####", "##.####", "##...##", "#....##", "#....##", "#######"];
+  const holder = actor("w-1", 2, 2, { alignment: "dungeon" });
+  const barrier = actor("b-1", 2, 3, { alignment: "dungeon", motivations: [], capabilities: { canMove: false, blocksMovement: true } });
+  let at = { x: 3, y: 4 };
+  for (let turn = 0; turn < 8; turn += 1) {
+    const [action] = await propose({ self: actor("d-1", at.x, at.y), unseen: [holder, barrier], baseTiles: tiles, exit: { x: 2, y: 1 } });
+    if (action.kind === "move") at = action.params.target;
+  }
+  assert.deepEqual(at, { x: 3, y: 2 });
+});
+
 // ## TODO: Test Permutations
 // - the alternative step is diagonal only when both orthogonal neighbours are open
 // - every motivation that walks to the exit (exploring, stealthy, friendly) steps round a plugged route
