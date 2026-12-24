@@ -12,6 +12,7 @@ import {
 import { SOLVER_REQUEST_SCHEMA } from "../../contracts/artifacts.ts";
 import { buildActorIntention } from "../../contracts/actor-intention.js";
 import {
+  MOTIVATION_FAMILIES,
   MOTIVATION_KINDS,
 } from "../../contracts/domain-constants.js";
 import {
@@ -1340,6 +1341,14 @@ function motivationHoldsPosition(motivationKind) {
   return getMotivationMobilityTier(code) === 0;
 }
 
+/**
+ * #1110 — whether a mobility motivation already says where this actor goes. `exploring` goes to the
+ * exit, as the postures do on their own, so it leaves them their walk.
+ */
+function mobilityPlacesActor(kinds) {
+  return kinds.some((kind) => kind !== "exploring" && MOTIVATION_FAMILIES.mobility.includes(kind));
+}
+
 /** AM.9 — combat tier: none=0, attacking=1, defending=2. */
 function motivationHasCombatRole(motivationKind) {
   if (typeof motivationKind !== "string" || !motivationKind.trim()) return false;
@@ -1655,6 +1664,7 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
     || (kinds.length > 0 && kinds.every((kind) => motivationHoldsPosition(kind)));
   const hasCombatRole = kinds.some((kind) => motivationHasCombatRole(kind));
 
+  const placed = mobilityPlacesActor(kinds);
   const composed = [];
   const seen = new Set();
   const pushUnique = (proposals) => {
@@ -1681,6 +1691,8 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
       personaSeed,
       params,
       patrolHeading,
+      kinds,
+      placed,
     }));
   }
 
@@ -1709,7 +1721,8 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
     ? composed.filter((proposal) => proposal.kind !== "move")
     : composed;
   if (filtered.length > 0) return withoutStepsIntoHostiles(filtered, view, record);
-  if (holdsPosition) return [];
+  // #1110: with nothing to propose, only an actor nobody placed, or one that pursues, heads for the exit.
+  if (holdsPosition || (placed && !kinds.some(motivationPursues))) return [];
 
   return withoutStepsIntoHostiles(buildMoveProposal({ observation, payload, simConfig }), view, record);
 }

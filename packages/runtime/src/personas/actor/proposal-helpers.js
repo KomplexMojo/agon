@@ -656,7 +656,28 @@ export function isReserved(position, reservedTargets) {
   return reservedTargets.some((target) => target && target.x === position.x && target.y === position.y);
 }
 
-export function buildRandomMoveProposals({ observation, payload, simConfig, personaSeed }) {
+/** How far a friendly actor lets its nearest ally get before it goes back to it. */
+export const FRIENDLY_REACH = 2;
+
+/**
+ * #1110: how a posture ranks the steps a mobility motivation offers; the best of them, ties kept.
+ * `stealthy` keeps furthest from the nearest hostile in sight. `friendly` keeps within reach of its
+ * nearest ally in sight, or as near as it can get. With nobody in sight every step is as good.
+ */
+function stepsPostureKeeps(cells, { kinds, view, actorId }) {
+  const { allies, hostiles } = sideOf(view, actorId);
+  let score = null;
+  if (kinds.includes("stealthy") && hostiles.length > 0) {
+    score = (cell) => Math.min(...hostiles.map((entry) => chebyshevDistance(cell, entry.actor.position)));
+  } else if (kinds.includes("friendly") && allies.length > 0) {
+    score = (cell) => -Math.max(FRIENDLY_REACH, chebyshevDistance(cell, allies[0].actor.position));
+  }
+  if (!score) return cells;
+  const best = Math.max(...cells.map(score));
+  return cells.filter((cell) => score(cell) === best);
+}
+
+export function buildRandomMoveProposals({ observation, payload, simConfig, personaSeed, kinds = [] }) {
   const view = resolveObservationView(observation);
   const actorId = payload?.actorId;
   const actor = resolveActor(view, actorId, observation);
@@ -665,9 +686,10 @@ export function buildRandomMoveProposals({ observation, payload, simConfig, pers
   const baseTiles = resolveBaseTiles(payload, view, simConfig);
   const tileKinds = resolveTileKinds(view, payload);
   const reservedTargets = payload?.reservedTargets;
-  const candidates = buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })
-    .filter((proposal) => !isOccupied(proposal.params.target, view, actorId))
-    .filter((proposal) => !isReserved(proposal.params.target, reservedTargets));
+  const free = buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })
+    .map((proposal) => proposal.params.target)
+    .filter((cell) => !isOccupied(cell, view, actorId) && !isReserved(cell, reservedTargets));
+  const candidates = stepsPostureKeeps(free, { kinds, view, actorId });
 
   if (candidates.length === 0) {
     return [{ kind: "wait" }];
@@ -678,7 +700,7 @@ export function buildRandomMoveProposals({ observation, payload, simConfig, pers
   const index = Math.floor(roll * candidates.length) % candidates.length;
   const chosen = candidates[index];
 
-  return [{ kind: "move", params: { target: chosen.params.target } }];
+  return [{ kind: "move", params: { target: chosen } }];
 }
 
 export { DEFAULT_DELTAS };
