@@ -11,10 +11,10 @@ import { createHybridConstraintSolverAdapter } from "../../packages/adapters-cli
  * plan reaches the Actor, its estimate treats every kind alike, and Z3 solves the problem as stated. The full run is
  * `node scripts/testing/strategy-plan-ledger.mjs`.
  */
-const NUMBERS = [2000, 2001, 2003, 2005, 2008];
+const NUMBERS = [2000, 2002, 2003, 2005, 2008];
 const actorsOf = (number) => encounter(number).level.initialState.actors;
 
-// A subset: over the whole verdict set 9 of 140 end differently (see the page).
+// A subset: over the whole verdict set 16 of 140 end differently (see the page).
 test("the greedy rule dealt through the plan's channel ends a sample of encounters as greed does", async () => {
   for (const number of NUMBERS) {
     const greedy = await play(encounter(number));
@@ -22,6 +22,15 @@ test("the greedy rule dealt through the plan's channel ends a sample of encounte
     assert.ok(dealt.plans > 1, `encounter ${number} was planned`);
     assert.deepEqual(outcomeRank(dealt), outcomeRank(greedy), `encounter ${number}`);
   }
+}, 60_000);
+
+// Encounter 2001 was in the sample until #1119: a badly hurt companion on its own goal retreats, and one
+// under the plan's orders does not. The same side wins with the same actors standing, a turn later.
+test("retreating is one place the two part: encounter 2001 ends a turn later on the companions' own goals", async () => {
+  const own = outcomeRank(await play(encounter(2001)));
+  const dealt = outcomeRank(await play(encounter(2001), async (actors) => greedyAsPlan(actors), { everyTick: true }));
+  assert.deepEqual(own, [1, 1, 2, 29]);
+  assert.deepEqual(dealt, [1, 1, 2, 30]);
 }, 60_000);
 
 test("Z3 answers the assignment as a plain loop over it does, and the Actor follows the answer", async () => {

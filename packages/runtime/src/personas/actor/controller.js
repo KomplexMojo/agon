@@ -2386,6 +2386,99 @@ function buildReflexProposals({ record, observation, view, payload, baseTiles })
   return best ? [{ kind: "move", params: { target: best.cell } }] : [{ kind: "wait" }];
 }
 
+/** #1119: a badly hurt actor that broke off a fight goes back to it once it has this share of its defeat vital again. */
+const RETREAT_RECOVERED_SHARE = 0.5;
+
+/** Where the fighters against this actor are, by id: those in sight, and those it fled from and has not seen fall. */
+function knownDangers({ entry, threats, observationView, payload }) {
+  const dangers = { ...entry?.dangers };
+  for (const other of observationView?.actors ?? []) if (["defeated", "exited"].includes(other?.lifecycle)) delete dangers[other.id];
+  for (const dealt of payload?.dealtCasts ?? []) if (dealt.defeated) delete dangers[dealt.targetId];
+  for (const { actor } of threats) dangers[actor.id] = { x: actor.position.x, y: actor.position.y };
+  return dangers;
+}
+
+/**
+ * #1119 (Darren, 2026-12-24): the turn of an actor that fights, is near defeat (core's condition band:
+ * a quarter or less of its defeat vital) and has a fighter against it. One that can leave takes its
+ * walk to the exit; one that cannot steps away and, out of sight, rests until it has half of the vital
+ * back. An actor that holds its position (a guard) stays; commands, orders and escorts come first.
+ * `entry` is what it remembers of this retreat, and lasts until it has recovered.
+ * Returns `{ proposals, entry }`, `proposals` null when it fights on, or null when this does not apply.
+ */
+function resolveRetreatTurn({ entry, payload, observation, observationView, simConfig, actorId, baseTiles }) {
+  const record = resolveActorRecord(observationView, actorId, observation);
+  const kinds = resolveActorMotivationKinds(observationView, actorId, payload);
+  const pool = record?.vitals?.[record?.defeatVital];
+  if (!record?.position || record.lifecycle !== "alive" || record.capabilities?.canMove === false || !(pool?.max > 0)
+    || !kinds.some(motivationHasCombatRole) || kinds.every(motivationHoldsPosition)) return null;
+  const recovering = Boolean(entry) && pool.current < pool.max * RETREAT_RECOVERED_SHARE;
+  if (actorConditionBand(pool.current, pool.max) !== "near_defeat" && !recovering) return null;
+  // A trap or a pickup does not give chase; the lethal-field rule (#622) covers those.
+  const threats = resolveThreats(observationView, actorId).filter(({ actor }) => (actor.motivations ?? []).length > 0);
+  const dangers = knownDangers({ entry, threats, observationView, payload });
+  if (Object.keys(dangers).length === 0) return null;
+  const takes = (step) => {
+    const [kept] = withoutStepsIntoHostiles(guardLethalFields([step], { record, observation, view: observationView, payload, simConfig }),
+      observationView, record);
+    return kept && canAffordMove(kept, record, simConfig?.actionCosts?.movementStamina) ? [kept] : null;
+  };
+  if (actorCanExit(record)) {
+    // Once its way out has failed it fights whoever is in sight; it tries the exit again when no one is.
+    // On the exit, or one step from it, it leaves whatever is about.
+    const [step] = buildMoveProposal({ observation, payload, simConfig });
+    const leaving = step && chebyshevDistance(step.params?.target ?? record.position, findExitFromTiles(baseTiles)) === 0;
+    const stands = entry?.stands && threats.length > 0;
+    const proposals = step && (leaving || (!stands && !closesOnThreat(step, record, threats[0]))) ? takes(step) : null;
+    return { proposals, entry: { dangers, ...(entry?.stands || !proposals ? { stands: true } : {}) } };
+  }
+  return pool.regen > 0 ? resolveFallBackTurn({ entry, dangers, inSight: threats.length > 0, takes, record, observation, observationView,
+    payload, baseTiles }) : null;
+}
+
+/** Whether this step goes nearer to `threat`. */
+function closesOnThreat(step, record, threat) {
+  const target = step.params?.target;
+  return Boolean(threat && target) && chebyshevDistance(target, threat.actor.position) < threat.distance;
+}
+
+/**
+ * #1119: the retreat of an actor that cannot leave. Each step must put more distance between it and the
+ * nearest of all it knows to be against it, on a cell it has not stood on in this retreat, so it can
+ * never pace. With no such step it turns to fight, and does not fall back again before it has
+ * recovered (`stands`); it still rests when no one is in sight. Struck by casts from out of sight with
+ * nowhere to go, it takes the first for the one it left on; at the second it is still in range, and
+ * goes after whoever it is instead of resting (`cornered`).
+ */
+function resolveFallBackTurn({ entry, dangers, inSight, takes, record, observation, observationView, payload, baseTiles }) {
+  const here = `${record.position.x},${record.position.y}`;
+  const visited = [...new Set([...(entry?.visited ?? []), here])];
+  const memory = { dangers, visited, ...(entry?.struck ? { struck: true } : {}), ...(entry?.stands ? { stands: true } : {}) };
+  const fights = (why) => ({ proposals: null, entry: { ...memory, ...why } });
+  if (entry?.cornered) return fights({ cornered: true });
+  const struck = (payload?.receivedHits ?? []).some((hit) => hit.event === "cast");
+  if (inSight || struck) {
+    const nearest = (cell) => Math.min(...Object.values(dangers).map((position) => chebyshevDistance(cell, position)));
+    const step = entry?.stands ? null : adjacentOpenCells(record.position, { view: observationView, payload, baseTiles, actorId: record.id })
+      .filter((cell) => !visited.includes(`${cell.x},${cell.y}`) && nearest(cell) > nearest(record.position))
+      .map((cell) => takes({ kind: "move", params: { target: cell } })).find((taken) => taken?.[0].kind === "move");
+    if (step) return { proposals: step, entry: memory };
+    if (inSight) return fights({ stands: true });
+    if (entry?.struck) return fights({ cornered: true });
+    memory.struck = true;
+  }
+  const harmed = fieldUtilityRanks({ endPosition: record.position, actorRecord: record, affinityFields: observation?.affinityFields,
+    affinityContributions: observation?.affinityContributions }).safety < 0;
+  return { proposals: harmed ? null : [{ kind: "wait" }], entry: memory };
+}
+
+/** The neighbouring cells an actor at `from` could step onto now, in direction order. */
+function adjacentOpenCells(from, { view, payload, baseTiles, actorId }) {
+  const tileKinds = resolveTileKinds(view, payload);
+  return DEFAULT_DELTAS.map(({ dx, dy }) => ({ x: from.x + dx, y: from.y + dy })).filter((cell) => isPassable(cell, tileKinds, baseTiles)
+    && isDiagonalStepAllowed(from, cell, tileKinds, baseTiles) && !isOccupied(cell, view, actorId));
+}
+
 /** Keep a follower's own moves within `distance` of `center`; everything else stays. */
 const YIELD_SALT = 457;
 
@@ -2601,6 +2694,12 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ? resolveEscortTurn({ entry: view().context.escorts?.[strategyActorId], payload, observation,
         observationView, simConfig, actorId: strategyActorId, tick, baseTiles })
       : null;
+    // #1119 — badly hurt, an actor that is not under orders or escorting breaks off its fight.
+    const retreatTurn = shouldEmitActions && strategyActorId && !commandProposals && !escortTurn
+      && !(followsStrategy && (strategyTurn.proposals || strategyTurn.keepNear)) && payload.strategyOrder === undefined
+      ? resolveRetreatTurn({ entry: view().context.retreats?.[strategyActorId], payload, observation, observationView,
+        simConfig, actorId: strategyActorId, baseTiles })
+      : null;
     // #308 — with no order and no strategy, a thinking actor adopts a goal of its own.
     const cognitionTurn = shouldEmitActions && strategyActorId && !commandProposals && !strategyTurn
       && !escortTurn && payload.strategyOrder === undefined
@@ -2627,10 +2726,11 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     if (shouldEmitActions) {
       // #1117 — whatever else it would do, an actor that is not commanded or under orders weighs a heal,
       // unless it is getting itself out of harm.
-      let healsAllies = !commandProposals && !(followsStrategy && strategyTurn.proposals);
+      let healsAllies = !commandProposals && !(followsStrategy && strategyTurn.proposals) && !retreatTurn?.proposals;
       if (commandProposals) derivedProposals = commandProposals;
       else if (followsStrategy && strategyTurn.proposals) derivedProposals = strategyTurn.proposals;
       else if (escortTurn?.proposals) derivedProposals = escortTurn.proposals;
+      else if (retreatTurn?.proposals) derivedProposals = retreatTurn.proposals;
       else if (cognitionTurn?.proposals) derivedProposals = cognitionTurn.proposals;
       else {
         const reflex = strategyActorId
@@ -2790,6 +2890,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(cognitionTurn ? { cognitionEntry: { actorId: strategyActorId, entry: cognitionTurn.entry } } : {}),
       ...(escortTurn ? { escortEntry: { actorId: strategyActorId, entry: escortTurn.entry } } : {}),
       ...(contactEntry ? { contactEntry } : {}),
+      ...(shouldEmitActions && strategyActorId ? { retreatEntry: { actorId: strategyActorId, entry: retreatTurn?.entry ?? null } } : {}),
       ...(allyEntry ? { allyEntry } : {}),
       ...(patrolHeading !== undefined ? { patrolEntry: { actorId: strategyActorId, entry: patrolHeading } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
