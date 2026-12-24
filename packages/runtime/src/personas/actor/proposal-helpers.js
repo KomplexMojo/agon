@@ -1,5 +1,6 @@
 import { EIGHT_WAY_DELTAS } from "../_shared/movement-directions.js";
 import { ASCII_TERRAIN_GLYPHS } from "../../render/visualization-snapshot.js";
+import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
 
@@ -513,14 +514,6 @@ export function resolveRooms(payload, view, simConfig) {
   return Array.isArray(fromView) ? fromView : [];
 }
 
-/** `ping_pong`: the ring cell of this tick, reversing at the ring's ends (a triangle wave over tick). */
-function pingPongRingTarget(ring, tick) {
-  const span = ring.length - 1;
-  const period = span * 2;
-  const phase = ((tick % period) + period) % period;
-  return ring[phase <= span ? phase : period - phase];
-}
-
 /** The salt of the patrol's hold-or-detour coin, apart from the actor's other seeded draws. */
 const PATROL_HOLD_SALT = 1105;
 
@@ -597,20 +590,14 @@ export function resolvePatrolHeading({ observation, payload, simConfig, previous
  * The step of a patrol. When an actor that can move holds the shorter way to the heading, going the
  * long way round means turning back, so it waits or detours on a seeded coin, as an explorer does (#645).
  */
-export function buildPatrolProposals({ observation, payload, simConfig, personaSeed, params = null, heading = null }) {
+export function buildPatrolProposals({ observation, payload, simConfig, personaSeed, heading = null }) {
   const circuit = patrolCircuit({ observation, payload, simConfig });
   if (!circuit) return [];
-  const { view, position, room, ring, tileKinds, baseTiles, routeTo } = circuit;
+  const { view, position, room, tileKinds, baseTiles, routeTo } = circuit;
   const tick = Number.isFinite(payload?.tick) ? payload.tick : 0;
-  let target = heading;
-  if (params?.pattern === "ping_pong") {
-    // Inside the room it walks out to the ring first, as a loop does.
-    const onRing = roomPerimeterCells(room).some((cell) => sameCell(cell, position));
-    target = onRing && ring.length > 1 ? pingPongRingTarget(ring, tick) : nearestRingCell(position, ring);
-  }
-  const route = target ? routeTo(target) : null;
+  const route = heading ? routeTo(heading) : null;
   if (!route) return [];
-  const shortest = routesInRoom(position, room, withoutMobileActors(tileKinds, view, payload?.actorId, baseTiles), baseTiles)(target);
+  const shortest = routesInRoom(position, room, withoutMobileActors(tileKinds, view, payload?.actorId, baseTiles), baseTiles)(heading);
   if (shortest && shortest.length < route.length && isOccupied(shortest.first, view, payload?.actorId)
     && deterministicRandom(resolveActorRandomSeed(view, payload?.actorId, payload, personaSeed), payload?.actorId, tick, PATROL_HOLD_SALT) < 0.5) {
     return [{ kind: "wait" }];
@@ -711,8 +698,52 @@ export function isReserved(position, reservedTargets) {
   return reservedTargets.some((target) => target && target.x === position.x && target.y === position.y);
 }
 
-/** How many cells `start` can walk to, and whether any is more than `radius` tiles from it (the count stops there). */
-function roomToWalk(start, radius, tileKinds, baseTiles) {
+/** Whether a straight look from one cell to another crosses nothing that closes a cell. */
+function inPlainSight(from, to, tileKinds, baseTiles) {
+  const shut = (cell) => !(cell.x === to.x && cell.y === to.y) && !isPassable(cell, tileKinds, baseTiles);
+  return lineOfSightSteps(from, to).every(({ cell, corner }) => !shut(cell) && !(corner && (shut(corner[0]) || shut(corner[1]))));
+}
+
+/**
+ * #1108: where an escort looks for an ally that went out of sight while moving by `heading`: the
+ * nearest cell further that way that it cannot see from here, such as the one behind a doorway; with
+ * all of it in plain sight, the cell furthest that way. Where that way ends, the ally turned off it,
+ * so the nearest cell out of sight in any direction. Never back through `came`, the cell it came from.
+ * Null when there is none within `steps`.
+ */
+export function trailEnd({ from, came = null, heading, steps, tileKinds, baseTiles }) {
+  const progress = (cell) => (cell.x - from.x) * heading.dx + (cell.y - from.y) * heading.dy;
+  const walked = new Map([[`${from.x},${from.y}`, 0]]);
+  if (came) walked.set(`${came.x},${came.y}`, steps);
+  const queue = [from];
+  let hidden = null;
+  let furthest = null;
+  let turnedOff = null;
+  for (let head = 0; head < queue.length; head += 1) {
+    const cell = queue[head];
+    const length = walked.get(`${cell.x},${cell.y}`);
+    if (hidden && length > hidden.length) break;
+    const gain = progress(cell);
+    if ((gain > (hidden?.gain ?? 0) || !turnedOff) && !inPlainSight(from, cell, tileKinds, baseTiles)) {
+      turnedOff ??= { cell };
+      if (gain > 0) hidden = { cell, length, gain };
+    }
+    if (gain > (furthest?.gain ?? 0)) furthest = { cell, gain };
+    if (length === steps) continue;
+    for (const delta of DEFAULT_DELTAS) {
+      const next = { x: cell.x + delta.dx, y: cell.y + delta.dy };
+      const key = `${next.x},${next.y}`;
+      if (walked.has(key) || !isPassable(next, tileKinds, baseTiles)
+        || !isDiagonalStepAllowed(cell, next, tileKinds, baseTiles)) continue;
+      walked.set(key, length + 1);
+      queue.push(next);
+    }
+  }
+  return (hidden ?? furthest ?? turnedOff)?.cell ?? null;
+}
+
+/** The cells `start` can walk to without going more than `radius` tiles from it. */
+function cellsWithin(start, radius, tileKinds, baseTiles) {
   const seen = new Set([`${start.x},${start.y}`]);
   const queue = [start];
   for (let head = 0; head < queue.length; head += 1) {
@@ -720,33 +751,35 @@ function roomToWalk(start, radius, tileKinds, baseTiles) {
     for (const delta of DEFAULT_DELTAS) {
       const next = { x: from.x + delta.dx, y: from.y + delta.dy };
       const key = `${next.x},${next.y}`;
-      if (seen.has(key) || !isPassable(next, tileKinds, baseTiles)
+      if (seen.has(key) || chebyshevDistance(start, next) > radius || !isPassable(next, tileKinds, baseTiles)
         || !isDiagonalStepAllowed(from, next, tileKinds, baseTiles)) continue;
       seen.add(key);
-      if (chebyshevDistance(start, next) > radius) return { cells: seen.size, beyond: true };
       queue.push(next);
     }
   }
-  return { cells: seen.size, beyond: false };
+  return seen;
 }
 
 /**
- * #1107: the step an escort takes to let `ally` out when its escorts wall it in, or null. Walled in
- * means the ally cannot walk out of its escorts' reach, and would have more room if the actors this
- * escort sees that can move were gone. It then steps to the free cell furthest from the ally, and
- * never closer or level.
+ * #1107: the step an escort takes to let `ally` out when its escorts shut a way it has, or null. A way
+ * is shut when a free cell just beyond the escorts' reach, or nearer, could be walked to if the actors
+ * this escort sees that can move were gone. It then steps to the free cell furthest from the ally,
+ * never closer, and level only when no cell is further (a corridor's bend).
  */
 export function stepAsideFor(ally, { actor, view, reach, tileKinds, baseTiles }) {
   const beyond = reach + 1;
-  const now = roomToWalk(ally, beyond, tileKinds, baseTiles);
-  if (now.beyond) return null;
-  const cleared = roomToWalk(ally, beyond, withoutMobileActors(tileKinds, view, null, baseTiles), baseTiles);
-  if (!cleared.beyond && cleared.cells <= now.cells) return null;
+  const now = cellsWithin(ally, beyond, tileKinds, baseTiles);
+  const cleared = cellsWithin(ally, beyond, withoutMobileActors(tileKinds, view, null, baseTiles), baseTiles);
+  const isShut = [...cleared].some((key) => {
+    const [x, y] = key.split(",").map(Number);
+    return !now.has(key) && isPassable({ x, y }, tileKinds, baseTiles);
+  });
+  if (!isShut) return null;
   const here = chebyshevDistance(actor.position, ally);
   let best = null;
   for (const { params: { target } } of buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })) {
     const distance = chebyshevDistance(target, ally);
-    if (distance <= here || (best && distance <= best.distance) || isOccupied(target, view, actor.id)
+    if (distance < here || (best && distance <= best.distance) || isOccupied(target, view, actor.id)
       || !isDiagonalStepAllowed(actor.position, target, tileKinds, baseTiles)) continue;
     best = { target, distance };
   }
