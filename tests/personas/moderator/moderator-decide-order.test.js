@@ -140,6 +140,7 @@ test("equal previous intents take turns deciding first, by the run's seed (the c
     delverPos: { x: 2, y: 2 }, ticks: 12, seed });
   const once = await run(5);
   assert.deepEqual(await run(5), once);
+  assert.notDeepEqual(await run(6), once, "another seed takes other turns");
   assert.deepEqual(new Set(once.map((order) => order[0])), new Set(["a_warden", "z_delver"]));
 });
 

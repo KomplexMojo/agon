@@ -122,8 +122,8 @@ export function orderActorsForResolution({ actorIds = [], intentions = [], facts
  * earlier in the same tick, so whoever decides first takes a contested tile. This tick's
  * intentions do not exist until actors have decided, so the ruling reads the PREVIOUS
  * tick's, the class resolution order uses, one tick stale. Ties go to a coin from the run's
- * seed, the tick and the actor (#1138); tick 1 has no intentions, so the coin orders everyone. An actor that reported nothing last tick (new,
- * or silent) decides behind every actor that did, as in resolution order.
+ * seed, the tick and the actor (#1138); tick 1 has no intentions, so the coin orders everyone.
+ * An actor that reported nothing last tick (new, or silent) decides behind every actor that did, as in resolution order.
  */
 export function orderActorsForDecision({ actorIds = [], previousIntentions = [], seed = 0, tick = 0 } = {}) {
   const byActor = intentionsByActor(previousIntentions);

@@ -23,9 +23,9 @@
  * action plus each actor's final position, lifecycle and vitals. A scenario is
  * order-dependent when two namings disagree.
  *
- * SINCE #164 the Moderator orders deciders by the previous tick's intent class, then id.
+ * SINCE #164 the Moderator orders deciders by the previous tick's intent class, then a tie rule.
  * The contested cases measured here are mostly equal intents (two delvers making exit
- * progress), so they still fall to the id tie-break and the rates did not move.
+ * progress), so they still fall to that tie rule (then id) and the rates did not move.
  *
  * SINCE #1129 and #1138 ties in both orders end in a coin drawn from the seed, the tick and the
  * actor's id. Renaming an actor changes that coin, so a scenario still counts as dependent here,
