@@ -55,6 +55,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (context.escorts) copy.escorts = structuredClone(context.escorts);
     if (context.moves) copy.moves = structuredClone(context.moves);
     if (context.contacts) copy.contacts = structuredClone(context.contacts);
+    if (context.allies) copy.allies = structuredClone(context.allies);
     if (context.patrols) copy.patrols = structuredClone(context.patrols);
     if (context.spentCasts) copy.spentCasts = structuredClone(context.spentCasts);
     return { state, context: copy };
@@ -113,6 +114,16 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete contacts[contactEntry.actorId];
       if (Object.keys(contacts).length > 0) nextContext.contacts = contacts;
       else delete nextContext.contacts;
+    }
+
+    // #1099 — per friendly actor, where it last saw its ally (null: it knows of none).
+    const allyEntry = payload.allyEntry;
+    if (allyEntry && typeof allyEntry.actorId === "string" && allyEntry.actorId) {
+      const allies = { ...(context.allies || {}) };
+      if (allyEntry.entry) allies[allyEntry.actorId] = structuredClone(allyEntry.entry);
+      else delete allies[allyEntry.actorId];
+      if (Object.keys(allies).length > 0) nextContext.allies = allies;
+      else delete nextContext.allies;
     }
 
     // #1105 — per actor, the ring cell its patrol is heading for (null: it can reach none).
