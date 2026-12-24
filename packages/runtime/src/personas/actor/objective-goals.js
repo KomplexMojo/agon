@@ -120,8 +120,10 @@ export function nextObjectiveStep({ simConfig, presentation, record, view, tick,
     // It finishes the room it set out for; a nearer one on the way would have it turn back and forth.
     const next = rooms.find(({ purpose }) => purpose === looking?.for)
       ?? rooms.sort((a, b) => a.place.steps - b.place.steps || (a.purpose < b.purpose ? -1 : 1))[0];
-    looking = next ? { for: next.purpose, looked: [...next.looked].sort() } : null;
-    return next ? take({ kind: "reach", place: next.place.cell }, next.purpose, next.place.cell, {}, next.size) : null;
+    // With no room left it leaves the memory alone: it may be of a room searched for the next objective.
+    if (!next) return null;
+    looking = { for: next.purpose, looked: [...next.looked].sort() };
+    return take({ kind: "reach", place: next.place.cell }, next.purpose, next.place.cell, {}, next.size);
   };
 
   // Where it last saw whom the objectives name, so a target pushed out of its sight is looked for there first.
