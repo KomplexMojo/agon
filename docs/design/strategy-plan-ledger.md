@@ -65,9 +65,10 @@ helps about as often as it hurts. So `actor_strategy_plan` is not adopted: no do
 and 6 worse than greed, so up to 7 losses is a strict limit. The plan is far past it either way. Traces on
 an earlier set showed two causes: a dealt goal can name a warden its striker cannot see, and it keeps the memory of
 casts that did nothing, which a self-adopted goal drops when it changes.
-Since #1119 there is a third: a badly hurt companion on its own goal retreats, and one under orders does not. Measured
-again with it, 16 of the 140 ended differently, 11 better and 5 worse, against 8 just before it. In encounter 2001 the same side
-wins with the same actors standing, one turn later. The verdict was not run again.
+#1093 removed both of those: ordered and self-adopted fights now follow the same rules, and all 140 ended alike.
+#1119 then added one difference: a badly hurt companion on its own goal retreats, and one under orders does not.
+Measured with both, 11 of the 140 end differently, and the ordered side ends better in all 11. In encounter 2001 the
+same side wins, with one more companion standing and three turns sooner under orders. The verdict was not run again.
 
 **A first run was thrown out.** It gave 38 better and 59 worse on other encounters. Review found that its estimate
 counted a stamina or mana hit as lost health while those pools were too deep to empty, so water, wind and dark
