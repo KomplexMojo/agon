@@ -125,7 +125,7 @@ export async function writeBuildOutputs({
     schemas: schemaEntries,
     artifacts: bundleArtifacts,
   };
-  await writeJson(join(outDir, "bundle.json"), bundle);
+  await writeJson(join(outDir, "bundle.json"), bundle, { compact: true });
 
   const manifest = {
     specPath: "spec.json",

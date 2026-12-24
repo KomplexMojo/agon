@@ -45,9 +45,9 @@ async function readJson(filePath) {
   return JSON.parse(text);
 }
 
-async function writeJson(filePath, value) {
+async function writeJson(filePath, value, { compact = false } = {}) {
   await mkdir(dirname(filePath), { recursive: true });
-  await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  await writeFile(filePath, `${JSON.stringify(value, null, compact ? 0 : 2)}\n`, "utf8");
 }
 
 function isNonEmptyString(value) {
@@ -611,7 +611,7 @@ export async function executeSandboxPlace({ session: sessionPath, entityType, sp
   // resolveActorAssetId(...) call returned null).
   const bundlePath = join(sessionDir, "bundle.json");
   if (!existsSync(bundlePath)) {
-    await writeJson(bundlePath, { schemas: [], artifacts: [resourceBundle] });
+    await writeJson(bundlePath, { schemas: [], artifacts: [resourceBundle] }, { compact: true });
   }
 
   // Validation passed — write the four session files atomically (best-effort; no temp-file
