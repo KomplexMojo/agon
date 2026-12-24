@@ -8,9 +8,10 @@ Movement actions contain `params.target`; focused casts contain `params.targetId
 A cast at another actor travels the same line a tile cast does and hits the first wall or living actor it meets (#538), so an ally in between takes it.
 Only active push/pull equipment supplies focused casting and its range. Cast
 ranking reads shared actor mana. Ordinary walls and floors remain terrain.
-When other actors plug every route to the exit (wardens seated around it), the
-exit walk follows the terrain route as far as it is free instead of waiting, so
-the actor closes in on whoever holds the way.
+When every route to the exit is held or sealed (wardens in a corridor, barriers
+across it), the exit walk goes to the open cell nearest the exit, facing whoever or
+whatever holds the way, and waits there (#1113). A threat it can reach from there is fought by
+the usual rules; a barrier that only shuts the exit is not broken.
 
 An attacker remembers where it last saw a hostile (#516), per actor in the view's
 `contacts` (`{ targetId, position, tick, from }`, `from` being where it stood). Levels are
@@ -46,8 +47,10 @@ Field-driven equip candidates replace the actor's contribution and reuse core's
 opposition projection. Equipment comparison uses focused-cast readiness, then field
 safety and benefit, in existing tuple order. Readiness uses the ordinary nearest
 hostile proposal and motivation intent classifier. Only strict improvement over
-the current pair creates a candidate; ties retain equipment. Equip competes in the common
-tuple as a stationary action, and core consumes the turn when it is accepted.
+the current pair creates a candidate; ties retain equipment. An equip that readies an attack on
+a hostile already in its reach (a weapon from the pack, or a range set to the target) ranks as
+closing on that hostile, so a fighter that is also walking to the exit draws its weapon (#1114);
+any other equip competes as a stationary action. Core consumes the turn when it is accepted.
 Taking candidates enumerate unclaimed holdings on the sources core lets this receiver claim
 (`actorHoldingsOpen` + `actorHoldingsClaimableBy`: an enemy corpse, or an intact one that
 cannot move, #435 / AK-7 — same-side corpses stay sealed) in the same
