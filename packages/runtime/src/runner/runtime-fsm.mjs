@@ -1532,9 +1532,9 @@ export function createFsmRuntime({
       // reads (see packages/runtime/src/personas/_shared/tick-orchestrator.mts).
       // The MODERATOR rules who proposes first, from last tick's intentions (#164): an
       // earlier decider claims contested tiles through `reservedTargets`, so this order is
-      // load-bearing. Tick 1 has no intentions and falls back to id order.
+      // load-bearing. Ties, and all of tick 1, go to the run's seeded coin (#1138).
       const decideActorIterationIds = awakeActorIds.length > 0
-        ? orderActorsForDecision({ actorIds: awakeActorIds, previousIntentions: previousTickIntentions })
+        ? orderActorsForDecision({ actorIds: awakeActorIds, previousIntentions: previousTickIntentions, seed: runSeed, tick })
         : [primaryActorId];
       const actions = [];
       // ACCUMULATED ACROSS THE LOOP, not read off `decideRecord`. The loop advances the Actor
