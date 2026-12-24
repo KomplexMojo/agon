@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-24T05-20-42-936Z-19a9d6e8fbd4-2bb63bf178e6",
-    "key": "2bb63bf178e65c38c5cffff6d1b33db647763456807b51e542d11771dc03260d",
+    "id": "2026-12-24T06-01-42-294Z-74980547ffc5-71518c024431",
+    "key": "71518c024431fa740b1f9ee46fc09e00a63c2e0ce7ddc05c198e65441582805b",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-24T05:20:42.936Z",
-    "completedAt": "2026-12-24T05:21:11.167Z",
-    "durationMs": 28231,
+    "startedAt": "2026-12-24T06:01:42.294Z",
+    "completedAt": "2026-12-24T06:02:08.511Z",
+    "durationMs": 26217,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "19a9d6e8fbd49c3219709fc31fd360bc30f11cfa",
-    "tree": "82208fa6c680e3dddfb8e1ecf42f8668c370e33e"
+    "commit": "74980547ffc528e4fb580a8b4b5a703f3534e589",
+    "tree": "99866092b9a583169742892120018030f966939d"
   },
   "harness": {
     "repository": "agon-ops",
@@ -76,8 +76,10 @@
       "packages/runtime/src/commands/kernel/replay.js",
       "packages/runtime/src/commands/kernel/run-proof.js",
       "packages/runtime/src/commands/kernel/run.js",
+      "packages/runtime/src/commands/kernel/solve.js",
       "packages/runtime/src/commands/recipe-catalogue.js",
       "packages/runtime/src/commands/run-helpers.js",
+      "packages/runtime/src/commands/solver-host.js",
       "packages/runtime/src/contracts/README.md",
       "packages/runtime/src/contracts/artifacts.ts",
       "packages/runtime/src/contracts/constraint-problem.js",
@@ -124,6 +126,7 @@
       "packages/runtime/src/personas/configurator/controller.js",
       "packages/runtime/src/personas/configurator/cost-model.js",
       "packages/runtime/src/personas/configurator/field-condition.js",
+      "packages/runtime/src/personas/configurator/first-seating.js",
       "packages/runtime/src/personas/configurator/input-preparation.js",
       "packages/runtime/src/personas/configurator/interior-barriers.js",
       "packages/runtime/src/personas/configurator/level-layout.js",
@@ -221,7 +224,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/2bb63bf178e65c38c5cffff6d1b33db647763456807b51e542d11771dc03260d"
+    "retentionId": "preflights/71518c024431fa740b1f9ee46fc09e00a63c2e0ce7ddc05c198e65441582805b"
   },
   "qualifies": false
 }
