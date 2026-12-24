@@ -1023,9 +1023,10 @@ export async function createPlaySession({
     return rawCasts().flatMap((cast) => {
       const source = snapshot.actors.find((actor) => actor.id === cast.sourceId);
       if (!source) return [];
+      const origin = cast.from ?? source.position; // #1164: a shoved caster's cast may leave from where it stood
       const path = cast.path.map((cell, index) => ({ x: cell.x, y: cell.y,
-        glyph: asciiCastPathGlyph(index === 0 ? source.position : cast.path[index - 1], cell, cast.expression),
-        direction: asciiCastPathDirection(index === 0 ? source.position : cast.path[index - 1], cell, cast.expression) }))
+        glyph: asciiCastPathGlyph(index === 0 ? origin : cast.path[index - 1], cell, cast.expression),
+        direction: asciiCastPathDirection(index === 0 ? origin : cast.path[index - 1], cell, cast.expression) }))
         .filter((cell) => !visible || visible[cell.y]?.[cell.x]);
       const involved = cast.sourceId === activeId || cast.targetId === activeId;
       if (path.length === 0 && !involved) return [];

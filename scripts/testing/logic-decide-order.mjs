@@ -23,12 +23,14 @@
  * action plus each actor's final position, lifecycle and vitals. A scenario is
  * order-dependent when two namings disagree.
  *
- * SINCE #164 the Moderator orders deciders by the previous tick's intent class, then id.
+ * SINCE #164 the Moderator orders deciders by the previous tick's intent class, then a tie rule.
  * The contested cases measured here are mostly equal intents (two delvers making exit
- * progress), so they still fall to the id tie-break and the rates did not move.
+ * progress), so they still fall to that tie rule (then id) and the rates did not move.
  *
- * SINCE #1129 a tie in RESOLUTION order ends in a coin drawn from the actor's id, so renaming an
- * actor changes that coin too. The rate here now counts those flips as well as decide order's.
+ * SINCE #1129 and #1138 ties in both orders end in a coin drawn from the seed, the tick and the
+ * actor's id. Renaming an actor changes that coin, so a scenario still counts as dependent here,
+ * but no name is favoured: the rate says how often a tie matters, not that ids decide it. That
+ * the coin is fair is pinned by `moderator-decide-order.test.js`.
  *
  * THIS CHANGES NO BEHAVIOUR. Run: `node scripts/testing/logic-decide-order.mjs`
  * (`--json` for the full report).
@@ -193,7 +195,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (process.argv.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log(`outcomes that change when the actors are renamed (decide order: last tick's intent, then id) (#164), ${TICKS} ticks`);
+    console.log(`outcomes that change when the actors are renamed (decide order: last tick's intent, then a coin) (#164, #1138), ${TICKS} ticks`);
     console.log(`  authored array order alone: ${rate(report.arrayOrder)}`);
     for (const bucket of ["two", "three"]) {
       console.log(`  ${bucket === "two" ? "2" : "3"} actors: ${rate(report[bucket])}`);

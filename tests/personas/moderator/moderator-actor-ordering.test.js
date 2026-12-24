@@ -22,7 +22,7 @@ async function contract() {
 }
 
 test("higher intent resolves first, whatever order the actors were authored in", async () => {
-  const { orderActorsByIntention } = await moderator();
+  const { orderActorsForResolution } = await moderator();
   const { buildActorIntention } = await contract();
   // Authored order puts the mover first; alphabetical would too. Neither should decide.
   const actorIds = ["delver_1", "warden_1"];
@@ -30,41 +30,29 @@ test("higher intent resolves first, whatever order the actors were authored in",
     buildActorIntention({ actorId: "delver_1", intentClass: 200, intentTag: "move", tick: 1 }),
     buildActorIntention({ actorId: "warden_1", intentClass: 500, intentTag: "attack", tick: 1 }),
   ];
-  assert.deepEqual(orderActorsByIntention({ actorIds, intentions }), ["warden_1", "delver_1"]);
+  assert.deepEqual(orderActorsForResolution({ actorIds, intentions }), ["warden_1", "delver_1"]);
 });
 
 test("an actor that surfaced no intention still acts, and acts last", async () => {
-  const { orderActorsByIntention } = await moderator();
+  const { orderActorsForResolution } = await moderator();
   const { buildActorIntention } = await contract();
   // Dropping it would silently remove an actor from the tick, which is worse than
   // ordering it badly. It sorts at class 0, the same place profile_mismatch already sits.
-  const order = orderActorsByIntention({
+  const order = orderActorsForResolution({
     actorIds: ["a_1", "b_1", "c_1"],
     intentions: [buildActorIntention({ actorId: "b_1", intentClass: 100, intentTag: "wait", tick: 1 })],
   });
   assert.equal(order.length, 3, "every tracked actor must appear exactly once");
   assert.equal(order[0], "b_1", "the only actor that reported goes first");
-  assert.deepEqual(order.slice(1), ["a_1", "c_1"], "unreported actors follow, by id");
-});
-
-test("without the first-strike facts, as in the decide order, ties break on actor id", async () => {
-  const { orderActorsByIntention } = await moderator();
-  const { buildActorIntention } = await contract();
-  const intentions = ["zeta_1", "alpha_1", "mid_1"].map((actorId) => (
-    buildActorIntention({ actorId, intentClass: 300, intentTag: "move", tick: 1 })
-  ));
-  const forward = orderActorsByIntention({ actorIds: ["zeta_1", "alpha_1", "mid_1"], intentions });
-  const reversed = orderActorsByIntention({ actorIds: ["mid_1", "alpha_1", "zeta_1"], intentions });
-  assert.deepEqual(forward, ["alpha_1", "mid_1", "zeta_1"]);
-  assert.deepEqual(forward, reversed, "the input order must not survive into the ruling");
+  assert.deepEqual(order.slice(1).sort(), ["a_1", "c_1"], "unreported actors follow");
 });
 
 test("the Moderator reads the class but never reinterprets it", async () => {
-  const { orderActorsByIntention } = await moderator();
+  const { orderActorsForResolution } = await moderator();
   const { buildActorIntention } = await contract();
   // An unknown tag with a high class still wins: the NUMBER is the Actor's ruling, and a
   // Moderator that re-derived meaning from the tag would be a second authority on Actor policy.
-  const order = orderActorsByIntention({
+  const order = orderActorsForResolution({
     actorIds: ["a_1", "b_1"],
     intentions: [
       buildActorIntention({ actorId: "a_1", intentClass: 900, intentTag: "something_new", tick: 1 }),
@@ -75,9 +63,9 @@ test("the Moderator reads the class but never reinterprets it", async () => {
 });
 
 test("malformed intentions are ignored rather than trusted", async () => {
-  const { orderActorsByIntention } = await moderator();
+  const { orderActorsForResolution } = await moderator();
   const { buildActorIntention } = await contract();
-  const order = orderActorsByIntention({
+  const order = orderActorsForResolution({
     actorIds: ["a_1", "b_1"],
     intentions: [
       { schema: "agon/NotAnIntention", actorId: "a_1", intentClass: 999 },
@@ -85,11 +73,6 @@ test("malformed intentions are ignored rather than trusted", async () => {
     ],
   });
   assert.deepEqual(order, ["b_1", "a_1"], "the forged high class must not win");
-  const { orderActorsForResolution } = await moderator();
-  assert.deepEqual(orderActorsForResolution({ actorIds: ["a_1", "b_1"], intentions: [
-    { schema: "agon/NotAnIntention", actorId: "a_1", intentClass: 999 },
-    buildActorIntention({ actorId: "b_1", intentClass: 100, intentTag: "wait", tick: 1 }),
-  ] }), ["b_1", "a_1"], "nor in the resolution order");
 });
 
 test("the Actor surfaces an intention for the action it chose", async () => {
