@@ -14,8 +14,8 @@ import { createHybridConstraintSolverAdapter } from "../../packages/adapters-cli
 const NUMBERS = [2000, 2002, 2003, 2005, 2009];
 const actorsOf = (number) => encounter(number).level.initialState.actors;
 
-// A subset: over the whole verdict set 19 of 140 end differently (see the page).
-// 2008 was in the sample until #1147: under orders its fight ends six turns later with one companion fewer.
+// A subset: over the whole verdict set 12 of 140 end differently (see the page).
+// 2008 was in the sample until #1147 and #1129 changed how its fight goes.
 test("the greedy rule dealt through the plan's channel ends a sample of encounters as greed does", async () => {
   for (const number of NUMBERS) {
     const greedy = await play(encounter(number));
@@ -25,13 +25,14 @@ test("the greedy rule dealt through the plan's channel ends a sample of encounte
   }
 }, 60_000);
 
-// Encounter 2001 was in the sample until #1119: a badly hurt companion on its own goal retreats, and one
-// under the plan's orders does not. The same side wins either way; retreating costs it a companion and three turns.
-test("retreating is one place the two part: encounter 2001 ends worse on the companions' own goals", async () => {
-  const own = outcomeRank(await play(encounter(2001)));
-  const dealt = outcomeRank(await play(encounter(2001), async (actors) => greedyAsPlan(actors), { everyTick: true }));
-  assert.deepEqual(own, [1, 2, 2, 31]);
-  assert.deepEqual(dealt, [1, 3, 2, 34]);
+// Since #1119 a badly hurt companion on its own goal retreats, and one under the plan's orders does not. The
+// same side wins either way; retreating costs it a companion and a turn. Which encounters part moves with the
+// order actors resolve in (#1129): 2001 no longer parts.
+test("retreating is one place the two part: encounter 2028 ends worse on the companions' own goals", async () => {
+  const own = outcomeRank(await play(encounter(2028)));
+  const dealt = outcomeRank(await play(encounter(2028), async (actors) => greedyAsPlan(actors), { everyTick: true }));
+  assert.deepEqual(own, [1, 1, 2, 31]);
+  assert.deepEqual(dealt, [1, 2, 2, 32]);
 }, 60_000);
 
 test("Z3 answers the assignment as a plain loop over it does, and the Actor follows the answer", async () => {

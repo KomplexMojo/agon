@@ -9,7 +9,7 @@
  *
  * THE SCENARIO ISOLATES INTENT FROM BOTH ACCIDENTS IT REPLACES. `a_warden` is first in the
  * actor array AND first alphabetically; `z_delver` is last by both. So if `z_delver` resolves
- * first, neither array order nor the id tie-break can explain it — only its intent class can.
+ * first, neither array order nor its name can explain it — only its intent class can.
  * Get either wrong and the assertion fails rather than passing for the old reason.
  */
 "use strict";
@@ -24,7 +24,7 @@ const HEIGHT = 5;
  * Wall-portal layout with a 2D interior so `patrolling` can emit room-ring moves.
  * A 1-tile-tall corridor collapses the patrol ring to [], which falls through to exit
  * pathing — and after portal-in-wall, wardens wait while delvers take EXIT_PROGRESS,
- * so the equal-intent control can no longer observe the alphabetical tie-break.
+ * so the equal-intent control can no longer observe the tie rule.
  */
 function terrain() {
   const tiles = [
@@ -38,7 +38,7 @@ function terrain() {
   return tiles.flatMap((row) => [...row].map((cell) => kind[cell]));
 }
 
-async function artifacts({ delverMotivation, wardenPos, delverPos }) {
+async function artifacts({ delverMotivation, delverCategory = "delver", wardenPos, delverPos, stamina = { a_warden: 6, z_delver: 6 } }) {
   const { createConfiguratorPersona } = await import(
     "../../../packages/runtime/src/personas/configurator/controller.js"
   );
@@ -68,16 +68,17 @@ async function artifacts({ delverMotivation, wardenPos, delverPos }) {
         category: "warden",
         position: wardenPos,
         motivations: ["patrolling"],
-        vitals: { health: { current: 6, max: 6, regen: 0 } },
+        vitals: { health: { current: 6, max: 6, regen: 0 }, stamina: { current: stamina.a_warden, max: 10, regen: 0 } },
       },
       {
         id: "z_delver",
-        category: "delver",
+        category: delverCategory,
         position: delverPos,
         motivations: [delverMotivation],
         vitals: {
           health: { current: 10, max: 10, regen: 0 },
           mana: { current: 10, max: 10, regen: 0 },
+          stamina: { current: stamina.z_delver, max: 10, regen: 0 },
         },
         affinities: [{ kind: "fire", expression: "push", stacks: 2 }],
         activeAffinityKey: "fire:push",
@@ -87,7 +88,7 @@ async function artifacts({ delverMotivation, wardenPos, delverPos }) {
   return { simConfig, initialState };
 }
 
-async function resolutionOrder({ delverMotivation, wardenPos, delverPos }) {
+async function resolutionOrder({ delverMotivation, delverCategory, wardenPos, delverPos, stamina }) {
   const [{ createRuntime }, { createCore }] = await Promise.all([
     import("../../../packages/runtime/src/runner/runtime.js"),
     import("../../../packages/core-ts/src/index.ts"),
@@ -95,7 +96,7 @@ async function resolutionOrder({ delverMotivation, wardenPos, delverPos }) {
   const runtime = createRuntime({ core: createCore(), adapters: {} });
   await runtime.init({
     seed: 0,
-    ...(await artifacts({ delverMotivation, wardenPos, delverPos })),
+    ...(await artifacts({ delverMotivation, delverCategory, wardenPos, delverPos, stamina })),
   });
   await runtime.step();
   const accepted = runtime.getTickFrames()
@@ -124,21 +125,27 @@ test("a combat intent resolves first even from the back of the actor array", asy
   );
 });
 
-test("equal intents fall back to the id tie-break, restoring the alphabetical order", async () => {
-  // THE NEGATIVE CONTROL. Same array / code path; both patrol so intent classes match
-  // (room-ring moves). If the combat case passed for a reason other than intent class,
-  // this still puts `z_delver` first under the alphabetical tie-break.
-  const { order, accepted } = await resolutionOrder({
-    delverMotivation: "patrolling",
-    wardenPos: { x: 4, y: 2 },
-    delverPos: { x: 2, y: 2 },
-  });
-
-  assert.deepEqual(order, ["a_warden", "z_delver"]);
-  assert.ok(
-    accepted.every((action) => action.kind !== "attack" && action.kind !== "cast_affinity"),
-    "the control must not contain a combat action, or it is not a control",
-  );
+test("equal intents fall back to the first-strike rule (#1129), not to the id", async () => {
+  // THE NEGATIVE CONTROL. Same array / code path; both patrol, and both are wardens, so neither
+  // has an exit to step towards or away from and their intent classes match. If the combat case passed for a reason other than intent class,
+  // the order would not follow the stamina here, whoever holds more of it.
+  for (const [stamina, expected] of [
+    [{ a_warden: 7, z_delver: 6 }, ["a_warden", "z_delver"]],
+    [{ a_warden: 6, z_delver: 7 }, ["z_delver", "a_warden"]],
+  ]) {
+    const { order, accepted } = await resolutionOrder({
+      delverMotivation: "patrolling",
+      delverCategory: "warden",
+      wardenPos: { x: 4, y: 2 },
+      delverPos: { x: 2, y: 2 },
+      stamina,
+    });
+    assert.deepEqual(order, expected);
+    assert.ok(
+      accepted.every((action) => action.kind !== "attack" && action.kind !== "cast_affinity"),
+      "the control must not contain a combat action, or it is not a control",
+    );
+  }
 });
 
 // ## TODO: Test Permutations
