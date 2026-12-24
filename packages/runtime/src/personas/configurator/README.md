@@ -539,7 +539,8 @@ It covers one delver with walls, hazards, blockers and resources. `not_winnable`
 sprinting in a line, casting at an actor in reach, equipping at any level held, unequipping and taking; the actions it leaves out are
 listed in the module's header. The bound counts core turns, never time;
 a delver that can chip at many barriers reaches it soonest (on one generated level 60,000 core turns did not settle
-what 741 did once its attack was taken away). Z3 was measured against the search and
+what 741 did once its attack was taken away), and so does a level where a hazard's field slowly wears a barrier
+down (#991, #1066). Z3 was measured against the search and
 the verdict is in `docs/design/winnability-solver-ledger.md`. Pinned by
 `tests/personas/configurator/configurator-winnable.test.mjs`.
 

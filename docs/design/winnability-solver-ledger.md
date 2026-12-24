@@ -28,7 +28,11 @@ every solver problem to beat its deterministic fallback on the shared ledger (`t
   the only route, a mana pool on both sides of what breaking it costs, and a health pool on both sides of what
   the field takes.
 
-## Result (2026-12-23): reject
+## Result (2026-12-23, re-run after #990 and #991): reject
+
+A field now wears down a blocker beside it. The corridor's gate was strengthened so that it outlasts the horizon on
+its own and falls in time to casts, and the model was taught the same wear. The verdict and the counts are those of
+the run before the rule change; only the times differ.
 
 `node scripts/testing/winnability-ledger.mjs --limit-ms 60000 --jobs 3`, 70 cases, all with a settled truth. A Z3
 solve still running after 60 seconds is stopped and counts as no answer; the median and longest times below
@@ -40,7 +44,7 @@ include starting its process.
 | 14 rooms (16 open cells, T = 10) | 8 | 6 | 0 | 14 | 0 |
 
 - The solver was better on 0% of the cases (10% needed) and the search was better on 8 (0 allowed).
-- Median time: search 2.9 ms (longest 0.6 s), Z3 2.4 s (longest: the limit).
+- Median time: search 22 ms (longest 2.1 s), Z3 5.9 s (longest: the limit).
 - The six rooms the search defers are the ones where a win needs one more cast than the mana allows. Z3 answered
   none of them. The unbounded search settles them, so a larger `maxCoreTurns` is the remedy there, not a solver.
 - Where Z3 finishes, it agrees with core on every case, so this is a verdict on the solver and not on a wrong
@@ -57,9 +61,9 @@ What this does not show: other cell sizes and horizons, levels with several haza
 model's scope), and the adapter's other engines. On three corridor problems Z3's plain solver with booleans took about
 half the time of the adapter's optimizer, which is not enough to change any row.
 
-This is the third full run, and all three gave the same verdict. The first is discarded because `winnability.js` was
+This is the fourth full run, and all four gave the same verdict. The first is discarded because `winnability.js` was
 edited while it ran. In the first two, z3-solver's finalizers could also free nodes while a solve was running, which
-corrupts its memory: one identical problem crashed, hung or answered `unknown` at random (#1017). This run keeps them
+corrupts its memory: one identical problem crashed, hung or answered `unknown` at random (#1017). The last two runs keep them
 out. "0 of 14" is a statement about 60 seconds: in the first run one room finished, in 53.
 
 So `configurator_satisfiability` gains no problem kind for this question. The check is

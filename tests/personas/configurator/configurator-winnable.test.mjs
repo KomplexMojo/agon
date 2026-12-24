@@ -146,6 +146,19 @@ test("a level it cannot judge is deferred with the reason, never called unwinnab
   assert.equal(bounded.reason, "search_bound");
 });
 
+test.each(HARMFUL)("a gate a %s field wears down is waited out, and the plan replays (#991)", async (kind) => {
+  const level = (durability) => drawnLevel(["#########", "#@.....E#", "#########"], {
+    delver: { vitals: { health: pool(60), stamina: pool(60, 5) } },
+    others: [blocker("gate", 3, 1, durability), hazard("trap", 4, 1, kind, { stacks: 1, intensity: 2 })],
+  });
+  const falls = check(level(4));
+  assert.equal(falls.status, "winnable");
+  assert.equal((await replays(level(4), falls.plan)).exited, true);
+  const stands = check(level(400), { nameLimits: false });
+  assert.equal(stands.status, "not_winnable", "within the horizon the field is not enough");
+  assert.equal(stands.anyHorizon, false, "with more turns it could be");
+});
+
 test("the same level gets the same answer, and is left as it was", () => {
   const level = drawnLevel(["#######", "#@...E#", "#######"], { others: [hazard("trap", 3, 1, "fire")] });
   const before = JSON.stringify(level);
