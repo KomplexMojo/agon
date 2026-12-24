@@ -33,7 +33,7 @@ export function initializeCoreFromArtifacts({ simConfig, initialState } = {}) {
     || ['hazards', 'resources', 'actors', 'tiles', 'kinds'].some(key => Object.hasOwn(data, key))) {
     throw new Error('expected normalized grid terrain without category storage');
   }
-  if (Object.keys(initialState).some(key => !['schema', 'schemaVersion', 'meta', 'simConfigRef', 'actors', 'presentation', 'strategies', 'escorts', 'leaders', 'temperaments'].includes(key))) {
+  if (Object.keys(initialState).some(key => !['schema', 'schemaVersion', 'meta', 'simConfigRef', 'actors', 'presentation', 'strategies', 'escorts', 'leaders', 'temperaments', 'baits'].includes(key))) {
     throw new Error('unexpected initial-state fields');
   }
   const registry = createActorRegistry({ dimensions: { width: data.width, height: data.height },
@@ -78,6 +78,13 @@ export function initializeCoreFromArtifacts({ simConfig, initialState } = {}) {
     || Object.entries(leaders).some(([id, leader]) => actors.find(actor => actor.id === id)?.minionOf !== leader)
     || actors.some(actor => actor.minionOf !== undefined && leaders[actor.id] !== actor.minionOf))) {
     throw new Error('leaders must map each minion in this level to the leader on its record');
+  }
+  // #1097: ambush baits, the Actor's to read: the loader checks only that everyone named is in the level.
+  const baits = initialState.baits;
+  const present = new Set(actors.map(actor => actor.id));
+  if (baits !== undefined && (!plain(baits) || Object.entries(baits).some(([id, resources]) =>
+    !present.has(id) || !Array.isArray(resources) || resources.some(resource => !present.has(resource))))) {
+    throw new Error('baits must map guards in this level to lists of resources in it');
   }
   const costs = { ...allocator.castPricesFromLegacyTiers(simConfig.actionCosts),
     minionUpkeep: allocator.pricing.minionUpkeepMana() };
