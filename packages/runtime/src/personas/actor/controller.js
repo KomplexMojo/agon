@@ -2340,19 +2340,21 @@ function resolveRetreatTurn({ entry, payload, observation, observationView, simC
   };
   if (actorCanExit(record)) {
     // Once its way out has failed it fights whoever is in sight; it tries the exit again when no one is.
-    const [step] = entry?.stands && threats.length > 0 ? [] : buildMoveProposal({ observation, payload, simConfig });
-    const proposals = step && !closesOnThreat(step, record, threats[0], baseTiles) ? takes(step) : null;
+    // On the exit, or one step from it, it leaves whatever is about.
+    const [step] = buildMoveProposal({ observation, payload, simConfig });
+    const leaving = step && chebyshevDistance(step.params?.target ?? record.position, findExitFromTiles(baseTiles)) === 0;
+    const stands = entry?.stands && threats.length > 0;
+    const proposals = step && (leaving || (!stands && !closesOnThreat(step, record, threats[0]))) ? takes(step) : null;
     return { proposals, entry: { dangers, ...(entry?.stands || !proposals ? { stands: true } : {}) } };
   }
   return pool.regen > 0 ? resolveFallBackTurn({ entry, dangers, inSight: threats.length > 0, takes, record, observation, observationView,
     payload, baseTiles }) : null;
 }
 
-/** Whether this step of the walk to the exit goes nearer to `threat`. Stepping onto the exit itself never counts. */
-function closesOnThreat(step, record, threat, baseTiles) {
+/** Whether this step goes nearer to `threat`. */
+function closesOnThreat(step, record, threat) {
   const target = step.params?.target;
-  if (!threat || !target || chebyshevDistance(target, findExitFromTiles(baseTiles)) === 0) return false;
-  return chebyshevDistance(target, threat.actor.position) < threat.distance;
+  return Boolean(threat && target) && chebyshevDistance(target, threat.actor.position) < threat.distance;
 }
 
 /**

@@ -179,11 +179,20 @@ for (const motivations of [['attacking'], ['patrolling', 'attacking'], ['attacki
 }
 
 test('a delver with its way out held turns on the other foe and stays with it', () => {
-  const self = delver(4, 1, { ...lit, vitals: { ...lit.vitals, health: pool(5, 40) }, motivations: ['attacking'] });
-  const resists = { affinities: [{ kind: 'fire', expression: 'pull', stacks: 1 }], activeAffinityKey: 'fire:pull' };
-  const hall = ['########', 'E......#', '########'];
-  const { trail } = run(hall, self, [foeOf(self, 2, 1, resists), foeOf(self, 6, 1, { id: 'foe-2' })]);
+  const hall = ['##########', 'E........#', '##########'];
+  const self = delver(4, 1, { ...lit, vitals: { health: pool(10, 60), mana: pool(400, 400, 99), stamina: pool(20), durability: pool(0) } });
+  const spent = { vitals: { health: pool(20, 20, 0), mana: pool(20), stamina: pool(20), durability: pool(0) } };
+  const armed = (kind) => ({ ...spent, affinities: [{ kind, expression: 'push', stacks: 1 }], activeAffinityKey: `${kind}:push` });
+  const { trail, kinds } = run(hall, self, [foeOf(self, 2, 1, armed('fire')), foeOf(self, 6, 1, { id: 'foe-2', ...armed('decay') })]);
   expect(paces(trail)).toBe(false);
+  expect(kinds.filter((kind) => kind === 'cast_affinity').length).toBeGreaterThan(2);
+});
+
+test('on the exit it leaves, though it had turned to fight before', () => {
+  const at = (x, y) => delver(x, y, { ...lit });
+  const seen = play([[at(3, 1), foeOf(at(3, 1), 1, 1)], [at(0, 1), foeOf(at(0, 1), 3, 1)]], {}, HALL.map((row, y) => (y === 1 ? `E${row.slice(1)}` : row)));
+  expect(seen[0].view.context.retreats.self.stands).toBe(true);
+  expect(seen[1].action.kind).toBe('wait');
 });
 
 test('shot every second turn from out of sight, it goes after the shooter', () => {
