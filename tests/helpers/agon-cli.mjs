@@ -1,6 +1,6 @@
 // Shared helpers for driving the agon CLI (`agon.mjs`) from tests.
 // Keeps the per-element matrix and complexity-ladder suites DRY.
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,21 @@ export const CLI = resolve(ROOT, "packages/adapters-cli/src/cli/agon.mjs");
  * Successful commands and most validation failures emit one JSON object line.
  */
 export function runAk(subcmd, args, { cwd = ROOT } = {}) {
-  const result = spawnSync(process.execPath, [CLI, subcmd, ...args], { cwd, encoding: "utf8" });
+  return readRun(spawnSync(process.execPath, [CLI, subcmd, ...args], { cwd, encoding: "utf8" }));
+}
+
+/**
+ * The same without blocking, for a file whose runs are slow: a worker frozen by `spawnSync` cannot answer Vitest,
+ * which fails the whole run after 60 seconds of that (#1127).
+ */
+export function runAkAsync(subcmd, args, { cwd = ROOT } = {}) {
+  return new Promise((done) => {
+    execFile(process.execPath, [CLI, subcmd, ...args], { cwd, encoding: "utf8", maxBuffer: 1 << 26 },
+      (error, stdout, stderr) => done(readRun({ status: error ? error.code ?? 1 : 0, stdout, stderr })));
+  });
+}
+
+function readRun(result) {
   const stdout = (result.stdout || "").trim();
   let json;
   try {

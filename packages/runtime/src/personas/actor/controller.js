@@ -12,6 +12,7 @@ import {
 import { SOLVER_REQUEST_SCHEMA } from "../../contracts/artifacts.ts";
 import { buildActorIntention } from "../../contracts/actor-intention.js";
 import {
+  MOTIVATION_FAMILIES,
   MOTIVATION_KINDS,
 } from "../../contracts/domain-constants.js";
 import {
@@ -23,13 +24,13 @@ import {
   getMotivationMobilityTier,
   getMotivationReasoningClass,
 } from "../../../../core-ts/src/index.ts";
-import { projectActorEquipmentFields, previewActorFieldChanges } from "../../../../core-ts/src/rules/actor-fields.ts";
+import { projectActorEquipmentFields, projectActorFieldsAt, previewActorFieldChanges } from "../../../../core-ts/src/rules/actor-fields.ts";
 import { actorCastManaPrice } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { computeActorMoveStaminaCost } from "../../../../core-ts/src/rules/move.ts";
 import { equipActorAffinity, equippedActorAffinityKeys } from "../../../../core-ts/src/state/actor-inventory.ts";
 import { VitalKind } from "../../../../core-ts/src/state/vitals.ts";
 import { actorHoldingsClaimableBy, actorHoldingsOpen } from "../../../../core-ts/src/state/actor-holdings.ts";
-import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
+import { affinityRole, affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
 import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { actorConditionBand } from "../../../../core-ts/src/rules/actor-condition.ts";
 import {
@@ -48,10 +49,13 @@ import {
   actorCanExit,
   isDiagonalStepAllowed,
   isOccupied,
+  knockedTo,
   isPassable,
   alignmentsAreAllied,
   deterministicRandom,
   resolveActorRandomSeed,
+  resolvePatrolHeading,
+  stepAsideFor,
 } from "./proposal-helpers.js";
 import { getMotivationModule } from "./motivations/index.js";
 import {
@@ -1385,6 +1389,14 @@ function motivationHoldsPosition(motivationKind) {
   return getMotivationMobilityTier(code) === 0;
 }
 
+/**
+ * #1110 — whether a mobility motivation already says where this actor goes. `exploring` goes to the
+ * exit, as the postures do on their own, so it leaves them their walk.
+ */
+function mobilityPlacesActor(kinds) {
+  return kinds.some((kind) => kind !== "exploring" && MOTIVATION_FAMILIES.mobility.includes(kind));
+}
+
 /** AM.9 — combat tier: none=0, attacking=1, defending=2. */
 function motivationHasCombatRole(motivationKind) {
   if (typeof motivationKind !== "string" || !motivationKind.trim()) return false;
@@ -1416,13 +1428,33 @@ function resolveContactEntry({ entry, observationView, observation, actorId, pay
   const hostile = resolveNearestHostile(observationView, actorId);
   if (hostile) {
     const { x, y } = hostile.actor.position;
-    return { targetId: hostile.actor.id, position: { x, y }, tick: Number.isFinite(tick) ? tick : null };
+    return { targetId: hostile.actor.id, position: { x, y }, tick: Number.isFinite(tick) ? tick : null,
+      from: { x: self.position.x, y: self.position.y } };
   }
+  // #1102: a target its own cast felled is not pursued, though the body may lie out of sight.
+  if (entry && (payload?.dealtCasts ?? []).some((dealt) => dealt.targetId === entry.targetId && dealt.defeated)) return null;
+  const knocked = entry && knockedOutOfSight({ entry, self, observationView, payload, simConfig: payload?.simConfig, actorId, tick });
+  if (knocked) return { targetId: entry.targetId, position: knocked, tick };
   // Next to the sighting it sees that tile again; an actor it remembers that is in sight and
   // not hostile now (defeated, gone) is no longer pursued either.
   if (!entry?.position || chebyshevDistance(self.position, entry.position) <= 1) return null;
   if ((observationView?.actors ?? []).some((other) => other?.id === entry.targetId)) return null;
   return entry;
+}
+
+/**
+ * #1102 — an attacker's own push or pull often moves its target past its sight, one tile in an unlit level.
+ * When the actor it saw last turn is gone from sight and its own cast struck it then, it knows
+ * which way and how far that cast sends what it hits, so that is where it looks. Null otherwise.
+ */
+function knockedOutOfSight({ entry, self, observationView, payload, simConfig, actorId, tick }) {
+  if (!entry.from || !Number.isFinite(tick) || entry.tick !== tick - 1) return null;
+  const cast = (payload?.dealtCasts ?? []).find((dealt) => dealt.targetId === entry.targetId && dealt.took !== false);
+  const slot = cast && equippedSlots(self).find((pair) => pair.kind === cast.kind && pair.expression === cast.expression);
+  if (!slot) return null;
+  const landed = knockedTo({ caster: entry.from, struck: entry.position, slot, view: observationView, actorId,
+    baseTiles: resolveBaseTiles(payload, observationView, simConfig) });
+  return landed.x === entry.position.x && landed.y === entry.position.y ? null : landed;
 }
 
 /**
@@ -1686,7 +1718,7 @@ function buildMotivatedProposals(args) {
     simConfig: args.simConfig });
 }
 
-function composeMotivatedProposals({ observation, payload, simConfig, personaSeed, rememberedContact = null, lastTurn = null, spentCasts = {} }) {
+function composeMotivatedProposals({ observation, payload, simConfig, personaSeed, rememberedContact = null, lastTurn = null, spentCasts = {}, patrolHeading }) {
   const view = resolveObservationView(observation);
   if (!view) return buildMoveProposal({ observation, payload, simConfig });
 
@@ -1702,6 +1734,7 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
     || (kinds.length > 0 && kinds.every((kind) => motivationHoldsPosition(kind)));
   const hasCombatRole = kinds.some((kind) => motivationHasCombatRole(kind));
 
+  const placed = mobilityPlacesActor(kinds);
   const composed = [];
   const seen = new Set();
   const pushUnique = (proposals) => {
@@ -1727,6 +1760,9 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
       simConfig,
       personaSeed,
       params,
+      patrolHeading,
+      kinds,
+      placed,
     }));
   }
 
@@ -1755,7 +1791,8 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
     ? composed.filter((proposal) => proposal.kind !== "move")
     : composed;
   if (filtered.length > 0) return withoutStepsIntoHostiles(filtered, view, record);
-  if (holdsPosition) return [];
+  // #1110: with nothing to propose, only an actor nobody placed, or one that pursues, heads for the exit.
+  if (holdsPosition || (placed && !kinds.some(motivationPursues))) return [];
 
   return withoutStepsIntoHostiles(buildMoveProposal({ observation, payload, simConfig }), view, record);
 }
@@ -2058,6 +2095,9 @@ const TEMPERAMENT_SALT = 675;
 /** #251 — how close an escort keeps to its ally when no distance is authored. */
 export const ESCORT_DEFAULT_DISTANCE = 2;
 
+/** #1107 — how long an escort that made way holds out of its ally's sight before it goes back to look. */
+const ESCORT_ASIDE_TURNS = 8;
+
 /**
  * #251 — an `escorting` actor's turn: it runs the `follow` goal on its ally whatever its
  * thinking motivation, so it keeps within reach as the ally moves and, out of sight, walks
@@ -2078,6 +2118,19 @@ function resolveEscortTurn({ entry, payload, observationView, actorId, ...rest }
   const turn = resolveStrategyTurn({ ...rest, payload, observationView, actorId, entry: entry ?? {},
     adopted: { goals: [goal] }, depth: STRATEGY_DEPTH.GOALS });
   if (!turn || turn.entry?.status === STRATEGY_STATUS.STALLED) return null;
+  // #1107: within reach it holds, unless its side has walled the ally in: then it makes way.
+  if (!turn.proposals && turn.keepNear) {
+    const aside = stepAsideFor(turn.keepNear.center, { actor: resolveActor(observationView, actorId, rest.observation),
+      view: observationView, reach: goal.distance, tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles });
+    if (aside) return { ...turn, keepNear: undefined, proposals: [aside], entry: { ...turn.entry, aside: rest.tick } };
+  }
+  // In the dark that step takes the ally out of sight, and walking back would wall it in again. The
+  // ally passes beside the escort on its way out, so it holds for a while before it goes to look.
+  if (turn.entry?.status === STRATEGY_STATUS.SEARCHING && Number.isFinite(entry?.aside)
+    && rest.tick - entry.aside <= ESCORT_ASIDE_TURNS) {
+    return { ...turn, proposals: [{ kind: "wait" }], entry: { ...turn.entry, aside: entry.aside,
+      ...(entry.lastSeen ? { lastSeen: entry.lastSeen } : {}) } };
+  }
   // Lost where it last saw its ally, it holds there and looks again rather than wandering
   // off on its other motivations (seed-11 playtest, 2026-10-29: minions walked out the exit).
   if (!turn.proposals && turn.entry?.status === STRATEGY_STATUS.SEARCHING) return { ...turn, proposals: [{ kind: "wait" }] };
@@ -2196,7 +2249,25 @@ function buildCombatProposals({
     if (cast) proposals.push(cast);
   }
   if (hostile.distance > 1 && !holdsPosition) proposals.push(...approach(hostile.actor.position));
+  // #1103: beside its target with nothing to cast, one that attacks by emit or draw keeps its field on it.
+  if (proposals.length === 0 && pursues) return holdFieldOn({ record, view, hostile, tileKinds, baseTiles });
   return proposals;
+}
+
+/**
+ * #1103 — an emit or draw attacks for as long as its target stands in it, so an attacker fighting with one
+ * stays where it reaches: `wait` there, else the step to a neighbouring cell from which it does.
+ * Nothing when no lit slot attacks, or no cell beside it would do.
+ */
+function holdFieldOn({ record, view, hostile, tileKinds, baseTiles }) {
+  if (!record?.capabilities?.canCast || !record.position) return [];
+  const reaches = (position) => projectActorFieldsAt([{ ...record, position }], hostile.actor.position)
+    .some((field) => affinityRole(field.kind, field.expression) === "attack");
+  if (reaches(record.position)) return [{ kind: "wait" }];
+  const step = DEFAULT_DELTAS.map(({ dx, dy }) => ({ x: record.position.x + dx, y: record.position.y + dy }))
+    .find((cell) => isPassable(cell, tileKinds, baseTiles) && !isOccupied(cell, view, record.id)
+      && isDiagonalStepAllowed(record.position, cell, tileKinds, baseTiles) && reaches(cell));
+  return step ? [{ kind: "move", params: { target: step } }] : [];
 }
 
 /**
@@ -2303,6 +2374,11 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
       ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick)
       : null;
+    // #1105 — a patroller keeps the ring cell it is heading for until it gets there.
+    const patrolHeading = shouldEmitActions && strategyActorId && !commandProposals
+      && resolveActorMotivationKinds(observationView, strategyActorId, payload).includes("patrolling")
+      ? resolvePatrolHeading({ observation, payload, simConfig, previous: view().context.patrols?.[strategyActorId] ?? null })
+      : undefined;
     let derivedProposals = [];
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
     // may yield this turn: in a crowd the cells it wants are taken first, turn after turn.
@@ -2324,7 +2400,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           : [];
         derivedProposals = reflex.length > 0
           ? reflex
-          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {},
+          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null });
         if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
         if (escortTurn?.keepNear) derivedProposals = keepProposalsNear(derivedProposals, escortTurn.keepNear);
@@ -2465,6 +2541,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(cognitionTurn ? { cognitionEntry: { actorId: strategyActorId, entry: cognitionTurn.entry } } : {}),
       ...(escortTurn ? { escortEntry: { actorId: strategyActorId, entry: escortTurn.entry } } : {}),
       ...(contactEntry ? { contactEntry } : {}),
+      ...(patrolHeading !== undefined ? { patrolEntry: { actorId: strategyActorId, entry: patrolHeading } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
       // #457 — where a move was proposed from, and #478 which holding a take claimed, so next
       // turn can tell it was refused.

@@ -270,6 +270,8 @@ export interface ActorDealtCast {
   harmed: boolean;
   /** The struck actor lost any vital at all (#830): false means the cast did nothing to it. */
   took: boolean;
+  /** The struck actor fell on the turn this cast harmed it (#1102). Absent when it did not. */
+  defeated?: true;
 }
 
 const DEFEAT_PATH_VITALS = new Set(['health', 'durability']);
@@ -280,8 +282,10 @@ const DEFEAT_PATH_VITALS = new Set(['health', 'durability']);
  * cast that struck another actor, in the turn's order; `harmed` is whether that actor lost health
  * or durability. A mana or stamina drain is not harm toward a defeat, but it does take something
  * (`took`, #830), and the same kind spills into the defeat vital once that pool is empty.
+ * `lifecycleOf` says how actors stand after that turn, so a caster knows the cast that felled its target.
  */
-export function readActorDealtCasts(turn: ReceivedTurn | null | undefined, actorId: string): ActorDealtCast[] {
+export function readActorDealtCasts(turn: ReceivedTurn | null | undefined, actorId: string,
+  lifecycleOf: (id: string) => string | undefined = () => undefined): ActorDealtCast[] {
   if (!turn) return [];
   return (turn.casts ?? [])
     .filter(cast => cast.sourceId === actorId && typeof cast.targetId === 'string' && cast.targetId !== actorId)
@@ -290,7 +294,8 @@ export function readActorDealtCasts(turn: ReceivedTurn | null | undefined, actor
       harmed: cast.changes.some(change => change.actorId === cast.targetId && change.delta < 0
         && DEFEAT_PATH_VITALS.has(String(change.vital))),
       took: cast.changes.some(change => change.actorId === cast.targetId && change.delta < 0),
-    }));
+    }))
+    .map(cast => (cast.harmed && lifecycleOf(cast.targetId) === 'defeated' ? { ...cast, defeated: true as const } : cast));
 }
 
 /**

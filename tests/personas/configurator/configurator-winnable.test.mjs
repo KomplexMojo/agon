@@ -19,6 +19,9 @@ async function replays(level, plan) {
   return view?.status ?? session.view().status;
 }
 
+// A search never yields, and a worker that goes a minute without doing so is taken for dead.
+afterEach(() => new Promise((resolve) => { setImmediate(resolve); }));
+
 test("an open walk to the exit is winnable, and the plan replays through the play session", async () => {
   const level = drawnLevel(["#######", "#@...E#", "#######"]);
   const result = check(level);
@@ -157,6 +160,61 @@ test.each(HARMFUL)("a gate a %s field wears down is waited out, and the plan rep
   const stands = check(level(400), { nameLimits: false });
   assert.equal(stands.status, "not_winnable", "within the horizon the field is not enough");
   assert.equal(stands.anyHorizon, false, "with more turns it could be");
+});
+
+const push = (kind) => ({ kind, expression: "push", stacks: 1, intensity: 1 });
+
+test.each([
+  // The search alone would settle 20 at its default bound; at this one it runs out.
+  ...HARMFUL.map((kind) => [kind, 1_000, [20]]),
+  ["fire", undefined, [4, 20, 60]],
+])("a gate in a %s field is settled however thick it is (search bound %s, #1066)", async (kind, maxCoreTurns, falling) => {
+  // The delver chips at the gate while the field behind it wears it down: every turn is a new state.
+  const level = (durability) => drawnLevel(["#######", "#@...E#", "#######"], {
+    delver: { vitals: { health: pool(20), stamina: pool(20, 5) }, affinities: [push(kind === "decay" ? "wind" : "decay")] },
+    others: [blocker("gate", 3, 1, durability), hazard("trap", 4, 1, kind, { stacks: 2, intensity: 1 })],
+  });
+  const ask = { withinTurns: 60, nameLimits: false, ...(maxCoreTurns ? { maxCoreTurns } : {}) };
+  for (const durability of falling) {
+    const falls = check(level(durability), ask);
+    assert.equal(falls.status, "winnable", `${durability}: ${falls.reason}`);
+    assert.equal((await replays(level(durability), falls.plan)).exited, true);
+  }
+  const stands = check(level(200), ask);
+  assert.equal(stands.status, "not_winnable", stands.reason);
+  assert.equal(stands.anyHorizon, false, "with more turns it could fall");
+});
+
+test("a deadly field that wears barriers down is still called unwinnable (#1066)", () => {
+  const level = drawnLevel(["##########", "#@..#....#", "#...#....#", "#.......E#", "#...#....#", "##########"], {
+    delver: { vitals: { health: pool(10, 1), durability: pool(5), mana: pool(10, 1), stamina: pool(4, 2) }, affinities: [push("fortify")], affinitySlots: 3 },
+    others: [hazard("trap", 4, 3, "decay", { stacks: 3, intensity: 6, durability: pool(500), mana: pool(9999, 9999) }),
+      ...[[2, 2], [3, 3], [6, 2], [6, 4]].map(([x, y], index) => ({ ...blocker(`b${index}`, x, y, 80, 1), affinities: [push("earth")], activeAffinityKey: "earth:push" }))],
+  });
+  const result = check(level, { nameLimits: false });
+  assert.equal(result.status, "not_winnable", result.reason);
+});
+
+test("a barrier that falls may let a cast through, or a weaker field win: neither is called unwinnable early (#1066)", () => {
+  // Both found by fuzzing. A small bound makes the search run out, so the answer comes from the kinder level.
+  const earth = [{ kind: "earth", expression: "push", stacks: 1, intensity: 1 }];
+  const cases = [
+    { rows: ["########", "#@...E.#", "###.####", "########"],
+      delver: { vitals: { health: pool(9, 1), durability: pool(2), mana: pool(13, 1), stamina: pool(9, 2) }, affinities: earth },
+      others: [{ ...blocker("gate", 2, 1, 25), affinities: [{ ...earth[0], stacks: 2 }], activeAffinityKey: "earth:push" },
+        hazard("trap", 3, 1, "decay", { intensity: 3, durability: pool(3) })] },
+    { rows: ["######", "#@..##", "##...#", "#...E#", "######"],
+      delver: { vitals: { health: pool(3, 1), durability: pool(3), mana: pool(4), stamina: pool(4, 2) } },
+      others: [blocker("near", 3, 3, 7, 1), blocker("far", 2, 2, 27, 1), hazard("weak", 4, 2, "corrode", { stacks: 3, intensity: 2, durability: pool(12) }),
+        hazard("strong", 1, 3, "corrode", { stacks: 3, intensity: 3, durability: pool(60) })] },
+  ];
+  for (const { rows, ...rest } of cases) {
+    const level = drawnLevel(rows, rest);
+    assert.equal(check(level, { withinTurns: 18, nameLimits: false, maxCoreTurns: 30_000 }).status, "winnable");
+    for (const maxCoreTurns of [2, 12, 30, 80, 200, 500]) {
+      assert.notEqual(check(level, { withinTurns: 18, nameLimits: false, maxCoreTurns }).status, "not_winnable", `${rows[1]} ${maxCoreTurns}`);
+    }
+  }
 });
 
 test("the same level gets the same answer, and is left as it was", () => {
