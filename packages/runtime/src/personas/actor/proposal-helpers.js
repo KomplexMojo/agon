@@ -1,6 +1,8 @@
 import { EIGHT_WAY_DELTAS } from "../_shared/movement-directions.js";
 import { ASCII_TERRAIN_GLYPHS } from "../../render/visualization-snapshot.js";
+import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
+import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
 
 /**
  * Proposal geometry helpers for Actor motivation modules.
@@ -418,7 +420,7 @@ export function wallsNear(position, tileKinds, baseTiles) {
  * cell the terrain puts nearest the goal: the actor closes in on whoever or whatever holds the way
  * instead of waiting out the run. The cell is the same from every step on the way there, so the
  * walk ends beside the holder rather than pacing between two cells. Null when terrain itself has
- * no route, or the actor already stands on that cell.
+ * no route, or the actor already stands on that cell. `start` may be a portal nobody may step onto.
  */
 function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
@@ -430,7 +432,6 @@ function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   const facing = stepsFrom(goal, width, terrain, open);
   const byTerrain = stepsFrom(goal, width, terrain, terrain);
   const reachable = stepsFrom(start, width, open, open);
-  if (!(byTerrain[start.y * width + start.x] >= 0)) return null;
   // Ties go to the cell nearer by terrain alone, so an actor still steps round a partner (#368), then to the nearest.
   const before = (a, b) => facing[a] - facing[b] || byTerrain[a] - byTerrain[b] || reachable[a] - reachable[b];
   let best = -1;
@@ -469,7 +470,8 @@ function stepsFrom(origin, width, open, corners) {
   return steps;
 }
 
-export function roomPerimeterRing(room, tileKinds, baseTiles) {
+/** Every cell on a room's edge, clockwise from its top-left corner. */
+function roomPerimeterCells(room) {
   const x0 = room.x;
   const y0 = room.y;
   const x1 = room.x + room.width - 1;
@@ -480,9 +482,13 @@ export function roomPerimeterRing(room, tileKinds, baseTiles) {
   for (let y = y0 + 1; y <= y1; y += 1) ring.push({ x: x1, y });
   for (let x = x1 - 1; x >= x0; x -= 1) ring.push({ x, y: y1 });
   for (let y = y1 - 1; y >= y0 + 1; y -= 1) ring.push({ x: x0, y });
+  return ring;
+}
+
+export function roomPerimeterRing(room, tileKinds, baseTiles) {
   // A room may be carved so part of its rectangle is wall. Patrolling the walkable
   // subset keeps the circuit legal rather than proposing moves core will refuse.
-  return ring.filter((cell) => isPassable(cell, tileKinds, baseTiles));
+  return roomPerimeterCells(room).filter((cell) => isPassable(cell, tileKinds, baseTiles));
 }
 
 export function roomContaining(position, rooms) {
@@ -508,55 +514,95 @@ export function resolveRooms(payload, view, simConfig) {
   return Array.isArray(fromView) ? fromView : [];
 }
 
+/** The salt of the patrol's hold-or-detour coin, apart from the actor's other seeded draws. */
+const PATROL_HOLD_SALT = 1105;
+
+const sameCell = (a, b) => a.x === b.x && a.y === b.y;
+
 /**
- * Resolve the next ring cell for a patrol pattern.
- * `loop` (default): clockwise circuit — the historical behaviour.
- * `ping_pong`: reverse at the ring ends (triangle wave over tick).
- * `random_walk`: not handled here — the patrolling module delegates to random.
+ * Routes from `start` to every cell of `room` it can walk to without leaving it, from one flood
+ * fill of the room. Returns a lookup: the route to a cell as its first step and length, or null.
  */
-function resolvePatrolRingTarget(at, ring, pattern, tick) {
-  if (at < 0) return null;
-  const normalized = typeof pattern === "string" ? pattern.trim().toLowerCase() : "loop";
-  if (normalized === "ping_pong") {
-    const span = ring.length - 1;
-    if (span <= 0) return ring[0];
-    const period = span * 2;
-    const phase = ((Number.isFinite(tick) ? tick : 0) % period + period) % period;
-    const index = phase <= span ? phase : period - phase;
-    return ring[index];
+function routesInRoom(start, room, tileKinds, baseTiles) {
+  const inside = ({ x, y }) => x >= room.x && x < room.x + room.width && y >= room.y && y < room.y + room.height;
+  const keyOf = ({ x, y }) => (y - room.y) * room.width + (x - room.x);
+  const routes = new Map([[keyOf(start), { first: null, length: 0 }]]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head += 1) {
+    const from = queue[head];
+    const { first, length } = routes.get(keyOf(from));
+    for (const delta of DEFAULT_DELTAS) {
+      const next = { x: from.x + delta.dx, y: from.y + delta.dy };
+      if (!inside(next) || routes.has(keyOf(next)) || !isPassable(next, tileKinds, baseTiles)
+        || !isDiagonalStepAllowed(from, next, tileKinds, baseTiles)) continue;
+      routes.set(keyOf(next), { first: first ?? next, length: length + 1 });
+      queue.push(next);
+    }
   }
-  // loop (default)
-  return ring[(at + 1) % ring.length];
+  return (cell) => (inside(cell) && !sameCell(cell, start) ? routes.get(keyOf(cell)) ?? null : null);
 }
 
-export function buildPatrolProposals({ observation, payload, simConfig, params = null }) {
+/** The actor's room, the free cells of its edge and the routes in it; null when there is no circuit to walk. */
+function patrolCircuit({ observation, payload, simConfig }) {
   const view = resolveObservationView(observation);
-  if (!view) return [];
-  const actor = resolveActor(view, payload?.actorId, observation);
-  if (!actor?.position) return [];
+  const actor = view ? resolveActor(view, payload?.actorId, observation) : null;
+  if (!actor?.position) return null;
   const baseTiles = resolveBaseTiles(payload, view, simConfig);
   const tileKinds = resolveTileKinds(view, payload);
-  const rooms = resolveRooms(payload, view, simConfig);
-  const room = roomContaining(actor.position, rooms);
-  if (!room) return [];
+  const room = roomContaining(actor.position, resolveRooms(payload, view, simConfig));
+  if (!room) return null;
   const ring = roomPerimeterRing(room, tileKinds, baseTiles);
-  if (ring.length < 2) return [];
+  return { view, position: actor.position, room, ring, tileKinds, baseTiles,
+    routeTo: routesInRoom(actor.position, room, tileKinds, baseTiles) };
+}
 
-  const at = ring.findIndex((cell) => cell.x === actor.position.x && cell.y === actor.position.y);
-  // On the ring: take the next cell for the active pattern. Inside the room: walk out
-  // to the nearest ring cell first, so an actor that spawned in the middle joins the
-  // patrol instead of standing still — which would look exactly like the defect this replaces.
-  const pattern = params?.pattern || "loop";
+/**
+ * #1105: the ring cell a looping patroller is heading for this turn, or null when it can reach none.
+ *
+ * Room furniture and other actors stand on the ring, so the way to the next free ring cell can leave
+ * it. Judged from the current cell alone, an actor off the ring went back to the nearest ring cell,
+ * the one it had just left, for ever. It therefore keeps its heading (`previous`, from the Actor's
+ * context) until it arrives, then takes the next free ring cell clockwise that it can walk to.
+ */
+export function resolvePatrolHeading({ observation, payload, simConfig, previous = null }) {
+  const circuit = patrolCircuit({ observation, payload, simConfig });
+  if (!circuit) return null;
+  const { position, room, ring, routeTo } = circuit;
+  const open = ring.filter((cell) => routeTo(cell));
+  const from = previous && roomContaining(previous, [room]) ? previous : null;
+  if (from && open.some((cell) => sameCell(cell, from))) return { ...from };
+  // The whole perimeter, taken cells included, so a heading that has since been taken still says
+  // where on the circuit the actor was.
+  const order = roomPerimeterCells(room);
+  const at = order.findIndex((cell) => sameCell(cell, from ?? position));
+  if (at < 0) {
+    const nearest = nearestRingCell(position, open);
+    return nearest ? { ...nearest } : null;
+  }
+  for (let step = 1; step <= order.length; step += 1) {
+    const cell = order[(at + step) % order.length];
+    if (open.some((entry) => sameCell(entry, cell))) return { ...cell };
+  }
+  return null;
+}
+
+/**
+ * The step of a patrol. When an actor that can move holds the shorter way to the heading, going the
+ * long way round means turning back, so it waits or detours on a seeded coin, as an explorer does (#645).
+ */
+export function buildPatrolProposals({ observation, payload, simConfig, personaSeed, heading = null }) {
+  const circuit = patrolCircuit({ observation, payload, simConfig });
+  if (!circuit) return [];
+  const { view, position, room, tileKinds, baseTiles, routeTo } = circuit;
   const tick = Number.isFinite(payload?.tick) ? payload.tick : 0;
-  const target = at >= 0
-    ? resolvePatrolRingTarget(at, ring, pattern, tick)
-    : nearestRingCell(actor.position, ring);
-  if (!target) return [];
-
-  const path = findPath(actor.position, target, tileKinds, baseTiles);
-  if (!path || path.length < 2) return [];
-  const to = path[1];
-  return [{ kind: "move", params: { target: to } }];
+  const route = heading ? routeTo(heading) : null;
+  if (!route) return [];
+  const shortest = routesInRoom(position, room, withoutMobileActors(tileKinds, view, payload?.actorId, baseTiles), baseTiles)(heading);
+  if (shortest && shortest.length < route.length && isOccupied(shortest.first, view, payload?.actorId)
+    && deterministicRandom(resolveActorRandomSeed(view, payload?.actorId, payload, personaSeed), payload?.actorId, tick, PATROL_HOLD_SALT) < 0.5) {
+    return [{ kind: "wait" }];
+  }
+  return [{ kind: "move", params: { target: { ...route.first } } }];
 }
 
 export function nearestRingCell(position, ring) {
@@ -623,12 +669,145 @@ export function isOccupied(position, view, actorId) {
   );
 }
 
+/**
+ * Where a landed push or pull of `slot` from `caster` sends what stood at `struck` (core's rule, #482,
+ * #536): its intensity times its kind's `displaceSteps` cells along the line, a push never past the
+ * caster's own range, none into a wall or an actor in sight. For an actor whose own cast knocked its
+ * target out of its sight. It reads the terrain and not the movement grid, which marks the cell of
+ * every actor, unseen ones and the target itself included.
+ */
+export function knockedTo({ caster, struck, slot, baseTiles, view, actorId }) {
+  const away = slot.expression === "push" ? 1 : -1;
+  const step = { x: Math.sign(struck.x - caster.x) * away, y: Math.sign(struck.y - caster.y) * away };
+  if (step.x === 0 && step.y === 0) return { ...struck };
+  const intensity = Number.isInteger(slot.intensity) && slot.intensity > 0 ? slot.intensity : 1;
+  const steps = intensity * (affinityTableRow(slot.kind)?.displaceSteps ?? 1);
+  let at = { x: struck.x, y: struck.y };
+  for (let moved = 0; moved < steps; moved += 1) {
+    const next = { x: at.x + step.x, y: at.y + step.y };
+    if (chebyshevDistance(caster, next) > slot.stacks || (next.x === caster.x && next.y === caster.y)
+      || !isPassable(next, null, baseTiles) || !isDiagonalStepAllowed(at, next, null, baseTiles)
+      || isOccupied(next, view, actorId)) break;
+    at = next;
+  }
+  return at;
+}
+
 export function isReserved(position, reservedTargets) {
   if (!Array.isArray(reservedTargets) || reservedTargets.length === 0) return false;
   return reservedTargets.some((target) => target && target.x === position.x && target.y === position.y);
 }
 
-export function buildRandomMoveProposals({ observation, payload, simConfig, personaSeed }) {
+/** Whether a straight look from one cell to another crosses nothing that closes a cell. */
+function inPlainSight(from, to, tileKinds, baseTiles) {
+  const shut = (cell) => !(cell.x === to.x && cell.y === to.y) && !isPassable(cell, tileKinds, baseTiles);
+  return lineOfSightSteps(from, to).every(({ cell, corner }) => !shut(cell) && !(corner && (shut(corner[0]) || shut(corner[1]))));
+}
+
+/**
+ * #1108: where an escort looks for an ally that went out of sight while moving by `heading`: the
+ * nearest cell further that way that it cannot see from here, such as the one behind a doorway; with
+ * all of it in plain sight, the cell furthest that way. Where that way ends, the ally turned off it,
+ * so the nearest cell out of sight in any direction. Never back through `came`, the cell it came from.
+ * Null when there is none within `steps`.
+ */
+export function trailEnd({ from, came = null, heading, steps, tileKinds, baseTiles }) {
+  const progress = (cell) => (cell.x - from.x) * heading.dx + (cell.y - from.y) * heading.dy;
+  const walked = new Map([[`${from.x},${from.y}`, 0]]);
+  if (came) walked.set(`${came.x},${came.y}`, steps);
+  const queue = [from];
+  let hidden = null;
+  let furthest = null;
+  let turnedOff = null;
+  for (let head = 0; head < queue.length; head += 1) {
+    const cell = queue[head];
+    const length = walked.get(`${cell.x},${cell.y}`);
+    if (hidden && length > hidden.length) break;
+    const gain = progress(cell);
+    if ((gain > (hidden?.gain ?? 0) || !turnedOff) && !inPlainSight(from, cell, tileKinds, baseTiles)) {
+      turnedOff ??= { cell };
+      if (gain > 0) hidden = { cell, length, gain };
+    }
+    if (gain > (furthest?.gain ?? 0)) furthest = { cell, gain };
+    if (length === steps) continue;
+    for (const delta of DEFAULT_DELTAS) {
+      const next = { x: cell.x + delta.dx, y: cell.y + delta.dy };
+      const key = `${next.x},${next.y}`;
+      if (walked.has(key) || !isPassable(next, tileKinds, baseTiles)
+        || !isDiagonalStepAllowed(cell, next, tileKinds, baseTiles)) continue;
+      walked.set(key, length + 1);
+      queue.push(next);
+    }
+  }
+  return (hidden ?? furthest ?? turnedOff)?.cell ?? null;
+}
+
+/** The cells `start` can walk to without going more than `radius` tiles from it. */
+function cellsWithin(start, radius, tileKinds, baseTiles) {
+  const seen = new Set([`${start.x},${start.y}`]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head += 1) {
+    const from = queue[head];
+    for (const delta of DEFAULT_DELTAS) {
+      const next = { x: from.x + delta.dx, y: from.y + delta.dy };
+      const key = `${next.x},${next.y}`;
+      if (seen.has(key) || chebyshevDistance(start, next) > radius || !isPassable(next, tileKinds, baseTiles)
+        || !isDiagonalStepAllowed(from, next, tileKinds, baseTiles)) continue;
+      seen.add(key);
+      queue.push(next);
+    }
+  }
+  return seen;
+}
+
+/**
+ * #1107: the step an escort takes to let `ally` out when its escorts shut a way it has, or null. A way
+ * is shut when a free cell just beyond the escorts' reach, or nearer, could be walked to if the actors
+ * this escort sees that can move were gone. It then steps to the free cell furthest from the ally,
+ * never closer, and level only when no cell is further (a corridor's bend).
+ */
+export function stepAsideFor(ally, { actor, view, reach, tileKinds, baseTiles }) {
+  const beyond = reach + 1;
+  const now = cellsWithin(ally, beyond, tileKinds, baseTiles);
+  const cleared = cellsWithin(ally, beyond, withoutMobileActors(tileKinds, view, null, baseTiles), baseTiles);
+  const isShut = [...cleared].some((key) => {
+    const [x, y] = key.split(",").map(Number);
+    return !now.has(key) && isPassable({ x, y }, tileKinds, baseTiles);
+  });
+  if (!isShut) return null;
+  const here = chebyshevDistance(actor.position, ally);
+  let best = null;
+  for (const { params: { target } } of buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })) {
+    const distance = chebyshevDistance(target, ally);
+    if (distance < here || (best && distance <= best.distance) || isOccupied(target, view, actor.id)
+      || !isDiagonalStepAllowed(actor.position, target, tileKinds, baseTiles)) continue;
+    best = { target, distance };
+  }
+  return best ? { kind: "move", params: { target: best.target } } : null;
+}
+
+/** How far a friendly actor lets its nearest ally get before it goes back to it. */
+export const FRIENDLY_REACH = 2;
+
+/**
+ * #1110: how a posture ranks the steps a mobility motivation offers; the best of them, ties kept.
+ * `stealthy` keeps furthest from the nearest hostile in sight. `friendly` keeps within reach of its
+ * nearest ally in sight, or as near as it can get. With nobody in sight every step is as good.
+ */
+function stepsPostureKeeps(cells, { kinds, view, actorId }) {
+  const { allies, hostiles } = sideOf(view, actorId);
+  let score = null;
+  if (kinds.includes("stealthy") && hostiles.length > 0) {
+    score = (cell) => Math.min(...hostiles.map((entry) => chebyshevDistance(cell, entry.actor.position)));
+  } else if (kinds.includes("friendly") && allies.length > 0) {
+    score = (cell) => -Math.max(FRIENDLY_REACH, chebyshevDistance(cell, allies[0].actor.position));
+  }
+  if (!score) return cells;
+  const best = Math.max(...cells.map(score));
+  return cells.filter((cell) => score(cell) === best);
+}
+
+export function buildRandomMoveProposals({ observation, payload, simConfig, personaSeed, kinds = [] }) {
   const view = resolveObservationView(observation);
   const actorId = payload?.actorId;
   const actor = resolveActor(view, actorId, observation);
@@ -637,9 +816,10 @@ export function buildRandomMoveProposals({ observation, payload, simConfig, pers
   const baseTiles = resolveBaseTiles(payload, view, simConfig);
   const tileKinds = resolveTileKinds(view, payload);
   const reservedTargets = payload?.reservedTargets;
-  const candidates = buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })
-    .filter((proposal) => !isOccupied(proposal.params.target, view, actorId))
-    .filter((proposal) => !isReserved(proposal.params.target, reservedTargets));
+  const free = buildAdjacentMoveProposals({ actor, tileKinds, baseTiles })
+    .map((proposal) => proposal.params.target)
+    .filter((cell) => !isOccupied(cell, view, actorId) && !isReserved(cell, reservedTargets));
+  const candidates = stepsPostureKeeps(free, { kinds, view, actorId });
 
   if (candidates.length === 0) {
     return [{ kind: "wait" }];
@@ -650,7 +830,7 @@ export function buildRandomMoveProposals({ observation, payload, simConfig, pers
   const index = Math.floor(roll * candidates.length) % candidates.length;
   const chosen = candidates[index];
 
-  return [{ kind: "move", params: { target: chosen.params.target } }];
+  return [{ kind: "move", params: { target: chosen } }];
 }
 
 export { DEFAULT_DELTAS };

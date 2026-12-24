@@ -39,6 +39,12 @@ test("no turn, or no casts of its own, is nothing learned", () => {
   expect(readActorDealtCasts(TURN, 'guard')).toEqual([{ tick: 9, targetId: 'hero', kind: 'water', expression: 'push', harmed: true, took: true }]);
 });
 
+test("a cast that harmed an actor which then stands defeated is the one that felled it (#1102)", () => {
+  const felled = readActorDealtCasts(TURN, 'hero', id => (id === 'guard' ? 'defeated' : 'alive'));
+  expect(felled.map(cast => [cast.kind, cast.defeated])).toEqual([['light', undefined], ['decay', undefined], ['earth', true]]);
+  expect(readActorDealtCasts(TURN, 'hero', () => 'alive').some(cast => cast.defeated)).toBe(false);
+});
+
 // ## TODO: Test Permutations
 // - a cast whose only change on the target is a heal (positive delta) is not harm
 // - a cast at oneself (targetId === sourceId) is not learned as a hit on a target

@@ -92,6 +92,18 @@ for (const thinking of ["goal_oriented", "strategy_focused"]) {
   });
 }
 
+test("a thinking friendly walker goes back for the ally it lost, as an unthinking one does (#1099)", () => {
+  const ally = { ...warden("w1", { x: 7, y: 3 }), alignment: "external" };
+  const walk = (kinds) => {
+    const actor = persona();
+    turn(actor, delver({ kinds, position: { x: 5, y: 3 } }), [ally], 0);
+    return [1, 2, 3].map((tick) => turn(actor, delver({ kinds, position: { x: 3, y: 3 } }), [], tick).params?.target?.x ?? "wait");
+  };
+  const alone = walk(["friendly"]);
+  assert.ok(alone.includes(4), `it goes back: ${alone}`);
+  for (const thinking of ["goal_oriented", "strategy_focused"]) assert.deepEqual(walk(["friendly", "exploring", thinking]), alone, thinking);
+});
+
 test("goal_oriented: a held way stalls the walk, and the actor turns on whoever holds it", () => {
   const actor = persona();
   const self = delver({ kinds: ["attacking", "exploring", "goal_oriented"], position: { x: 1, y: 3 } });

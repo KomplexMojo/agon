@@ -544,8 +544,14 @@ It covers one delver with walls, hazards, blockers and resources. `not_winnable`
 sprinting in a line, casting at an actor in reach, equipping at any level held, unequipping and taking; the actions it leaves out are
 listed in the module's header. The bound counts core turns, never time;
 a delver that can chip at many barriers reaches it soonest (on one generated level 60,000 core turns did not settle
-what 741 did once its attack was taken away), and so does a level where a hazard's field slowly wears a barrier
-down (#991, #1066). Z3 was measured against the search and
+what 741 did once its attack was taken away).
+
+While a field wears a barrier down (#991) every turn is a new state, so a search there runs out sooner. One that does is
+asked again about a kinder level (`kinderLevel`, #1066) where no barrier changes: one that would outlast the horizon
+stands, and any other may be walked through but still shelters what is behind it. No way out there means none in the real
+level, so the answer is `not_winnable`. A way out there proves nothing, and neither does a level where a barrier's fall
+could help in some other way (the conditions are listed on the function): the real level is then searched for three
+times as many turns before the answer is `deferred`. Z3 was measured against the search and
 the verdict is in `docs/design/winnability-solver-ledger.md`. Pinned by
 `tests/personas/configurator/configurator-winnable.test.mjs`.
 
@@ -616,7 +622,8 @@ the roles in order instead of `size` (a role the leader cannot fill is left out,
 named `leader` may be a delver (the player's own minions, set on the character sheet): its minions
 are delvers that escort it and take its orders (`escorting` + `friendly` + `goal_oriented`, an
 `escort` on the leader at distance 1, since bare sight is one tile; without `goal_oriented`, Actor
-reports mid-game orders as `ignored`),
+reports mid-game orders as `ignored`). Its striker thinks with `strategy_focused` instead and starts with the Actor's
+`guard-the-leader` strategy (#1117), so it strikes a hostile within two tiles; an order still replaces that. They come
 with the same loadouts, floor and slot, and `fitRetinues` checks the Allocator's
 `delverShareApproved` too. `composeRetinue` is published so the character sheet prices exactly the
 minions the build adds. When InitialState carries `escorts`, the Configurator also stamps

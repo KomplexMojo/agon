@@ -22,23 +22,23 @@ const VITALS = {
 // 11x5 room, exit at the east end: the ally walks east and the escort must keep up.
 const WIDTH = 13;
 const HEIGHT = 5;
-function terrain() {
+function terrain(wall = () => false) {
   const cells = [];
   for (let y = 0; y < HEIGHT; y += 1) for (let x = 0; x < WIDTH; x += 1) {
     const edge = x === 0 || y === 0 || x === WIDTH - 1 || y === HEIGHT - 1;
-    cells.push(x === WIDTH - 2 && y === 2 ? "exit" : edge ? "wall" : "floor");
+    cells.push(x === WIDTH - 2 && y === 2 ? "exit" : edge || wall(x, y) ? "wall" : "floor");
   }
   return cells;
 }
 
-async function run({ actors, escorts, ticks }) {
+async function run({ actors, escorts, ticks, wall = () => false }) {
   const [{ createRuntime }, { createCore }, { createConfiguratorPersona }] = await Promise.all([
     import("../../../packages/runtime/src/runner/runtime.js"),
     import("../../../packages/core-ts/src/index.ts"),
     import("../../../packages/runtime/src/personas/configurator/controller.js"),
   ]);
   const configurator = createConfiguratorPersona({ clock: () => FIXED });
-  const layout = { width: WIDTH, height: HEIGHT, terrain: terrain(),
+  const layout = { width: WIDTH, height: HEIGHT, terrain: terrain(wall),
     rooms: [{ id: "R1", x: 1, y: 1, width: WIDTH - 2, height: HEIGHT - 2 }] };
   const simConfig = configurator.buildSimConfigArtifact({
     meta: { id: "escort_sim", runId: "escort", createdAt: FIXED },
@@ -180,6 +180,86 @@ test("lost in the dark, an escort holds where it last saw its ally instead of wa
   });
   assert.ok(trail.every((cells) => cells.pal.lifecycle === "alive"), `it never exits: ${JSON.stringify(trail.map((c) => c.pal))}`);
   assert.deepEqual(trail.at(-1).pal, trail.at(-2).pal, "it holds still once lost");
+});
+
+// #1108: a lit leader that turns a corner is out of sight however bright it is. The escort walked to
+// where it last saw it and held there for good, one doorway behind.
+test("an escort that loses its lit ally round a corner goes on the way it was heading and finds it", async () => {
+  // Two walls across the room, their gaps at opposite ends, so the way to the exit is a zigzag.
+  const wall = (x, y) => (x === 6 && y !== 3) || (x === 8 && y !== 1);
+  const { trail } = await run({ ticks: 40, wall, escorts: { pal: { target: "lead", distance: 2 } },
+    actors: [delver("lead", { x: 4, y: 1 }, ["exploring"], LIT), delver("pal", { x: 1, y: 1 }, ["escorting"])] });
+  assert.equal(trail.at(-1).lead.lifecycle, "exited");
+  assert.ok(trail.at(-1).pal.x > 8, `through both gaps behind it: ${JSON.stringify(trail.map((turn) => turn.pal))}`);
+});
+
+test("with no ally to find, an escort looks for a few turns and then holds", async () => {
+  // Unlit, the ally is out of sight as soon as it is two tiles off.
+  const { trail } = await run({ ticks: 40, escorts: { pal: { target: "lead", distance: 1 } },
+    actors: [delver("lead", { x: 3, y: 2 }, ["exploring"]), delver("pal", { x: 2, y: 2 }, ["escorting"])] });
+  const cells = trail.slice(-15).map((turn) => `${turn.pal.x},${turn.pal.y}`);
+  assert.equal(new Set(cells).size, 1, cells.join(" "));
+});
+
+test("an escort in a doorway its leader is waiting to use gets out of it, and stays out while the leader stands", async () => {
+  const wall = (x, y) => x === 6 && y !== 2;
+  const { trail } = await run({ ticks: 10, wall, escorts: { pal: { target: "lead", distance: 2 } },
+    actors: [delver("lead", { x: 5, y: 2 }, ["stationary"], LIT), delver("pal", { x: 6, y: 2 }, ["escorting"])] });
+  const cells = trail.map((turn) => `${turn.pal.x},${turn.pal.y}`);
+  assert.equal(new Set(cells).size, 1, cells.join(" "));
+  assert.notEqual(cells[0], "6,2");
+});
+
+// #1107: a leader with three minions never moved: they filled the cells round it and held.
+test("escorts that wall their leader into a corner step aside, and the leader gets out", async () => {
+  const around = [{ x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 }];
+  const { trail } = await run({ ticks: 40, escorts: Object.fromEntries(around.map((_, index) => [`e${index}`, { target: "lead", distance: 2 }])),
+    actors: [delver("lead", { x: 1, y: 1 }, ["exploring"], LIT), ...around.map((at, index) => delver(`e${index}`, at, ["escorting"]))] });
+  assert.equal(trail.at(-1).lead.lifecycle, "exited", JSON.stringify(trail.map((turn) => turn.lead)));
+});
+
+test("in the dark, escorts that made way do not walk straight back and shut their leader in again", async () => {
+  const around = [{ x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 }];
+  const { trail } = await run({ ticks: 8, escorts: Object.fromEntries(around.map((_, index) => [`e${index}`, { target: "lead", distance: 2 }])),
+    actors: [delver("lead", { x: 1, y: 1 }, ["stationary"]), ...around.map((at, index) => delver(`e${index}`, at, ["escorting"]))] });
+  const cells = trail.map((turn) => around.map((_, index) => `${turn[`e${index}`].x},${turn[`e${index}`].y}`).join(" "));
+  assert.equal(new Set(cells.slice(1)).size, 1, cells.join(" | "));
+  assert.notEqual(cells[0], around.map((at) => `${at.x},${at.y}`).join(" "), "they did make way");
+});
+
+test("an escort that made way still fights while its leader stands", async () => {
+  const wall = (x, y) => y !== 2;
+  const { trail } = await run({ ticks: 40, wall, escorts: { pal: { target: "lead", distance: 2 } }, actors: [
+    delver("lead", { x: 8, y: 2 }, ["stationary"], LIT),
+    delver("pal", { x: 7, y: 2 }, ["escorting", "attacking"], { vitals: { ...VITALS, mana: { current: 200, max: 200, regen: 20 } },
+      affinities: [{ kind: "fire", expression: "push", stacks: 4 }], activeAffinityKey: "fire:push" }),
+    { id: "foe", category: "warden", position: { x: 4, y: 2 }, motivations: ["stationary"],
+      vitals: { ...VITALS, health: { current: 10, max: 10, regen: 1 }, durability: { current: 1, max: 1, regen: 0 } } }] });
+  assert.notEqual(trail.at(-1).pal.x, 7, "it made way");
+  assert.equal(trail.at(-1).foe.lifecycle, "defeated");
+});
+
+test("in the dark an escort that made way goes back to look once, not for ever", async () => {
+  const wall = (x, y) => x === 6 && y !== 2;
+  const { trail } = await run({ ticks: 50, wall, escorts: { pal: { target: "lead", distance: 2 } },
+    actors: [delver("lead", { x: 5, y: 2 }, ["stationary"]), delver("pal", { x: 6, y: 2 }, ["escorting"])] });
+  const cells = trail.map((turn) => `${turn.pal.x},${turn.pal.y}`);
+  assert.ok(cells.slice(0, 15).includes("6,2"), "it went back to look");
+  assert.equal(new Set(cells.slice(15)).size, 1, cells.join(" "));
+});
+
+test("an escort in a corridor's bend steps along it, since no cell is further from its leader", async () => {
+  // Down the left side, along the top: the leader comes up from 1,3 and the bend is at 1,1.
+  const wall = (x, y) => !(x === 1 || y === 1);
+  const { trail } = await run({ ticks: 6, wall, escorts: { pal: { target: "lead", distance: 1 } },
+    actors: [delver("lead", { x: 1, y: 2 }, ["stationary"], LIT), delver("pal", { x: 1, y: 1 }, ["escorting"])] });
+  assert.deepEqual([trail.at(-1).pal.x, trail.at(-1).pal.y], [2, 1]);
+});
+
+test("an escort beside a leader with a way out holds where it is", async () => {
+  const { trail } = await run({ ticks: 6, escorts: { e0: { target: "lead", distance: 2 } },
+    actors: [delver("lead", { x: 1, y: 1 }, ["stationary"], LIT), delver("e0", { x: 2, y: 1 }, ["escorting"])] });
+  assert.ok(trail.every((turn) => turn.e0.x === 2 && turn.e0.y === 1), JSON.stringify(trail.map((turn) => turn.e0)));
 });
 
 // ## TODO: Test Permutations

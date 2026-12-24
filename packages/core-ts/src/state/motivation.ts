@@ -101,7 +101,7 @@ export function motivationKindsConflict(
 
 // ── Pattern metadata ──
 
-const PATROLLING_PATTERN_COUNT = 3;
+const PATROLLING_PATTERN_COUNT = 1;
 const ATTACKING_PATTERN_COUNT = 3;
 const DEFENDING_PATTERN_COUNT = 2;
 

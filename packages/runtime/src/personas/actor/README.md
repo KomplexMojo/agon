@@ -11,12 +11,17 @@ ranking reads shared actor mana. Ordinary walls and floors remain terrain.
 When every route to the exit is held or sealed (wardens in a corridor, barriers
 across it), the exit walk goes to the open cell nearest the exit, facing whoever or
 whatever holds the way, and waits there (#1113). A threat it can reach from there is fought by
-the usual rules; a barrier that only shuts the exit is not broken.
+the usual rules. When it is barriers that shut every route, and someone moving on would not
+open one, it breaks the barrier beside it on the way (#1116): it draws a weapon from its
+pack if none is equipped, sets the range, and passes over a cast that took nothing (#830). It
+spares a barrier of its own side (the same alignment; a raised barrier has its raiser's), and waits while someone who can move holds another way.
 
 An attacker remembers where it last saw a hostile (#516), per actor in the view's
-`contacts` (`{ targetId, position, tick }`). Levels are unlit, so a push or pull of
-two or more tiles takes the target out of sight; the attacker then walks to the
-sighting and looks again. It forgets once that tile is back in sight with no one
+`contacts` (`{ targetId, position, tick, from }`, `from` being where it stood). Levels are
+unlit, so a push or pull of two or more tiles takes the target out of sight; when its own
+cast did that, the sighting moves to where that cast sends what it hits (#1102: the slot's
+intensity times its kind's displacement along the line, stopping at walls; terrain and its own
+slot only). The attacker then walks to the sighting and looks again. It forgets once that tile is back in sight with no one
 there, once it sees that actor defeated or gone, or when a new sighting replaces
 it. A sighting is never cast at, and a defender still holds. Moves are proposed
 only when the actor can pay core's stamina price for them (diagonal, sprint and
@@ -145,7 +150,9 @@ Dynamic actors express behavior through **stackable motivations** organised into
 | **Posture** | `attacking`, `defending`, `stealthy`, `friendly` | How the actor engages |
 | **Cognition** | `reflexive`, `goal_oriented`, `strategy_focused` | How the actor thinks |
 
-`escorting` (#251) keeps near one ally: the one named in `initialState.escorts`, else the playable delver (the first `user_controlled` actor). It runs the `follow` goal on that ally whatever the actor's thinking, before motivations are asked: further than its distance (default 2 tiles, `ESCORT_DEFAULT_DISTANCE`) it steps toward the ally; within it, it holds, and any other motivation's moves are kept within reach. Out of sight it walks to where it last saw the ally and holds there, looking again, rather than wandering off on its other motivations; with no ally, or the ally gone, the turn goes to its other motivations. Its affinities play no part. Bare sight in an unlit level is one tile, so an escort keeps sight of an ally further off only where the ally stands in light.
+`escorting` (#251) keeps near one ally: the one named in `initialState.escorts`, else the playable delver (the first `user_controlled` actor). It runs the `follow` goal on that ally whatever the actor's thinking, before motivations are asked: further than its distance (default 2 tiles, `ESCORT_DEFAULT_DISTANCE`) it steps toward the ally; within it, it holds, and any other motivation's moves are kept within reach. The exception is an ally whose way its escorts shut (#1107): when the ally has not moved since the last turn, and a free cell just beyond reach, or nearer, would open to it without the actors the escort sees, the escort steps to the free cell furthest from it, never closer. It stays there until the ally moves, still fighting. If that step lost sight of the ally, it goes back to look after 8 turns, once for each place the ally stands. Out of sight it walks to where it last saw the ally, then goes on the way the ally was heading for up to 8 turns (#1108): to the nearest cell that way it cannot see, such as the one behind a doorway, or through the nearest opening where that way ends. After that it holds, looking again, rather than wandering off on its other motivations; with no ally, or the ally gone, the turn goes to its other motivations. Its affinities play no part. Bare sight in an unlit level is one tile, so an escort keeps sight of an ally further off only where the ally stands in light.
+
+**A patrol's circuit (#1105).** `patrolling` walks its room's edge clockwise. Barriers and other actors stand on that edge, so the way to the next free cell can leave it. The Actor keeps, per actor, the edge cell it is heading for (`context.patrols`, plain data) until it arrives or the cell is taken, then takes the next free one clockwise that it can reach without leaving the room. When an actor that can move holds the shorter way, it waits or goes the long way round on a seeded coin (salt 1105), as an explorer does (#645). An edge cell it cannot reach is skipped; with none, or outside any room, it waits.
 
 **Yielding in a crowd (#457).** The Actor keeps, per actor, where it last proposed a move from (`context.moves`). If the actor still stands there next turn, core refused the move (another actor took the cell first); on a seeded coin (`deterministicRandom`, salt 457) it waits this turn instead of trying again, so a crowd sorts itself out and two actors yielding to each other don't fall in step. It is the chosen move that yields, wherever it stood among the candidates (#1000); when a solver chooses, only a move listed first does. A commanded actor never yields.
 
@@ -155,12 +162,19 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Nothing to do (#522).** An actor with a motivation of its own (anything but `user_controlled` or `ai_controlled`) that finds nothing it can do, boxed into a dead end for instance, proposes `wait` rather than nothing, so its turn and the telemetry say it waited. Objects and the player's actor still propose nothing. On the solver route every wait is the candidate `wait_here`.
 
-**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`) and for a strategy's goals (#1093), as in tactics (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Four rules follow:
+**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`) and for a strategy's goals (#1093), as in tactics (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Five rules follow:
 
 - **Structures are struck only in the way.** When structures shut every route to the threat (or to where it was last seen), an attacker casts at the first one on the route, and walks up to it first if it is out of reach. A structure it can walk over (a chest) or through (a barrier it raised) is not in the way.
 - **No step into a hostile's cell.** Core refuses it, so the actor waits beside a hostile that holds the way. A step up behind an ally is still proposed, since the ally may have moved on by then.
 - **Range is set to the target.** When it cannot cast at the level a slot runs at, the actor re-equips its first harmful push or pull at the target's distance, keeping its intensity: range multiplies the price and adds nothing to the hit. It waits instead when the next turn's mana pays for the cast anyway, and sets a longer range only when that mana pays for it.
+- **An emit or draw is kept on its target** (#1103). Beside its target with nothing to cast, an attacker with a lit emit or draw that attacks waits where that field reaches, or takes the one step from which it does, instead of walking on.
 - **A cast that took nothing is passed over** for eight turns (`SPENT_CAST_TURNS`), and the next nearest threat is attacked meanwhile; with none, its other motivations and the way out get the turn. This reads `took` in `payload.dealtCasts` (any vital lost, so a drain that has not spilled yet still counts as working) and is kept per actor in the view's `spentCasts` (`{ targetId: { "kind:expression": tick } }`). The table's restoring kinds (growth, fortify, light) are the exception: their pull teaches nothing, because it also takes nothing while its caster is full or the target's pool is empty, so those attackers do keep casting at an immune target.
+
+**Healing allies (#1117).** An actor with a motivation of its own and an equipped push of a restoring kind (growth, fortify, light) casts it at a hurt ally in reach, whichever motivations it has. An open attack comes first, as do commands, orders, a reflex and leaving a lethal field; walking and following wait.
+
+- **Who:** an actor on its own side, with motivations, that can use all the push would give it, by core's receiver rules: one whose own slot of that kind cancels the push is passed over. The one with the smallest share of that vital left comes first, then the nearest. An ally's vitals are read for its own side only.
+- **Range:** it sets the push to the ally's distance first, which takes a turn. A push shoves what it hits, but never past its own range (#482), so the ally stays where it stands, and the cast costs less mana. The turn after setting it, the healer casts if it reaches at all, so an ally stepping in and out is still healed.
+- **Line:** it does not cast when any living actor, a trap included, is on the line between them, since that actor would take the heal.
 
 **Sharing a source (#478).** The same memory keeps which holding a take claimed. If another actor holds it next turn, the take was refused, and the actor switches ends: it works through the sources and their holdings from the other end of id order, and stays there until refused again. Two takers beside one source, who often cannot see each other, then split its holdings from both ends instead of one being refused turn after turn. A taker never refused takes holdings in id order.
 
@@ -178,7 +192,9 @@ With a strategy, cognition sets how much of it the actor follows (see *Strategie
 
 Motivations are plain members of a stack: there is no motivation intensity (#309). An `intensity` (or `stacks`) on an older motivation entry still loads and is ignored by validation, evaluation, proposals and pricing alike.
 
-Posture kinds that move differ from `exploring` (#311). `stealthy` takes, of the steps on a shortest route to the exit, the one furthest from the nearest hostile, then the one with the most wall within two tiles. `friendly` keeps with its side: an ally in sight further than two tiles (`FRIENDLY_REACH`) is gone back to first, otherwise it takes the exit step that keeps within reach of that ally and waits when none does; with no ally in sight it walks like `exploring`. `friendly` is also what makes an actor a **companion**: only a `friendly` actor on the seated actor's side takes orders in a play session (party members, authored `user_controlled`, take them anyway). Allegiance is one rule, `alignmentsAreAllied` in `proposal-helpers.js`, used by proposals and the decision rows alike.
+**Mobility decides where, posture decides how (#1110).** With `random`, `stationary`, `patrolling` or `escorting`, the postures `stealthy` and `friendly` add no walk to the exit. They only rank the steps the mobility offers: `random+stealthy` picks among the free steps furthest from the nearest hostile in sight, `random+friendly` among those within two tiles of its nearest ally in sight. `stationary` offers no step and `patrolling` offers one, so those hold and circuit as they do alone. An actor so placed that finds nothing to do waits; `attacking` still pursues whatever the mobility. With `exploring`, or no mobility motivation, the walks below apply.
+
+Posture kinds that move differ from `exploring` (#311). `stealthy` takes, of the steps on a shortest route to the exit, the one furthest from the nearest hostile, then the one with the most wall within two tiles. `friendly` keeps with its side: an ally in sight further than two tiles (`FRIENDLY_REACH`) is gone back to first, otherwise it takes the exit step that keeps within reach of that ally and waits when none does; with no ally in sight it walks like `exploring`, unless it remembers one (#1099). It keeps where it last saw its nearest ally, per actor in the view's `allies` (`{ targetId, position, tick }`, plus `lost` or `stays`): it gives that ally one turn to catch up, then goes back to look. An ally found on the very tile it was lost on is not following, so the actor keeps beside it while it stays there. It forgets the tile once it sees no ally there. `friendly` is also what makes an actor a **companion**: only a `friendly` actor on the seated actor's side takes orders in a play session (party members, authored `user_controlled`, take them anyway). Allegiance is one rule, `alignmentsAreAllied` in `proposal-helpers.js`, used by proposals and the decision rows alike.
 
 **Ambushers are `defending` actors (#399).** `defending` holds position and casts at a hostile that is in its observation and in reach; observation is sight-scoped by core, so a guard the ambush tactic (#398) hides from a room's doorways waits unseen and strikes once a delver comes into sight. `stationary` alone has no combat role and never casts, by design; `attacking` pursues, so `stationary + attacking` does not hold still. `tests/personas/actor/actor-ambusher-holds.test.js` pins this for every kind; a guard whose only kind restores holds still too (a support role). A restoring push (growth, fortify, light: it gives the target its primary vital) is never aimed at a hostile; core would let it heal anyone, but the Actor does not choose to (seed-11 playtest, 2026-10-29). Its pull drains, so it is still cast. `tests/personas/actor/actor-restoring-casts.test.js`.
 
@@ -352,7 +368,11 @@ play by accident.
   legality: a move into a wall is proposed and core rejects it. Likewise an equip of an unknown
   affinity, a cast out of range or without mana, or a take with nothing to claim is proposed, and core
   rejects it with a ValidationError name the play session reports.
-- The actor still surfaces an intention, so the Moderator orders it among the others as usual.
+- The actor still surfaces an intention, so the Moderator orders it among the others. A command is
+  classed by **what it does**, whatever the actor's motivations (#1128): a cast at a hostile in reach (by
+  name, or as the first actor on the line to a tile) is combat, and so is a cast at a named actor it cannot see itself, since its commander
+  may (a party shares its sight); a step towards the nearest hostile, or an equip that brings one into reach, is pursuit, a step towards the exit is
+  exit progress, any other step a sidestep or a retreat, and everything else ranks with waiting.
 
 The runner only routes `actorCommands` to the named actor's payload (an unknown id throws); it does not
 interpret them; it does call this persona's exported `normalizeActorCommand` first, so a malformed command
