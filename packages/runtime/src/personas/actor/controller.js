@@ -56,6 +56,7 @@ import {
   alignmentsAreAllied,
   deterministicRandom,
   resolveActorRandomSeed,
+  sideOf,
   resolvePatrolHeading,
   stepAsideFor,
   trailEnd,
@@ -1445,6 +1446,27 @@ function motivationPursues(motivationKind) {
 }
 
 /**
+ * #1099 — where a `friendly` actor last saw its nearest ally, `{ targetId, position, tick }`, or null.
+ * `lost` once that ally is out of sight. `stays` when it is found again on the very tile it was lost
+ * on: it is not following, so its friend does not step out of its sight again while it stands there.
+ * Coming back in sight of the tile and seeing no ally forgets it, as does seeing that ally fall.
+ */
+function resolveAllyEntry({ entry, observationView, observation, actorId, payload, tick }) {
+  const self = resolveActorRecord(observationView, actorId, observation);
+  const kinds = resolveActorMotivationKinds(observationView, actorId, payload);
+  if (!self?.position || self.capabilities?.canMove === false || !kinds.includes("friendly") || mobilityPlacesActor(kinds)) return null;
+  const [ally] = sideOf(observationView, actorId).allies;
+  if (ally) {
+    const { x, y } = ally.actor.position;
+    const stays = entry?.targetId === ally.actor.id && (entry.lost || entry.stays) && entry.position.x === x && entry.position.y === y;
+    return { targetId: ally.actor.id, position: { x, y }, tick: Number.isFinite(tick) ? tick : null, ...(stays ? { stays: true } : {}) };
+  }
+  if (!entry?.position || chebyshevDistance(self.position, entry.position) <= 1
+    || observationView?.actors?.some((other) => other?.id === entry.targetId)) return null;
+  return { targetId: entry.targetId, position: entry.position, tick: entry.tick, lost: true };
+}
+
+/**
  * #516 — where an actor that pursues last saw a hostile. Levels are unlit, so without light an
  * actor sees only what is adjacent, and a push or pull of two or more tiles (#482) takes the
  * target out of sight. The nearest hostile in sight replaces the sighting; coming back in sight
@@ -1798,7 +1820,7 @@ function buildMotivatedProposals(args) {
     simConfig: args.simConfig });
 }
 
-function composeMotivatedProposals({ observation, payload, simConfig, personaSeed, rememberedContact = null, lastTurn = null, spentCasts = {}, patrolHeading }) {
+function composeMotivatedProposals({ observation, payload, simConfig, personaSeed, rememberedContact = null, lastTurn = null, spentCasts = {}, patrolHeading, rememberedAlly = null }) {
   const view = resolveObservationView(observation);
   if (!view) return buildMoveProposal({ observation, payload, simConfig });
 
@@ -1840,6 +1862,7 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
       simConfig,
       personaSeed,
       params,
+      rememberedAlly,
       patrolHeading,
       kinds,
       placed,
@@ -2654,6 +2677,14 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       && !resolveNearestHostile(observationView, strategyActorId)
       ? view().context.contacts?.[strategyActorId] ?? null
       : null;
+    // #1099 — a friendly actor's sighting of its ally, kept and used the same way.
+    const allyEntry = event === "decide" && strategyActorId && payload.command === undefined
+      ? { actorId: strategyActorId, entry: resolveAllyEntry({ entry: view().context.allies?.[strategyActorId],
+        observationView, observation, actorId: strategyActorId, payload, tick }) }
+      : null;
+    const rememberedAlly = shouldEmitActions && strategyActorId && !commandProposals
+      ? view().context.allies?.[strategyActorId] ?? null
+      : null;
     // #251 — with no order and no strategy, an escort keeps to its ally before anything else.
     // #719: a strategy of tactics only (a strategy recipe like guard-the-leader) leaves the escort
     // in place on turns no tactic fires.
@@ -2710,7 +2741,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         if (reflex.length > 0) healsAllies = false;
         derivedProposals = reflex.length > 0
           ? reflex
-          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, spentCasts: spentCasts ?? {}, patrolHeading,
+          : buildMotivatedProposals({ observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedContact, rememberedAlly, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null });
         if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
         if (escortTurn?.keepNear) derivedProposals = keepProposalsNear(derivedProposals, escortTurn.keepNear);
@@ -2860,6 +2891,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(escortTurn ? { escortEntry: { actorId: strategyActorId, entry: escortTurn.entry } } : {}),
       ...(contactEntry ? { contactEntry } : {}),
       ...(shouldEmitActions && strategyActorId ? { retreatEntry: { actorId: strategyActorId, entry: retreatTurn?.entry ?? null } } : {}),
+      ...(allyEntry ? { allyEntry } : {}),
       ...(patrolHeading !== undefined ? { patrolEntry: { actorId: strategyActorId, entry: patrolHeading } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
       // #457 — where a move was proposed from, and #478 which holding a take claimed, so next
