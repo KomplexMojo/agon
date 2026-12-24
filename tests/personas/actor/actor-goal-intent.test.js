@@ -102,13 +102,28 @@ test("proposals the caller supplies are not the goal's, so the motivations class
   assert.deepEqual(reported(result), [[0, "profile_mismatch"]]);
 });
 
-test("a step the solver may pick but the goal did not propose is classed through the motivations", () => {
-  const result = turn({ self: actor("delver_1", "delver", 2, ["exploring", "strategy_focused"]), strategy: { goals: [HOLD], tactics: [STRIKE] },
-    payload: { runtimeDecisioning: true, baseTiles: CORRIDOR } });
-  const { candidates } = result.effects.find((effect) => effect.request).request.problem.data.objectives.actorDecision;
-  const directed = candidates.filter((row) => row.features.directedIntent).map((row) => row.features.actionKind);
-  assert.deepEqual(directed, ["cast_affinity"]);
-  assert.ok(candidates.some((row) => row.features.actionKind === "move"), "the solver is offered steps too");
+const offered = (result) => result.effects.find((effect) => effect.request).request.problem.data.objectives.actorDecision.candidates
+  .map((row) => row.features.actionKind);
+const SOLVED = { runtimeDecisioning: true, baseTiles: CORRIDOR };
+
+// #1142: a cast by an actor whose motivations do not fight ranks below a wait, so a solver offered both waited.
+for (const motivations of [["user_controlled"], ["ai_controlled"], ["exploring", "strategy_focused"]]) {
+  test(`${motivations.join("+")}: a solver is offered only what the strategy proposes`, () => {
+    const self = actor("delver_1", "delver", 2, motivations);
+    assert.deepEqual(offered(turn({ self, strategy: { goals: [HOLD], tactics: [STRIKE] }, payload: SOLVED })), ["cast_affinity"]);
+    assert.deepEqual(offered(turn({ self, others: [], strategy: { goals: [HOLD], tactics: [] }, payload: SOLVED })), ["wait"]);
+  });
+}
+
+test("a solver is offered only what an adopted goal proposes", () => {
+  const result = turn({ self: actor("delver_1", "delver", 1, ["exploring", "goal_oriented"]), others: [], payload: SOLVED });
+  assert.deepEqual(new Set(offered(result)), new Set(["move"]));
+});
+
+test("with no goal, a solver is still offered every step and a wait", () => {
+  const kinds = offered(turn({ self: actor("delver_1", "delver", 2, ["exploring"]), others: [], payload: SOLVED }));
+  assert.ok(kinds.filter((kind) => kind === "move").length > 1);
+  assert.ok(kinds.includes("wait"));
 });
 
 test("an actor on its own motivations is classed through them, as before", () => {

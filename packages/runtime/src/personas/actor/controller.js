@@ -485,7 +485,13 @@ function cloneCandidateParams(proposal) {
   return { ...proposal };
 }
 
-function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals = [], tileKinds, baseTiles }) {
+/**
+ * What a solver chooses between: the actor's proposals, then every neighbouring step and a wait.
+ * On a turn a goal gave actions (`goalGiven`), only the proposals: what a strategy asks for comes
+ * before the extras (#1142, Darren, 2026-12-24), as it does when no solver is asked. Ranked with
+ * them, a cast by an actor whose motivations do not fight lost to the wait.
+ */
+function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals = [], tileKinds, baseTiles, goalGiven = false }) {
   const baseCandidates = [];
   const seen = new Set();
   const addCandidate = (candidateId, action) => {
@@ -517,6 +523,8 @@ function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals 
       }),
     );
   });
+
+  if (goalGiven && baseCandidates.length > 0) return baseCandidates;
 
   const movementCandidates = buildAdjacentMoveProposals({ actor, tileKinds, baseTiles });
   movementCandidates.forEach((proposal, index) => {
@@ -1227,6 +1235,7 @@ function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick,
     proposals,
     tileKinds,
     baseTiles,
+    goalGiven: goalProposals.length > 0,
   });
   if (candidateActions.length === 0) {
     return null;
