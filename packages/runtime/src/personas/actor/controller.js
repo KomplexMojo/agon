@@ -237,7 +237,8 @@ const COMMANDED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
  * had no say in it. It is read with `COMMANDED_PROFILE`, by what it does, and never ranks below
  * waiting.
  *
- * Pure: positions, profile and the visible-actor list in, `{ intentClass, intentTag }` out.
+ * Pure: positions, profile and the visible-actor list in, `{ intentClass, intentTag }` out, with
+ * the `targetId` a combat cast is aimed at.
  */
 export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, commanded = false } = {}) {
   const none = { intentClass: ACTOR_INTENT_CLASS.NONE, intentTag: "profile_mismatch" };
@@ -258,7 +259,8 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   if (action.kind === "cast_affinity"
     && profile.combatTier > 0
     && (targetUnseenByCaster || actionCanReachTarget(action, actorPosition, explicitTarget, actorRecord))) {
-    return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "in_range_combat" };
+    return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "in_range_combat",
+      targetId: explicitTarget?.id ?? explicitTargetId };
   }
   if (action.kind === "move" && profile.mobilityTier > 0) {
     const hostileProgress = profile.combatTier === 1
@@ -336,8 +338,15 @@ export function resolveIntentFromDecision({ solverRequest, selectedActionId } = 
     actorId,
     intentClass: Number(intentClass),
     intentTag: tag || "unknown",
+    ...castTargetOf(winner),
     tick: Number.isInteger(envelope.tick) ? envelope.tick : 0,
   };
+}
+
+/** The hostile a ranked row's cast is aimed at, for the intention (#1129). */
+function castTargetOf(row) {
+  const { actionKind, targetId } = row.features ?? {};
+  return actionKind === "cast_affinity" && targetId ? { targetId } : {};
 }
 
 export const actorSubscribePhases = Object.freeze([TickPhases.OBSERVE, TickPhases.DECIDE]);
@@ -2614,6 +2623,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(selectedRanks.has(actorId) ? {
         intentClass: selectedRanks.get(actorId).rank[0],
         intentTag: selectedRanks.get(actorId).rationaleTags[0],
+        ...castTargetOf(selectedRanks.get(actorId)),
       } : classifyActorIntent({
         action,
         actorPosition: resolveActor(observationView, actorId, observation)?.position,

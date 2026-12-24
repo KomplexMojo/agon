@@ -12,8 +12,8 @@ import { createDirectorPersona } from "../personas/director/persona.js";
 import {
   createModeratorPersona,
   FulfillmentDispositions,
-  orderActorsByIntention,
   orderActorsForDecision,
+  orderActorsForResolution,
   filterAwakeActorIds,
   planInjectionArrivals,
   resolveActorHibernationRadius,
@@ -1138,6 +1138,21 @@ export function createFsmRuntime({
   }
 
   /**
+   * #1129: what the Moderator's first-strike rule reads, as the turn started: each actor's stamina,
+   * and whether the actor it casts at could see it (core's sight rule). Facts only, no ruling.
+   */
+  function readFirstStrikeFacts(intentions, observation) {
+    const facts = Object.fromEntries((observation?.actors ?? [])
+      .map((actor) => [actor.id, { stamina: actor.vitals?.stamina?.current }]));
+    for (const { actorId, targetId } of intentions) {
+      if (!targetId || !facts[actorId] || !facts[targetId]) continue;
+      const seen = scopeObservationForActor(observation, targetId)?.actors ?? [];
+      facts[actorId].seenByTarget = seen.some((other) => other.id === actorId);
+    }
+    return facts;
+  }
+
+  /**
    * Put this tick's actions into the order the MODERATOR ruled, before core resolves them.
    *
    * This is the binding that makes the ordering real. Until it existed, actors resolved in
@@ -1151,8 +1166,9 @@ export function createFsmRuntime({
    * relative position at the end rather than being dropped or hoisted -- reordering must
    * change WHO GOES FIRST and nothing else.
    */
-  function orderActionsForResolution(pendingActions, intentions, actorIds) {
-    const order = orderActorsByIntention({ actorIds, intentions });
+  function orderActionsForResolution(pendingActions, intentions, actorIds, observation) {
+    const order = orderActorsForResolution({
+      actorIds, intentions, facts: readFirstStrikeFacts(intentions, observation), seed: runSeed, tick });
     if (order.length === 0) return pendingActions;
     const rankByActor = new Map(order.map((id, index) => [id, index]));
     const unranked = order.length;
@@ -1632,7 +1648,7 @@ export function createFsmRuntime({
       };
       const applyRecord = await orchestrator.stepPhase("apply", applyInputs);
       const applyActions = Array.isArray(applyRecord.actions) ? applyRecord.actions : [];
-      const resolutionOrdered = orderActionsForResolution(actions, tickIntentions, decideActorIterationIds);
+      const resolutionOrdered = orderActionsForResolution(actions, tickIntentions, decideActorIterationIds, observation);
       previousTickIntentions = tickIntentions;
       const applied = applyActionsToCore(resolutionOrdered.concat(applyActions));
       lastActorTurn = applied.actorTurn ?? null;

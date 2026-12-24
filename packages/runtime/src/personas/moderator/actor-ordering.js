@@ -26,17 +26,25 @@
  * against were both live, 200 lines apart, the day it was written. Both derivations are now
  * one function.
  *
- * TIES BREAK ON ACTOR ID, and that is a real constraint rather than a detail: `agon replay`
- * compares runs frame by frame, so an ordering that varied between runs would break replay
- * outright rather than degrade it. Id is stable, total, and independent of how the build
- * happened to emit the actor list — which is precisely what the array order was not.
+ * TIES IN RESOLUTION ORDER ARE A FIRST-STRIKE RULE (#1129, Darren, 2026-12-24). Id used to break
+ * them, so an attacker with an earlier name always struck first. Within one class, in this order:
+ *   1. an ambush: a caster whose target takes a turn and could not see it when the turn started;
+ *   2. the higher current stamina, so sprinting or exhaustion costs the first strike;
+ *   3. a coin from the run's seed, the tick and the actor.
+ * The coin is one draw per actor, not one per pair: pairwise coins can run in a circle (a beats b,
+ * b beats c, c beats a), and a draw each always sorts. `agon replay` compares runs frame by frame,
+ * so every step reads only the run's own state and seed; the actor list's order decides nothing.
+ * The runner supplies the facts (`facts`), the Actor names the target; the rule is here.
+ *
+ * DECIDE ORDER KEEPS THE ID TIE (#164). It is sorted on last tick's intentions, and #1129 covers
+ * resolution only.
  *
  * WHERE INTENTIONS COME FROM — two paths, because an Actor has two. On the plain route it
  * classifies the action it emitted. On the runtime-decision route it emits no action during
  * decide, only a solver request, so the intention is surfaced in `tick-orchestrator` when the
  * result resolves, read back out of the rank the Actor published. Before that second path
  * existed, 17 of 17 measured advances on it surfaced NOTHING, and this sort degenerated
- * silently to its alphabetical tie-break on the path with the richest intent data.
+ * silently to its tie-break on the path with the richest intent data.
  *
  * BOUND, NOT ADVISORY. `runtime-fsm.mjs → orderActionsForResolution` applies this ruling to
  * the tick's actions before core resolves them. A ruling nobody reads is what shipped in
@@ -45,11 +53,29 @@
  * This module is pure: intentions in, ordered ids out. No clock, no IO, no core access.
  */
 import { isActorIntention } from "../../contracts/actor-intention.js";
+import { deterministicRandom } from "../_shared/seeded-random.js";
 
 const isIntention = isActorIntention;
+/** Names the first-strike coin among the run's seeded draws. */
+const FIRST_STRIKE_SALT = 1129;
+
+const byId = (left, right) => String(left).localeCompare(String(right));
+const knownIds = (actorIds) => (Array.isArray(actorIds) ? actorIds.filter((id) => typeof id === "string" && id) : []);
 
 /**
- * Decide the order actors resolve in this tick.
+ * First intention wins for a given actor: a persona that reported twice in one tick is a defect
+ * upstream, and silently taking the last one would hide it.
+ */
+function intentionsByActor(intentions) {
+  const byActor = new Map();
+  for (const intention of Array.isArray(intentions) ? intentions : []) {
+    if (isIntention(intention) && !byActor.has(intention.actorId)) byActor.set(intention.actorId, intention);
+  }
+  return byActor;
+}
+
+/**
+ * Order actors by intent class, ties on id: the decide order's rule.
  *
  * `actorIds` is the full set the runner tracks. Every one of them comes back exactly once,
  * whether or not it surfaced an intention — an actor that failed to report must still act, or
@@ -58,20 +84,42 @@ const isIntention = isActorIntention;
  * occupies in the Actor's own scale.
  */
 export function orderActorsByIntention({ actorIds = [], intentions = [] } = {}) {
-  const known = Array.isArray(actorIds) ? actorIds.filter((id) => typeof id === "string" && id) : [];
-  const byActor = new Map();
-  for (const intention of Array.isArray(intentions) ? intentions : []) {
-    if (!isIntention(intention)) continue;
-    // First intention wins for a given actor: a persona that reported twice in one tick is a
-    // defect upstream, and silently taking the last one would hide it.
-    if (!byActor.has(intention.actorId)) byActor.set(intention.actorId, intention);
-  }
-  return known.slice().sort((left, right) => {
-    const a = byActor.get(left)?.intentClass ?? 0;
-    const b = byActor.get(right)?.intentClass ?? 0;
-    if (a !== b) return b - a;
-    return String(left).localeCompare(String(right));
-  });
+  const byActor = intentionsByActor(intentions);
+  const classOf = (id) => byActor.get(id)?.intentClass ?? 0;
+  return knownIds(actorIds).sort((left, right) => classOf(right) - classOf(left) || byId(left, right));
+}
+
+/** What the first-strike rule reads for each actor, in the order it compares. */
+function resolutionStandings({ actorIds, intentions, facts, seed, tick }) {
+  const byActor = intentionsByActor(intentions);
+  return knownIds(actorIds).map((actorId) => {
+    const intention = byActor.get(actorId);
+    const { stamina, seenByTarget } = facts?.[actorId] ?? {};
+    return {
+      actorId,
+      intentClass: intention?.intentClass ?? 0,
+      intentTag: intention?.intentTag ?? "unreported",
+      // A target that takes no turn (a barrier, a pickup) is not ambushed: it could not strike first.
+      ambush: seenByTarget === false && byActor.has(intention?.targetId),
+      stamina: Number.isFinite(stamina) ? stamina : 0,
+      coin: deterministicRandom(seed, actorId, tick, FIRST_STRIKE_SALT),
+    };
+  }).sort((left, right) => right.intentClass - left.intentClass
+    || Number(right.ambush) - Number(left.ambush)
+    || right.stamina - left.stamina
+    || right.coin - left.coin
+    || byId(left.actorId, right.actorId)); // only if two draws are equal
+}
+
+/**
+ * Decide the order actors resolve in this tick: intent class, then the first-strike rule (header).
+ *
+ * `facts` is keyed by actor id, as the turn started: `stamina`, its current stamina (an actor
+ * without the vital counts as having none), and `seenByTarget`, whether the actor its intention
+ * names (`targetId`) could see it. Every actor comes back exactly once, as above.
+ */
+export function orderActorsForResolution({ actorIds = [], intentions = [], facts = {}, seed = 0, tick = 0 } = {}) {
+  return resolutionStandings({ actorIds, intentions, facts, seed, tick }).map(({ actorId }) => actorId);
 }
 
 /**
@@ -80,7 +128,7 @@ export function orderActorsByIntention({ actorIds = [], intentions = [] } = {}) 
  * Decide order is not cosmetic: each actor sees the tiles claimed by actors that decided
  * earlier in the same tick, so whoever decides first takes a contested tile. This tick's
  * intentions do not exist until actors have decided, so the ruling reads the PREVIOUS
- * tick's, the same signal resolution order uses, one tick stale. Tick 1 has none, and every
+ * tick's, the class resolution order uses, one tick stale. Tick 1 has none, and every
  * actor sorts at class 0, which is id order. An actor that reported nothing last tick (new,
  * or silent) decides behind every actor that did, as in resolution order.
  */
@@ -88,18 +136,8 @@ export function orderActorsForDecision({ actorIds = [], previousIntentions = [] 
   return orderActorsByIntention({ actorIds, intentions: previousIntentions });
 }
 
-/** Diagnostic view: what the Moderator decided and why, for telemetry and replay inspection. */
-export function describeActorOrdering({ actorIds = [], intentions = [] } = {}) {
-  const order = orderActorsByIntention({ actorIds, intentions });
-  const byActor = new Map(
-    (Array.isArray(intentions) ? intentions : [])
-      .filter(isIntention)
-      .map((intention) => [intention.actorId, intention]),
-  );
-  return order.map((actorId, position) => ({
-    actorId,
-    position,
-    intentClass: byActor.get(actorId)?.intentClass ?? 0,
-    intentTag: byActor.get(actorId)?.intentTag ?? "unreported",
-  }));
+/** Diagnostic view: the resolution order and why, for telemetry and replay inspection. */
+export function describeActorOrdering({ actorIds = [], intentions = [], facts = {}, seed = 0, tick = 0 } = {}) {
+  return resolutionStandings({ actorIds, intentions, facts, seed, tick })
+    .map((standing, position) => ({ ...standing, position }));
 }

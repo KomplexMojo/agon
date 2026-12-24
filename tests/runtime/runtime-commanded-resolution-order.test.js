@@ -13,10 +13,10 @@ async function playTurn({ control, player, other, command, commanded = {} }) {
     import("../../packages/runtime/src/runner/runtime.js"),
     import("../../packages/core-ts/src/index.ts"),
   ]);
-  const actor = (category, { id, x, motivation, health = 30, affinity: [kind, expression] }) => ({
+  const actor = (category, { id, x, motivation, health = 30, stamina = 60, affinity: [kind, expression] }) => ({
     category, id, position: { x, y: 1 }, motivations: [motivation], activeAffinityKey: `${kind}:${expression}`,
     affinities: [{ kind, expression, stacks: 2, intensity: 2 }],
-    vitals: { ...viableVitals({ mana: 400, stamina: 60 }), health: { current: health, max: 30, regen: 1 } },
+    vitals: { ...viableVitals({ mana: 400, stamina }), health: { current: health, max: 30, regen: 1 } },
   });
   const runtime = createRuntime({ core: createCore(), adapters: {}, clock: () => "2026-12-24T00:00:00.000Z" });
   await runtime.init({ seed: 0, ...buildUnifiedLevel({
@@ -35,9 +35,12 @@ async function playTurn({ control, player, other, command, commanded = {} }) {
 
 for (const control of ["user_controlled", "ai_controlled"]) {
   test(`${control}: a commanded cast meets an attacker's cast as an equal`, async () => {
-    const { order } = await playTurn({ control, command: CAST("zzz"),
-      player: { id: "aaa", x: 3 }, other: { id: "zzz", x: 4, motivation: "attacking" } });
-    assert.deepEqual(order, ["aaa:cast_affinity", "zzz:cast_affinity"]);
+    // Equals are told apart by stamina (#1129), so either may go first.
+    for (const [player, other] of [[60, 40], [40, 60]]) {
+      const { order } = await playTurn({ control, command: CAST("zzz"),
+        player: { id: "aaa", x: 3, stamina: player }, other: { id: "zzz", x: 4, stamina: other, motivation: "attacking" } });
+      assert.deepEqual(order, player > other ? ["aaa:cast_affinity", "zzz:cast_affinity"] : ["zzz:cast_affinity", "aaa:cast_affinity"]);
+    }
   });
 
   test(`${control}: a commanded cast lands before the hostile steps out of reach`, async () => {
@@ -54,7 +57,7 @@ for (const control of ["user_controlled", "ai_controlled"]) {
     // Either cast would down the other: growth drawn out of it, decay pushed into it.
     const { order, vital } = await playTurn({ control, command: CAST("zzz"),
       player: { id: "aaa", x: 3, health: 1, affinity: ["growth", "pull"] },
-      other: { id: "zzz", x: 4, health: 1, affinity: ["decay", "push"], motivation: "attacking" } });
+      other: { id: "zzz", x: 4, health: 1, stamina: 40, affinity: ["decay", "push"], motivation: "attacking" } });
     assert.deepEqual(order, ["aaa:cast_affinity"]);
     assert.ok(vital("aaa", "health") > 0 && vital("zzz", "health") === 0);
   });
