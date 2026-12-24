@@ -41,6 +41,19 @@
       ]
     },
     {
+      "id": "goal-duel-fire-water",
+      "note": "a delver that fights only because its strategy says so (no attacking motivation) against an opposed defender: a goal-driven cast in a fight (#1132)",
+      "ticks": 40,
+      "args": [
+        "--room",
+        "size=small;count=1",
+        "--delver",
+        "count=1;id=atk;affinity=fire;affinities=fire:push:3:2;equip=fire:push;motivation=exploring+goal_oriented;strategy=defeat:def-1,reach:exit;vitals=health:30:2,mana:60:6,stamina:10:2,durability:10:1",
+        "--warden",
+        "count=1;id=def;affinity=water;affinities=water:push:3:2;equip=water:push;motivation=defending;vitals=health:30:2,mana:60:6,stamina:10:2,durability:10:1"
+      ]
+    },
+    {
       "id": "duel-corrode-fortify",
       "note": "corrode push 3:2 attacker against an opposed fortify pull 3:2 defender",
       "ticks": 40,

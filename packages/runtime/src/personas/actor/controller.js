@@ -236,8 +236,8 @@ const ACTOR_INTENT_CLASS = Object.freeze({
   NONE: 0,
 });
 
-/** What a command may mean (#1128): anything. It is free to fight, to pursue and to move. */
-const COMMANDED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
+/** What a command or a goal may mean (#1128, #1132): anything. It is free to fight, to pursue and to move. */
+const DIRECTED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
 
 /**
  * THE SINGLE AUTHORITY on what an action MEANS for this actor. One function, two callers:
@@ -251,16 +251,16 @@ const COMMANDED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
  * already paid to remove once, and `moderator/actor-ordering.js` claimed in its own header
  * that no second derivation existed while one sat 200 lines away.
  *
- * `commanded` (#1128): the action was ordered by whoever controls the actor, so its motivations
- * had no say in it. It is read with `COMMANDED_PROFILE`, by what it does, and never ranks below
- * waiting.
+ * `directed`: the action came from a command (#1128) or from a goal the actor follows (#1132: a
+ * strategy, a standing order, escort duty), so its motivations had no say in it. It is read with
+ * `DIRECTED_PROFILE`, by what it does, and never ranks below waiting.
  *
  * Pure: positions, profile and the visible-actor list in, `{ intentClass, intentTag }` out, with
  * the `targetId` a combat cast is aimed at.
  */
-export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, commanded = false, wounded = false } = {}) {
+export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, directed = false, wounded = false } = {}) {
   const none = { intentClass: ACTOR_INTENT_CLASS.NONE, intentTag: "profile_mismatch" };
-  const profile = commanded ? COMMANDED_PROFILE : motivationProfile;
+  const profile = directed ? DIRECTED_PROFILE : motivationProfile;
   if (!action || !actorPosition || !profile) return none;
   const seen = Array.isArray(visibleActors) ? visibleActors : [];
   const endPosition = candidateEndPosition(action, actorPosition);
@@ -269,10 +269,11 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   const explicitTargetId = typeof action?.params?.targetId === "string" ? action.params.targetId : null;
   const explicitTarget = explicitTargetId
     ? seen.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
-    : commanded ? hostileStruckAtTile(action, actorPosition, seen) : null;
-  // A commander may see what the actor does not (a party shares its sight). The actor cannot judge
-  // that target's reach or side, so it takes the cast for the attack it most likely is.
-  const targetUnseenByCaster = commanded && explicitTargetId !== null && explicitTargetId !== actorRecord?.id
+    : directed ? hostileStruckAtTile(action, actorPosition, seen) : null;
+  // It may be sent at someone it does not see: a commander sees more (a party shares its sight), and
+  // a tactic may name its target outright. The actor cannot judge that target's reach or side, so it
+  // takes the cast for the attack it most likely is.
+  const targetUnseenByCaster = directed && explicitTargetId !== null && explicitTargetId !== actorRecord?.id
     && !seen.some((entry) => entry?.id === explicitTargetId);
   if (action.kind === "cast_affinity"
     && profile.combatTier > 0
@@ -325,8 +326,16 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   if (action.kind === "wait") {
     return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: "wait" };
   }
-  if (commanded) return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
+  if (directed) return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
   return none;
+}
+
+/**
+ * What a ranked row reports to the Moderator. A goal's action reports what it does (#1132); the
+ * rank keeps the motivations' class, because that is what chose between the goal's own proposals.
+ */
+function reportedIntent(row, intentIndex = 0) {
+  return row.features?.directedIntent ?? { intentClass: row.rank[intentIndex], intentTag: row.rationaleTags?.[0] };
 }
 
 /**
@@ -335,7 +344,7 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
  * WHY THIS IS READING AND NOT RE-DERIVING. The decision objective is SELF-DESCRIBING: it
  * publishes `order` (the member names) alongside each candidate's `rank` (the integers), so
  * `rank[order.indexOf("intentClass")]` is the value the posing persona itself computed and
- * published. Nothing here re-decides what an action means, which is the whole point — the
+ * published, and a goal's own action carries its `directedIntent` beside it. Nothing here re-decides what an action means, which is the whole point — the
  * Actor already classified it once, and a second classifier in glue would be the second
  * authority `classifyActorIntent`'s header exists to forbid.
  *
@@ -366,13 +375,12 @@ export function resolveIntentFromDecision({ solverRequest, selectedActionId } = 
     (row) => isObject(row) && row.candidateActionId === selectedActionId,
   );
   if (!isObject(winner) || !Array.isArray(winner.rank)) return null;
-  const intentClass = winner.rank[intentIndex];
+  const { intentClass, intentTag } = reportedIntent(winner, intentIndex);
   if (!Number.isFinite(intentClass)) return null;
-  const tag = Array.isArray(winner.rationaleTags) ? nonEmpty(winner.rationaleTags[0]) : null;
   return {
     actorId,
     intentClass: Number(intentClass),
-    intentTag: tag || "unknown",
+    intentTag: nonEmpty(intentTag) || "unknown",
     ...castTargetOf(winner),
     tick: Number.isInteger(envelope.tick) ? envelope.tick : 0,
   };
@@ -981,6 +989,7 @@ function buildProfileDecisionObjective({
   exit,
   tileKinds,
   baseTiles,
+  goalProposals = [],
 }) {
   if (!motivationProfile) {
     const rows = buildCompatibilityDecisionRows({
@@ -999,9 +1008,11 @@ function buildProfileDecisionObjective({
       candidates: rows,
     };
   }
-  const proposalSignatures = new Set((Array.isArray(proposals) ? proposals : [])
+  const signaturesOf = (list) => new Set((Array.isArray(list) ? list : [])
     .filter(isObject)
     .map((proposal) => candidateSignature(proposal.kind, isObject(proposal.params) ? proposal.params : proposal)));
+  const proposalSignatures = signaturesOf(proposals);
+  const goalSignatures = signaturesOf(goalProposals);
   const flags = Array.isArray(motivationProfile.flags) ? motivationProfile.flags : [];
   const beforeHostile = nearestHostile(actor.position, visibleActors);
   const wounded = Boolean(actorRecord) && candidateActions.some(({ action }) => action?.kind === "take")
@@ -1015,15 +1026,8 @@ function buildProfileDecisionObjective({
       ? visibleActors.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
       : null;
     const actorProposal = proposalSignatures.has(candidateSignature(action?.kind, action?.params));
-    const { intentClass, intentTag } = classifyActorIntent({
-      action,
-      actorPosition: actor.position,
-      actorRecord,
-      motivationProfile,
-      visibleActors,
-      exit,
-      wounded,
-    });
+    const reading = { action, actorPosition: actor.position, actorRecord, motivationProfile, visibleActors, exit, wounded };
+    const { intentClass, intentTag } = classifyActorIntent(reading);
     // #1114: an equip that readies a cast is aimed at the hostile it reaches, as a step towards one is.
     const target = explicitTarget || (action?.kind === "move" || intentTag === "readies_cast" ? afterHostile?.actor : null);
     // Raw counts, not scaled: each is its own lexicographic member now, so nothing can
@@ -1073,6 +1077,7 @@ function buildProfileDecisionObjective({
         fieldSafety: field.safety,
         fieldBenefit: field.benefit,
         castReserveSource: reserve.source,
+        ...(goalSignatures.has(candidateSignature(action?.kind, action?.params)) ? { directedIntent: classifyActorIntent({ ...reading, directed: true }) } : {}),
       },
       rationaleTags,
     };
@@ -1203,7 +1208,7 @@ function buildRuntimeDecisionSolverRequest({ envelope, payload, actorId, tick, c
   return request;
 }
 
-function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick, baseTiles, exit, rememberedContact = null }) {
+function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick, baseTiles, exit, rememberedContact = null, goalProposals = [] }) {
   const decisionConfig = resolveRuntimeDecisionConfig({ payload, actorId, view, observation });
   if (!decisionConfig) {
     return null;
@@ -1251,6 +1256,7 @@ function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick,
     exit,
     tileKinds,
     baseTiles,
+    goalProposals,
   });
   const objectives = actorDecision
     ? { ...(baseObjectives || {}), actorDecision }
@@ -3167,6 +3173,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           && resolveNearestHostile(observationView, strategyActorId) ? null : view().context.patrols?.[strategyActorId] ?? null })
       : undefined;
     let derivedProposals = [];
+    let goalProposals = [];
     // #1120 — the field sources a reflexive actor flinched from lately.
     let flinches = shouldEmitActions && strategyActorId ? recentFlinches(view().context.flinches?.[strategyActorId], tick) : null;
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
@@ -3179,12 +3186,13 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     if (shouldEmitActions) {
       // #1117 — whatever else it would do, an actor that is not commanded or under orders weighs a heal,
       // unless it is getting itself out of harm.
+      // `goalProposals` are those a goal gave (#1132), kept apart from a retreat or a heal of the actor's own.
       let healsAllies = !commandProposals && !(followsStrategy && strategyTurn.proposals) && !retreatTurn?.proposals;
       if (commandProposals) derivedProposals = commandProposals;
-      else if (followsStrategy && strategyTurn.proposals) derivedProposals = strategyTurn.proposals;
-      else if (escortTurn?.proposals) derivedProposals = escortTurn.proposals;
+      else if (followsStrategy && strategyTurn.proposals) derivedProposals = goalProposals = strategyTurn.proposals;
+      else if (escortTurn?.proposals) derivedProposals = goalProposals = escortTurn.proposals;
       else if (retreatTurn?.proposals) derivedProposals = retreatTurn.proposals;
-      else if (cognitionTurn?.proposals) derivedProposals = resting(cognitionTurn.proposals);
+      else if (cognitionTurn?.proposals) derivedProposals = goalProposals = resting(cognitionTurn.proposals);
       else {
         const reflex = strategyActorId
           && resolveActorMotivationKinds(observationView, strategyActorId, payload).includes("reflexive")
@@ -3230,6 +3238,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ? []
       : commandProposals
         || (Array.isArray(payload.proposals) && payload.proposals.length > 0 ? payload.proposals : derivedProposals);
+    if (candidates !== derivedProposals) goalProposals = [];
     const budgetReceipt = payload.budgetReceipt || payload.budget?.receipt || payload.budget?.receiptArtifact || null;
     const budgetAllocation = payload.budgetAllocation || payload.budget?.allocation || null;
     const hasBudget = Boolean(budgetReceipt || budgetAllocation);
@@ -3267,6 +3276,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           baseTiles,
           exit,
           rememberedContact,
+          goalProposals,
         })
       : null;
     if (shouldEmitActions && (!Array.isArray(candidateProposals) || candidateProposals.length === 0) && !runtimeDecisionEffect) {
@@ -3323,7 +3333,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           affinityFields: Array.isArray(observation?.affinityFields) ? observation.affinityFields : [],
           affinityContributions: observation?.affinityContributions,
           exit: actorCanExit(actorRecord) ? resolveExit(payload, observationView, baseTiles, simConfig) : null,
-          tileKinds: resolveTileKinds(observationView, payload), baseTiles,
+          tileKinds: resolveTileKinds(observationView, payload), baseTiles, goalProposals,
         });
         const winner = objective.candidates.reduce((best, row) =>
           compareDecisionRanks(row.rank, best.rank) > 0 ? row : best);
@@ -3334,7 +3344,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           continue;
         }
         actions.push(selected.action);
-        // A command was not ranked against anything; it is classified as commanded below.
+        // A command was not ranked against anything; it is classified as directed below.
         if (!commandProposals) selectedRanks.set(actorId, winner);
       }
     }
@@ -3416,17 +3426,11 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (action.kind === "emit_log" || action.kind === "emit_telemetry") continue;
       if (!chosenByActor.has(actorId)) chosenByActor.set(actorId, action);
     }
-    // A cast made for a goal is an attack whatever the actor's posture, as a commanded one is (#1128), so it
-    // resolves with the others; classed by a posture that does not fight, it came after them and missed.
-    const followsGoal = Boolean((followsStrategy && strategyTurn.proposals) || cognitionTurn?.proposals);
-    const castsForGoal = (action) => followsGoal && action.kind === "cast_affinity"
-      && !isInertStructure((observationView?.actors ?? []).find((other) => other?.id === action.params?.targetId));
     // A command and effect-only output have no selected row; the same classifier reads them.
     const intentions = [...chosenByActor.entries()].map(([actorId, action]) => buildActorIntention({
       actorId,
-      ...(selectedRanks.has(actorId) && !castsForGoal(action) ? {
-        intentClass: selectedRanks.get(actorId).rank[0],
-        intentTag: selectedRanks.get(actorId).rationaleTags[0],
+      ...(selectedRanks.has(actorId) ? {
+        ...reportedIntent(selectedRanks.get(actorId)),
         ...castTargetOf(selectedRanks.get(actorId)),
       } : classifyActorIntent({
         action,
@@ -3435,7 +3439,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         motivationProfile: buildMotivationProfile(observationView, actorId, payload),
         visibleActors: resolveVisibleActors(observationView, actorId),
         exit,
-        commanded: commandProposals !== null || castsForGoal(action),
+        directed: commandProposals !== null,
       })),
       tick,
     }));
