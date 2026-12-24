@@ -56,7 +56,7 @@ function payloadFor({ kinds, position = { x: 4, y: 3 }, hostileAt = null, fields
   const self = {
     id: "a1", alignment: "external", position, motivations: kinds, vitals: vitals(), lifecycle: "alive", defeatVital: "health",
     capabilities: { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: true },
-    affinities: [], activeAffinityKey: null,
+    affinities: [{ kind: "dark", expression: "push", stacks: 1 }], activeAffinityKey: "dark:push",
   };
   const others = hostileAt
     ? [{ id: "w1", alignment: "dungeon", position: hostileAt, vitals: vitals(), lifecycle: "alive" }]

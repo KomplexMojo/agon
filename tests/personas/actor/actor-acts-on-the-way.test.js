@@ -53,6 +53,16 @@ test("a posture that does not fight walks past", async () => {
   assert.equal(end.lifecycle, "exited");
 });
 
+test("a posture that only answers an attack answers on its way too (#1098)", async () => {
+  const shooter = { ...idle(), motivations: ["stationary", "defending"] };
+  for (const posture of ["stealthy", "friendly"]) {
+    for (const thinking of ["goal_oriented", "strategy_focused"]) {
+      const { casts } = await play([walker(posture, thinking), shooter]);
+      assert.ok(casts > 0, `${posture} ${thinking}`);
+    }
+  }
+});
+
 test("a thinking walker takes loot beside its way once, and leaves", async () => {
   for (const thinking of ["goal_oriented", "strategy_focused"]) {
     const { takes, end } = await play([walker("stealthy", thinking), chest()]);
