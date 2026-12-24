@@ -487,11 +487,12 @@ function cloneCandidateParams(proposal) {
 
 /**
  * What a solver chooses between: the actor's proposals, then every neighbouring step and a wait.
- * On a turn a goal gave actions (`goalGiven`), only the proposals: what a strategy asks for comes
- * before the extras (#1142, Darren, 2026-12-24), as it does when no solver is asked. Ranked with
- * them, a cast by an actor whose motivations do not fight lost to the wait.
+ * On a turn a goal gave actions (`goalGiven`), only the proposals, or a wait if the budget left none:
+ * what a strategy asks for comes before the extras (#1142, Darren, 2026-12-24), as it does when no
+ * solver is asked. Ranked with them, a cast by an actor whose motivations do not fight lost to the
+ * wait. A goal that only keeps the actor near someone (`keepNear`) limits the steps.
  */
-function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals = [], tileKinds, baseTiles, goalGiven = false }) {
+function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals = [], tileKinds, baseTiles, goalGiven = false, keepNear = null }) {
   const baseCandidates = [];
   const seen = new Set();
   const addCandidate = (candidateId, action) => {
@@ -526,7 +527,8 @@ function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals 
 
   if (goalGiven && baseCandidates.length > 0) return baseCandidates;
 
-  const movementCandidates = buildAdjacentMoveProposals({ actor, tileKinds, baseTiles });
+  const steps = goalGiven ? [] : buildAdjacentMoveProposals({ actor, tileKinds, baseTiles });
+  const movementCandidates = keepNear ? keepProposalsNear(steps, keepNear) : steps;
   movementCandidates.forEach((proposal, index) => {
     addCandidate(
       buildCandidateActionId(proposal, proposalList.length + index, actor?.position),
@@ -1216,7 +1218,7 @@ function buildRuntimeDecisionSolverRequest({ envelope, payload, actorId, tick, c
   return request;
 }
 
-function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick, baseTiles, exit, rememberedContact = null, goalProposals = [] }) {
+function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick, baseTiles, exit, rememberedContact = null, goalProposals = [], keepNear = null }) {
   const decisionConfig = resolveRuntimeDecisionConfig({ payload, actorId, view, observation });
   if (!decisionConfig) {
     return null;
@@ -1236,6 +1238,7 @@ function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick,
     tileKinds,
     baseTiles,
     goalGiven: goalProposals.length > 0,
+    keepNear,
   });
   if (candidateActions.length === 0) {
     return null;
@@ -3183,6 +3186,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       : undefined;
     let derivedProposals = [];
     let goalProposals = [];
+    // Set when a goal gives no action but holds the actor within a distance of its ally.
+    const keepNear = (followsStrategy && strategyTurn.keepNear) || escortTurn?.keepNear || null;
     // #1120 — the field sources a reflexive actor flinched from lately.
     let flinches = shouldEmitActions && strategyActorId ? recentFlinches(view().context.flinches?.[strategyActorId], tick) : null;
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
@@ -3214,8 +3219,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           ? reflex.proposals
           : resting(buildMotivatedProposals({ observation, payload: { ...walkPayload, tick }, simConfig, personaSeed, rememberedContact, rememberedAlly, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null }));
-        if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
-        if (escortTurn?.keepNear) derivedProposals = keepProposalsNear(derivedProposals, escortTurn.keepNear);
+        if (keepNear) derivedProposals = keepProposalsNear(derivedProposals, keepNear);
       }
       if (healsAllies && isSelfDirected(observationView, strategyActorId, payload)) {
         const last = view().context.moves?.[strategyActorId];
@@ -3286,6 +3290,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           exit,
           rememberedContact,
           goalProposals,
+          keepNear,
         })
       : null;
     if (shouldEmitActions && (!Array.isArray(candidateProposals) || candidateProposals.length === 0) && !runtimeDecisionEffect) {

@@ -285,6 +285,7 @@ For known profiles, the `objectives.actorDecision` contract carries one Actor-au
 per candidate, ordered by intent class, target finish, **cover alignment, stealth alignment**, field safety, field
 benefit, cast reserve, **actor proposal**, then input order.
 
+(On a goal's turn the goal's proposals are the only candidates, #1142, so what follows is about an actor's own motivations.)
 v4 demoted `actorProposal` from an intent class of 600 to that second-to-last tiebreak, and it is the change that
 made every other member of this tuple matter. A candidate matching the Actor's own deterministic proposal used to
 outrank every alternative outright: measured over 3,942 decision steps that was 100% of them, and in 495 of the 498
@@ -486,8 +487,9 @@ an adopted goal) reports **what it does** to the Moderator, as a command does (s
 whatever the actor's motivations: a cast at a hostile in reach is combat. The candidate ranking still uses
 the motivations' class, so the choice between a goal's own proposals is unchanged. On turns a goal gives no
 action, the actor's motivations choose and class it as usual. When a solver chooses, it is offered only the
-turn's proposals if a goal gave any (#1142), not the neighbouring steps and the wait it gets otherwise, so it
-cannot set the strategy aside. The class also sets who proposes first next turn (#164).
+turn's proposals if a goal gave any (#1142), or a wait if the budget left none, not the neighbouring steps and
+the wait it gets otherwise. A `follow` within its distance gives no action, and the solver is then offered only
+steps that keep that distance. So it cannot set the strategy aside. The class also sets who proposes first next turn (#164).
 Proof: `tests/personas/actor/actor-goal-intent.test.js`.
 
 **Sight bounds it.** A goal whose target the actor cannot see is `searching` and hands the turn to

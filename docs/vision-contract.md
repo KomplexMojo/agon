@@ -101,6 +101,9 @@ Basic Adapters are in place for:
   candidate had been ranked and lost to the stamp. **The tuple now decides**, and the Actor's own
   preference is retained as `actorProposal`, second-to-last, settling candidates that are otherwise
   exactly tied in the Actor's favour rather than by raw input order.
+  **Exception: a goal's turn (#1142, maintainer ruling, 2026-12-24).** When a strategy, an order or an
+  adopted goal gives the actions, those are the only candidates: a solver chooses between them and is
+  not offered other steps or a wait, as without a solver. The tuple still ranks them.
 - `intentClass` still carries the legacy action-class order. Target health, cover and stealth
   alignment, perceived field effects, and live cast reserve are ordered secondary evidence;
   candidate input order is the deterministic final tie-break. Cognition/reasoning diagnostics do not

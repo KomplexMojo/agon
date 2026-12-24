@@ -22,8 +22,8 @@ const actor = (id, alignment, x, motivations, extra = {}) => ({ id, kind: 2, rol
 const HOLD = { kind: "hold", place: { x: 2, y: 2 }, ticks: 5 };
 const STRIKE = { when: { hostileWithin: 3 }, do: { kind: "cast_affinity", params: { targetId: "nearest_hostile" } } };
 
-function turn({ self, others = [actor("warden_1", "warden", 4, ["stationary"])], strategy, order, payload = {} }) {
-  const persona = createActorPersona({ clock: () => "fixed" });
+function turn({ self, others = [actor("warden_1", "warden", 4, ["stationary"])], strategy, order, payload = {}, admitProposals }) {
+  const persona = createActorPersona({ clock: () => "fixed", ...(admitProposals ? { admitProposals } : {}) });
   const actors = [self, ...others];
   const full = { actorId: self.id, tick: 1, observation: { tick: 1, actors }, baseTiles: BASE_TILES,
     initialState: { actors, ...(strategy ? { strategies: { [self.id]: strategy } } : {}) }, ...payload };
@@ -118,6 +118,22 @@ for (const motivations of [["user_controlled"], ["ai_controlled"], ["exploring",
 test("a solver is offered only what an adopted goal proposes", () => {
   const result = turn({ self: actor("delver_1", "delver", 1, ["exploring", "goal_oriented"]), others: [], payload: SOLVED });
   assert.deepEqual(new Set(offered(result)), new Set(["move"]));
+});
+
+test("within its follow distance, a solver is offered only steps that keep it", () => {
+  const self = actor("delver_1", "delver", 2, ["exploring", "strategy_focused"]);
+  const result = turn({ self, others: [actor("lead", "delver", 1, ["stationary"])], payload: SOLVED,
+    strategy: { goals: [{ kind: "follow", target: "lead", distance: 1 }], tactics: [] } });
+  const steps = result.effects.find((effect) => effect.request).request.problem.data.candidateActions
+    .filter(({ action }) => action.kind === "move").map(({ action }) => action.params.target);
+  assert.ok(steps.length > 0);
+  for (const step of steps) assert.ok(Math.abs(step.x - 1) <= 1 && Math.abs(step.y - 2) <= 1, JSON.stringify(step));
+});
+
+test("when the budget admits none of the goal's proposals, a solver is offered only a wait", () => {
+  const result = turn({ self: actor("delver_1", "delver", 2, ["user_controlled"]), strategy: { goals: [HOLD], tactics: [STRIKE] },
+    payload: { ...SOLVED, budgetReceipt: { status: "denied" } }, admitProposals: () => [] });
+  assert.deepEqual(offered(result), ["wait"]);
 });
 
 test("with no goal, a solver is still offered every step and a wait", () => {
