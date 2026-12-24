@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-23T23-51-32-744Z-211391d6dbd2-f8506cdb2460",
-    "key": "f8506cdb24605b3c6e112aea8928bf032a0c8c78229d9493adcc01a2ec0d2cf4",
+    "id": "2026-12-24T00-32-06-855Z-8aa706d50b64-1f13f91eed60",
+    "key": "1f13f91eed6071c08d5c70991fc8538861da50ba7c3453629b177b488b6615c2",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-23T23:51:32.744Z",
-    "completedAt": "2026-12-23T23:52:00.581Z",
-    "durationMs": 27837,
+    "startedAt": "2026-12-24T00:32:06.855Z",
+    "completedAt": "2026-12-24T00:32:32.815Z",
+    "durationMs": 25960,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "211391d6dbd23d0ccf6b688ef55ced5e04393ab9",
-    "tree": "6a117ebba2749b5e2376b59070e1afd10a4c40e0"
+    "commit": "8aa706d50b64ecdbe8d91719f7abe31d541c6f84",
+    "tree": "9554d0a6966dbd94722649268c6891ca4178cbaf"
   },
   "harness": {
     "repository": "agon-ops",
@@ -209,7 +209,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/f8506cdb24605b3c6e112aea8928bf032a0c8c78229d9493adcc01a2ec0d2cf4"
+    "retentionId": "preflights/1f13f91eed6071c08d5c70991fc8538861da50ba7c3453629b177b488b6615c2"
   },
   "qualifies": false
 }
