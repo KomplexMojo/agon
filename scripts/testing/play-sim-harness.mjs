@@ -24,7 +24,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createPlaySession, AI_MOTIVATION } from "../../packages/runtime/src/runner/play-session.js";
+import { createPlaySession, playableActorIds, AI_MOTIVATION } from "../../packages/runtime/src/runner/play-session.js";
 import { createHarnessSession } from "../../packages/runtime/src/runner/harness-session.js";
 import { runHarnessAgent } from "../../packages/runtime/src/commands/harness-host.js";
 import { buildHarnessLivePrompt } from "../../packages/runtime/src/personas/orchestrator/controller.js";
@@ -162,7 +162,10 @@ export async function runHarnessSim({ level, mode, brain, author, cadence = HARN
 
   const truth = () => game.debugView().actors;
   const delver = () => truth().find((actor) => actor.id === delverId);
-  const living = () => aiIds.filter((id) => { const entry = truth().find((actor) => actor.id === id); return entry?.lifecycle === "alive" && !entry.exited; });
+  const alive = (id) => { const entry = truth().find((actor) => actor.id === id); return entry?.lifecycle === "alive" && !entry.exited; };
+  const living = () => aiIds.filter(alive);
+  // Who may take over the seat: a strategist only an ai actor, the other modes a player's actor first.
+  const seatable = mode === "strategist" ? aiIds : [...playableActorIds(initialState), ...aiIds];
   const frames = [];
   const log = [];
 
@@ -192,6 +195,7 @@ export async function runHarnessSim({ level, mode, brain, author, cadence = HARN
   if (playerRun) await span(() => game.order(game.playerActorId, { goals: [{ kind: "reach", place: "exit" }] }));
   let nextRound = 0;
   let roundsUsed = 0;
+  let stalled = false;
   while (frames.length < maxTicks && !over()) {
     if (brain && roundsUsed < rounds && game.debugView().tick >= nextRound) {
       nextRound = game.debugView().tick + cadence;
@@ -211,9 +215,16 @@ export async function runHarnessSim({ level, mode, brain, author, cadence = HARN
       }
       continue;
     }
+    // #1050: time stands still once the seated actor is gone, so the next living one takes the seat.
+    // An autonomous delver is never seated: a seated actor waits for orders instead of acting.
+    const next = alive(game.activeActorId()) ? undefined : seatable.find(alive);
+    if (next) game.switchTo(next);
+    const ran = frames.length;
     await span(() => game.advance({ ticks: 1 }));
+    // Whatever the reason, a world that no longer moves ends the run rather than looping forever.
+    if (frames.length === ran) { stalled = true; break; }
   }
-  const stoppedBy = over() ?? "ticks";
+  const stoppedBy = over() ?? (stalled ? "seat_gone" : "ticks");
   const final = { actors: truth().map((actor) => ({ ...actor, lifecycle: actor.exited ? "exited" : actor.lifecycle })) };
   const score = scoreRun({ frames, final, roles }, { tokenValueOf, delverId });
 

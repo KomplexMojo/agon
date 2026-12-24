@@ -469,7 +469,12 @@ export async function orchestrateBuild({
       } : {}),
       ...(maze ? { maze } : {}),
     });
-    const keepOpen = [...configuratorBuild.bossRoomBypassCells(layout, bossRoom), ...configuratorBuild.mazeOpenCells(layout, maze)];
+    // The ways a tactic promises: no divider, cage or sealing hazard that is still to be seated may close them.
+    const keepOpen = [
+      ...configuratorBuild.bossRoomBypassCells(layout, bossRoom),
+      ...configuratorBuild.mazeOpenCells(layout, maze),
+      ...configuratorBuild.minefieldOpenCells(compiled.report),
+    ];
     compiledTacticReport = compiled.report;
     // #400: the actors a tactic adds (retinue minions) are priced and floored like authored ones.
     if (compiled.actors.length > 0) {
@@ -772,25 +777,27 @@ export async function orchestrateBuild({
       }
       return out;
     };
-    const freeDividerCells = takeFree(layout.interiorBarriers || []);
+    // Dividers are planned with the layout, before a minefield has a safe line to keep off.
+    const keptOpen = new Set(keepOpen.map(barrierCellKey));
+    const freeDividerCells = takeFree(layout.interiorBarriers || []).filter((cell) => !keptOpen.has(barrierCellKey(cell)));
     const dividerKeys = new Set(freeDividerCells.map(barrierCellKey));
     // Furniture alone does not make an actor-less (room-only) build runnable or "has actors".
     const hasRealActors = actorsInput.actors.length > 0 || placedActors.length > 0;
-    const interiorBarrierActors = hasRealActors
-      ? [
-        ...buildInteriorBarrierActors(freeDividerCells),
-        ...buildResourceEnclosureBarrierActorsForResources(layout, resourceActorsForEnclosure, {
-          occupied: occupiedBeforeBarriers,
-          tokenValueById: resourceTokenValueById,
-          skipKeys: dividerKeys,
-          keepOpen,
-        }),
-      ].map(prepareForPricing)
+    const dividerActors = hasRealActors ? buildInteriorBarrierActors(freeDividerCells).map(prepareForPricing) : [];
+    const cageActors = hasRealActors
+      ? buildResourceEnclosureBarrierActorsForResources(layout, resourceActorsForEnclosure, {
+        occupied: occupiedBeforeBarriers,
+        tokenValueById: resourceTokenValueById,
+        skipKeys: dividerKeys,
+        keepOpen,
+      }).map(prepareForPricing)
       : [];
-    const normalizedActors = configuratorBuild.placeActors({
+    const { barriers: interiorBarrierActors = [], ...normalizedActors } = configuratorBuild.placeActors({
       actors: actorsInput.actors,
       layout,
-      reservedActors: [...placedActors, ...interiorBarrierActors],
+      reservedActors: placedActors,
+      dividers: dividerActors,
+      cages: cageActors,
       delverCount: configuratorInputs?.delverCount,
       pinnedPositions: constrainedActorPositions,
     });

@@ -137,10 +137,10 @@ export function composeFieldHazard(id, kind, range, intensity = INTENSITY) {
 
 /**
  * Compose a minefield in `room`. Returns `{ hazards, placement, row }`: the new hazards, a
- * placement constraint seating each one (and the reward) on its chosen cell, and the report
- * row fields; or `{ row }` alone when the room cannot hold one.
+ * placement constraint seating each one (and the reward) on its chosen cell, never one of `held`
+ * (the cells the placement search will not give away, #1002), and the report row fields; or `{ row }` alone when the room cannot hold one.
  */
-export function composeMinefield({ layout, room, params, seed = 0, reward = null, takenIds = new Set(), occupied = new Set() }) {
+export function composeMinefield({ layout, room, params, seed = 0, reward = null, takenIds = new Set(), occupied = new Set(), held = new Set() }) {
   const { allowed, route } = routeCells(layout);
   const doorways = roomDoorways(layout, room);
   const ends = lineEnds(room, doorways, route);
@@ -174,7 +174,7 @@ export function composeMinefield({ layout, room, params, seed = 0, reward = null
     const seats = [];
     [...zone].sort((left, right) => chebyshev(left, centre) - chebyshev(right, centre)
       || left.y - right.y || left.x - right.x).forEach((cell) => {
-      if (seats.length < wanted && seats.every((seat) => chebyshev(seat, cell) > 1)) seats.push(cell);
+      if (seats.length < wanted && !held.has(key(cell)) && seats.every((seat) => chebyshev(seat, cell) > 1)) seats.push(cell);
     });
     return seats;
   };
@@ -190,7 +190,7 @@ export function composeMinefield({ layout, room, params, seed = 0, reward = null
     || options.reduce((best, option) => (option.cluster.length > best.cluster.length ? option : best));
   const notes = [];
   if (cluster.length === 0) {
-    return { row: { applied: false, note: `${room.id} has no cell ${clearance} from its safe line for a hazard` } };
+    return { row: { applied: false, note: `${room.id} has no free cell ${clearance} from its safe line for a hazard` } };
   }
   const count = Math.min(params.hazards, cluster.length);
   if (count < params.hazards) notes.push(`${room.id} holds ${count} of ${params.hazards} hazards clear of its safe line`);
@@ -229,6 +229,11 @@ export function composeMinefield({ layout, room, params, seed = 0, reward = null
       ...(notes.length > 0 ? { note: notes.join("; ") } : {}),
     },
   };
+}
+
+/** The cells furniture must leave open (#1027): the safe line of each minefield in a tactic report. */
+export function minefieldOpenCells(report = []) {
+  return report.filter((row) => row?.tactic === "minefield").flatMap((row) => row.safeLine?.cells ?? []);
 }
 
 /** Every room the spawn-to-exit route passes through, the entry and exit rooms included. */

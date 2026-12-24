@@ -76,6 +76,37 @@ test("an overridden level's token costs come from its new receipt", () => {
   assert.notEqual(after, before, "a changed vital changed the price");
 });
 
+// #1069: a built level keeps temperament and category beside the roster; pricing it again must read them.
+test("an override that changes nothing charges each element what the build did, from the same share", () => {
+  const cast = join(dir, "cast");
+  const created = agon(["create", "--room", "size=medium;count=1", "--seed", "3", "--budget-tokens", "20000",
+    "--delver", "count=1;id=hero;affinity=fire;motivation=user_controlled;temperament=3",
+    "--warden", "count=1;id=guard;affinity=dark;motivation=defending;temperament=1",
+    "--hazard", "id=trap;affinity=fire;expression=emit;proximityRadius=1;stacks=1",
+    "--resource", "id=loot;affinity=water;expression=emit;stacks=2;mana=50", "--out-dir", cast]);
+  assert.equal(created.status, 0, created.stderr);
+  const { health } = readJson(join(cast, "initial-state.json")).actors.find(({ id }) => id === "hero-1").vitals;
+  const again = agon(["run", "--sim-config", join(cast, "sim-config.json"), "--initial-state", join(cast, "initial-state.json"),
+    "--ticks", "0", "--vital", `hero-1,health,${health.current},${health.max},${health.regen}`, "--out-dir", join(cast, "again")]);
+  assert.equal(again.status, 0, again.stderr);
+
+  // The build's own walls are free when the level is made and charged here (#1078).
+  const spend = (path) => {
+    const byElement = {};
+    for (const { subjectRef, category, totalCost } of readJson(path).lineItems) {
+      if (/^barrier_\d+_\d+$/.test(subjectRef?.id)) continue;
+      const key = `${subjectRef?.id} from ${category}`;
+      byElement[key] = (byElement[key] ?? 0) + totalCost;
+    }
+    return byElement;
+  };
+  const built = spend(join(cast, "budget-receipt.json"));
+  assert.deepEqual(spend(join(cast, "again", "budget-receipt.json")), built);
+  assert.ok(["hero-1 from delvers", "loot from resources"].every((key) => built[key] > 0), Object.keys(built).join(", "));
+  const temperament = readJson(join(cast, "again", "budget-receipt.json")).lineItems.filter(({ id }) => id === "actor_temperament");
+  assert.deepEqual(temperament.map(({ totalCost }) => totalCost).sort((a, b) => a - b), [5, 45]);
+});
+
 test("a run with no overrides writes no new receipt", () => {
   const { result, outDir } = run("plain", []);
   assert.equal(result.status, 0, result.stderr);

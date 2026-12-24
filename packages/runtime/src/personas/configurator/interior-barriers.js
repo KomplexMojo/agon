@@ -202,7 +202,8 @@ export function buildResourceEnclosureBarrierActors(cells = [], {
  *
  * @param {object} layout
  * @param {Array} resources
- * `keepOpen` (#983): the way past a boss room; a cage that would stand on it is not built.
+ * `keepOpen`: the ways a tactic promises (past a boss room #983, around a maze's rooms #985, a minefield's
+ * safe line #1027); a cage that would stand on one is not built.
  *
  * @param {{ occupied?: Set<string>, tokenValueById?: Map<string, number>|Record<string, number>, skipKeys?: Set<string>, keepOpen?: Array<{x: number, y: number}> }} [opts]
  */

@@ -117,6 +117,40 @@ function existingPlacementState(layout, actors = [], placedActorIds = new Set())
   return { occupied, blocking };
 }
 
+/**
+ * The cells a tactic must not ask for, as `"x,y"` keys: what the placement search will find taken. The
+ * spawn and exit approaches, whatever is already in the layout, and every actor, hazard and resource
+ * authored with a position. A tactic that asks for one exact cell reads this first, or the whole level
+ * is refused (#1002). An actor that a constraint will move still counts here; its cell is only avoided.
+ */
+export function heldPlacementCells(layout, { actors = [], hazards = [], resources = [] } = {}) {
+  const { occupied } = existingPlacementState(layout, actors);
+  [...hazards, ...resources].map(normalizePoint).filter(Boolean).forEach((point) => occupied.add(pointKey(point)));
+  return occupied;
+}
+
+/**
+ * Whether the level has a tile for every object and for every actor seated after them (#1041), by the
+ * rules of `placeActors`: an authored position is not a request, the first delver may stand on the
+ * spawn approach, and a warden stands in a room. Each count is one the level must meet to build, so a
+ * level that builds is never told it does not fit.
+ */
+export function levelSeats({ actors = [], ...args }) {
+  // `create` gives every actor a stand-in position, which must not hold a tile here.
+  const unseated = actors.map(({ position: _position, x: _x, y: _y, ...actor }) => actor);
+  const context = buildPlacementContext({ ...args, actors: unseated });
+  if (context.status === "unsat") return false;
+  if (context.status === "error") return true;
+  const placedHere = new Set(context.objects.filter((object) => object.kind === "actor").map(({ id }) => id));
+  const waiting = unseated.filter((actor) => !placedHere.has(actor.id));
+  const delvers = waiting.filter((actor) => actorPlacementKind(actor) === "delver").length;
+  const wardens = waiting.length - delvers;
+  const rooms = dataOf(args.layout)?.rooms ?? [];
+  const roomTiles = context.freeCells.filter((cell) => rooms.some((room) => roomContains(room, cell))).length;
+  return context.freeCells.length - context.pending.length >= wardens + Math.max(0, delvers - 1)
+    && (rooms.length === 0 || roomTiles >= wardens);
+}
+
 function pathExists(cells, spawn, exit, blocking = new Set()) {
   if (!spawn || !exit) return false;
   const allowed = new Set(cells.map(pointKey).filter((key) => !blocking.has(key)));
@@ -375,6 +409,7 @@ function buildPlacementContext({ layout, hazards = [], resources = [], actors = 
     return { status: "unsat", reason: "path_obstruction" };
   }
   return { status: pending.length === 0 ? "bypass" : "ready", layout, objects, pending, fixed, cells, candidates, blocking, spawn, exit,
+    freeCells: cells.filter((cell) => !occupied.has(pointKey(cell))),
     affinityRules, constraints: resolved, relational, involved, cutCells, seenFrom };
 }
 

@@ -63,6 +63,46 @@ test("a room too small for the torch count says so", async () => {
   assert.match(report[0].note, /holds \d+ of 40 wall torches/);
 });
 
+// #1002: every cell a tactic asks for by name is one the placement search will give it.
+test("torch, shrine and minefield never ask for a cell that is already held", async () => {
+  const { createConfiguratorPersona } = await import("../../../packages/runtime/src/personas/configurator/controller.js");
+  const { heldPlacementCells } = await import("../../../packages/runtime/src/personas/configurator/object-placement.js");
+  const persona = createConfiguratorPersona({ clock: () => "2026-11-21T00:00:00.000Z" });
+  const asked = ({ placement }) => placement.map((constraint) => constraint.near.target.cells[0]).map(({ x, y }) => `${x},${y}`);
+  for (const [tactic, params] of [["torch", { wall: 3, standing: 2 }], ["shrine", { count: 3 }], ["minefield", { hazards: 3, range: 1 }]]) {
+    for (let seed = 0; seed < 6; seed += 1) {
+      const layout = { ...roomLayout(), doors: [] };
+      // Two openings, so a minefield has a line through.
+      layout.terrain[5 * layout.width + 1] = "floor";
+      layout.terrain[5 * layout.width + 9] = "floor";
+      const compile = (extra = {}, others = {}) => persona.compileTactics({ tactics: [{ tactic, params: { ...params, room: "R1" } }],
+        layout: { ...layout, ...extra }, actors: [], resources: [], hazards: [], ...others, seed });
+      const free = asked(compile());
+      assert.ok(free.length > 0, `precondition: ${tactic} seats something`);
+      // Hold exactly the cells it would have chosen: two approaches, then an actor, a pickup and a trap.
+      const [first, second = first] = free.map((cell) => cell.split(",").map(Number)).map(([x, y]) => ({ x, y }));
+      const approaches = { spawnApproach: first, exitApproach: second };
+      const standing = free.slice(2).map((cell, index) => ({ id: `s${index}`, position: { x: Number(cell.split(",")[0]), y: Number(cell.split(",")[1]) } }));
+      const [actors, resources, hazards] = [0, 1, 2].map((kind) => standing.filter((_, index) => index % 3 === kind));
+      const held = heldPlacementCells({ ...layout, ...approaches }, { actors, hazards, resources });
+      const moved = compile(approaches, { actors, resources, hazards });
+      assert.deepEqual(asked(moved).filter((cell) => held.has(cell)), [], `${tactic}, seed ${seed}`);
+    }
+  }
+});
+
+test("a room whose every cell is held seats nothing and says so", async () => {
+  const { createConfiguratorPersona } = await import("../../../packages/runtime/src/personas/configurator/controller.js");
+  const persona = createConfiguratorPersona({ clock: () => "2026-11-21T00:00:00.000Z" });
+  const actors = [];
+  for (let y = 2; y < 8; y += 1) for (let x = 2; x < 9; x += 1) actors.push({ id: `a${x}_${y}`, position: { x, y } });
+  for (const tactic of ["torch", "shrine"]) {
+    const { report, placement, hazards } = persona.compileTactics({ tactics: [{ tactic, params: { room: "R1" } }], layout: roomLayout(), actors, resources: [], seed: 0 });
+    assert.deepEqual([report[0].applied, placement, hazards], [false, [], []]);
+    assert.match(report[0].note, /no free cell/);
+  }
+});
+
 test("the torch tactic rejects an unknown param", async () => {
   const { readTorchParams } = await import("../../../packages/runtime/src/personas/configurator/torch.js");
   assert.throws(() => readTorchParams({ bogus: 1 }), /unknown param/);
