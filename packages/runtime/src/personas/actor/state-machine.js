@@ -55,6 +55,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (context.escorts) copy.escorts = structuredClone(context.escorts);
     if (context.moves) copy.moves = structuredClone(context.moves);
     if (context.contacts) copy.contacts = structuredClone(context.contacts);
+    if (context.retreats) copy.retreats = structuredClone(context.retreats);
     if (context.patrols) copy.patrols = structuredClone(context.patrols);
     if (context.spentCasts) copy.spentCasts = structuredClone(context.spentCasts);
     return { state, context: copy };
@@ -105,6 +106,15 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete nextContext.moves;
     }
 
+    // #1119: where an actor that broke off a fight last saw what it fled.
+    const retreatEntry = payload.retreatEntry;
+    if (retreatEntry && typeof retreatEntry.actorId === "string" && retreatEntry.actorId) {
+      const retreats = { ...(context.retreats || {}) };
+      if (retreatEntry.entry) retreats[retreatEntry.actorId] = structuredClone(retreatEntry.entry);
+      else delete retreats[retreatEntry.actorId];
+      if (Object.keys(retreats).length > 0) nextContext.retreats = retreats;
+      else delete nextContext.retreats;
+    }
     // #516 — per actor, where it last saw a hostile (null: it has none to pursue).
     const contactEntry = payload.contactEntry;
     if (contactEntry && typeof contactEntry.actorId === "string" && contactEntry.actorId) {
