@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-24T10-50-13-026Z-988d8f50589b-97c22c62bd1a",
-    "key": "97c22c62bd1a0109ae0a9103eee60e80cfd15afa97f47c5963d39e455cc47852",
+    "id": "2026-12-24T11-32-10-003Z-1e68bb0338e4-fcd7ef9ed37c",
+    "key": "fcd7ef9ed37cc7d45135253f8b406ccb28e8596af0c65f428e4038f55dbaa654",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-24T10:50:13.026Z",
-    "completedAt": "2026-12-24T10:50:38.951Z",
-    "durationMs": 25925,
+    "startedAt": "2026-12-24T11:32:10.003Z",
+    "completedAt": "2026-12-24T11:32:38.637Z",
+    "durationMs": 28634,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "988d8f50589b1e206635158760d46faad2f4700a",
-    "tree": "bf83e4c9319e3939fce2782acb23f206d0efd0a0"
+    "commit": "1e68bb0338e4854d887cc1cbb97f7c173f5c8aae",
+    "tree": "9fd8fddca7c6e30c4e7f049695f2205d87cbbf82"
   },
   "harness": {
     "repository": "agon-ops",
@@ -66,6 +66,7 @@
       "packages/core-ts/src/state/actor-registry.ts",
       "packages/core-ts/src/state/actor-types.ts",
       "packages/core-ts/src/state/affinity-table.ts",
+      "packages/core-ts/src/state/motivation.ts",
       "packages/core-ts/src/state/visibility.ts",
       "packages/runtime/src/build/authoring-build.js",
       "packages/runtime/src/build/orchestrate-build.js",
@@ -107,6 +108,7 @@
       "packages/runtime/src/personas/actor/motivations/stealthy.js",
       "packages/runtime/src/personas/actor/proposal-helpers.js",
       "packages/runtime/src/personas/actor/state-machine.js",
+      "packages/runtime/src/personas/actor/strategy-recipes/strategy-recipes.json",
       "packages/runtime/src/personas/actor/strategy.js",
       "packages/runtime/src/personas/allocator/README.md",
       "packages/runtime/src/personas/allocator/allocator-services.js",
@@ -139,6 +141,8 @@
       "packages/runtime/src/personas/configurator/maze.js",
       "packages/runtime/src/personas/configurator/minefield.js",
       "packages/runtime/src/personas/configurator/mixed-room-composition.js",
+      "packages/runtime/src/personas/configurator/motivation-loadouts.js",
+      "packages/runtime/src/personas/configurator/motivation-rules.js",
       "packages/runtime/src/personas/configurator/object-placement.js",
       "packages/runtime/src/personas/configurator/recipes/configuration-recipes.json",
       "packages/runtime/src/personas/configurator/retinue.js",
@@ -229,7 +233,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/97c22c62bd1a0109ae0a9103eee60e80cfd15afa97f47c5963d39e455cc47852"
+    "retentionId": "preflights/fcd7ef9ed37cc7d45135253f8b406ccb28e8596af0c65f428e4038f55dbaa654"
   },
   "qualifies": false
 }
