@@ -75,8 +75,8 @@ After #1144 and #1147, 19 of the 140 end differently: 16 end better under orders
 fights changed. The plan is better in 39 encounters and worse in 32, where 7 are allowed. Greed wins 61 and the plan
 70. The greedy rule dealt through the plan's channel ends 12 of the 140 differently, 11 better and 1 worse. In five
 tuning encounters that part, switching retreats off makes four end alike and the fifth (2008) end a turn apart.
-After #1164 (a shoved caster's cast still lands) the verdict is again reject: 40 better and 29 worse. Greed wins 64
-and the plan 74, and the dealt greedy rule ends 14 of the 140 differently, 13 better and 1 worse.
+After #1164 (a shoved caster's cast still lands) the verdict is again reject: 41 better and 28 worse. Greed wins 64
+and the plan 74, and the dealt greedy rule ends 15 of the 140 differently, 14 better and 1 worse.
 
 **A first run was thrown out.** It gave 38 better and 59 worse on other encounters. Review found that its estimate
 counted a stamina or mana hit as lost health while those pools were too deep to empty, so water, wind and dark
