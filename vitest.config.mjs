@@ -50,6 +50,7 @@ export default defineConfig({
     ],
     environment: "node",
     globals: true,
+    setupFiles: ["./tests/helpers/yield-between-tests.mjs"],
     hookTimeout: 60_000,
     testTimeout: 60_000,
     reporters: "default",
