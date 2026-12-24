@@ -23,6 +23,11 @@ const TRUTH_CORE_TURNS = 200_000;
 
 const KIND_CODES = Object.fromEntries(Object.entries(AFFINITY_KIND_BY_CODE).map(([code, name]) => [name, Number(code)]));
 const oppositeOf = (kind) => AFFINITY_KIND_BY_CODE[getOppositeAffinityKind(KIND_CODES[kind])];
+/**
+ * The corridor's gate stands beside the trap, whose field wears it down (#991). It holds out for the whole
+ * horizon on its own and falls in time to casts, so what the delver can pay for still decides.
+ */
+const gateDurability = (field) => (AFFINITY_TABLE.find((row) => row.kind === field).trait === "breach" ? 14 : 7);
 const HARMFUL = AFFINITY_TABLE.filter((row) => row.outward === "damage").map((row) => row.kind);
 
 /** Small corridors both sides can finish, and rooms where the search nears its own bound. */
@@ -34,7 +39,7 @@ export function winnableCases(tier) {
     if (tier !== "room") for (const held of [field, oppositeOf(field)]) for (const mana of [1, 30]) for (const health of [1, 8]) {
       add(`small ${field} field, ${held} push, mana ${mana}, health ${health}`, ["######", "#@..E#", "######"], 7, field, held,
         { health: pool(health), mana: pool(mana), stamina: pool(4, 2) },
-        [blocker("gate", 2, 1, 2), hazard("trap", 3, 1, field, { durability: pool(4) })]);
+        [blocker("gate", 2, 1, gateDurability(field)), hazard("trap", 3, 1, field, { durability: pool(4) })]);
     }
     if (tier !== "small") for (const mana of [5, 30]) {
       add(`room ${field} field, ${field} push, mana ${mana}`, ["#######", "#@....#", "#.....#", "###.###", "#..E..#", "#######"], 10, field, field,

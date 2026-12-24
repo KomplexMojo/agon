@@ -14,7 +14,9 @@ export interface ActorExposureSource {
    * for then, so it harms whether or not its caster still holds or equips the affinity (#1014).
    */
   cast?: ActorAffinityEntry;
+  /** The slot's strength this turn. Only whether it has any matters here: a slot with none exposes nobody. */
   budget: number;
+  /** What each receiver takes, its receiver rules already applied. */
   targets: { targetId: string; amount: number }[];
 }
 /**
@@ -39,18 +41,20 @@ export interface ActorExposureResult {
  * A finite batch of active effects. Caller preserves ordered action/field sequencing.
  *
  * A slot's `budget` is its strength this turn, not a pool its receivers share (#347):
- * each receiver takes its own exposure, capped by that strength, so who else stands in
- * range (and how their ids sort) changes nothing. Every field is a direct effect (#354):
+ * each receiver takes its own exposure, so who else stands in range (and how their ids
+ * sort) changes nothing. The strength does not cap that exposure either (#990, Darren,
+ * 2026-12-23): falloff has already shaped what the field delivers, and an opposite slot or
+ * a breach doubles what arrives, as it does for a cast. Every field is a direct effect (#354):
  * a draw steals like any other inward use and suppresses nothing.
  */
 export function resolveActorExposures(
   registry: Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital'>,
   sources: ActorExposureSource[],
 ): ActorExposureResult {
-  const remaining = new Map<string, number>();
+  const slots = new Set<string>();
   const slotOf = (source: ActorExposureSource) => `${source.sourceId}|${source.affinityKey ?? ''}`;
   for (const source of sources) {
-    if (typeof source.sourceId !== 'string' || !source.sourceId.trim() || remaining.has(slotOf(source))
+    if (typeof source.sourceId !== 'string' || !source.sourceId.trim() || slots.has(slotOf(source))
       || !Number.isFinite(source.budget) || source.budget < 0 || !Array.isArray(source.targets)) throw new Error('invalid exposure source');
     const ids = new Set<string>();
     for (const target of source.targets) {
@@ -58,7 +62,7 @@ export function resolveActorExposures(
         || !Number.isFinite(target.amount) || target.amount < 0) throw new Error('invalid exposure target');
       ids.add(target.targetId);
     }
-    remaining.set(slotOf(source), source.budget);
+    slots.add(slotOf(source));
   }
   const result: ActorExposureResult = { changes: [], absorptions: [], contacts: [] };
   function absorb(sourceId: string, receiverId: string, amount: number): void {
@@ -70,20 +74,16 @@ export function resolveActorExposures(
     const actor = registry.getActor(source.sourceId);
     const pair = actor && (source.cast ?? (source.affinityKey === undefined ? activeActorAffinity(actor)
       : equippedActorAffinities(actor).find(entry => affinityKey(entry) === source.affinityKey)));
-    if (!pair || !actor?.capabilities.canCast) continue;
-    const own = slotOf(source);
+    if (!pair || !actor?.capabilities.canCast || source.budget <= 0) continue;
     const effect = getActorAffinityEffect(pair.kind, pair.expression);
     const targets = [...source.targets].sort((a, b) => a.targetId < b.targetId ? -1 : a.targetId > b.targetId ? 1 : 0);
-    const strength = remaining.get(own)!;
-    let delivered = 0;
     for (const target of targets) {
       if (registry.getActor(source.sourceId)?.lifecycle !== 'alive') break;
       const receiver = registry.getActor(target.targetId);
       if (!receiver || receiver.lifecycle !== 'alive') continue;
       if (effect.operation === 'drain' && source.sourceId === target.targetId) continue;
-      const amount = Math.min(strength, target.amount);
+      const { amount } = target;
       if (amount <= 0) continue;
-      delivered += amount;
       // #900: a lit draw takes up to its own magnitude into mana; the rest lands.
       const absorbed = source.sourceId !== target.targetId ? receiverAbsorbedAmount(receiver, pair, amount) : 0;
       if (absorbed > 0) absorb(source.sourceId, target.targetId, absorbed);
@@ -100,7 +100,6 @@ export function resolveActorExposures(
         }
       }
     }
-    if (delivered > 0) remaining.set(own, Math.max(0, remaining.get(own)! - delivered));
   }
   return result;
 }

@@ -57,7 +57,7 @@ function field(kind: Kind, expression: 'push' | 'pull', receiverSlots: ActorAffi
   const magnitude = actorAffinityMagnitude(expression, 2);
   const cell = { ...pair, sourceId: 'caster', position: { x: 1, y: 0 }, falloff: 1 };
   const amount = actorFieldExposureAmount(state.getActor('target')!, cell, [cell]);
-  resolveActorExposures(state, [{ sourceId: 'caster', affinityKey: `${kind}:${expression}`, budget: magnitude * 4,
+  resolveActorExposures(state, [{ sourceId: 'caster', affinityKey: `${kind}:${expression}`, budget: magnitude,
     targets: amount > 0 ? [{ targetId: 'target', amount }] : [] }]);
   return state.getActor('target')!.vitals;
 }

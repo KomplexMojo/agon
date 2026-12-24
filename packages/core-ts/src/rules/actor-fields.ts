@@ -19,15 +19,17 @@ const EXPRESSION_CODES = Object.fromEntries(Object.entries(AFFINITY_EXPRESSION_B
  * `intensity` its strength (after any opposite cancellation); `falloff` is the
  * distance shape, 1 at the source easing to 0 at the edge.
  */
-export interface ActorFieldCell extends ActorAffinityEntry { sourceId: string; position: ActorPosition; intensity: number; falloff: number }
+export interface ActorFieldCell extends ActorAffinityEntry { sourceId: string; position: ActorPosition; intensity: number; falloff: number;
+  /** The field arrives from elsewhere at a sight-blocking actor (#991): it acts on that actor, and no sight rule reads it. */
+  atSightBlocker?: true }
 type Registry = ReturnType<typeof createActorRegistry>;
 
-/** One field per lit slot: exposure budgets are keyed by source and affinity. */
+/** One field per lit slot: exposures are keyed by source and affinity. */
 export function fieldSlotKey(sourceId: string, pair: Pick<ActorAffinityEntry, 'kind' | 'expression'>): string {
   return `${sourceId}|${pair.kind}:${pair.expression}`;
 }
 
-/** Receiver-local exposure before the source's strength cap and vital routing. No mutation.
+/** Receiver-local exposure, receiver rules applied, before vital routing. No mutation.
  * Vitals are whole numbers (#283): falloff and cancellation make the raw exposure
  * fractional, so it rounds to the nearest point here, the one place every field
  * affinity's exposure passes through. Half rounds up, so the weakest field still lands 1.
@@ -43,12 +45,12 @@ function rawFieldExposureAmount(receiver: ActorRecord, cell: ActorFieldCell, loc
 }
 
 /** Receiver-local forecast from projected cells. Other receivers do not change it (#347).
- * Uses residual observed intensity as a conservative source budget. Does not project new fields.
+ * A slot counts once however often its cell is listed. Does not project new fields.
  * A restoring steal is forecast whole: the receiver cannot see how much its source lacks (#537).
  */
 export function previewActorFieldChanges(receiver: ActorRecord, localCells: readonly ActorFieldCell[]): ActorVitalChange[] {
   const actor: ActorRecord = JSON.parse(JSON.stringify(receiver));
-  const remaining = new Map<string, number>();
+  const counted = new Set<string>();
   const changes: ActorVitalChange[] = [];
   const change = (vital: ActorVitalChange['vital'], delta: number): number => {
     const actual = changeActorVital(actor, vital, delta);
@@ -59,9 +61,9 @@ export function previewActorFieldChanges(receiver: ActorRecord, localCells: read
   const ordered = [...localCells].sort((left, right) => left.sourceId < right.sourceId ? -1 : left.sourceId > right.sourceId ? 1 : 0);
   for (const cell of ordered) {
     const slot = fieldSlotKey(cell.sourceId, cell);
-    const budget = remaining.get(slot) ?? actorAffinityMagnitude(cell.expression, cell.intensity);
-    const amount = Math.min(budget, actorFieldExposureAmount(actor, cell, localCells));
-    remaining.set(slot, budget - amount);
+    if (counted.has(slot)) continue;
+    counted.add(slot);
+    const amount = actorFieldExposureAmount(actor, cell, localCells);
     if (amount <= 0) continue;
     // #900: a lit draw takes up to its own magnitude into mana; the rest lands.
     const absorbed = cell.expression === 'emit' ? receiverAbsorbedAmount(actor, cell, amount) : 0;
@@ -73,16 +75,18 @@ export function previewActorFieldChanges(receiver: ActorRecord, localCells: read
   return changes;
 }
 
-type FieldOpaque = (cell: ActorPosition) => boolean;
+/** What stops a field: `wall` gets none itself; `opaque` (walls and living sight-blockers) lets none past. */
+interface FieldOcclusion { wall(cell: ActorPosition): boolean; opaque(cell: ActorPosition): boolean }
 
 /**
  * Whether an emit/draw reaches `target` from `origin`: same supercover ray as sight and
- * casts. Opaque targets (walls) get no field; cells behind a wall or sight-blocking
- * actor get none either (AK-10: light must not paint through a wall).
+ * casts. A wall gets no field, and cells behind a wall or sight-blocking actor get none
+ * either (AK-10: light must not paint through a wall). The sight-blocker's own cell does
+ * (#991, Darren, 2026-12-23): the field reaches the actor it meets and stops there, as a cast does.
  */
-function fieldHasLineOfSight(origin: ActorPosition, target: ActorPosition, opaque: FieldOpaque): boolean {
+function fieldHasLineOfSight(origin: ActorPosition, target: ActorPosition, { wall, opaque }: FieldOcclusion): boolean {
   if (origin.x === target.x && origin.y === target.y) return true;
-  if (opaque(target)) return false;
+  if (wall(target)) return false;
   return lineOfSightSteps(origin, target).every(({ cell, corner }) => {
     if (corner && (opaque(corner[0]) || opaque(corner[1]))) return false;
     if (cell.x === target.x && cell.y === target.y) return true;
@@ -91,30 +95,28 @@ function fieldHasLineOfSight(origin: ActorPosition, target: ActorPosition, opaqu
 }
 
 /** Walls and living sight-blockers on a registry snapshot: the field's occlusion map. */
-function snapshotFieldOpaque(snapshot: ActorRegistrySnapshot): FieldOpaque {
+function snapshotFieldOcclusion(snapshot: ActorRegistrySnapshot): FieldOcclusion {
   const { width, height } = snapshot.dimensions;
   const blockers = new Set(
     snapshot.actors
       .filter((actor) => actor.lifecycle === 'alive' && actor.capabilities.blocksSight)
       .map((actor) => `${actor.position.x},${actor.position.y}`),
   );
-  return (cell) => {
-    if (cell.x < 0 || cell.y < 0 || cell.x >= width || cell.y >= height) return true;
-    if (snapshot.terrain[cell.y * width + cell.x] === 'wall') return true;
-    return blockers.has(`${cell.x},${cell.y}`);
-  };
+  const wall = (cell: ActorPosition) => cell.x < 0 || cell.y < 0 || cell.x >= width || cell.y >= height
+    || snapshot.terrain[cell.y * width + cell.x] === 'wall';
+  return { wall, opaque: (cell) => wall(cell) || blockers.has(`${cell.x},${cell.y}`) };
 }
 
 function projectedFalloff(
   actor: ActorRecord,
   pair: ActorAffinityEntry,
   position: ActorPosition,
-  opaque?: FieldOpaque,
+  occlusion?: FieldOcclusion,
 ): number {
   const distance = Math.abs(actor.position.x - position.x) + Math.abs(actor.position.y - position.y);
   const expression = EXPRESSION_CODES[pair.expression];
   if (distance > computeAffinityRadius(expression, pair.stacks)) return 0;
-  if (opaque && !fieldHasLineOfSight(actor.position, position, opaque)) return 0;
+  if (occlusion && !fieldHasLineOfSight(actor.position, position, occlusion)) return 0;
   return distance === 0 ? 1 : computeAffinityFalloff(distance, pair.stacks, expression);
 }
 
@@ -135,16 +137,16 @@ export function projectActorFieldsAt(actors: readonly ActorRecord[], position: A
 /** One cell's lasting fields on this board, stopped by its walls as the tick's own projection is (#1014). */
 export function projectLastingFieldsAt(snapshot: ActorRegistrySnapshot, position: ActorPosition): ActorFieldCell[] {
   const actors = snapshot.actors.filter(actor => actor.lifecycle === 'alive');
-  return projectSourcesAt(activeFieldSources(actors), position, snapshotFieldOpaque(snapshot));
+  return projectSourcesAt(activeFieldSources(actors), position, snapshotFieldOcclusion(snapshot));
 }
 
 function sourceContributionsAt(
   sources: readonly FieldSource[],
   position: ActorPosition,
-  opaque?: FieldOpaque,
+  occlusion?: FieldOcclusion,
 ): ActorFieldCell[] {
   return sources.flatMap(({ actor, pair }) => {
-    const falloff = projectedFalloff(actor, pair, position, opaque);
+    const falloff = projectedFalloff(actor, pair, position, occlusion);
     return falloff > 0 ? [{ ...pair, sourceId: actor.id, position: { ...position }, intensity: affinityIntensity(pair), falloff }] : [];
   });
 }
@@ -152,9 +154,9 @@ function sourceContributionsAt(
 function projectSourcesAt(
   sources: readonly FieldSource[],
   position: ActorPosition,
-  opaque?: FieldOpaque,
+  occlusion?: FieldOcclusion,
 ): ActorFieldCell[] {
-  return resolveFieldOverlap(sourceContributionsAt(sources, position, opaque));
+  return resolveFieldOverlap(sourceContributionsAt(sources, position, occlusion));
 }
 
 /** Replace only this actor's contribution; other sources need not be visible actors. */
@@ -224,14 +226,13 @@ export function projectActorFieldsFromSnapshot(snapshot: ActorRegistrySnapshot):
   const { width, height } = snapshot.dimensions;
   const actors = snapshot.actors.filter(actor => actor.lifecycle === 'alive');
   const sources = activeFieldSources(actors);
-  const opaque = snapshotFieldOpaque(snapshot);
+  const occlusion = snapshotFieldOcclusion(snapshot);
   const trails = trailContributions(snapshot, actors);
   const exposures = new Map(sources.map(({ actor, pair }) => [fieldSlotKey(actor.id, pair), {
     sourceId: actor.id, affinityKey: affinityKey(pair), budget: actorAffinityMagnitude(pair.expression, affinityIntensity(pair)), targets: [],
   } as ActorExposureSource]));
   for (const trail of trails) {
-    // One caster's trails and embers of a kind share a source, at the strongest one's strength; each
-    // receiver below is capped by the one it stands in (#1014).
+    // One caster's trails and embers share a slot; each receiver takes the one it stands in at its own strength (#1014).
     const slot = fieldSlotKey(trail.sourceId, trail);
     const budget = actorAffinityMagnitude(trail.expression, trail.intensity);
     const shared = exposures.get(slot);
@@ -268,10 +269,11 @@ export function projectActorFieldsFromSnapshot(snapshot: ActorRegistrySnapshot):
         const y = oy + dy;
         if (x < 0 || y < 0 || x >= width || y >= height) continue;
         const position = { x, y };
-        const falloff = projectedFalloff(actor, pair, position, opaque);
+        const falloff = projectedFalloff(actor, pair, position, occlusion);
         if (falloff > 0) {
           addContribution({
             ...pair, sourceId: actor.id, position, intensity: affinityIntensity(pair), falloff,
+            ...((dx !== 0 || dy !== 0) && occlusion.opaque(position) ? { atSightBlocker: true as const } : {}),
           });
         }
       }
@@ -306,7 +308,7 @@ export function projectActorFieldsFromSnapshot(snapshot: ActorRegistrySnapshot):
 }
 
 /** Current-position projection. No equipment, vitality, or historical field mutation.
- * Walls and sight-blocking actors occlude reach (same supercover ray as sight/casts).
+ * Walls and sight-blocking actors stop reach (same supercover ray as sight/casts).
  */
 export function projectActorFields(registry: Pick<Registry, 'snapshot'>): {
   fields: ActorFieldCell[]; contributions: ActorFieldCell[]; sources: ActorExposureSource[];
@@ -338,9 +340,12 @@ export function resolveActorFields(registry: Registry) {
   const projection = projectActorFields(registry);
   const pending = new Map(projection.sources.map(source => [`${source.sourceId}|${source.affinityKey}`, source]));
   const result = resolveActorExposures(registry, projection.sources);
-  // Re-observe after immediate defeats; this projects state without applying a second pulse.
-  return { ...result,
-    fields: projectActorFields(registry).fields.filter(field => (pending.get(fieldSlotKey(field.sourceId, field))?.budget ?? 0) > 0) };
+  // Re-observe after immediate defeats; this projects state without applying a second pulse. A cell
+  // opened by a barrier that fell in this pass (#991) was not reached by it, so it reports nothing yet.
+  const cellKey = (field: ActorFieldCell) => `${fieldSlotKey(field.sourceId, field)}@${field.position.x},${field.position.y}`;
+  const reached = new Set(projection.fields.map(cellKey));
+  return { ...result, fields: projectActorFields(registry).fields.filter(field => reached.has(cellKey(field))
+    && (pending.get(fieldSlotKey(field.sourceId, field))?.budget ?? 0) > 0) };
 }
 
 /** Net intensity one side of an opposed pair must win by on an actor's tile to overwhelm it (#289, #340). */
@@ -365,10 +370,10 @@ export function readActorOverwhelms(registry: Pick<Registry, 'snapshot'>): Actor
   const snapshot = registry.snapshot();
   const actors = snapshot.actors.filter(actor => actor.lifecycle === 'alive');
   const sources = activeFieldSources(actors).filter(({ pair }) => pair.expression === 'emit');
-  const opaque = snapshotFieldOpaque(snapshot);
+  const occlusion = snapshotFieldOcclusion(snapshot);
   const out: ActorOverwhelm[] = [];
   for (const actor of actors) {
-    const local = sourceContributionsAt(sources, actor.position, opaque);
+    const local = sourceContributionsAt(sources, actor.position, occlusion);
     const strongest = (kind: string, includeSelf: boolean) => Math.max(0, ...local
       .filter(cell => cell.kind === kind && (includeSelf || cell.sourceId !== actor.id)).map(cell => cell.intensity));
     for (const kind of new Set(local.map(cell => cell.kind))) {

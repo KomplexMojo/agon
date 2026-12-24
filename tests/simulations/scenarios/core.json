@@ -301,6 +301,22 @@
         "--place",
         "warden:*;far=spawn:3"
       ]
+    },
+    {
+      "id": "opposite-field",
+      "note": "a delver holding water walks past a fire emit at close range: the field's harm doubles as a cast's does (#990)",
+      "ticks": 40,
+      "expect": {
+        "exit": true
+      },
+      "args": [
+        "--room",
+        "size=small;count=1",
+        "--delver",
+        "count=1;id=ex;affinity=water;affinities=water:push:1:1;equip=water:push;motivation=exploring;vitals=health:60:1,mana:30:3,stamina:10:2,durability:10:1",
+        "--hazard",
+        "x=2;y=2;affinity=fire;expression=emit;stacks=2;intensity=2;vitals=mana:200:40,durability:30:2"
+      ]
     }
   ]
 }

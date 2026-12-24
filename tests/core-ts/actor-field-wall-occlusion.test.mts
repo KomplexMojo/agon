@@ -80,6 +80,6 @@ test('open floor within Manhattan reach still receives the emit', () => {
 });
 
 // ## TODO: Test Permutations
-// - a raised barrier with blocksSight stops an emit the same way a wall does
+// - a raised barrier with blocksSight takes an emit in its own cell and stops it there (#991)
 // - diagonal corner peeking is refused (same supercover rule as sight)
 // - Chebyshev-corner cell at man>stacks stays out even with clear LOS
