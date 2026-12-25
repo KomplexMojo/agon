@@ -15,6 +15,7 @@
  * world as core holds it. That is the point: a snapshot derived from the same
  * ledger whose truthfulness is in question would prove nothing.
  */
+import { PERSONA_IDS, stampPersona } from "../_shared/persona-stamp.js";
 import { WORLD_STATE_SCHEMA } from "../../contracts/artifacts.ts";
 
 function cloneJson(value) {
@@ -43,7 +44,7 @@ export function buildWorldState({
   const artifact = {
     schema: WORLD_STATE_SCHEMA,
     schemaVersion: 2,
-    meta,
+    meta: stampPersona(meta, PERSONA_IDS.annotator),
     tick: Number.isFinite(tick) ? tick : 0,
     dimensions: snapshot.dimensions,
     actors: snapshot.actors,

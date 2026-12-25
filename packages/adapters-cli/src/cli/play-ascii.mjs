@@ -43,6 +43,11 @@ export function launchCommand(source = {}, { cwd = process.cwd(), watch = false,
   return ["node", agon, "play", ...args, ...watching].map(quote).join(" ");
 }
 
+/** ui-ascii arguments for the keys to play: terminal characters, then `--logical-keys` JSON (#811). */
+function keyArgs(keys, logicalKeys) {
+  return ["--keys", keys, ...(logicalKeys === undefined ? [] : ["--logical-keys", logicalKeys])];
+}
+
 /** ui-ascii arguments for recording or replaying a game (#204). */
 export function captureArgs({ recordPath, replayPath } = {}) {
   return [...(recordPath ? ["--record", recordPath] : []), ...(replayPath ? ["--replay", replayPath] : [])];
@@ -52,11 +57,11 @@ export function captureArgs({ recordPath, replayPath } = {}) {
  * Run the UI with `keys` and return its result:
  * `{ ok, level, turns, status, screen, warnings? }`, or `{ ok: false, error }`.
  */
-export function playAsciiScripted({ source, keys = "", color = false, fog = true, recordPath, replayPath }) {
+export function playAsciiScripted({ source, keys = "", logicalKeys, color = false, fog = true, recordPath, replayPath }) {
   const result = spawnSync(
     process.execPath,
     [UI_ASCII_CLI, ...levelArgs(source), "--json", "--no-window", ...(color ? ["--color"] : []), ...(fog ? [] : ["--no-fog"]),
-      ...captureArgs({ recordPath, replayPath }), "--keys", keys],
+      ...captureArgs({ recordPath, replayPath }), ...keyArgs(keys, logicalKeys)],
     { encoding: "utf8" },
   );
   if (result.status !== 0) {
@@ -72,14 +77,14 @@ export function playAsciiScripted({ source, keys = "", color = false, fog = true
  * `{ ok, session, level, turns, status, active, party, inSight, notices, results?, hud, screen }`,
  * or `{ ok: false, error }`.
  */
-export function playSessionScripted({ sessionPath, source = {}, keys = "", commands, actor, color = false, fog = true }) {
+export function playSessionScripted({ sessionPath, source = {}, keys = "", logicalKeys, commands, actor, color = false, fog = true }) {
   const result = spawnSync(
     process.execPath,
     [UI_ASCII_CLI, "--session", sessionPath, ...levelArgs(source), "--json", "--no-help", "--no-window",
       ...(color ? ["--color"] : []), ...(fog ? [] : ["--no-fog"]),
       ...(actor !== undefined ? ["--actor", String(actor)] : []),
       ...(commands !== undefined ? ["--commands", JSON.stringify(commands)] : []),
-      "--keys", keys],
+      ...keyArgs(keys, logicalKeys)],
     { encoding: "utf8" },
   );
   if (result.status !== 0) {
@@ -98,10 +103,10 @@ export function watchArgs({ runDir, tick }) {
  * as `{ ok, tick, maxTick, level, status, screen }`, or `{ ok: false, error }`.
  * `help: false` leaves the key help off the screen (for a caller that is not a person at a terminal).
  */
-export function watchAsciiScripted({ runDir, tick, keys = "", color = false, help = true }) {
+export function watchAsciiScripted({ runDir, tick, keys = "", logicalKeys, color = false, help = true }) {
   const result = spawnSync(
     process.execPath,
-    [UI_ASCII_CLI, ...watchArgs({ runDir, tick }), "--json", ...(color ? ["--color"] : []), ...(help ? [] : ["--no-help"]), "--keys", keys],
+    [UI_ASCII_CLI, ...watchArgs({ runDir, tick }), "--json", ...(color ? ["--color"] : []), ...(help ? [] : ["--no-help"]), ...keyArgs(keys, logicalKeys)],
     { encoding: "utf8" },
   );
   if (result.status !== 0) {

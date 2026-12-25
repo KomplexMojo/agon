@@ -24,8 +24,8 @@ enforces both.
 npm install @agon-engine/engine
 ```
 
-The public API is five named entries: `@agon-engine/engine/client` (play and draw), `/authoring` (build levels
-and characters), `/skin` (palette, sprites, resource bundle), `/vocabulary` (kinds, vitals, motivations, sound
+The public API is the named entries: `@agon-engine/engine/client` (play and draw), `/authoring` (build levels
+and characters; a browser bundle imports `/authoring/browser`), `/harness` (an agent that designs levels), `/skin` (palette, sprites, resource bundle), `/vocabulary` (kinds, vitals, motivations, sound
 cues) and `/terminal` (the reference terminal client). `z3-solver` is an optional peer, needed only for
 solver commands.
 

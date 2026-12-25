@@ -43,7 +43,8 @@ wizards and the affinities they command.
 </p>
 
 > **Status.** Agon is under active development. The simulation core, the CLI, the MCP tools and the reference terminal
-> client are in use today. The public API is documented in [`docs/engine-api.md`](docs/engine-api.md) and is on 0.x,
+> client are in use today, and the engine is on npm as [`@agon-engine/engine`](https://www.npmjs.com/package/@agon-engine/engine).
+> The public API is documented in [`docs/engine-api.md`](docs/engine-api.md) and is on 0.x,
 > so minor versions may carry breaking changes.
 
 ## Where the name comes from
@@ -60,12 +61,25 @@ and the outcome is whatever those rules produce. Nothing is decided off the boar
   rather than trusted.
 - **One rule set for everyone.** Humans, scripted agents, LLM-driven agents and solvers all act through the same
   actions. There is no separate "AI cheats" path.
+- **Computer-controlled characters that play.** Fourteen motivations cover how a character moves, fights, thinks and is
+  controlled, and they combine. Characters fight, retreat when nearly beaten, heal allies, take loot on their way,
+  open cages, go round dangerous ground, work through a level's objectives and leave. They know only what they can see.
+  A party can be given standing orders, and minions guard their leader and still take orders.
+- **Fair turns.** Actors that do the same kind of thing in one turn go in a published order: an unseen caster first,
+  then whoever has more stamina, then a coin from the run's seed.
 - **An enforced economy.** Every actor, ability and room has a token price. The Allocator is the only owner of
-  pricing, and a level that cannot clear a budget receipt is flagged. Games get balanced content generation for free.
-- **Levels from intent.** Describe a dungeon in plain terms (budget, affinities, motivations), and Agon authors,
-  prices and validates it. The `agon` CLI and the MCP tools do the same for AI harnesses.
+  pricing, and a level that cannot clear a budget receipt is flagged. A client can show what each element cost.
+- **Levels from intent.** Describe a dungeon in plain terms (budget, affinities, motivations, objectives), and Agon
+  authors, prices and validates it. Named tactics such as ambushes, minefields, mazes and boss rooms place it, and
+  `--check-winnable` proves whether a level with no opponents can be won. The `agon` CLI and the MCP tools do the same for AI harnesses.
+- **A harness for agents.** An agent on a model of your choice, local or hosted, designs a level, or changes a live
+  one, through four steps: observe, propose, validate, commit. The engine checks and prices every change.
+- **Runs that can be checked.** Every run writes a proof with content ids of the level, the actions and the final
+  state. `agon replay` says whether a run reproduces, and a saved game resumes exactly.
 - **A rendering seam.** Agon decides *what* is on the board and hands a client a draw model, an HUD model and a
   ResourceBundle. It never draws. A terminal, a phone app or a graphical client can all sit on the same data.
+- **Words as data.** Everything the engine tells a player is a message id with its values, so a game can use its own
+  words or another language. The default English is one catalogue.
 - **Distributed by design.** Artifacts are versioned and content-addressable, ready for IPFS and chain adapters, so
   characters and loot can be recorded as verifiable assets. The core itself never touches a network or a clock.
 
@@ -78,7 +92,7 @@ Primordial is built *on* Agon and keeps to its own side of a hard line.
 | **Rules** | Affinities, vitals, motivations, combat, fog of war, turn order | None. It plays by Agon's |
 | **Economy** | Token pricing, budgets, receipts (the Allocator) | None. Content is priced by Agon |
 | **Levels** | Generates and validates them (`agon create`) | Chooses which to ship, and its own scenarios and story |
-| **Opponents** | Actor decisions, tactics, temperament, solver hooks | Decides how opponents are presented |
+| **Opponents** | Actor decisions, motivations, tactics, standing orders | Decides how opponents are presented |
 | **Look and sound** | Draw model, HUD model, ResourceBundle (data only) | Palette, glyphs, sprites, animation, audio |
 | **Clients** | A reference terminal client (`agon play`) | The phone app and graphical client |
 | **Lore** | None | The Primordial Dungeon and its mythology |
@@ -92,15 +106,17 @@ modules listed in the public API, and never the simulation core directly.
 
 ## Building a game on Agon
 
-Install the published bundle (available from the first `v0.1.0` release):
+Install the published bundle (plain JavaScript with TypeScript declarations, Node 22 or newer):
 
 ```bash
 npm install @agon-engine/engine
 ```
 
-Each public module is a subpath, for example
-`@agon-engine/engine/client`. The full list, and the rules for how it may change, are in
-[`docs/engine-api.md`](docs/engine-api.md). A typical game:
+Import the named entries: `/client` (play and draw), `/authoring` (build levels and characters), `/harness` (an agent
+that designs), `/skin` (palette and sprites), `/vocabulary` and `/terminal`. The full list, and the rules for how it
+may change, are in [`docs/engine-api.md`](docs/engine-api.md); every release is in [`CHANGELOG.md`](CHANGELOG.md).
+The package also installs the `agon` command: `npx agon create ...` builds a level and `npx agon play --dir <level>`
+plays it in the terminal. A typical game:
 
 1. Generates levels with `agon create` (or the `agon_create` MCP tool), choosing budgets and affinities.
 2. Plays them through a session and renders each turn from the draw model.
@@ -118,7 +134,8 @@ Everything gameplay-shaped stays in Agon, and everything expressive stays in the
 ### Authoring through an AI harness
 
 With `pnpm run mcp:serve` connected to a harness (Cursor, Claude Code, Codex, and similar), level authoring is plain
-language. The harness calls tools such as `agon_create`, `agon_configure`, `agon_run` and `agon_inspect`; the Allocator still
+language. The harness calls tools such as `agon_create`, `agon_run` and `agon_inspect`, plays turn by turn with
+`agon_play_start` and `agon_play_act`, or works through the design session (`agon_harness_*`). The Allocator still
 enforces the token budget.
 
 > Create a new large dungeon using a 50K token budget. Delver affinities should focus on water. Warden and trap affinities should focus on fire.
@@ -140,9 +157,9 @@ Spend that cannot clear a receipt is flagged; the engine does not soft-override 
 
 ## Status
 
-Early relative to the full scope. The engine, the offline authoring path and the harness integration are the working
-middle. Publishing the engine to npm, character and loot assets on IPFS and chain, and AI opponents as first-class
-players are the next layers.
+Early relative to the full scope. Working today: the engine on npm, offline level authoring, computer-controlled
+characters under the player's rules, the design harness, saves, replays and run proofs, and Primordial played on it.
+Next: characters and loot recorded on IPFS and chain. Content ids and the adapters exist; nothing is minted yet.
 
 ## Licence
 
@@ -182,15 +199,18 @@ Artifacts default to `artifacts/runs/<runId>/<command>/`.
 Ports & Adapters. Dependency direction is fixed:
 
 ```text
-adapters / ui-ascii  →  runtime (personas)  →  core-ts
+adapters-* / ui-ascii  →  runtime (personas)  →  core-ts
 ```
 
 | Package | Role |
 |---|---|
 | `packages/core-ts` | Deterministic simulation. No IO, no clock, no imports outside itself. |
 | `packages/runtime` | Persona FSMs, tick orchestration, artifact contracts, effect routing. |
-| `packages/adapters-*` | CLI, browser, fixture, and external IO. |
+| `packages/adapters-cli`, `adapters-web`, `adapters-test` | CLI and MCP server, browser, fixture doubles: all external IO. |
 | `packages/ui-ascii` | Reference terminal client (`agon play`, run viewer). |
+| `packages/engine` | The published bundle's entries. It only re-exports. |
+
+`tests/architecture/` enforces this on every change; `package-layering.test.js` states which package may import which.
 
 Boundary data uses versioned schemas in `packages/runtime/src/contracts/artifacts.ts`.
 
@@ -218,6 +238,8 @@ pnpm run typecheck
 pnpm run test:coverage:core-ts
 pnpm run mcp:serve
 pnpm run demo:cli
+pnpm run sim:sweep     # play every scenario headless: rules and balance report
+pnpm run build:engine  # the npm bundle, into packages/engine/dist
 ```
 
 ### Documentation map
@@ -225,6 +247,8 @@ pnpm run demo:cli
 | Doc | What it is |
 |---|---|
 | [`docs/README.md`](docs/README.md) | Project map and reading order |
+| [`docs/building-a-game.md`](docs/building-a-game.md) | Building a game, step by step |
+| [`docs/engine-api.md`](docs/engine-api.md) | The public API and its stability rules |
 | [`docs/vision-contract.md`](docs/vision-contract.md) | Non-negotiable constraints |
 | [`docs/architecture-charter.md`](docs/architecture-charter.md) | Ports & Adapters law |
 | [`docs/architecture/diagram.mmd`](docs/architecture/diagram.mmd) | Dependency and persona diagrams |

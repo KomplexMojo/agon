@@ -20,22 +20,13 @@ one authored delver its id.
 `run-proof.js` (#924) checks an `agon/RunProof` (`validateRunProof`) and compares two (`runProofDifferences`): what an attester needs to replay a
 run and check its result. The Annotator README lists its fields.
 
-## Unified actor rewrite — declaration milestone
+## Unified actors
 
-Mechanical actor types now live in `packages/core-ts/src/state/actor-types.ts`.
-This module imports/re-exports them; core never imports runtime contracts. Artifact
-envelopes and presentation metadata remain declared here.
-
-The unified actor declarations replace the initial-state actor shape, simulation
-action union, and world-state shape in place. Existing envelope selectors remain
-unchanged by maintainer instruction: InitialState/Action use 1 and WorldState uses
-2. No historical WorldState union is retained.
-
-**Production cutover is in progress.** The existing Configurator builders and
-artifact loader now require/produce normalized state. Legacy authoring producers
-and runner/UI callers have not yet migrated, so the full application is not
-currently functional on this branch. Passing the builder/loader tests is not
-whole-runtime completion. No historical reader or fallback loader is retained.
+Mechanical actor types live in `packages/core-ts/src/state/actor-types.ts`. This module
+re-exports them; core never imports runtime contracts. Artifact envelopes and presentation
+metadata are declared here. Everything in a level (delver, warden, hazard, resource, barrier) is
+one kind of record, and every producer and consumer uses it: InitialState and Action are version 1,
+WorldState is version 2, and no older shape is read.
 
 - `ActorRecord` uses a stable string ID, explicit alignment/capabilities, optional
   vitals with a required defeat vital, lifecycle, motivation list, inventory,
@@ -61,14 +52,13 @@ actorId, and tick. Parameters are:
 | `take` | `targetId`, `holdingId` |
 
 Telemetry and external requests belong to effect protocols. Conventional attacks
-and category-specific simulation actions are absent from the new union.
+and category-specific simulation actions do not exist.
 
 The compiler-backed fixture in `tests/fixtures/contracts/unified-actor-contract.ts`
-checks accepted records and rejected shapes. Numeric bounds, duplicate pairs,
-active-key membership, terminal lifecycle behavior, and atomic claim legality
-require runtime tests in the implementation milestones; types cannot prove them.
+checks accepted records and rejected shapes. Types cannot prove numeric bounds, duplicate pairs,
+active-key membership, terminal lifecycle or atomic claims; `tests/core-ts/` does.
 
-## Implemented unified actor components
+## How core runs them
 
 `createActorRegistry` owns detached mechanical records and row-major terrain.
 Queries and snapshots expose no mutable references and sort IDs by ordinal UTF-16
@@ -135,29 +125,20 @@ Configurator's public `normalizeActorDefinition` produces `{actor,presentation}`
 from editable presets and explicit vital data, sharing core shape validators.
 It preserves all authored motivations and owned pairs.
 
-**The running pipeline has not adopted these components.** Area cast actions,
-public core replacement, artifact producers/consumers, pricing and
-UI/CLI/MCP equivalence remain outstanding. Runtime frames do not yet carry turn
-state. Existing JavaScript still runs the legacy engine; passing these component
-tests is not proof of completed gameplay migration.
-
 The `initial-state-artifact-v1-unified` fixture supplies a file-backed valid actor
 control. Invalid siblings cover unowned active equipment, duplicate pairs and an
 invalid defeat vital. Contract tests pass their actor records through the common
-registry; full envelope and transport validation remain part of loader migration.
+registry.
 
 Unified actors may carry `exitDwell`, a consecutive end-of-tick counter (omitted
 means zero). A living actor with `canExit` exits after two completed ticks on exit
 terrain, independently of alignment or preset. Exiting releases occupancy and is
 terminal. Leaving the exit resets progress. The turn window's `resolveExits()`
 phase follows regeneration exactly once and snapshots `exitsResolved`; registry
-snapshots preserve actor counters. Production Moderator adoption remains pending.
+snapshots preserve actor counters.
 
-
-SimConfig now carries `actionCosts` (core ActorTurnCosts) and grid data with required
+SimConfig carries `actionCosts` (core ActorTurnCosts) and grid data with required
 `width`, `height`, `terrain`. InitialState contains `actors` and a complete
 `presentation` map. `initializeCoreFromArtifacts({simConfig,initialState})` validates
 reference identity and returns `{registry,costs,presentation}` with detached data.
-It performs no startup field pulse or authoring conversion. Old setup exports
-`applySimConfigToCore` and `applyInitialStateToCore` were removed; their callers are
-remaining migration work, not supported compatibility entry points.
+It performs no startup field pulse or authoring conversion.

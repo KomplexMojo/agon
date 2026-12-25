@@ -9,7 +9,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync
 import { dirname, resolve } from "node:path";
 import { createGame } from "./game.js";
 import { legalMovementNote, listLegalPlayCommands } from "../../runtime/src/runner/legal-commands.js";
-import { HELP_LINES, WATCH_HELP_LINES, intentForKey, splitKeys, watchIntentForKey } from "./keymap.js";
+import { HELP_LINES, WATCH_HELP_LINES, intentForKey, splitKeys, terminalKeysForLogicalKeys, watchIntentForKey } from "./keymap.js";
 import {
   listBundledLevels,
   loadBundledLevel,
@@ -33,6 +33,7 @@ const USAGE = `Usage: agon-maze [options]
   --sim-config <path>     play a SimConfig artifact...
   --initial-state <path>  ...with this InitialState artifact
   --keys <keys>           non-interactive: apply these keys, print the final screen, exit
+  --logical-keys <json>   key names as a JSON array (["ArrowUp","Enter","d"]), played after --keys
   --record <path>         on exit, write the played commands as a CapturedInputArtifact
   --replay <path>         first re-run a recorded game on its level, then continue
   --json                  with --keys: print {ok, level, turns, status, screen, warnings?} as JSON
@@ -79,6 +80,7 @@ function windowFor(options) {
 
 export function parseArgs(argv) {
   const options = { color: true, fog: true };
+  let logicalKeys;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = () => {
@@ -95,6 +97,12 @@ export function parseArgs(argv) {
       case "--sim-config": options.simConfigPath = next(); break;
       case "--initial-state": options.initialStatePath = next(); break;
       case "--keys": options.keys = next(); break;
+      case "--logical-keys": {
+        const text = next();
+        try { logicalKeys = JSON.parse(text); } catch { logicalKeys = null; }
+        if (!Array.isArray(logicalKeys)) throw new Error("--logical-keys needs a JSON array of key names");
+        break;
+      }
       case "--record": options.recordPath = next(); break;
       case "--replay": options.replayPath = next(); break;
       case "--list": options.list = true; break;
@@ -142,6 +150,7 @@ export function parseArgs(argv) {
       default: throw new Error(`Unknown option: ${arg}`);
     }
   }
+  if (logicalKeys) options.keys = (options.keys ?? "") + terminalKeysForLogicalKeys(logicalKeys);
   return options;
 }
 

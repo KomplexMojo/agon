@@ -26,7 +26,7 @@ The goal is not to invent tests from raw prose. The goal is to:
 
 ## Where Tests Live
 
-- `tests/personas/<persona>/`: persona behavior tests only. Named `<persona>-<behavior>.test.*`. Enforced by `tests/architecture/persona-test-layout.test.js`. Do **not** put persona behavior under `tests/runtime/`, `tests/allocator/`, or `tests/financial-model/`.
+- `tests/personas/<persona>/`: persona behavior tests only. Named `<persona>-<behavior>.test.*`. Enforced by `tests/architecture/persona-test-layout.test.js`. Do **not** put persona behavior under `tests/runtime/`.
 - `tests/runtime/`: runtime contracts, tick orchestration, e2e fixture flows that are not a single persona's behavior test.
 - `tests/core-ts/`: pure deterministic core behavior.
 - `tests/architecture/`: dependency-direction and charter/persona authority guards.
@@ -34,7 +34,8 @@ The goal is not to invent tests from raw prose. The goal is to:
 - `tests/adapters-cli/`, `tests/adapters-test/`: adapter-level behavior.
 - `tests/integration/`: cross-package and MCP/CLI/UI flows.
 - `tests/ui-ascii/`: the reference terminal client, headless.
-- `tests/bindings/`, `tests/scripts/`, `tests/perf/`: binding contracts, script unit tests, perf probes.
+- `tests/simulations/`: levels run headless and checked against rules.
+- `tests/bindings/`, `tests/scripts/`: binding contracts, script unit tests.
 - `tests/fixtures/`: shared deterministic input and expected-output artifacts (data; a few self-tests).
 - `tests/helpers/`: shared test utilities (not a suite root).
 
