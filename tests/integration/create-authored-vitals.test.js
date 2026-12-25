@@ -122,6 +122,20 @@ test("an authored regen of 0 is raised in the open, one row for each vital (#101
   assert.equal(unwritten.summary.vitalsReport, undefined, "an actor authored with no vitals reports nothing (#939)");
 });
 
+// #1173: an enemy may have no healing. The Allocator prices none, and a regen left out is still filled.
+test("a warden's written health and durability regen of 0 is kept and costs nothing", () => {
+  const build = (health, durability) => create(["--budget-tokens", "20000",
+    "--warden", `count=1;id=w;affinity=wind;motivation=stationary;vitals=health:${health},mana:30:3,stamina:10:1,durability:${durability}`]);
+  const none = build("20:0", "12:0");
+  assert.deepEqual([none.vitals["w-1"].health.regen, none.vitals["w-1"].durability.regen], [0, 0]);
+  assert.equal(none.summary.vitalsReport, undefined);
+  const some = build("20:1", "12:1");
+  assert.equal(some.summary.cost.totalSpend - none.summary.cost.totalSpend, 2, "1 token for each regen of 1");
+  const left = build("20:", "12:");
+  assert.deepEqual([left.vitals["w-1"].health.regen, left.vitals["w-1"].durability.regen], [1, 1]);
+  assert.equal(left.summary.vitalsReport, undefined, "nothing written was changed");
+});
+
 test("a set value the viability floor raises is reported, never changed silently", () => {
   const { vitals, summary } = create([
     "--warden", "count=1;id=w;affinity=wind;motivation=patrolling;vitals=health:5:1,mana:30:3,stamina:10:1,durability:10:1",

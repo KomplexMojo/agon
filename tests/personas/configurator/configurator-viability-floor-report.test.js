@@ -18,11 +18,10 @@ test("reports each delver or warden vital below the floor, and leaves the level 
     presentation: { delver_1: { category: "delver" }, warden_1: { category: "warden" } },
   };
   const before = JSON.stringify(initialState);
+  // The warden's health and durability regen of 0 are allowed (#1173), so only its pool is reported.
   assert.deepEqual(await report(initialState), [
     { actorId: "delver_1", vital: "mana", field: "max", value: 4, floor: 10 },
-    { actorId: "warden_1", vital: "health", field: "regen", value: 0, floor: 1 },
     { actorId: "warden_1", vital: "durability", field: "max", value: 0, floor: 10 },
-    { actorId: "warden_1", vital: "durability", field: "regen", value: 0, floor: 1 },
   ]);
   assert.equal(JSON.stringify(initialState), before);
 });

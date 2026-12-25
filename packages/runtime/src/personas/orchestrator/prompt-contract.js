@@ -5,10 +5,9 @@ import {
   DELVER_SETUP_MODE_SET,
   DEFAULT_DELVER_SETUP_MODE,
   LAYOUT_TILE_FIELDS,
-  DEFAULT_VITALS,
   MOTIVATION_KINDS,
   VITAL_KEYS,
-  normalizeVitals as normalizeDomainVitals,
+  normalizeAuthoredVitals,
 } from "../../contracts/domain-constants.js";
 
 export const ALLOWED_AFFINITIES = AFFINITY_KINDS;
@@ -552,7 +551,7 @@ function normalizePick(entry, base, errors, { source = "actor", enforceAmbulator
     if (!entry.vitals || typeof entry.vitals !== "object" || Array.isArray(entry.vitals)) {
       addError(errors, `${base}.vitals`, "invalid_vitals");
     } else {
-      normalizedVitals = normalizeDomainVitals(entry.vitals, DEFAULT_VITALS);
+      normalizedVitals = normalizeAuthoredVitals(entry.vitals);
     }
   }
   if (enforceAmbulatoryStaminaRegen && source === "actor" && isAmbulatoryMotivation(motivation)) {

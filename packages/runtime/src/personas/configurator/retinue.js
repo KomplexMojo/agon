@@ -16,12 +16,13 @@
  * the level has one. A kind that does not restore the leader's defeat vital has no support.
  *
  * Minions are ordinary wardens: the leader's motivations, the actor viability floor for
- * vitals, and one affinity slot. The Allocator prices them like any warden; a retinue the
+ * vitals but no health or durability regen (#1173: the weakest enemies do not heal), and one
+ * affinity slot. The Allocator prices them like any warden; a retinue the
  * warden share cannot afford is shrunk by `fitRetinues` against the Allocator's receipt.
  *
  * A delver may lead one too (the player's own minions, 2026-10-29): its minions are delvers
  * that escort it and take its orders (`escorting` + `friendly` + `goal_oriented`, never
- * `user_controlled`), with the same loadouts, floor and slot, priced from the delver share.
+ * `user_controlled`), with the same loadouts and slot, and the whole floor, healing included, priced from the delver share.
  * `goal_oriented` is required so Actor `strategyDepth` reaches goals — without it, mid-game
  * orders land as status `ignored` ("ignores its orders" on the play screen; seed-12 playtest
  * 2026-11-01). They start with it, seated as delvers are, so they pose no placement question
@@ -89,15 +90,16 @@ function roleLoadout(role, leader, theme) {
   return { kind, expression: harmful.find((expression) => !held.has(expression)) ?? harmful[0] };
 }
 
-function floorVitals() {
+function floorVitals({ heals }) {
   const vital = ({ max, regen }) => ({ current: max, max, regen });
+  const healing = ({ max, regen }) => vital({ max, regen: heals ? regen : 0 });
   return {
-    health: vital(ACTOR_VIABILITY_FLOOR.health),
+    health: healing(ACTOR_VIABILITY_FLOOR.health),
     mana: vital(ACTOR_VIABILITY_FLOOR.mana),
     // The floor names no stamina; a minion gets the same pool, and moving motivations are
     // raised further by the build's vital floors like any authored actor.
     stamina: vital(ACTOR_VIABILITY_FLOOR.health),
-    durability: vital(ACTOR_VIABILITY_FLOOR.durability),
+    durability: healing(ACTOR_VIABILITY_FLOOR.durability),
   };
 }
 
@@ -134,7 +136,7 @@ export function composeRetinue({ leader, size, roles: named = null, kind: theme 
       id,
       category,
       motivations: delver ? [...(guards ? DELVER_STRIKER_MOTIVATIONS : DELVER_MINION_MOTIVATIONS)] : Array.isArray(leader.motivations) ? [...leader.motivations] : [],
-      vitals: floorVitals(),
+      vitals: floorVitals({ heals: delver }),
       affinities: [{ kind, expression, stacks: MINION_RANGE, intensity: MINION_INTENSITY }],
       activeAffinityKey: `${kind}:${expression}`,
       // #408: bound to its leader, who pays its mana upkeep each turn.

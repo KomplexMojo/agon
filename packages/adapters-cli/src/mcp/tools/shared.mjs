@@ -51,10 +51,11 @@ export function specObjectToString(spec) {
   for (const [k, v] of Object.entries(spec)) {
     if (v === undefined || v === null) continue;
     if (k === "vitals" && typeof v === "object" && !Array.isArray(v)) {
+      // An omitted regen travels as omitted (`health:20:`), not as a written 0 (#1173).
       const vparts = Object.entries(v).map(([vk, vv]) => {
         if (vv === null || typeof vv !== "object") return `${vk}:${vv}`;
         const max = vv.max ?? vv.current ?? 1;
-        return [vk, ...(vv.current == null ? [] : [vv.current]), max, vv.regen ?? 0].join(":");
+        return [vk, ...(vv.current == null ? [] : [vv.current]), max, vv.regen ?? ""].join(":");
       });
       if (vparts.length) parts.push(`vitals=${vparts.join(",")}`);
     } else if (k === "affinities" && Array.isArray(v)) {
