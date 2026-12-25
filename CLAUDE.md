@@ -10,7 +10,7 @@ Every identified change (bug, gap, follow-up, improvement) gets a GitHub issue i
 
 ---
 
-**Ownership (Darren, 2026-11-06): Claude owns Agon's architecture and design, and never writes to Primordial. Cursor owns Primordial's UI/UX, and never writes to Agon.** When the game needs a framework change, Cursor opens an `api-request` issue here. When the framework needs the game to change, Claude opens a `ui-request` issue in KomplexMojo/Primordial. Full rule: `AGENTS.md → Repository ownership`.
+**Ownership (Darren, 2026-11-06, updated 2026-12-24): Claude owns Agon's architecture and design. Claude and Cursor both write Primordial's UI/UX; Claude does so through draft PRs that Darren approves one by one. Cursor never writes to Agon.** When the game needs a framework change, Cursor opens an `api-request` issue here. When the framework needs the game to change and Claude is not making that change itself, it opens a `ui-request` issue in KomplexMojo/Primordial. Full rule: `AGENTS.md → Repository ownership`.
 
 Claude is the **orchestration, implementation, and documentation engine**. Codex drives ideation, adversarial verification, and mechanical implementation from complete milestone specs.
 

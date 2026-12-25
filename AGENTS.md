@@ -9,14 +9,15 @@ How the solo developer and the agent team work together on this repo. Short, str
 
 ---
 
-## Repository ownership — Claude and Cursor (Darren, 2026-11-06)
+## Repository ownership — Claude and Cursor (Darren, 2026-11-06, updated 2026-12-24)
 
 | Tool | Owns, and writes | Never writes |
 |---|---|---|
-| **Claude** (and the agents it drives) | **Agon**: architecture and design of the framework (core-ts, runtime and personas, contracts, adapters, `agon`, the MCP server, the reference terminal client, the API surface the game consumes) | **Primordial**, not even a one-line fix |
+| **Claude** (and the agents it drives) | **Agon**: architecture and design of the framework (core-ts, runtime and personas, contracts, adapters, `agon`, the MCP server, the reference terminal client, the API surface the game consumes). Also **Primordial's** interface and content, through draft PRs that Darren approves one by one | Primordial without a PR Darren approved |
 | **Cursor** | **Primordial**: UI/UX (the phone app and graphical clients, playtest launcher, skin, art, audio, content) | **Agon** |
 
-- **Each tool asks the other through GitHub issues**, never by editing the other's repo. Claude opens issues in KomplexMojo/Primordial labelled `ui-request`, and Cursor opens issues here labelled `api-request`. An issue says what is needed and why, and names the module or API involved.
+- **Both tools write to Primordial, each on its own branches** (Darren, 2026-12-24). Primordial's own `AGENTS.md → Ownership` is the rule there. A session that works here still changes Primordial only when Darren asks for it.
+- **Each tool asks the other through GitHub issues.** Claude opens issues in KomplexMojo/Primordial labelled `ui-request` for work it is not doing itself, and Cursor opens issues here labelled `api-request`, since it never edits Agon. An issue says what is needed and why, and names the module or API involved.
 - **The API surface is the contract between them.** A change that would break a module listed in `tests/architecture/framework-game-boundary.json` (`apiSurface`) lands additively here first, with a `ui-request` issue asking Primordial to move to it. The old export is removed only after Primordial has moved.
 - Reading the other repo is fine: Claude may read `../primordial` to check how an API is used, and Cursor reads `../agon` because Primordial links it.
 - Cursor's always-on rule here, `.cursor/rules/repo-ownership.mdc`, makes this repo read-only for Cursor.

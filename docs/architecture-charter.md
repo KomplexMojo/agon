@@ -513,26 +513,33 @@ Heavy level synthesis runs behind a builder adapter. UI code hands off summaries
   gates casting. Those are the sites a thirteenth motivation would have to be
   wired into by hand, and the honest statement of the current design rather than the one the
   profile table implies.
-- **There are twelve kinds, and they produce seven distinct behaviours** (audited 2026-09-06;
-  `stealthy` and `friendly` split from `exploring` in #311).
-  Behaviour collapsing is not automatically a defect: kinds sharing a profile *should* behave
-  alike, and the axis that separates several of them — cognition — is not yet consumed by the
-  Actor.
+- **There are twelve kinds in four families** (mobility, posture, cognition, control). The table
+  says what each does on its own (read against the Actor 2026-12-25). The exact rules, with their
+  distances and turn counts, are in the Actor README (`packages/runtime/src/personas/actor/README.md`),
+  which wins where the two differ.
 
   | behaviour | kinds |
   |---|---|
   | seed-derived move to a legal adjacent tile | `random` |
-  | clockwise circuit of the actor's own room | `patrolling` |
-  | shortest path to the level exit | `exploring` |
-  | shortest path to the exit, keeping furthest from hostiles, then closest to walls | `stealthy` |
-  | back to an ally further than two tiles, else toward the exit within two tiles of it | `friendly` |
-  | follows one ally (authored, else the playable delver) to within its distance (default 2), then holds; out of sight, to where it last saw it (#251) | `escorting` |
-  | cast an equipped push or pull at a hostile in range; else pursue (mobility 1) or hold (mobility 0) | `attacking`, `defending` |
-  | no movement proposal | `stationary`, `reflexive`, `goal_oriented`, `strategy_focused`, `user_controlled` |
+  | holds its tile, never fights | `stationary` |
+  | clockwise circuit of the free edge cells of its own room, going round or waiting out whoever is in the way (#1105) | `patrolling` |
+  | shortest path to the level exit; a warden, which cannot leave, walks its own room's edge instead (#1098) | `exploring` |
+  | shortest path to the exit, keeping furthest from hostiles, then closest to walls; starts no fight, but casts back at who struck it (#1098) | `stealthy` |
+  | back to an ally further than two tiles, else toward the exit within two tiles of it; starts no fight, but casts back at who struck it (#1098) | `friendly` |
+  | follows one ally (authored, else the playable delver) to within its distance (default 2), then holds, stepping aside when it shuts the ally's way (#1107); out of sight, to where it last saw it and on the way it was heading (#251, #1108). When the ally has left the level, the escort stays in it | `escorting` |
+  | cast at a hostile in range; else pursue (`attacking`) or hold (`defending`) | `attacking`, `defending` |
+  | steps out of a field that harms it, once per source for a few turns (#1120); otherwise plays its other motivations | `reflexive` |
+  | adopts a goal from its other motivations and the level's required objectives, and follows it (`goal_oriented`) or re-plans every turn (`strategy_focused`) (#308, #1118) | `goal_oriented`, `strategy_focused` |
+  | nothing of its own: a person or a driver decides | `user_controlled` |
+
+- **Rules that cut across the kinds**, all in the Actor README: mobility decides where and posture
+  decides how when an actor has both (#1110); every motivated actor leaves a field about to defeat it
+  (#622); an actor that fights retreats near defeat, unless it holds its position (#1119); one that can
+  leave takes useful loot beside it on the way (#1115); and an ally in need of healing comes before that loot.
 
 - **Mobility 0 means hold position, in BOTH directions an actor can walk away.** The rule is
-  pinned as a rule — every mobility-0 kind proposes no move, every mobility-bearing kind
-  proposes one — because covering only one direction is how it was wrong before: `defending`
+  pinned as a rule — on its own and unharmed, every mobility-0 kind proposes no move and every
+  mobility-bearing kind proposes one — because covering only one direction is how it was wrong before: `defending`
   (mobility 0, combat 2) skipped the holds-position guard, found no hostile, and fell through
   to exit pathfinding, proposing moves byte-identical to `attacking`. Holding position
   suppresses MOVEMENT, not every proposal: `defending` holds ground and still casts at what
