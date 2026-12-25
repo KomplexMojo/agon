@@ -13,6 +13,7 @@ const PAST = /^(?:docs\/history\/|docs\/design\/|CHANGELOG\.md$|\.claude\/(?!ski
 const REPO_PATH = /(?<![\w./*<{-])((?:packages|tests|docs|scripts|examples|\.github|\.githooks)\/[\w./-]*\w)(?![\w./-]*[\w*<{])/g;
 /** Named on purpose though absent, with the reason. */
 const ABSENT = {
+  "packages/engine/dist": "built by `pnpm run build:engine`, not committed",
   "docs/adr": "created with the first decision record (docs/agents/domain.md)",
   "packages/runtime/src/commands/card-authoring.js": "deleted (#754); the charter's line waits for its next signed-off edit",
   "scripts/game/playtest.sh": "lives in the private Primordial repository",
