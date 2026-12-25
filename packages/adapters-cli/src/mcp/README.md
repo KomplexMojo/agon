@@ -1768,6 +1768,7 @@ A live game, played a few turns per call, through `agon play-session` (see `pack
 { "ok": true, "command": "play-session", "action": "act", "name": "game", "turns": 3, "active": "hero-2",
   "party": [{ "id": "hero-1", "label": "D1", "active": false, "position": { "x": 4, "y": 2 }, "status": { "tick": 3, "exited": false, "atExit": false, "defeated": false } }, "..."],
   "inSight": [{ "label": "W1", "id": "card_warden_1-1", "role": "warden", "position": { "x": 6, "y": 2 } }],
+  "notices": [{ "id": "notice.hostileNear", "params": { "actor": { "id": "card_warden_1-1", "label": "W1", "role": "warden", "position": { "x": 6, "y": 2 } }, "distance": 2 } }, "..."],
   "results": [{ "tick": 2, "accepted": [{ "actorId": "hero-2", "kind": "wait" }], "rejected": [] }],
   "hud": "D2 hero-2 · HP 10/10 MP 10/10 ST 10/10 DU 10/10 · tick 3, 3 turns",
   "screen": "..." }

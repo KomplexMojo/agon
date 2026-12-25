@@ -120,14 +120,28 @@ const PANELS = {
   }),
 };
 
+/** @param {(id: string, params?: object) => any} say what stands where a text goes */
+function build({ panel, view }, say) {
+  if (!panel || !Object.hasOwn(PANELS, panel.type)) return null;
+  const { action, title, lines = [], choices = [], selected = null, map, hint = "" } = PANELS[panel.type](panel, say, view ?? {});
+  return { type: panel.type, ...(action ? { action } : {}), title, lines, choices: choices.map((choice, index) => ({ index, ...choice })), selected, ...(map ? { map } : {}), hint };
+}
+
 /**
  * The model of an open panel, or null when none is open.
- * @param {{ panel: object|null, view?: object, catalogue?: object }} args `panel` and `view` as `frame()` gives them
+ * @param {{ panel?: object|null, view?: object|null, catalogue?: object }} args `panel` and `view` as `frame()` gives them
  * @returns {PanelModel|null}
  */
 export function buildPanelModel({ panel, view = null, catalogue = DEFAULT_MESSAGES } = {}) {
-  if (!panel || !Object.hasOwn(PANELS, panel.type)) return null;
-  const say = (id, params) => formatMessage(msg(id, params), catalogue);
-  const { action, title, lines = [], choices = [], selected = null, map, hint = "" } = PANELS[panel.type](panel, say, view ?? {});
-  return { type: panel.type, ...(action ? { action } : {}), title, lines, choices: choices.map((choice, index) => ({ index, ...choice })), selected, ...(map ? { map } : {}), hint };
+  return build({ panel, view }, (id, params) => formatMessage(msg(id, params), catalogue));
+}
+
+/**
+ * #1176: `buildPanelModel` before it is worded: the same shape, with a `{ id, params }` message (a
+ * copy, never the panel's own objects) wherever the model has a text. A choice that needs no note has `note: ""`.
+ * @param {{ panel?: object|null, view?: object|null }} args
+ * @returns {any}
+ */
+export function buildPanelMessages({ panel, view = null } = {}) {
+  return build({ panel, view }, (id, params) => structuredClone(msg(id, params)));
 }

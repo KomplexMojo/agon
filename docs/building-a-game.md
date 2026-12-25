@@ -155,6 +155,23 @@ const game = await createGameController({ levels, messages: {
 } });
 ```
 
+The situation comes the same way. `frame().notices` (or `buildNotices(view)`) lists what there is to say now, most pressing
+first: `notice.hostileNear`, `notice.allyDoing`, `notice.findExit`, `notice.traps`, `notice.affinityOff`, `notice.soaked`,
+`notice.fieldRestores`, `notice.departure`, one `notice.inSight` for each actor or hazard in sight, `notice.party`,
+`notice.order` and `notice.inspection`. At the exit `notice.atExit` replaces `notice.findExit`; once the level is over there is one:
+`notice.won`, `notice.escaped` or `notice.defeated`. Whoever a notice is about is an object (`id`, `label`, `role`,
+`activeAffinityKey`, `position`, and `minionRole`, `fixture` or `restores` where they apply), so name them as your game draws
+them, and leave out the ids you show another way:
+
+```js
+const here = game.frame().notices.filter(({ id }) => id !== "notice.findExit");
+const warden = here.find(({ id }) => id === "notice.hostileNear")?.params;
+if (warden) say(`The ${warden.actor.activeAffinityKey.split(":")[0]} warden is ${warden.distance} tiles away`);
+```
+
+Each `view().battleLog` row has its `text` as a `message` too: `log.cast`, `log.take`, `log.defeat`, `log.field`, `log.exit`,
+`log.arrive` or `log.withdraw`, with `source` and `target` (`{ id, label, role, self }`, `self` for the seat) and `affinityKey`.
+
 An open panel comes as fields. `game.panelModel()` is `{ type, title, lines, choices, selected, hint }`: `lines` are facts to read,
 each of `choices` has an `index` and a `label` (its item is `frame().panel.items[index]`), and `hint` says what picking or confirming
 does. No key is named in any of them, so draw your own buttons or add your own key hints. It is null when no panel is
@@ -165,7 +182,8 @@ highlighted choice, or null where nothing is highlighted; `next_target` steps it
 it and `cast` confirms; in the affinity list the `level_up`, `level_down`, `intensity_up` and `intensity_down` intents act
 on it. An affinity choice also has its `slot` (null when not equipped), a `note` that words the slot, and its `role`.
 In a target picker and while aiming, `action` says what confirming does: `cast`, `raise`, `inspect`, `watch` or `unwatch`.
-Its words are the `panel.*` ids of the same catalogue.
+Its words are the `panel.*` ids of the same catalogue, and `game.panelMessages()` is the same model with a `{ id, params }` message
+wherever `panelModel()` has a text.
 
 The help comes the same way: `game.helpModel()` is a list of `{ id, title, text, intents }` topics, worded by the `help.*`
 ids. `intents` are the ones a topic covers, so you can put its button or your own key beside it. The
@@ -174,8 +192,8 @@ The character sheet (on `/authoring`) has `sheet.help()`, topics of the same sha
 by the row or label each explains. `createCharacterSheet({ messages })` re-words both by their `help.sheet*` and `sheet.note.*` ids.
 
 Ids you leave out keep `DEFAULT_MESSAGES`, which name no key. The terminal's `createGame` words four of them with its keys, so
-a phone app that runs it passes `messages: DEFAULT_MESSAGES`, with its own words on top; `formatMessage({ id, params }, catalogue)` words one message. Battle-log
-lines (`view().battleLog[].text`) are render's wording and not catalogued yet.
+a phone app that runs it passes `messages: DEFAULT_MESSAGES`, with its own words on top; `formatMessage({ id, params }, catalogue)` words one message.
+`view().battleLog[].text` is always the default English; word the row's `message` with your catalogue instead.
 
 ## 4. Draw it
 
