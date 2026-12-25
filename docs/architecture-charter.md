@@ -240,31 +240,17 @@ responsibilities with no G1 entry** — none of which was known before it existe
    undetected (director/controller by ~100 lines, allocator/controller by 2), which is why the old
    "apply every edit to both files" rule was retired rather than restated.
 
-**Migration status:** enforcement is being phased in per `local-codex/Plan.md` (Persona Enforcement
-Program). Until a phase lands, its violations are documented debt, **not license** — new code is held
-to the full rules above regardless of phase.
+**Status (2026-12-25): enforced.** Every behavior in `tests/architecture/persona-authority-registry.js` is
+owned, with a behavior test behind each entry, and the boundary allowlist
+(`tests/architecture/persona-boundary-allowlist.json`) is empty. The phases that got here, and the claims
+that were corrected on the way, are in Git history.
 
-⚠️ **CORRECTED 2026-07-29 — this paragraph previously overstated what had landed, and the overstatement
-is exactly the failure A1–A5 exist to prevent.** An adversarial review of the whole program (verdict
-NO-SHIP, 8 findings, `local-codex/Plan.md` CR.1–CR.8, plus CR.9 found separately) established that
-several phases achieved **structural** routing without **semantic** authority:
-
-- **Phase 1 — the Allocator is NOT yet the sole pricing authority.** Economic values still have three
-  origins: pool-split constants inside the *Director's* directory, card-cost constants in glue
-  (`commands/card-authoring.js`), and a silent `DEFAULT_ACTION_COST` fallback in `core-ts` (**A1**).
-- **Phase 2 — the Configurator assembles, but does not validate or lock.** `validate()`/`lock()`
-  perform no schema check and no freeze, and the production authoring path never calls them
-  (**A2 + A3**). The Director's persisted PlanArtifact is reconstructed *after* the spec is built by a
-  second Director instance; the plan that actually ran is discarded (**A2 + A5**).
-- **Phase 3 — closed.** The Moderator's pause gate genuinely gates, and as of CR.5 tick
-  *ordering* and *effect fulfilment* are its decisions too: the canonical persona order and the
-  per-effect disposition are declared only inside the persona, and the runner executes the returned
-  plan without keeping a fallback of its own (dispatch itself stays behind `ports/effects.js`).
-  As of CR.8 the RunSummary is produced by the Annotator that actually observed the run: the kernel
-  goes through `runtime.summarizeRun()`, which refuses to summarize a ticked run from an instance
-  still `idle` (**A5**). Phase 3 has no open gaps.
-- **ACTOR resolution order is Moderator policy too (maintainer ruling, 2026-09-04).** Persona order
-  was covered by CR.5; actor order was not, and was left to `initialState.actors` array order — the
+- **Tick ordering and effect fulfilment are the Moderator's decisions.** The canonical persona order and the
+  per-effect disposition are declared only inside the persona, and the runner executes the returned plan
+  without a fallback of its own (dispatch stays behind `ports/effects.js`).
+- **A run is summarized by the Annotator that observed it**: `runtime.summarizeRun()` refuses to summarize a
+  ticked run from an instance still `idle`.
+- **Actor resolution order is Moderator policy (maintainer ruling, 2026-09-04).** It was once left to `initialState.actors` array order — the
   sequence the build happened to emit. Measured across 48 two- and three-actor scenarios, 75% had an
   outcome that depended on it. Actors now surface an `ActorIntentionV1` (a protocol message, no
   `meta`), the Moderator orders by intent class descending, ties going to an ambush, then the higher
@@ -273,17 +259,8 @@ several phases achieved **structural** routing without **semantic** authority:
   The Moderator never receives the actions themselves — one holding actions could reorder outcomes
   rather than actors — and never reinterprets the class, which `actor/classifyActorIntent` alone
   authors.
-- **Closed by CR.6 and PX.4:** the Actor no longer holds decision-relevant state in a closure — it keeps nothing
-  outside its FSM, so its decision is a function of (`view()`, event, payload) (**A4**) — and it no longer
-  defines budget admissibility, which now lives in the Allocator and reaches the Actor only as that
-  persona's injected judge (**A1**). All seven personas can now be rebuilt from a serialized `view()` via
-  `{ from }`, and the G4 serialization-equivalence gate passes across the full persona set.
-- **Also open:** the Allocator authors and grows card configurations, which is Configurator work
-  (**A1**, see the Economy section).
-
-Still open by design: the Orchestrator inversion (Phase 4) and the enforcement flip that empties the
-boundary allowlist to zero (Phase 5). **Consult the Plan for current state; do not treat any claim in
-this paragraph as evidence that a behavior is owned — require its G1 test.**
+- **A persona keeps nothing outside its FSM.** Each can be rebuilt from a serialized `view()` through `{ from }`
+  (`tests/architecture/persona-serialization-equivalence.test.js`).
 
 ### No parallel paths (adopted 2026-10-17, #275)
 
@@ -300,8 +277,9 @@ written and the gap is **reported** (`level_unpriced`), not refused, and not sil
 
 **Every artifact a persona emits carries that persona in `meta.producedBy`**, stamped by the persona
 itself (`personas/_shared/persona-stamp.js`), never by the glue that called it. The required stamps per
-schema are `REQUIRED_PERSONA_STAMPS` in `contracts/persona-stamps.js`: PlanArtifact → director;
-SimConfig and InitialState → configurator; PriceList, SpendProposal and BudgetReceipt → allocator. A
+schema are `REQUIRED_PERSONA_STAMPS` in `contracts/persona-stamps.js`: plans → director; levels
+and characters → configurator; prices, budgets and receipts → allocator; run proofs, summaries, world states
+and battle logs → annotator; each harness artifact → the persona that decides it. A
 level artifact with another stamp means a flow went around its persona.
 
 Enforced by `tests/architecture/persona-bypass.test.js` (every authoring command leaves a receipt and
@@ -432,13 +410,13 @@ adapters-* -> runtime -> core-ts
 ui-ascii   -> runtime -> core-ts
 ```
 
-`ui-ascii` may import only its own files, `runtime`, and `node:` built-ins (`tests/architecture/dependency-direction.test.js`). Runtime may not import it. Game clients (Primordial) reach the framework through its published API (see "Framework vs Game").
+`ui-ascii` may import only its own files, `runtime`, and `node:` built-ins. Runtime may not import it, and adapters start it as a separate program. Inside `runtime`, `contracts` and `ports` import nothing above them. `tests/architecture/package-layering.test.js` states what each package and layer may import. Game clients (Primordial) reach the framework through its published API (see "Framework vs Game").
 
 All external IO must be implemented behind adapters via narrow ports. Core APIs remain synchronous and deterministic.
 
 ## Framework vs Game (adopted 2026-11-06, #739, tracker #747)
 
-Agon is the **framework**: `core-ts`, `runtime` (personas, contracts, ports, runner, render view models), the adapters, `agon`, the MCP server and the reference terminal client (`ui-ascii`). The game (**Primordial**, a separate private repository) is a **consumer** of it: the phone app, `ui-web`, the playtest launcher and PWA scripts, lore, brand and art.
+Agon is the **framework**: `core-ts`, `runtime` (personas, contracts, ports, runner, render view models), the adapters, `agon`, the MCP server and the reference terminal client (`ui-ascii`). The game (**Primordial**, a separate private repository) is a **consumer** of it: the phone app, the playtest launcher and PWA scripts, lore, brand and art.
 
 ```text
 game (Primordial: clients, scenarios, art) -> framework API (runtime / adapters / agon / MCP) -> core-ts
@@ -450,6 +428,8 @@ game (Primordial: clients, scenarios, art) -> framework API (runtime / adapters 
 - **The game adds content, never a parallel path.** Levels still come from `agon create` and are priced by the Allocator. Game-specific rules and data (affinity table content, palette, glyphs, catalogues, key bindings) enter as configuration the personas consume (#740), never as a second rules engine in the game. Art and the sprite atlas belong to the game; the framework keeps only the manifest contract (#741).
 - **Rules stay in the framework; skin and content move** (Darren, 2026-11-06, #740). The element vocabulary (affinity kinds, expressions, vitals, motivations) is a framework contract in `runtime/src/contracts/game-vocabulary.js`. `contracts/game-elements.js` is the **skin** built on it (palette, element visuals, asset and icon ids). It re-exports the vocabulary, but only recorded skin consumers (render view models) may import it, so persona logic never depends on a colour or an asset id.
 - **The reference client and the scenario catalogue stay** (Darren, 2026-11-06, #741, #744). `ui-ascii`'s terminal client keeps `agon play` and the sims a client the framework tests, and the playtest scenarios (`adapters-cli/src/cli/playtest-scenarios.*`) stay the levels the sims play. The game builds on both through the API (the phone app runs the client's game controller in the page), so a person and a sim play the same level.
+- **What a player is told crosses the boundary as data.** The engine emits a message id with values; the default English is one catalogue (`controls/message-catalogue.js`), and a game words it. No client parses engine text.
+- **`packages/engine` is the published bundle.** It re-exports the named entries and holds no logic.
 - **Purchased or licensed art never enters the framework repository**, which is public. It lives only in the private game repository.
 
 Enforced by `tests/architecture/framework-game-boundary.test.js` against `tests/architecture/framework-game-boundary.json` (roots, API surface, path seams, skin consumers; every list exact). Game content still inside the framework is marked there with the issue that relocates it.
@@ -476,9 +456,8 @@ Enforced by `tests/architecture/framework-game-boundary.test.js` against `tests/
 - Tick FSM and persona orchestration.
 - Action proposal, ordering, replay, and telemetry capture.
 - Artifact normalization and schema boundary enforcement.
-- Card-authoring glue: card normalization and property application live in
-  `packages/runtime/src/commands/card-authoring.js`. Budget receipts are issued by the
-  **Allocator persona**; card-authoring requests them, it does not compute them.
+- Authoring glue: `packages/runtime/src/build/authoring-build.js` sequences the build round. Cards are authored by
+  the **Configurator** and budget receipts are issued by the **Allocator**; glue requests them, it does not compute them.
 - Solver/external fact request routing through ports.
 - UI-facing visualization assembly from core outputs and resource bundles.
 - UI-facing core access facades for preview/playback setup. Browser UI code must
@@ -510,10 +489,10 @@ Heavy level synthesis runs behind a builder adapter. UI code hands off summaries
   branch to add — the earlier form tested `kind === "stationary"` and everything else fell
   through to movement, behaviour living in the list of names someone remembered. But four kinds
   still have name branches: `random`, `patrolling`, and the `attacking`/`defending` pair that
-  gates casting. Those are the sites a thirteenth motivation would have to be
+  gates casting. Those are the sites a new motivation would have to be
   wired into by hand, and the honest statement of the current design rather than the one the
   profile table implies.
-- **There are twelve kinds in four families** (mobility, posture, cognition, control). The table
+- **There are fourteen kinds in four families** (mobility, posture, cognition, control). The table
   says what each does on its own (read against the Actor 2026-12-25). The exact rules, with their
   distances and turn counts, are in the Actor README (`packages/runtime/src/personas/actor/README.md`),
   which wins where the two differ.
@@ -530,7 +509,7 @@ Heavy level synthesis runs behind a builder adapter. UI code hands off summaries
   | cast at a hostile in range; else pursue (`attacking`) or hold (`defending`) | `attacking`, `defending` |
   | steps out of a field that harms it, once per source for a few turns (#1120); otherwise plays its other motivations | `reflexive` |
   | adopts a goal from its other motivations and the level's required objectives, and follows it (`goal_oriented`) or re-plans every turn (`strategy_focused`) (#308, #1118) | `goal_oriented`, `strategy_focused` |
-  | nothing of its own: a person or a driver decides | `user_controlled` |
+  | nothing of its own: a person or a driver decides | `user_controlled`, `ai_controlled` |
 
 - **Rules that cut across the kinds**, all in the Actor README: mobility decides where and posture
   decides how when an actor has both (#1110); every motivated actor leaves a field about to defeat it

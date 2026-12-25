@@ -15,7 +15,6 @@ const REPO_PATH = /(?<![\w./*<{-])((?:packages|tests|docs|scripts|examples|\.git
 const ABSENT = {
   "packages/engine/dist": "built by `pnpm run build:engine`, not committed",
   "docs/adr": "created with the first decision record (docs/agents/domain.md)",
-  "packages/runtime/src/commands/card-authoring.js": "deleted (#754); the charter's line waits for its next signed-off edit",
   "scripts/game/playtest.sh": "lives in the private Primordial repository",
   "tests/adapters-cli/example-new-case.test.js": "the MCP README's example of a test to create",
   "scripts/benchmark-preflight.sh": "lives in the private agon-ops repository (#871)",
