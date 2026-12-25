@@ -13,11 +13,12 @@ Basic Adapters are in place for:
 
 ## Per-Actor Perception
 
-- Perception is deterministic core policy. With no surviving light or dark, an actor sees a
-  Chebyshev radius of 3 and always retains a minimum radius of 1.
-- Core resolves light/dark opposition before visibility reads it. Two or more surviving dark stacks
-  collapse sight to radius 1. Surviving light extends the baseline by one tile per stack. Target light
-  has no separate reveal rule; it matters only by cancelling target dark in the core affinity field.
+- Perception is deterministic core policy. With no light of its own, an actor sees a Chebyshev
+  radius of 1: what is adjacent (ruling of 2026-10-10).
+- Core resolves light/dark opposition before visibility reads it. Light the
+  actor emits, where it survives, extends sight by one tile per point of range. Ordinary dark never takes
+  sight below radius 1. Dark from others that outweighs the light on the actor's tile by 2 or more blinds it to its
+  own tile (#284). A lit cell further off is seen in line of sight.
 - Observation tile-actor kind `1` is opaque, covering both walls and barriers. Sight uses a
   deterministic supercover ray; touching either opaque side of an exact diagonal corner blocks the
   ray. An opaque endpoint remains visible, while cells behind it do not.
