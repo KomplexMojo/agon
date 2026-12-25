@@ -4,6 +4,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+## 0.18.0
+
 ### Added
 
 - `frame().notices` on the game controller, and `buildNotices(view)` on `/client` (#1176): the situation as `{ id, params }` messages, most pressing first (nearest hostile, exit, traps, an affinity that is off, departures, who is in sight, party, orders, inspections, how the level ended), so a client words it without taking English apart. The words are `notice.*` ids in `DEFAULT_MESSAGES`. `agon play-session --json` and the `agon_play_*` tools on a live game return them as `notices`.
