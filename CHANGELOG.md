@@ -4,6 +4,17 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Added
+
+- `frame().notices` on the game controller, and `buildNotices(view)` on `/client` (#1176): the situation as `{ id, params }` messages, most pressing first (nearest hostile, exit, traps, an affinity that is off, departures, who is in sight, party, orders, inspections, how the level ended), so a client words it without taking English apart. The words are `notice.*` ids in `DEFAULT_MESSAGES`. `agon play-session --json` and the `agon_play_*` tools on a live game return them as `notices`.
+- `panelMessages()` on the game controller (and `createGame`) (#1176): `panelModel()` with a `{ id, params }` message wherever it has a text.
+- `message` on each `view().battleLog` row (#1176): its `text` as `{ id, params }`, worded by `log.*` ids in `DEFAULT_MESSAGES`. The ally warnings in `frame().messageData` carry it as `battle`.
+
+### Changed
+
+- A hazard, barrier or pickup that was hit reads as `intact`, `chipped`, `cracked` or `about to break` in the battle log and the "In sight" line (#1177), not `unhurt`, `hurt`, `bloodied` or `near defeat`. The bands in the data are unchanged.
+- The terminal's note on an affinity slot that is off shows the mana pool it waits for (`off until mana is full — now 3/8`), as it was meant to since #454.
+
 ## 0.17.0
 
 ### Changed (rules)

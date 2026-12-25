@@ -69,7 +69,7 @@ export function playAsciiScripted({ source, keys = "", color = false, fog = true
  * One call on a game kept in a session file (`agon play-session`): the UI replays the file
  * if it exists (else starts the level `source` names), seats `actor`, acts `commands`
  * (structured, labels allowed) and `keys`, writes the file back, and returns
- * `{ ok, session, level, turns, status, active, party, inSight, results?, hud, screen }`,
+ * `{ ok, session, level, turns, status, active, party, inSight, notices, results?, hud, screen }`,
  * or `{ ok: false, error }`.
  */
 export function playSessionScripted({ sessionPath, source = {}, keys = "", commands, actor, color = false, fog = true }) {

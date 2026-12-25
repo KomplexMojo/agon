@@ -18,6 +18,7 @@ import {
   loadLevelFromRunDir,
   loadRunFromDir,
 } from "./levels.js";
+import { buildNotices } from "../../runtime/src/controls/notices.js";
 import { battleLogLines, hudLine } from "./screen.js";
 import { isEntryFile, resolveColor } from "./terminal.js";
 import { createWatch } from "./watch.js";
@@ -392,7 +393,7 @@ async function session(options) {
     ok: true, session: resolve(options.sessionPath), level: levelName, turns, status, active, party,
     ...(orders.length ? { orders } : {}), inSight, legal: listLegalPlayCommands(view),
     ...(legalMovementNote(view) ? { legalNote: legalMovementNote(view) } : {}),
-    battleLog: battleLogLines(view, 20),
+    battleLog: battleLogLines(view, 20), notices: buildNotices(view),
     ...(results.length ? { results } : {}), ...(message ? { message } : {}), hud: hudLine(view, { turns }), screen,
     ...(warnings.length ? { warnings } : {}),
   }));
