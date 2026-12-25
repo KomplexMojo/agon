@@ -1,19 +1,19 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2026-12-25T19-36-30-250Z-e295939e0a8c-fa8bf5fa69d8",
-    "key": "fa8bf5fa69d82da9499571877fbf5dd449376988d76cd455a23de5e0f993f85b",
+    "id": "2026-12-25T20-18-25-302Z-9f738e7d2e0b-8fb7d1769e93",
+    "key": "8fb7d1769e93a5dfdbae95d963f0558878dc33f6e1a3750f84327241a84a4161",
     "status": "infrastructure_error",
-    "startedAt": "2026-12-25T19:36:30.250Z",
-    "completedAt": "2026-12-25T19:36:59.504Z",
-    "durationMs": 29254,
+    "startedAt": "2026-12-25T20:18:25.302Z",
+    "completedAt": "2026-12-25T20:18:55.504Z",
+    "durationMs": 30202,
     "runnerContractVersion": "benchmark-agent-v3"
   },
   "source": {
     "repository": "agon",
     "ref": "main",
-    "commit": "e295939e0a8c011ed41e3c40ca01841c4ded5bc3",
-    "tree": "bb37bb6b58327fab561c5da3508eafb2e9bbf20d"
+    "commit": "9f738e7d2e0be8efebc89fde625b01a27002e25d",
+    "tree": "45905d7087107fa1354b60f11e6ad6eee7f3dade"
   },
   "harness": {
     "repository": "agon-ops",
@@ -40,6 +40,7 @@
       "packages/adapters-cli/src/cli/commands/authoring.mjs",
       "packages/adapters-cli/src/cli/commands/build.mjs",
       "packages/adapters-cli/src/cli/commands/inspection.mjs",
+      "packages/adapters-cli/src/cli/commands/play.mjs",
       "packages/adapters-cli/src/cli/commands/run-shared.mjs",
       "packages/adapters-cli/src/cli/commands/shared.mjs",
       "packages/adapters-cli/src/cli/play-ascii.mjs",
@@ -95,6 +96,7 @@
       "packages/runtime/src/contracts/play-view.js",
       "packages/runtime/src/contracts/run-proof.js",
       "packages/runtime/src/contracts/schema-catalog.js",
+      "packages/runtime/src/contracts/unused-clock.js",
       "packages/runtime/src/controls/game-controller.js",
       "packages/runtime/src/controls/help-model.js",
       "packages/runtime/src/controls/intents.js",
@@ -103,6 +105,7 @@
       "packages/runtime/src/controls/notices.js",
       "packages/runtime/src/controls/panel-model.js",
       "packages/runtime/src/personas/_shared/persona-helpers.mts",
+      "packages/runtime/src/personas/_shared/require-clock.js",
       "packages/runtime/src/personas/_shared/seeded-random.js",
       "packages/runtime/src/personas/actor/README.md",
       "packages/runtime/src/personas/actor/controller.js",
@@ -118,6 +121,7 @@
       "packages/runtime/src/personas/actor/strategy.js",
       "packages/runtime/src/personas/allocator/README.md",
       "packages/runtime/src/personas/allocator/allocator-services.js",
+      "packages/runtime/src/personas/allocator/budget-allocation.js",
       "packages/runtime/src/personas/allocator/controller.js",
       "packages/runtime/src/personas/allocator/default-price-list.js",
       "packages/runtime/src/personas/allocator/spend-proposal.js",
@@ -127,6 +131,7 @@
       "packages/runtime/src/personas/annotator/battle-log.js",
       "packages/runtime/src/personas/annotator/controller.js",
       "packages/runtime/src/personas/annotator/run-proof.js",
+      "packages/runtime/src/personas/annotator/world-state.js",
       "packages/runtime/src/personas/configurator/README.md",
       "packages/runtime/src/personas/configurator/actor-placement.js",
       "packages/runtime/src/personas/configurator/affinity-effects.js",
@@ -169,6 +174,7 @@
       "packages/runtime/src/personas/orchestrator/harness-prompt.js",
       "packages/runtime/src/personas/orchestrator/prompt-contract.js",
       "packages/runtime/src/personas/orchestrator/tactic-prompt.js",
+      "packages/runtime/src/ports/solver.js",
       "packages/runtime/src/render/battle-log-lines.js",
       "packages/runtime/src/render/board-draw-model.js",
       "packages/runtime/src/render/client-surface.js",
@@ -243,7 +249,7 @@
     }
   },
   "artifacts": {
-    "retentionId": "preflights/fa8bf5fa69d82da9499571877fbf5dd449376988d76cd455a23de5e0f993f85b"
+    "retentionId": "preflights/8fb7d1769e93a5dfdbae95d963f0558878dc33f6e1a3750f84327241a84a4161"
   },
   "qualifies": false
 }
