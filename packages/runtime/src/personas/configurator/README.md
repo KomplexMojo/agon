@@ -240,7 +240,8 @@ mana max raised to one cast) fill only a value left unset at 0; a regen of 1 mea
 smaller than one cast keeps that affinity off, both as the author wrote. `applyAuthoredActorVitalFloors` applies
 the movement, cast and viability floors to each authored actor in `agon create` and returns every max or regen
 someone set that a floor still raised, such as a pool below one step, health below the viability floor or a
-regen written as 0 (#1018: raised, and reported). A delver's or warden's vital counts as set, in every field, when
+delver's regen written as 0 (#1018: raised, and reported). A warden's health or durability regen written as 0
+stands (#1173: an enemy's healing goes with its power); one left out is filled (`regenWhenOmitted`). A delver's or warden's vital counts as set, in every field, when
 any field differs from `DEFAULT_VITALS`; the create result lists them under `vitalsReport`.
 `reportUnaffordableCasts` (#732) names each push or pull an actor with a motivation holds whose cast price
 is above its mana max: core never pays more than the pool holds, so that cast is never made and the Actor
@@ -617,7 +618,8 @@ each loadout derived from core's `AFFINITY_TABLE`, never picked per kind: *shiel
 kind; *support* pushes the restoring kind whose primary vital is the leader's defeat vital; *striker*
 takes the leader's kind in the first harmful expression it lacks (pull and draw steal for every kind,
 push and emit harm only for a damaging kind). A leader with no affinity gets supports only. Minions
-carry the leader's motivations and the actor viability floor, so they are priced like any warden;
+carry the leader's motivations and the actor viability floor, less its health and durability regen
+(#1173: the weakest enemies do not heal; a delver's minions keep it), so they are priced like any warden;
 `fitRetinues` drops minions from the end until the Allocator's `wardenShareApproved` holds for the
 receipt, and the row says `the warden share affords k of n minions`. `roles=shield+support` names
 the roles in order instead of `size` (a role the leader cannot fill is left out, with a note). A

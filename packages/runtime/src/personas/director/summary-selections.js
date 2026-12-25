@@ -10,7 +10,7 @@ import {
   normalizeCardCount,
   normalizeCardType,
   normalizeRoomCardSize,
-  normalizeVitals as normalizeDomainVitals,
+  normalizeAuthoredVitals,
 } from "../../contracts/domain-constants.js";
 // ✅ D8.3, 2026-08-08 — THE CROSSING IS GONE, AND IT WAS NEVER VOCABULARY.
 //
@@ -103,7 +103,7 @@ function normalizeAffinityEntries(
 }
 
 function normalizeVitals(vitals) {
-  return normalizeDomainVitals(vitals, DEFAULT_VITALS);
+  return normalizeAuthoredVitals(vitals);
 }
 
 function normalizeSetupMode(value) {

@@ -46,7 +46,7 @@ test("every property a tool offers reaches its command", () => {
 
 test("a vitals object says the same as a vitals string, current included", () => {
   const vitals = (value) => specObjectToString({ id: "hurt", vitals: value });
-  assert.equal(vitals({ health: { current: 15, max: 30, regen: 1 }, mana: { max: 20 } }), "id=hurt;vitals=health:15:30:1,mana:20:0");
+  assert.equal(vitals({ health: { current: 15, max: 30, regen: 1 }, mana: { max: 20 } }), "id=hurt;vitals=health:15:30:1,mana:20:", "a regen left out stays left out (#1173)");
   assert.equal(vitals({ health: { current: 15, regen: 2 } }), "id=hurt;vitals=health:15:15:2", "a max left out is the current");
   assert.equal(vitals({ health: { current: null, max: 30, regen: 1 } }), "id=hurt;vitals=health:30:1");
   assert.equal(vitals({ health: 25 }), "id=hurt;vitals=health:25");

@@ -16,6 +16,7 @@ import {
   MOTIVATION_KINDS as ALLOWED_MOTIVATIONS,
   DEFAULT_DUNGEON_AFFINITY,
   HAZARD_VITAL_KEYS,
+  regenWhenOmitted,
   ROOM_CARD_SIZE_IDS,
   VITAL_KEYS,
 } from "../contracts/domain-constants.js";
@@ -679,12 +680,12 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       let regen;
       if (parts.length === 3) {
         max = parseNonNegativeIntStrict(parts[1], `${actorType}[${actorIndex}] vital[${index + 1}] max`);
-        regen = parseNonNegativeIntStrict(parts[2], `${actorType}[${actorIndex}] vital[${index + 1}] regen`);
+        regen = parts[2] === "" ? regenWhenOmitted(vital, max) : parseNonNegativeIntStrict(parts[2], `${actorType}[${actorIndex}] vital[${index + 1}] regen`);
         current = max;
       } else {
         current = parseNonNegativeIntStrict(parts[1], `${actorType}[${actorIndex}] vital[${index + 1}] current`);
         max = parseNonNegativeIntStrict(parts[2], `${actorType}[${actorIndex}] vital[${index + 1}] max`);
-        regen = parseNonNegativeIntStrict(parts[3], `${actorType}[${actorIndex}] vital[${index + 1}] regen`);
+        regen = parts[3] === "" ? regenWhenOmitted(vital, max) : parseNonNegativeIntStrict(parts[3], `${actorType}[${actorIndex}] vital[${index + 1}] regen`);
       }
       if (current > max) {
         throw new Error(`${actorType}[${actorIndex}] vital[${index + 1}] current cannot exceed max.`);
@@ -836,12 +837,12 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       let regen;
       if (parts.length === 3) {
         max = parseNonNegativeIntStrict(parts[1], `hazard[${hazardIndex}] vital[${index + 1}] max`);
-        regen = parseNonNegativeIntStrict(parts[2], `hazard[${hazardIndex}] vital[${index + 1}] regen`);
+        regen = parseNonNegativeIntStrict(parts[2] || "0", `hazard[${hazardIndex}] vital[${index + 1}] regen`);
         current = max;
       } else {
         current = parseNonNegativeIntStrict(parts[1], `hazard[${hazardIndex}] vital[${index + 1}] current`);
         max = parseNonNegativeIntStrict(parts[2], `hazard[${hazardIndex}] vital[${index + 1}] max`);
-        regen = parseNonNegativeIntStrict(parts[3], `hazard[${hazardIndex}] vital[${index + 1}] regen`);
+        regen = parseNonNegativeIntStrict(parts[3] || "0", `hazard[${hazardIndex}] vital[${index + 1}] regen`);
       }
       if (current > max) {
         throw new Error(`hazard[${hazardIndex}] vital[${index + 1}] current cannot exceed max.`);

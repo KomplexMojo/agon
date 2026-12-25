@@ -4,6 +4,14 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+## 0.17.0
+
+### Changed (rules)
+
+- A warden's health or durability regen written as 0 is kept, and costs nothing (#1173). It used to be raised to 1, so every enemy healed, and a player who hit one and backed away to regain mana could never finish it. A delver's 0 is still raised and reported, and so is a mana regen of 0. A regen left out still gets the floor's 1: leave it out of a vitals object, or write it empty in a spec (`health:20:`). A spec that already gives a warden `health:20:0` builds a warden that does not heal, and costs less.
+- The minions of a warden's `retinue` or `boss_room` no longer regain health or durability (#1173), and cost 2 tokens less each. A delver's own minions still do.
+
+
 ## 0.16.0
 
 ### Added

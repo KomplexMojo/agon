@@ -544,7 +544,7 @@ Inputs/outputs:
   no `--place` constraint names) `size` minions (default 3) seated within 2 of it. Each minion's loadout comes from the
   affinity table by role, in order: *shield* emits the leader's kind; *support* pushes the restoring kind for the
   leader's defeat vital; *striker* uses the leader's kind in the first harmful expression the leader lacks. Minions
-  are ordinary wardens (the leader's motivations, floor vitals) priced by the Allocator; a retinue the warden share
+  are ordinary wardens (the leader's motivations, floor vitals with no health or durability regen, #1173) priced by the Allocator; a retinue the warden share
   can't afford shrinks and its row says so (`leader`, `minions: [{ id, role }]`, `note`).
   `minefield[;room=<id>][;hazards=<n>][;range=<n>][;kinds=<kind>+<kind>...]` (#418) fills one room on the
   spawn-to-exit route (`room=`, else picked from the seed) with `hazards` emit hazards (default 4) of range `range`
@@ -628,7 +628,9 @@ Inputs/outputs:
   ```
 - Authored `vitals=` on `--delver` and `--warden` are kept as written (#371): the movement and cast floors fill only
   a stamina regen or mana pool left at 0. A value you set that a floor still raises (a pool below one step, a vital
-  below the viability floor of max 10 and regen 1, a regen written as 0) is listed in the result's `vitalsReport` as `{ actorId, vital, field, set, built, floor }`.
+  below the viability floor of max 10 and regen 1, a delver's regen written as 0) is listed in the result's `vitalsReport` as `{ actorId, vital, field, set, built, floor }`.
+  A warden's health or durability regen written as 0 is kept, so an enemy can be made not to heal, and costs nothing
+  (#1173); its mana regen is still raised to 1. Leave the regen empty (`health:20:`) to get the floor's 1.
   A vital written exactly as the default (`health:1:0`, `mana:0:0`, `stamina:0:0`, `durability:1:0`) counts as unset.
   A held push or pull that costs more mana than the actor's mana max can never be cast; it is kept, warned on stderr,
   and listed in the result's `unaffordableCasts` as `{ actorId, affinity, range, intensity, mana, manaMax }` (#732).
