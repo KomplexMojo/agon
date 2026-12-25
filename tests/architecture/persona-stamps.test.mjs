@@ -9,8 +9,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "vitest";
 
+import { createRequire } from "node:module";
+import * as ARTIFACTS from "../../packages/runtime/src/contracts/artifacts.ts";
 import { personaStampViolations, REQUIRED_PERSONA_STAMPS } from "../../packages/runtime/src/contracts/persona-stamps.js";
 
+const { collectSourceFiles, maskSource } = createRequire(import.meta.url)("./import-graph.js");
 const ROOT = resolve(import.meta.dirname, "../..");
 const CLI = resolve(ROOT, "packages/adapters-cli/src/cli/agon.mjs");
 const CREATED_AT = "2026-10-17T00:00:00.000Z";
@@ -92,6 +95,13 @@ test("receipts written outside a build are the Allocator's too (sandbox, run ove
       "--actor", "extra_1,2,2,delver", "--out-dir", join(dir, "run")]);
     assert.equal(run.status, 0, run.stderr);
     assert.equal(readJson(join(dir, "run", "budget-receipt.json")).meta.producedBy, "allocator");
+    // What a run leaves behind: its receipt, summary, proof and closing world.
+    const written = judgedArtifacts(join(dir, "run"));
+    const schemas = new Set(written.map((artifact) => artifact.schema));
+    for (const schema of ["RuntimeBudgetReceiptArtifact", "RunSummary", "RunProof", "WorldStateArtifact"]) {
+      assert.ok(schemas.has(`agon/${schema}`), `run wrote no ${schema}`);
+    }
+    assert.deepEqual(personaStampViolations(written), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -101,6 +111,56 @@ test("an artifact stamped by glue instead of its persona is a violation", () => 
   const glueReceipt = { schema: "agon/BudgetReceiptArtifact", meta: { id: "r", producedBy: "cli-create" } };
   assert.deepEqual(personaStampViolations([glueReceipt]),
     [{ schema: "agon/BudgetReceiptArtifact", id: "r", expected: "allocator", found: "cli-create" }]);
+});
+
+/** Schemas a persona builds that no single persona owns, or that carry no `meta`: each says why. */
+const NOT_ONE_PERSONAS = {
+  "agon/Action": "a tick message: actors propose it and the Moderator resolves targets on it",
+  "agon/SolverRequest": "any persona may ask the solver; it stamps the one that asked",
+  "agon/LlmRequest": "a request inside a session, captured by CapturedInputArtifact",
+  "agon/CapturedInputArtifact": "records what an outside source answered; stamped with who captured it",
+  "agon/TelemetryRecord": "every persona and the build report telemetry under their own name",
+  "agon/BudgetArtifact": "the caller's budget, passed on",
+  "agon/BuildSpec": "the caller's spec, completed by the Director",
+  "agon/IntentEnvelope": "the caller's intent",
+  "agon/BudgetEnvelope": "a negotiation message with no meta (contracts/spend-protocol.js)",
+  "agon/ConfigurationCandidate": "a negotiation message with no meta (contracts/spend-protocol.js)",
+  "agon/AffinityRulesArtifact": "a default rule table, stamped runtime-defaults",
+  "agon/MotivationRulesArtifact": "a default rule table, stamped runtime-defaults",
+};
+const PERSONAS = resolve(ROOT, "packages/runtime/src/personas");
+
+test("a persona stamps only its own name", () => {
+  const wrong = [];
+  let stamps = 0;
+  for (const persona of readdirSync(PERSONAS).filter((name) => name !== "_shared")) {
+    for (const file of collectSourceFiles(join(PERSONAS, persona))) {
+      const code = maskSource(readFileSync(file, "utf8"), { strings: false });
+      const named = [...code.matchAll(/stampPersona\((?:[^()]|\([^()]*\))*PERSONA_IDS\.(\w+)\s*\)/g), ...code.matchAll(/producedBy:\s*"(\w+)"/g)].map((match) => match[1]);
+      stamps += named.length;
+      for (const name of named) if (name !== persona && Object.values(REQUIRED_PERSONA_STAMPS).includes(name)) wrong.push(`${file.slice(ROOT.length + 1)} stamps ${name}`);
+    }
+  }
+  assert.ok(stamps >= 15, `only ${stamps} stamps read: the pattern no longer matches the code`);
+  assert.deepEqual(wrong, []);
+});
+
+test("every artifact schema a persona builds has a required stamp, or a reason it has none", () => {
+  const problems = [];
+  const built = new Set();
+  for (const persona of readdirSync(PERSONAS)) {
+    for (const file of collectSourceFiles(join(PERSONAS, persona))) {
+      for (const [, constant] of maskSource(readFileSync(file, "utf8"), { strings: false }).matchAll(/\bschema:\s*([A-Z_]+_SCHEMA)\b/g)) {
+        const schema = ARTIFACTS[constant] ?? { TELEMETRY_SCHEMA: "agon/TelemetryRecord", INTENT_SCHEMA: "agon/IntentEnvelope" }[constant];
+        built.add(schema);
+        if (!REQUIRED_PERSONA_STAMPS[schema] && !NOT_ONE_PERSONAS[schema]) {
+          problems.push(`${file.slice(ROOT.length + 1)} builds ${schema ?? constant}: add it to REQUIRED_PERSONA_STAMPS, or say here why it has no owner`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+  assert.deepEqual(Object.keys(NOT_ONE_PERSONAS).filter((schema) => !built.has(schema)), [], "no persona builds these any more");
 });
 
 // ## TODO: Test Permutations

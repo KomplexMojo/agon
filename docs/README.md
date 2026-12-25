@@ -40,13 +40,16 @@ Key facts:
 - Runtime routes phase events through the tick orchestrator and personas before applying actions to the core.
 - TickFrames are emitted per phase and include actions/effects plus persona views/telemetry for deterministic replay.
 - Runtime inputs are documented in `docs/runtime-inputs.md`.
-- The motivation-sandbox executable specs are `tests/core-ts/combat-actions.test.mts`, `tests/personas/actor/actor-motivation-combat.test.js`, `tests/runtime/runtime-combat-application.test.js`, `tests/adapters-test/z3-solver-adapter.test.js`, and `tests/personas/actor/actor-complex-motivation-z3.test.js`.
+- What each motivation does is specified by `tests/personas/actor/` (start with `actor-motivation-distinctness.test.js` and `actor-motivation-composition.test.js`) and played out by the scenarios in `tests/simulations/`.
 - Preview/playback helpers that need deterministic core setup go through `packages/runtime/src/runner/core-facade.js`; no client imports `core-ts` directly. The browser UI that used them was archived in Primordial (#744).
 - Interactive turn-by-turn play, where the player commands one actor and every other actor takes its Actor-persona turn, goes through `packages/runtime/src/runner/play-session.js` (`runtime.step({ actorCommands })` underneath).
 - Watching a recorded run in the same terminal UI goes through `packages/runtime/src/runner/run-viewer.js`, which draws each tick from the registry snapshot the run recorded.
 - Core affinity field records are the canonical tile visualization input. Runtime `observation.auras` is no longer produced: its only source was the old core world's observation, removed in #227.
 - Hazards are the canonical affinity dangers; room affinity labels describe their contained hazards and do not add affinity to the room itself.
-- Card authoring is the Configurator persona (`authorCandidates`); `commands/card-authoring.js` was deleted (#754).
+- Card authoring is the Configurator persona (`authorCandidates`).
+- A harness session (observe, propose, validate, commit) goes through `packages/runtime/src/runner/harness-session.js`; the model behind it is an adapter (`packages/adapters-cli/src/adapters/harness/`).
+- What the engine tells a player is a message id with values (`packages/runtime/src/controls/message-catalogue.js`), so a client words it.
+- `agon run` writes `run-proof.json`: content ids of the level, the actions and the final state, which `agon replay` checks.
 
 ## Common Commands
 
@@ -55,7 +58,8 @@ pnpm run test
 pnpm run test:coverage:core-ts
 ```
 
-The TypeScript core is synchronous and does not require a separate binary build step.
+The TypeScript core is synchronous and does not require a separate binary build step. `tests/architecture/` holds the
+architecture rules as tests; run it after any change to imports, personas or these documents.
 
 ## Builder Workflow
 

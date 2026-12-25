@@ -35,13 +35,11 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { readFileSync, readdirSync } = require("node:fs");
-const { extname, join, relative, resolve, sep } = require("node:path");
+const { readFileSync } = require("node:fs");
+const { resolve } = require("node:path");
+const { ROOT, collectSourceFiles, maskSource, toRepoPath } = require("./import-graph.js");
 
-const ROOT = resolve(__dirname, "../..");
 const RUNTIME_ROOT = resolve(ROOT, "packages/runtime/src");
-const SOURCE_EXTENSIONS = new Set([".cjs", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"]);
-const SKIPPED_DIRECTORIES = new Set(["dist", "node_modules"]);
 
 /**
  * Capabilities the runtime must reach only through an injected port/adapter.
@@ -141,6 +139,18 @@ const FORBIDDEN_RUNTIME_CAPABILITIES = [
     remedy: "still a wall clock. Take an injected clock.",
   },
   {
+    scope: "code",
+    label: "timers (setTimeout / setInterval)",
+    pattern: /(?<![.\w$])(?:setTimeout|setInterval|setImmediate|requestAnimationFrame)\s*\(/,
+    remedy: "a tick is the only passage of time here. Waiting and pacing belong to the client or the adapter.",
+  },
+  {
+    scope: "code",
+    label: "console output",
+    pattern: /\bconsole\s*\.\s*\w+\s*\(/,
+    remedy: "return the warning or emit a log effect; the adapter prints it.",
+  },
+  {
     scope: "imports",
     label: "host environment modules (os / dns / readline / tty)",
     pattern: /(?:require\s*\(\s*["'](?:node:)?(?:os|dns|readline|tty)["']|from\s*["'](?:node:)?(?:os|dns|readline|tty)["']|import\s*\(\s*["'](?:node:)?(?:os|dns|readline|tty)["'])/,
@@ -156,57 +166,18 @@ const FORBIDDEN_RUNTIME_CAPABILITIES = [
 const ACCEPTED = new Map([
 ]);
 
-function collectSourceFiles(directory, files = []) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) collectSourceFiles(path, files);
-    } else if (entry.isFile() && SOURCE_EXTENSIONS.has(extname(entry.name))) {
-      files.push(path);
-    }
-  }
-  return files;
-}
-
-/**
- * Strip comments, and optionally string contents.
- * Import specifiers LIVE inside strings, so they must be matched with strings intact.
- */
-function maskSource(source, { strings = true } = {}) {
-  let masked = "";
-  let state = "code";
-  let quote = "";
-  for (let i = 0; i < source.length; i += 1) {
-    const ch = source[i];
-    const next = source[i + 1];
-    if (state === "line-comment") {
-      if (ch === "\n") { state = "code"; masked += ch; } else { masked += " "; }
-      continue;
-    }
-    if (state === "block-comment") {
-      if (ch === "*" && next === "/") { state = "code"; masked += "  "; i += 1; } else { masked += ch === "\n" ? ch : " "; }
-      continue;
-    }
-    if (state === "string") {
-      if (ch === "\\") { masked += strings ? "  " : source.slice(i, i + 2); i += 1; continue; }
-      if (ch === quote) { state = "code"; masked += ch; continue; }
-      masked += strings ? (ch === "\n" ? ch : " ") : ch;
-      continue;
-    }
-    if (ch === "/" && next === "/") { state = "line-comment"; masked += "  "; i += 1; continue; }
-    if (ch === "/" && next === "*") { state = "block-comment"; masked += "  "; i += 1; continue; }
-    if (ch === '"' || ch === "'" || ch === "`") { state = "string"; quote = ch; masked += ch; continue; }
-    masked += ch;
-  }
-  return masked;
-}
-
-function toRepoPath(path) {
-  return relative(ROOT, path).split(sep).join("/");
-}
-
 function lineNumberAt(source, index) {
   return source.slice(0, index).split(/\r?\n/).length;
+}
+
+/** The capabilities `raw` uses, as `{ label, remedy, line }`. */
+function capabilitiesIn(raw) {
+  const views = { code: maskSource(raw, { strings: true }), imports: maskSource(raw, { strings: false }) };
+  views.mixed = views.imports;
+  return FORBIDDEN_RUNTIME_CAPABILITIES.flatMap(({ label, pattern, remedy, scope }) => {
+    const match = pattern.exec(views[scope]);
+    return match ? [{ label, remedy, line: lineNumberAt(views[scope], match.index) }] : [];
+  });
 }
 
 test("runtime performs no IO, environment, clock or randomness access of its own", () => {
@@ -214,22 +185,9 @@ test("runtime performs no IO, environment, clock or randomness access of its own
 
   for (const file of collectSourceFiles(RUNTIME_ROOT).sort()) {
     const repoPath = toRepoPath(file);
-    const raw = readFileSync(file, "utf8");
-    const views = {
-      code: maskSource(raw, { strings: true }),
-      imports: maskSource(raw, { strings: false }),
-      mixed: maskSource(raw, { strings: false }),
-    };
-
-    for (const { label, pattern, remedy, scope } of FORBIDDEN_RUNTIME_CAPABILITIES) {
-      const executable = views[scope] ?? views.code;
-      const match = pattern.exec(executable);
-      if (!match) continue;
-      const accepted = ACCEPTED.get(`${repoPath}::${label}`);
-      if (accepted) continue;
-      violations.push(
-        `${repoPath}:${lineNumberAt(executable, match.index)} — ${label}\n      → ${remedy}`,
-      );
+    for (const { label, remedy, line } of capabilitiesIn(readFileSync(file, "utf8"))) {
+      if (ACCEPTED.has(`${repoPath}::${label}`)) continue;
+      violations.push(`${repoPath}:${line} — ${label}\n      → ${remedy}`);
     }
   }
 
@@ -254,11 +212,34 @@ test("the accepted-exception list is a record of bent boundaries, not a parking 
   }
 });
 
-// ## TODO: Test Permutations
-//
-// - a fixture file under a temp dir exercising each forbidden capability, to
-//   prove every pattern matches the form it claims to (import, require, dynamic
-//   import, bare global) rather than only the one spelling the repo happens to use
-// - `new Date(value)` and `new Date(a, b)` must NOT match; `new Date()` and
-//   `new Date( )` must
-// - a capability named inside a comment or a string literal must NOT match
+// ── The guard guarded: this file once shipped with patterns that could never match (see `scope`). ──
+const FORMS = {
+  "filesystem access (node:fs / fs)": ['import { readFile } from "node:fs/promises";', 'const fs = require("fs");', 'await import("node:fs");'],
+  "child process / worker spawn": ['import { spawn } from "node:child_process";', 'require("worker_threads");'],
+  "network access (node:http/https/net or fetch)": ['import http from "node:http";', "await fetch(url);", "new WebSocket(url);"],
+  "browser storage": ['localStorage.setItem("a", b);', "indexedDB.open(name);"],
+  "environment access (process.env / process.argv)": ["process.env.HOME;", "process.cwd();"],
+  "wall-clock read (Date.now)": ["Date.now();", "Date . now ( );"],
+  "wall-clock read (new Date() with no argument)": ["new Date();", "new Date( );"],
+  "nondeterministic randomness (Math.random)": ["Math.random();"],
+  "ambient randomness (Web Crypto)": ["globalThis.crypto.randomUUID();", "crypto.getRandomValues(a);"],
+  "crypto module import": ['import { createHash } from "node:crypto";', 'require("crypto");'],
+  "high-resolution clock (performance.now / process.hrtime)": ["performance.now();", "process.hrtime();"],
+  "timers (setTimeout / setInterval)": ["setTimeout(f, 1);", "setInterval(f, 1);"],
+  "console output": ['console.warn("x");'],
+  "host environment modules (os / dns / readline / tty)": ['import os from "node:os";', 'require("node:readline");'],
+};
+
+test("every forbidden capability has forms to prove, and each form is caught", () => {
+  assert.deepEqual(Object.keys(FORMS).sort(), FORBIDDEN_RUNTIME_CAPABILITIES.map(({ label }) => label).sort());
+  for (const [label, forms] of Object.entries(FORMS)) {
+    for (const form of forms) assert.ok(capabilitiesIn(form).some((found) => found.label === label), `${label} misses: ${form}`);
+  }
+});
+
+test("a capability in a comment is not a use, nor is an injected adapter or a parsed date", () => {
+  for (const form of Object.values(FORMS).flat()) assert.deepEqual(capabilitiesIn(`// ${form}`), [], form);
+  for (const fine of ["new Date(value);", "adapters.externalFacts.fetch(effect);", 'const note = "never call Date.now()";', "host.setTimeout(f);"]) {
+    assert.deepEqual(capabilitiesIn(fine), [], fine);
+  }
+});

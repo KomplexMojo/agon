@@ -738,11 +738,11 @@ must fit or the spec is refused naming both, and a role default that does not fi
 ## Drift guardrails
 - Canonical source: `controller.js` + `state-machine.js`. The 1-line `.mts` re-export shims were deleted 2026-08-01; consumers import `persona.js` (the controller barrel), not the state machine.
 - Keep README, contracts, fixtures, and any state-diagram metadata in sync when states/events/subscriptions change.
-- Table-driven persona tests (phase/transition fixtures) are the safety net; turn off `TS_NODE_TRANSPILE_ONLY` in CI to catch signature drift.
+- Table-driven persona tests (phase/transition fixtures) are the safety net.
 - Entry points are `.js`. There is no `.mts` twin (no `ts-node/esm` required).
 
 
-## Unified actor normalization (rewrite in progress)
+## Unified actor normalization
 
 `normalizeActorDefinition(input)` is a pure authoring method on the public
 Configurator controller. It accepts one of the five `category` presets plus
@@ -758,9 +758,7 @@ All motivations and owned affinity/expression pairs are preserved. Core-owned
 validators enforce common vital/inventory/holding shapes. Explicit null values
 are rejected where the property requires a value; only omitted values default.
 
-The existing artifact builders now use this normalized authoring seam. Director
-and transport producers still need migration to the new input shape; this does
-not yet establish CLI/MCP/UI equivalence or a working production runner.
+Every artifact builder uses this seam.
 
 `resolveActorTurnCosts({ rules?, movementStamina })` assembles the unified turn
 window's vital costs. It reads all five authored mana tiers for all forty pairs,

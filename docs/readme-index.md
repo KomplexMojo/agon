@@ -22,6 +22,9 @@ the one question it exists to answer: an unlisted directory reads as "no owner d
 | `docs/design/winnability-solver-ledger.md` | Whether Z3 answers "is this level winnable?" better than a search over core: the rule fixed beforehand, the numbers and the verdict (#304). |
 | `docs/playability-checklist.md` | Review checklist for changes that alter what a player sees, chooses, or is told (understand to return to play). |
 | `docs/pr-gameplay-change-report.md` | PR body template for gameplay changes: problem, change, decision impact, trade-offs, validation, uncertainty. |
+| `packages/engine/README.md` | The npm page of `@agon-engine/engine`: install, named entries, the `agon` command. |
+| `docs/brand/README.md` | Agon's banner and marks, and how they are rendered. |
+| `.claude/skills/README.md` | The repository's agent skills: who owns which, and how they are mirrored. |
 | `tests/README.md` | How the Vitest suite is organized and the contract for delegated test work (`## TODO: Test Permutations` stubs). |
 | `scripts/setup/README.md` | `setup-km.sh` and the vault-backed knowledge system it provisions. |
 
@@ -79,3 +82,4 @@ behaviors have a passing G1 test and which do not. Those blocks mirror
 |---|---|
 | `tests/fixtures/adapters/README.md` | Deterministic payloads for IPFS, blockchain, LLM, and effects routing. |
 | `tests/fixtures/artifacts/README.md` | Schema-valid JSON artifact fixtures (`invalid/` holds the negative cases). |
+| `tests/fixtures/benchmark-failures/README.md` | Recorded failing tool calls, replayed as tests with no model. |

@@ -12,17 +12,18 @@ import { emitJsonStdout, isNonEmptyString, parseActorStrategy, parsePositiveIntS
 import { resolveFromRunArtifactPaths } from "./run-shared.mjs";
 
 /**
- * `--keys` (terminal characters) followed by `--logical-keys` (a JSON array of key names such as
- * ["ArrowUp","Enter","Escape","d"]) as one terminal key string (#811).
+ * `--keys` (terminal characters) and `--logical-keys` (a JSON array of key names such as
+ * ["ArrowUp","Enter","Escape","d"], #811), or undefined when neither was given. The terminal UI
+ * decodes key names: it is a separate program and this package never imports it.
  */
-async function resolveKeys(args) {
+function resolveKeys(args) {
   const keys = args.keys === true ? "" : args.keys;
-  if (args["logical-keys"] === undefined) return keys;
+  const logicalKeys = args["logical-keys"];
+  if (logicalKeys === undefined) return keys === undefined ? undefined : { keys };
   let names;
-  try { names = JSON.parse(args["logical-keys"]); } catch { names = null; }
+  try { names = JSON.parse(logicalKeys); } catch { names = null; }
   if (!Array.isArray(names)) throw new Error("--logical-keys needs a JSON array of key names.");
-  const { terminalKeysForLogicalKeys } = await import("../../../../ui-ascii/src/keymap.js");
-  return (keys ?? "") + terminalKeysForLogicalKeys(names);
+  return { keys: keys ?? "", logicalKeys };
 }
 
 /**
@@ -48,7 +49,7 @@ export async function playCommand(argv) {
   const color = args["no-color"] ? false : args.color ? true : undefined;
   const fog = !args["no-fog"];
   // parseArgs reads a bare `--keys ""` as a flag.
-  const keys = await resolveKeys(args);
+  const keys = resolveKeys(args);
   // #204: record the played commands, or re-run a recorded game first.
   const capture = {
     recordPath: isNonEmptyString(args.record) ? resolvePath(args.record) : undefined,
@@ -67,7 +68,7 @@ export async function playCommand(argv) {
     process.exitCode = await playAsciiInteractive({ source, color, fog, realtime: args.realtime, web: Boolean(args.web), port: args.port, lan: Boolean(args.lan), debug: Boolean(args.debug), ...capture });
     return;
   }
-  const result = playAsciiScripted({ source, keys: keys ?? "", color: color === true, fog, ...capture });
+  const result = playAsciiScripted({ source, ...keys, color: color === true, fog, ...capture });
   if (!result.ok) throw new Error(result.error);
   if (args.json) {
     emitJsonStdout({ ...result, command: "play", source, launch: launchCommand(source) });
@@ -171,7 +172,7 @@ export async function playSessionCommand(argv) {
     if (!Array.isArray(commands)) throw new Error("play-session --commands needs a JSON array.");
   }
   let actor = Array.isArray(args.actor) ? args.actor.at(-1) : args.actor;
-  const keys = await resolveKeys(args);
+  const keys = resolveKeys(args);
   // An order and an advance are structured commands the game plays; the order's --actor
   // names who takes it, not a seat change.
   if (action === "order") {
@@ -207,7 +208,7 @@ export async function playSessionCommand(argv) {
     copyFileSync(loadPath, sessionPath);
   }
   const result = playSessionScripted({
-    sessionPath, source, keys: keys ?? "", commands, actor, color: args.color === true, fog: !args["no-fog"],
+    sessionPath, source, ...keys, commands, actor, color: args.color === true, fog: !args["no-fog"],
   });
   if (!result.ok) throw new Error(result.error);
   if (result.hud) await writeFile(join(sessionsDir, "hud.txt"), `${result.hud}\n`);
@@ -244,12 +245,12 @@ async function watchRunCommand(args) {
     tick = Number(args.tick);
   }
   const color = args["no-color"] ? false : args.color ? true : undefined;
-  const keys = await resolveKeys(args);
+  const keys = resolveKeys(args);
   if (keys === undefined && !args.json) {
     process.exitCode = await watchAsciiInteractive({ runDir, tick, color });
     return;
   }
-  const result = watchAsciiScripted({ runDir, tick, keys: keys ?? "", color: color === true });
+  const result = watchAsciiScripted({ runDir, tick, ...keys, color: color === true });
   if (!result.ok) throw new Error(result.error);
   if (args.json) {
     emitJsonStdout({ ...result, command: "play", watch: true, runDir, launch: launchCommand({ dir: runDir }, { watch: true, tick: result.tick }) });

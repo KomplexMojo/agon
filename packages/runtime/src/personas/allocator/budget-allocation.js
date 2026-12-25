@@ -11,6 +11,7 @@
  * The numbers are unchanged by the move — this is a relocation, not a retune, and
  * the goldens are the proof.
  */
+import { PERSONA_IDS, stampPersona } from "../_shared/persona-stamp.js";
 import BASE_COSTS from "./base-costs.json" with { type: "json" };
 import {
   BUDGET_ALLOCATION_SCHEMA,
@@ -315,7 +316,7 @@ export function buildBudgetAllocation({
   const allocation = {
     schema: BUDGET_ALLOCATION_SCHEMA,
     schemaVersion: 1,
-    meta,
+    meta: stampPersona(meta, PERSONA_IDS.allocator),
     budgetRef: budgetRef || buildRef(budget, BUDGET_ARTIFACT_SCHEMA),
     priceListRef: priceListRef || buildRef(priceList, PRICE_LIST_SCHEMA),
     pools: result.pools,

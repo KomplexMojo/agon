@@ -8,8 +8,8 @@ Personas are modeled as deterministic finite-state machines (FSMs) with explicit
 - State must be serializable (no Date.now/Math.random); inject clocks/seeds when needed.
 - Transitions live near persona code and are covered by table-driven tests + fixtures.
 - Adapters remain the only IO boundary; persona FSM logic does not call IO directly.
-- Super FSM (tick phases) lives in `packages/runtime/src/personas/_shared/tick-state-machine.js` and exports `TickPhases`; personas subscribe to these phases.
-- Tick orchestrator (`packages/runtime/src/personas/_shared/tick-orchestrator.js`) advances phases, dispatches to subscribed personas, and records history (pure; Moderator owns IO).
+- Super FSM (tick phases) lives in `packages/runtime/src/personas/_shared/tick-state-machine.mts` and exports `TickPhases`; personas subscribe to these phases.
+- Tick orchestrator (`packages/runtime/src/personas/_shared/tick-orchestrator.mts`) advances phases, dispatches to subscribed personas, and records history (pure; Moderator owns IO).
 
 ## Shared scaffolding expectations
 - Each persona exposes: `state`, `context/view()`, `advance(event, payload)` returning { state, actions, effects, telemetry }.
@@ -21,7 +21,7 @@ Personas are modeled as deterministic finite-state machines (FSMs) with explicit
 - Canonical source: `controller.js` + `state-machine.js`. Downstream code should import controllers, not state machines, to preserve the phase-aware wrapper.
 - **`.js`/`.mts` duplication is structurally impossible (since 2026-07-27; the shims themselves were removed 2026-08-01).** Persona modules previously kept full copies in both files; two pairs had already drifted silently (director/controller by ~100 lines, allocator/controller by 2). There is now exactly one implementation per module, so the old "apply every edit to both files" rule is retired.
 - Keep README, contracts, fixtures, and any state-diagram metadata in sync when states/events/subscriptions change (update docs + tests in the same change set).
-- Table-driven persona fixtures guard transitions/phases; enable type-checking in CI (disable `TS_NODE_TRANSPILE_ONLY`) for persona packages to catch signature drift early.
+- Table-driven persona fixtures guard transitions/phases; `pnpm run typecheck` covers the shared `.mts` tick modules.
 
 ## Persona states and subscriptions (current)
 - Orchestrator: idle → planning → running/replaying → completed/errored; subscribes: observe, decide, emit.

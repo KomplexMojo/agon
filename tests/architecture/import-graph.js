@@ -1,10 +1,10 @@
 /**
- * Static import scanning shared by the framework/game boundary guard (#739).
+ * Import scanning shared by the boundary guards: framework/game (#739), package layering,
+ * dependency direction and the persona boundary.
  *
- * The masking and multi-line statement joining are the same rules as
- * `dependency-direction.test.js` (whose blind spot on continuation lines once hid
- * 16 violations). This module adds dynamic `import("...")` with a literal
- * specifier, because a boundary that only static imports cross is not a boundary.
+ * Statements are joined over continuation lines (that blind spot once hid 16 violations), and dynamic
+ * `import("...")` and `require("...")` count, because a boundary that only static imports respect is
+ * not a boundary. One scanner, so a blind spot fixed here is fixed in every guard.
  */
 const { existsSync, readdirSync, statSync } = require("node:fs");
 const { dirname, extname, isAbsolute, join, relative, resolve, sep } = require("node:path");
@@ -98,7 +98,7 @@ function specifierFromStatement(statement) {
   return sideEffect ? sideEffect[1] : null;
 }
 
-/** Every static import / re-export specifier, plus dynamic `import("literal")`. */
+/** Every static import / re-export specifier, plus `import("literal")` and `require("literal")`. */
 function importSpecifiers(source) {
   const specifiers = [];
   const code = maskSource(source, { strings: false });
@@ -118,6 +118,7 @@ function importSpecifiers(source) {
     index = end;
   }
   for (const match of code.matchAll(/\bimport\s*\(\s*["'`]([^"'`$]+)["'`]\s*\)/g)) specifiers.push(match[1]);
+  for (const match of code.matchAll(/\brequire\s*\(\s*["'`]([^"'`$]+)["'`]\s*\)/g)) specifiers.push(match[1]);
   return specifiers;
 }
 

@@ -482,9 +482,6 @@ holding (#242) is charged its delta at the permanence tier and its regen as
 > warning. Today that function returns `null` on a miss and `calculateMotivationStackCost` pushes
 > `motivation "<kind>" has no price list entry` — a refusal that names the missing key, which is the
 > contract the note said was "not yet implemented".
-> ⚠️ The note also cited `tests/personas/motivation-price-fallback-strict.test.js` as its pin. **That
-> file does not exist** — it was renamed or absorbed and the citation was never updated, so the doc
-> pointed at a guard nobody could run. Verified 2026-08-12 against the code, not the citation.
 
 > **Dead code DELETED (P1.2, 2026-07-18).** `calculateMotivationStackCostFromCore` and core-ts's
 > entire motivation cost surface (unit/profile/design cost lookups, the cost accumulator,
