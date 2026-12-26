@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "agon-benchmark-heartbeat/v1",
+  "publishedAt": "2026-12-26T11:58:50.084Z",
+  "status": "idle",
+  "dryRun": false,
+  "source": {
+    "commit": "3f558fbefbbf0576c9317726869f6f0dec155d76",
+    "ref": "main"
+  },
+  "runKey": null,
+  "triggerReasons": [],
+  "identity": {
+    "scenarioSetHash": "c32fb5db97e3dd6c3a141dad01bde4fdef8a04efc7cad9481024091ef528d1d6",
+    "matrixHash": "594c992c18be3c8be89f29b65f551d3680ad9ec3055a140032324bb6ddf2a95a",
+    "executionSuiteHash": "10dde40b59a4bbda511eb877cc7fdd0ed66e2adde8a182ae292de4c21ba392f1"
+  },
+  "lastPublishedRunId": "2026-12-22T15-09-48-654Z-3f558fbefbbf-47795ed27d2e",
+  "agent": {
+    "installedCommit": "d1411a041ab8b0986e7c0ce6677a1aef9cc4d4d0",
+    "installedAt": "2026-12-22T05:17:05Z"
+  },
+  "progress": null,
+  "error": null
+}
