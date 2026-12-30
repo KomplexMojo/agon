@@ -36,6 +36,7 @@ import {
   isDiagonalStepAllowed,
   isOccupied,
   isPassable,
+  isSqueezeAllowed,
 } from "./proposal-helpers.js";
 import { actorHoldingsClaimableBy, actorHoldingsOpen } from "../../../../core-ts/src/state/actor-holdings.ts";
 import { equippedActorAffinities, equippedActorAffinityKeys } from "../../../../core-ts/src/state/actor-inventory.ts";
@@ -224,7 +225,7 @@ function samePosition(left, right) {
  * and `from` count even when they read as blocked (an actor stands there); other actors' cells are
  * walked round. Works on cell indexes, not a key per cell, which large maps pay for (#361).
  */
-export function distancesTo(to, from, tileKinds, baseTiles) {
+export function distancesTo(to, from, tileKinds, baseTiles, stepAllowed = isDiagonalStepAllowed) {
   const height = tileKinds?.length ?? baseTiles?.length ?? 0;
   const width = tileKinds?.[0]?.length ?? String(baseTiles?.[0] ?? "").length;
   // One cell of border: a strategy may name a place just off the map, which its edge cells can near.
@@ -248,7 +249,7 @@ export function distancesTo(to, from, tileKinds, baseTiles) {
       const index = indexOf(cell.x, cell.y);
       // The mover's own cell reads as blocked (it stands there); it still counts.
       if (distances[index] !== UNSEEN || (index !== start && !isPassable(cell, tileKinds, baseTiles))
-        || !isDiagonalStepAllowed(cell, current, tileKinds, baseTiles)) continue;
+        || !stepAllowed(cell, current, tileKinds, baseTiles)) continue;
       distances[index] = distances[at] + 1;
       queue[tail] = index;
       tail += 1;
@@ -258,6 +259,19 @@ export function distancesTo(to, from, tileKinds, baseTiles) {
     const distance = inReach(x, y) ? distances[indexOf(x, y)] : UNSEEN;
     return distance === UNSEEN ? undefined : distance;
   };
+}
+
+/**
+ * The walk from `from` to `to`: `distanceOf` (`distancesTo`) and the rule its diagonal steps keep, or
+ * null with no route. Like `findPath` it squeezes between two others only when no other way is open
+ * (#1151): always allowed, a follower cut in front of the ally it follows.
+ */
+function walkTo(to, from, tileKinds, baseTiles) {
+  for (const stepAllowed of tileKinds && baseTiles ? [isDiagonalStepAllowed, isSqueezeAllowed] : [isDiagonalStepAllowed]) {
+    const distanceOf = distancesTo(to, from, tileKinds, baseTiles, stepAllowed);
+    if (distanceOf(from) !== undefined) return { distanceOf, stepAllowed };
+  }
+  return null;
 }
 
 const squared = (left, right) => (left.x - right.x) ** 2 + (left.y - right.y) ** 2;
@@ -271,9 +285,10 @@ const squared = (left, right) => (left.x - right.x) ** 2 + (left.y - right.y) **
  */
 function stepToward(from, to, context, { stopAdjacent = false } = {}) {
   const { tileKinds, baseTiles, view, actorId, reservedTargets } = context;
-  const distanceOf = distancesTo(to, from, tileKinds, baseTiles);
+  const walk = walkTo(to, from, tileKinds, baseTiles);
+  if (!walk) return { route: false };
+  const { distanceOf, stepAllowed } = walk;
   const here = distanceOf(from);
-  if (here === undefined) return { route: false };
   if (here === 0 || (stopAdjacent && here <= 1)) return { route: true, move: null };
   const taken = (cell) => isOccupied(cell, view, actorId)
     || (Array.isArray(reservedTargets) && reservedTargets.some((entry) => samePosition(entry, cell)));
@@ -282,12 +297,25 @@ function stepToward(from, to, context, { stopAdjacent = false } = {}) {
     const cell = { x: from.x + delta.dx, y: from.y + delta.dy };
     const distance = distanceOf(cell);
     if (distance === undefined || distance >= here || (stopAdjacent && distance === 0)) continue;
-    if (!isDiagonalStepAllowed(from, cell, tileKinds, baseTiles) || taken(cell)) continue;
+    if (!stepAllowed(from, cell, tileKinds, baseTiles) || taken(cell)) continue;
     if (!best || distance < best.distance || (distance === best.distance && squared(cell, to) < squared(best.cell, to))) {
       best = { cell, distance };
     }
   }
   return { route: true, move: best ? { kind: "move", params: { target: best.cell } } : null };
+}
+
+/**
+ * Whether an actor could ever stand on `place` (#1154): not a wall, nor a cell something that cannot move
+ * blocks, as far as it sees or remembers (`knownBlockers`, #1104). A route search takes its goal as open,
+ * so a goal asks this first. Whoever can move is left to move on, and a raised barrier to erode (#413).
+ */
+function canBeEntered({ x, y }, { view, tileKinds, baseTiles, knownBlockers }) {
+  if (baseTiles ? ["#", "B", "S", ""].includes(String(baseTiles[y] ?? "").charAt(x)) : !tileKinds?.[y]?.length) return false;
+  const known = knownBlockers?.[`${x},${y}`];
+  if (known?.id !== undefined && known.until === undefined) return false;
+  return !(view?.actors ?? []).some((other) => other?.position && samePosition(other.position, { x, y }) && other.lifecycle === "alive"
+    && other.capabilities?.blocksMovement && other.capabilities.canMove === false && other.raisedBy === undefined);
 }
 
 /** The neighbour that puts the most distance between the actor and `threat`, if any is better than staying. */
@@ -361,6 +389,8 @@ function evaluateGoal(goal, entry, context) {
     const proposals = context.opensCage || openingTurns < OPENING_TURNS ? context.openWay?.(place) : null;
     return proposals ? active(proposals, { openingTurns: openingTurns + 1, openingAt: { ...place } }) : null;
   };
+  // The step to a cell it is to stand on; no route to one it could never enter (#1154).
+  const stepOnto = (place) => (canBeEntered(place, context) ? stepToward(self.position, place, context) : { route: false });
   if (unknownTarget) return stalled("unknown_target");
 
   switch (goal.kind) {
@@ -370,7 +400,7 @@ function evaluateGoal(goal, entry, context) {
       if (samePosition(self.position, goal.place)) return { done: true };
       const acts = actsOnWay();
       if (acts) return acts;
-      const step = stepToward(self.position, goal.place, context);
+      const step = stepOnto(goal.place);
       if (!step.route) return (context.opensCage && opening(goal.place)) || stalled("no_route");
       return active(step.move ? [step.move] : [WAIT]);
     }
@@ -436,6 +466,7 @@ function evaluateGoal(goal, entry, context) {
       const place = goal.place === "exit" ? null : goal.place;
       if (place && samePosition(self.position, place)) return { done: true };
       if (!place && context.onExit()) return { status: STRATEGY_STATUS.DONE, proposals: [WAIT] };
+      if (place && !canBeEntered(place, context)) return stalled("no_route");
       const lastSeen = target && !gone(target) ? { ...target.position } : entry.lastSeen;
       const unseenSince = target ? undefined : (Number.isInteger(entry.unseenSince) ? entry.unseenSince : tick);
       const seen = { ...(lastSeen ? { lastSeen } : {}), ...(unseenSince !== undefined ? { unseenSince } : {}) };
@@ -449,13 +480,13 @@ function evaluateGoal(goal, entry, context) {
         return active([WAIT], { reason: "waiting_for_ally", ...seen });
       }
       if (!place) return exitWalk(seen);
-      const step = stepToward(self.position, place, context);
+      const step = stepOnto(place);
       if (!step.route) return stalled("no_route");
       return active(step.move ? [step.move] : [WAIT], seen);
     }
     case "hold": {
       if (!samePosition(self.position, goal.place)) {
-        const step = stepToward(self.position, goal.place, context);
+        const step = stepOnto(goal.place);
         if (!step.route) return stalled("no_route");
         return active(step.move ? [step.move] : [WAIT]);
       }
@@ -496,16 +527,17 @@ function structureOnRoute(goal, context) {
     && other.defeatVital === "durability" && other.capabilities?.canMove === false);
   if (structures.length === 0) return null;
   const walk = (kinds) => {
-    const distanceOf = distancesTo(place, self.position, kinds, baseTiles);
+    const found = walkTo(place, self.position, kinds, baseTiles);
+    if (!found) return { route: false };
+    const { distanceOf, stepAllowed } = found;
     let here = self.position;
     let distance = distanceOf(here);
-    if (distance === undefined) return { route: false };
     while (distance > 0) {
       let best = null;
       for (const delta of DEFAULT_DELTAS) {
         const cell = { x: here.x + delta.dx, y: here.y + delta.dy };
         const next = distanceOf(cell);
-        if (next === undefined || next >= distance || !isDiagonalStepAllowed(here, cell, kinds, baseTiles)) continue;
+        if (next === undefined || next >= distance || !stepAllowed(here, cell, kinds, baseTiles)) continue;
         if (!best || next < best.next || (next === best.next && squared(cell, place) < squared(best.cell, place))) best = { cell, next };
       }
       if (!best) return { route: true, structure: null };

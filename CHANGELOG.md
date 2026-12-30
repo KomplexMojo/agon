@@ -18,6 +18,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- A `reach`, `hold` or `lead` goal on a cell nobody can stand on (a wall, or a barrier or chest the actor has seen) is `stalled` with `no_route`, and the turn goes to the actor's motivations (#1154). The actor used to walk up to it and try the refused step, or wait there, for the rest of the level.
+- A strategy goal's step goes diagonally between two others when no other way is open (#1151), as a walk to the exit does. The goal used to be `stalled` with `no_route`.
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
 
 ## 0.18.0

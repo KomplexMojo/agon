@@ -205,7 +205,7 @@ export function isDiagonalStepAllowed(current, next, tileKinds, baseTiles) {
  * keeps clear of those of a wall or a raised barrier. The movement grid closes an actor's cell, the
  * terrain does not.
  */
-function isSqueezeAllowed(current, next, tileKinds, baseTiles) {
+export function isSqueezeAllowed(current, next, tileKinds, baseTiles) {
   const leavesRoom = (cell) => isPassable(cell, tileKinds, baseTiles)
     || (isPassable(cell, null, baseTiles) && tileKinds?.[cell.y]?.[cell.x] !== RAISED_BARRIER_TILE_KIND);
   return leavesRoom({ x: next.x, y: current.y }) && leavesRoom({ x: current.x, y: next.y });
