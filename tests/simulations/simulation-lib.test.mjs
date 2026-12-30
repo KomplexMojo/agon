@@ -1,6 +1,7 @@
 // The rule checks the simulation tests rely on, against small hand-built run records.
 import {
   IDLE_ATTACKER_LIMIT,
+  PACING_LIMIT,
   WAIT_REGEN_LIMIT,
   REFUSED_STREAK_LIMIT,
   SILENT_STREAK_LIMIT,
@@ -51,6 +52,20 @@ test("a silent mobile actor is a violation; a silent stationary one is not", () 
   const analysis = analyzeRun({ initialState: { actors: [mover, holder] }, frames: frames(quiet) });
   const silent = checkRules({ args: [] }, analysis).filter((v) => v.rule === "silent_actor").map((v) => v.actor);
   expect(silent).toEqual(["m-1"]);
+});
+
+// #1190: a level whose actor walks back and forth hangs without breaking any other rule.
+test("an actor alternating between two cells for the limit is a violation; one turn short, or a pause, is not", () => {
+  const actor = delver("a-1", ["exploring"]);
+  const at = (x) => ({ proposed: { "a-1": 1 }, accepted: [{ actorId: "a-1", kind: "move" }], actors: [{ ...actor, position: { x, y: 1 } }] });
+  const rules = (cells) => checkRules({ args: [] }, analyzeRun({ initialState: { actors: [actor] }, frames: frames(cells.map(at)) }))
+    .filter((v) => v.rule === "pacing");
+  // It starts on x=1, so turn n ends on x=2 when n is odd.
+  const pace = (turns) => Array.from({ length: turns }, (_, index) => (index % 2 ? 1 : 2));
+  expect(rules(pace(PACING_LIMIT))).toEqual([{ rule: "pacing", actor: "a-1", detail: `${PACING_LIMIT} turns between (2,1) and (1,1)` }]);
+  expect(rules(pace(PACING_LIMIT - 1))).toEqual([]);
+  expect(rules([...pace(PACING_LIMIT - 1), 2, ...pace(PACING_LIMIT - 1)])).toEqual([]);
+  expect(rules(Array.from({ length: PACING_LIMIT * 2 }, (_, index) => index + 2))).toEqual([]);
 });
 
 // #415: an attacking actor with a hostile in its cast reach must land a cast now and then.
