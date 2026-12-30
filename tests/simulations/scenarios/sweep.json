@@ -687,24 +687,17 @@
     },
     {
       "id": "sweep-friendly-explorer-pacing",
-      "note": "a friendly explorer and a plain one cross four rooms: the friendly one steps back for its ally and on again for the rest of the run (#1157)",
+      "note": "a friendly explorer and a plain one cross four rooms and both leave: without the fix for #1157 the friendly one paces from the exit to the end of the run",
       "ticks": 160,
       "args": [
         "--seed",
-        "2",
+        "9",
         "--room",
         "size=medium;count=4",
         "--delver",
         "count=1;id=a;motivation=friendly+exploring",
         "--delver",
         "count=1;id=b;motivation=exploring"
-      ],
-      "knownIssues": [
-        {
-          "rule": "pacing",
-          "actor": "a-1",
-          "issue": "#1157"
-        }
       ]
     }
   ]
