@@ -47,7 +47,7 @@ import { composeFieldHazard, composeMinefield, pickMinefieldRoom, readMinefieldP
 import { heldPlacementCells, levelSeats } from "./object-placement.js";
 import { fitTacticsToTiles } from "./tactic-fit.js";
 import { composeShrines, pickShrineRoom, readShrineParams } from "./shrine.js";
-import { composeTorches, readTorchParams } from "./torch.js";
+import { composeTorchFixture, composeTorches, readTorchParams } from "./torch.js";
 import { leftoverCategory } from "./unified-actors.js";
 import { BOSS_ROOM_TACTIC, composeBossRoom, dearestWarden, planBossRoom, readBossRoomParams } from "./boss-room.js";
 import { MAZE_TACTIC, mazeRow, readMazeParams } from "./maze.js";
@@ -338,7 +338,8 @@ const THEMED_ADDITIONS = Object.freeze({
  * #956 — what each tactic adds to a level when themed to `kind` at its default size, composed as the
  * build composes it, so the Allocator can quote it before a level exists: `[{ tactic, spec, adds,
  * count, entries }]`. A retinue is led by a defending warden of that kind. `ambush` adds nothing (it
- * seats the level's own wardens), and `boss_room` and `maze` floor alone (their `note`); a tactic that cannot be of `kind` is left out.
+ * seats the level's own wardens), and `boss_room` and `maze` floor alone (their `note`); a tactic that cannot be of `kind` is left out
+ * (a torch is only of `light`).
  */
 export function themedTacticAdditions(kind) {
   readTacticKind("theme", { kind });
@@ -351,6 +352,13 @@ export function themedTacticAdditions(kind) {
       ? composeRetinue({ leader: { id: "leader", motivations: ["defending"], affinities: [{ kind, expression: "push" }] }, size: count, kind }).minions
       : Array.from({ length: count }, (_, index) => composeFieldHazard(`${tactic}_${index + 1}`, kind, params.range));
     rows.push({ tactic, type, spec: `${tactic};kind=${kind};${param}=${count}`, adds, count, entries });
+  }
+  // #1188: a torch is always light, and takes no `kind=`, so only that kind quotes one.
+  if (kind === "light") {
+    const { wall, standing, range, burn, sustain } = readTorchParams();
+    const entries = [...Array(wall).fill("wall"), ...Array(standing).fill("standing")]
+      .map((role, index) => composeTorchFixture(`torch_${index + 1}`, role, range, { burn, sustain }));
+    rows.push({ tactic: "torch", type: "hazard", spec: `torch;wall=${wall};standing=${standing}`, adds: "hazard", count: entries.length, entries });
   }
   // #983: a boss room adds nothing by default but floor, which the level's own size prices.
   rows.push({ tactic: BOSS_ROOM_TACTIC, type: null, spec: `${BOSS_ROOM_TACTIC};kind=${kind}`, adds: null, count: 0, entries: [],
