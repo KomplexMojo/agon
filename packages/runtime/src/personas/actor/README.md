@@ -164,6 +164,8 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Nothing to do (#522).** An actor with a motivation of its own (anything but `user_controlled` or `ai_controlled`) that finds nothing it can do, boxed into a dead end for instance, proposes `wait` rather than nothing, so its turn and the telemetry say it waited. Objects and the player's actor still propose nothing. On the solver route every wait is the candidate `wait_here`.
 
+**What a solver chooses between (#1125).** The Actor's own proposals, every neighbouring step and a wait. It is offered only the Actor's own proposals, and a wait, when no way to the exit is open, on the exit itself, while it retreats (#1119), and on a turn a goal gave actions (#1142): a step aside ranks above waiting, so the character paced in front of a held exit for ever. A live LLM is offered the same list.
+
 **Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`) and for a strategy's goals (#1093), as in tactics (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees; nor a pickup the actor can take from (#1158), unless a field it keeps lit harms. Seven rules follow:
 
 - **Structures are struck only in the way.** When structures shut every route to the threat (or to where it was last seen), an attacker casts at the first one on the route, and walks up to it first if it is out of reach. A structure it can walk over (a chest) or through (a barrier it raised) is not in the way.
