@@ -1579,20 +1579,31 @@ function motivationPursues(motivationKind) {
  * `lost` once that ally is out of sight. `stays` when it is found again on the very tile it was lost
  * on: it is not following, so its friend does not step out of its sight again while it stands there.
  * Coming back in sight of the tile and seeing no ally forgets it, as does seeing that ally fall.
+ * #1157: with `exploring` it looks once for each ally it loses, for ALLY_LOOK_TURNS at most. `looked` names
+ * those, for the rest of the level; one lost again is let go. A warden, which only roams, has no such end.
  */
+const ALLY_LOOK_TURNS = 20;
 function resolveAllyEntry({ entry, observationView, observation, actorId, payload, tick }) {
   const self = resolveActorRecord(observationView, actorId, observation);
   const kinds = resolveActorMotivationKinds(observationView, actorId, payload);
   if (!self?.position || self.capabilities?.canMove === false || !kinds.includes("friendly") || mobilityPlacesActor(kinds)) return null;
   const [ally] = sideOf(observationView, actorId).allies;
+  const explores = kinds.includes("exploring") && actorCanExit(self);
+  const looked = entry?.looked ?? [];
+  const known = looked.length > 0 ? { looked } : {};
+  const forgotten = looked.length > 0 ? known : null;
   if (ally) {
     const { x, y } = ally.actor.position;
     const stays = entry?.targetId === ally.actor.id && (entry.lost || entry.stays) && entry.position.x === x && entry.position.y === y;
-    return { targetId: ally.actor.id, position: { x, y }, tick: Number.isFinite(tick) ? tick : null, ...(stays ? { stays: true } : {}) };
+    return { targetId: ally.actor.id, position: { x, y }, tick: Number.isFinite(tick) ? tick : null, ...(stays ? { stays: true } : {}), ...known };
   }
   if (!entry?.position || chebyshevDistance(self.position, entry.position) <= 1
-    || observationView?.actors?.some((other) => other?.id === entry.targetId)) return null;
-  return { targetId: entry.targetId, position: entry.position, tick: entry.tick, lost: true };
+    || observationView?.actors?.some((other) => other?.id === entry.targetId)) return forgotten;
+  const lost = { targetId: entry.targetId, position: entry.position, tick: entry.tick, lost: true };
+  if (!explores) return { ...lost, ...known };
+  // `lost` already set: the look is under way.
+  if (entry.lost ? tick - entry.tick > ALLY_LOOK_TURNS : looked.includes(entry.targetId)) return forgotten;
+  return { ...lost, looked: entry.lost ? looked : [...looked, entry.targetId] };
 }
 
 /**
@@ -2686,7 +2697,7 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   const walker = () => {
     const walk = getMotivationModule(["stealthy", "friendly"].find((kind) => kinds.includes(kind)) ?? "exploring");
     // The held-way coin draws by tick, which the payload does not carry.
-    const steps = takeableSteps(walk.propose({ actor, view: observationView, observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedAlly }),
+    const steps = takeableSteps(walk.propose({ actor, view: observationView, observation, payload: { ...payload, tick }, simConfig, personaSeed, rememberedAlly, kinds }),
       { record, view: observationView, simConfig });
     return steps.length > 0 ? steps : null;
   };
