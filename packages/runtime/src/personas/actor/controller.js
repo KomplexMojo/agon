@@ -1477,6 +1477,11 @@ function resolveThreats(view, actorId) {
     .sort((left, right) => left.distance - right.distance);
 }
 
+/** Those it has not given up (#1168). */
+function threatsLeft(view, actorId, payload) {
+  return resolveThreats(view, actorId).filter(({ actor }) => !payload?.givenUp?.includes(actor.id));
+}
+
 function resolveNearestHostile(view, actorId) {
   return resolveThreats(view, actorId)[0] ?? null;
 }
@@ -1855,6 +1860,38 @@ function buildHealProposal({ actorRecord, view, castManaBase, justSet = false })
 /** #830: how many turns an actor passes over a cast it saw take nothing before it tries it again. */
 const SPENT_CAST_TURNS = 8;
 
+/** #1168 — how many casts in a row that wear a target down no further than before end an attacker's fight with it. */
+const STALEMATE_CASTS = 6;
+
+/**
+ * #1168 — what an attacker knows of each target it has struck: `low`, the least health and durability it has seen
+ * it with, and `casts`, how many of its own have landed since without the target sinking below that. A cast that
+ * only drains another vital is not counted: it spills into the defeat vital once that pool is empty.
+ */
+function learnStalemates(known, { view, dealt }) {
+  const learned = {};
+  const casts = (Array.isArray(dealt) ? dealt : []).filter((cast) => cast.harmed || cast.took === false);
+  for (const id of new Set([...Object.keys(known ?? {}), ...casts.map((cast) => cast.targetId)])) {
+    const target = (view?.actors ?? []).find((other) => other?.id === id);
+    if ((target && target.lifecycle !== "alive") || (dealt ?? []).some((cast) => cast.targetId === id && cast.defeated)) continue;
+    const left = target?.vitals ? (target.vitals.health?.current ?? 0) + (target.vitals.durability?.current ?? 0) : null;
+    const { low = null, casts: before = 0 } = known?.[id] ?? {};
+    const lower = left !== null && (low === null || left < low);
+    learned[id] = { low: lower ? left : low, casts: lower ? 0 : before + casts.filter((cast) => cast.targetId === id).length };
+  }
+  return learned;
+}
+
+/**
+ * #1168 (Darren, 2026-12-29) — the targets an attacker has given up: both heal each exchange away, so it walks
+ * on. Only one that can leave the level does; for the others there is nowhere to go. It takes the fight up
+ * again when it sees the target weaker than ever.
+ */
+function givenUpTargets(stalemates, { record, kinds }) {
+  if (!actorCanExit(record) || !kinds.some(motivationPursues)) return [];
+  return Object.keys(stalemates ?? {}).filter((id) => stalemates[id].casts >= STALEMATE_CASTS);
+}
+
 /**
  * #830: the casts this actor saw take nothing at all from a target (a same-kind slot cancelled
  * them, say), as `{ targetId: { "kind:expression": tick } }`. A cast that takes any vital clears
@@ -1916,7 +1953,7 @@ function buildEquipmentProposals(actorRecord, observation, view, payload, spentC
     || !Array.isArray(observation?.affinityContributions)) return [];
   const evaluation = { endPosition: actorRecord.position, actorRecord,
     affinityFields: observation.affinityFields, affinityContributions: observation.affinityContributions };
-  const hostile = resolveNearestHostile(view, actorRecord.id);
+  const hostile = threatsLeft(view, actorRecord.id, payload)[0] ?? null;
   const profiles = resolveActorMotivationKinds(view, actorRecord.id, payload)
     .map(kind => buildMotivationProfile(view, actorRecord.id, payload, kind)).filter(Boolean);
   // #564: the kinds that counter what it has read of this hostile now (the same decision point the
@@ -2115,10 +2152,15 @@ function guardLethalFields(proposals, { record, observation, view, payload, simC
 }
 
 function buildMotivatedProposals(args) {
-  const proposals = composeMotivatedProposals(args);
+  let proposals = composeMotivatedProposals(args);
   const view = resolveObservationView(args.observation);
   if (!view) return proposals;
   const record = resolveActorRecord(view, args.payload?.actorId, args.observation);
+  // #1168: with no way on from whoever it has given up, it fights them after all rather than stand there.
+  if (args.payload?.givenUp?.length > 0 && proposals.every(({ kind }) => kind === "wait")
+    && chebyshevDistance(record?.position, findExitFromTiles(resolveBaseTiles(args.payload, view, args.simConfig))) !== 0) {
+    proposals = composeMotivatedProposals({ ...args, payload: { ...args.payload, givenUp: [] } });
+  }
   return guardLethalFields(proposals, { record, observation: args.observation, view, payload: args.payload,
     simConfig: args.simConfig });
 }
@@ -2655,7 +2697,7 @@ function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, payload, s
     const answer = answerAttacker({ kinds, record, view, payload, simConfig, spentCasts });
     return answer ? [answer] : takes;
   }
-  for (const { actor: threat, distance } of resolveThreats(view, actorId)) {
+  for (const { actor: threat, distance } of threatsLeft(view, actorId, payload)) {
     if (!attackReaches(record, distance)) break;
     const attacks = (fight(threat) ?? []).filter((proposal) => proposal.kind === "equip_affinity"
       || (proposal.kind === "cast_affinity" && proposal.params.targetId === threat.id));
@@ -2683,13 +2725,13 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   const record = resolveActorRecord(observationView, actorId, observation);
   const actor = resolveActor(observationView, actorId, observation);
   if (!actor?.position) return null;
-  const tracked = (goal) => goal.kind !== "defeat" || contact?.targetId === goal.target
-    || (observationView?.actors ?? []).some((other) => other?.id === goal.target);
+  const tracked = (goal) => goal.kind !== "defeat" || (!payload?.givenUp?.includes(goal.target) && (contact?.targetId === goal.target
+    || (observationView?.actors ?? []).some((other) => other?.id === goal.target)));
   const replans = depth === STRATEGY_DEPTH.FULL;
   const keeps = !replans && entry?.adopted && tracked(entry.adopted)
     && ![STRATEGY_STATUS.DONE, STRATEGY_STATUS.STALLED].includes(entry.status);
   // #1141: no hostile is prey to an actor with nothing it could ever harm one with.
-  const prey = holdsAnAttack(record, simConfig?.actionCosts?.castManaBase) && resolveThreats(observationView, actorId).find((threat) => weapons(record).length === 0
+  const prey = holdsAnAttack(record, simConfig?.actionCosts?.castManaBase) && threatsLeft(observationView, actorId, payload).find((threat) => weapons(record).length === 0
     || weaponsLeft(record, threat.actor.id, spentCasts, simConfig?.actionCosts?.castManaBase).length > 0);
   // #1118: one that walks out by itself first does what the level asks for. Its step is read anew each
   // turn, so a search stops at what it finds; only an attacker's fight with whoever is in sight comes first.
@@ -3053,6 +3095,8 @@ function moveWasRefused(entry, position, tick) {
 
 /** #1104 — how many turns an actor takes a cell to be held by someone who can move and whom it does not see there now. */
 const HELD_CELL_TURNS = 4;
+/** #1168 — how many turns one that has given up a fight keeps off a cell it was knocked off on its way out. */
+const KNOCKED_OFF_TURNS = 20;
 
 /**
  * #1104 — the blocked cells an actor knows of besides those it sees now, by `"x,y"`: `{ id }` for something
@@ -3060,7 +3104,7 @@ const HELD_CELL_TURNS = 4;
  * after it saw them; `{ until }` for a cell its step was refused into twice running by someone it cannot see.
  * What it saw is known afresh once it looks at the cell again, or sees that actor elsewhere or fallen.
  */
-function learnBlockers({ known, view, self, lastMove, tick, tileKinds, baseTiles }) {
+function learnBlockers({ known, view, self, lastMove, knockedOff, tick, tileKinds, baseTiles }) {
   const seen = (view?.actors ?? []).filter((other) => other?.position && other.id !== self.id);
   const seenIds = new Set(seen.map((other) => other.id));
   // A corner can hide the cell diagonally beside it, so only one it could step into is looked at afresh.
@@ -3079,7 +3123,14 @@ function learnBlockers({ known, view, self, lastMove, tick, tileKinds, baseTiles
   if (lastMove?.fresh && lastMove.refused >= 2 && !seen.some((other) => other.position.x === lastMove.to.x && other.position.y === lastMove.to.y)) {
     learned[`${lastMove.to.x},${lastMove.to.y}`] = { until: tick + HELD_CELL_TURNS };
   }
+  if (knockedOff) learned[`${knockedOff.x},${knockedOff.y}`] = { until: tick + KNOCKED_OFF_TURNS };
   return learned;
+}
+
+/** #1168 — the cell a hit knocked an actor off last turn as it was stepping from it, or null. */
+function knockedOffCell(entry, position, tick) {
+  const stood = ({ x, y }) => x === position.x && y === position.y;
+  return entry?.from && entry.to && entry.tick === tick - 1 && !stood(entry.from) && !stood(entry.to) ? entry.from : null;
 }
 
 /** The observation with the cells an actor knows are blocked marked on its movement grid. */
@@ -3205,7 +3256,7 @@ function buildCombatProposals({
   };
 
   // An adopted `defeat` goal names whom it fights (#1092); otherwise every threat in sight.
-  const threats = target ? [target] : resolveThreats(view, actorId);
+  const threats = target ? [target] : threatsLeft(view, actorId, payload);
   const armed = weapons(record).length > 0;
   // #1100: holding only pulls that would take nothing now, it does not chase; a lit emit or draw it keeps on.
   if (armed && weapons(record).every((slot) => takesNothingNow(record, slot, castManaBase))) {
@@ -3326,6 +3377,12 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     const spentCasts = shouldEmitActions && strategyActorId && !commandProposals
       ? learnSpentCasts(view().context.spentCasts?.[strategyActorId], payload.dealtCasts, tick, primerCast(view().context.moves?.[strategyActorId], tick))
       : null;
+    // #1168 — how its fights are going, and whom it has given up on its own account (an order fights on).
+    const stalemates = shouldEmitActions && strategyActorId && !commandProposals
+      ? learnStalemates(view().context.stalemates?.[strategyActorId], { view: observationView, dealt: payload.dealtCasts }) : null;
+    const givenUp = stalemates ? givenUpTargets(stalemates, { record: decidingActor,
+      kinds: resolveActorMotivationKinds(observationView, strategyActorId, payload) }) : [];
+    if (givenUp.length > 0) payload = { ...payload, givenUp };
     let strategyEntry = null;
     let strategyTurn = null;
     if (shouldEmitActions && strategyActorId) {
@@ -3349,11 +3406,15 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       : null;
     const rememberedContact = shouldEmitActions && strategyActorId && !commandProposals
       && !resolveNearestHostile(observationView, strategyActorId)
+      && !givenUp.includes(view().context.contacts?.[strategyActorId]?.targetId)
       ? view().context.contacts?.[strategyActorId] ?? null
       : null;
     const blockerEntry = event === "decide" && strategyActorId && decidingActor?.position
       ? { actorId: strategyActorId, entry: learnBlockers({ known: view().context.blockers?.[strategyActorId], view: observationView,
-        self: decidingActor, lastMove: refusedStep(view().context.moves?.[strategyActorId], decidingActor.position, tick), tick, tileKinds: resolveTileKinds(observationView, payload), baseTiles }) }
+        self: decidingActor, lastMove: refusedStep(view().context.moves?.[strategyActorId], decidingActor.position, tick),
+        knockedOff: givenUpTargets(view().context.stalemates?.[strategyActorId], { record: decidingActor,
+          kinds: resolveActorMotivationKinds(observationView, strategyActorId, payload) }).length > 0
+          ? knockedOffCell(view().context.moves?.[strategyActorId], decidingActor.position, tick) : null, tick, tileKinds: resolveTileKinds(observationView, payload), baseTiles }) }
       : null;
     // #1099 — a friendly actor's sighting of its ally, kept and used the same way.
     const allyEntry = event === "decide" && strategyActorId && payload.command === undefined
@@ -3622,6 +3683,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(shouldEmitActions && strategyActorId ? { fieldEntry: { actorId: strategyActorId,
         entry: { ...(Object.keys(rememberedHarm).length > 0 ? { harm: rememberedHarm } : {}), ...(rest ? { rest } : {}) } } } : {}),
       ...(shouldEmitActions && strategyActorId ? { heldBackEntry: { actorId: strategyActorId, entry: heldBack } } : {}),
+      ...(stalemates ? { stalemateEntry: { actorId: strategyActorId, entry: stalemates } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
       // #457 — where a move was proposed from, and #478 which holding a take claimed, so next
       // turn can tell it was refused.

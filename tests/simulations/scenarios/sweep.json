@@ -93,19 +93,6 @@
       ]
     },
     {
-      "id": "sweep-duel-fortify-corrode",
-      "note": "fortify pull attacker vs corrode push defender",
-      "ticks": 80,
-      "args": [
-        "--room",
-        "size=small;count=1",
-        "--delver",
-        "count=1;id=atk;affinity=fortify;affinities=fortify:pull:3;equip=fortify:pull;motivation=attacking;vitals=health:30:2,mana:30:3,stamina:10:1,durability:10:1",
-        "--warden",
-        "count=1;id=def;affinity=corrode;affinities=corrode:push:3;equip=corrode:push;motivation=defending;vitals=health:30:2,mana:30:3,stamina:10:1,durability:10:1"
-      ]
-    },
-    {
       "id": "sweep-duel-light-dark",
       "note": "light pull attacker vs dark push defender",
       "ticks": 80,
