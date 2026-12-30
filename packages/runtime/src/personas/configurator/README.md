@@ -247,6 +247,9 @@ any field differs from `DEFAULT_VITALS`; the create result lists them under `vit
 is above its mana max: core never pays more than the pool holds, so that cast is never made and the Actor
 falls through to a weaker slot. It reports and changes nothing; `agon create` lists the rows under
 `unaffordableCasts` and warns on stderr.
+`reportUnpayableUpkeep` (#1185) does the same for a trap: each emit or draw whose upkeep a turn is above its
+mana max (no `mana=` is a max of 0), which goes off on the first turn and never comes back. `agon create`
+lists the rows under `unpayableTraps` and warns on stderr.
 
 The existing `configurator_satisfiability` constraint domain remains reserved for Z9 object-placement
 assignment, which is a genuine combinatorial search. It uses

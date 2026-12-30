@@ -6,6 +6,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Added
 
+- `agon create` / `agon_create`: a trap whose emit or draw costs more mana a turn than its mana max, so it can never stay lit, is warned about on stderr and listed under `unpayableTraps` (#1185).
 - `play:ascii --logical-keys <json>`: scripted keys by name (`["ArrowUp","Enter"]`), played after `--keys`. `agon play` passes them through.
 
 ### Fixed

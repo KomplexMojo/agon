@@ -157,6 +157,10 @@ export async function writeBuildOutputs({
     console.error(`warning: ${actorId} holds ${affinity}:${range}:${intensity}, which costs ${mana} mana a cast, `
       + `but its mana max is ${manaMax}; it can never cast it.`);
   }
+  for (const { actorId, affinity, range, intensity, upkeep, manaMax } of buildResult.unpayableTraps ?? []) {
+    console.error(`warning: ${actorId} holds ${affinity}:${range}:${intensity}, which costs ${upkeep} mana a turn, `
+      + `but its mana max is ${manaMax}; it can never keep it lit.`);
+  }
   const winnable = buildResult.winnable;
   if (winnable && winnable.status !== "winnable") console.error(`warning: ${configurator.describeWinnable(winnable)}`);
   // #302: each room asked to favour a kind, and whether the finished level holds it.
@@ -200,6 +204,8 @@ export async function writeBuildOutputs({
       ...(buildResult.vitalsReport?.length > 0 ? { vitalsReport: buildResult.vitalsReport } : {}),
       // #732: casts a held affinity can never make, because they cost more than the mana max.
       ...(buildResult.unaffordableCasts?.length > 0 ? { unaffordableCasts: buildResult.unaffordableCasts } : {}),
+      // #1185: traps that can never pay their upkeep, so never stay lit.
+      ...(buildResult.unpayableTraps?.length > 0 ? { unpayableTraps: buildResult.unpayableTraps } : {}),
       // #304: whether the level can be won, when asked.
       ...(winnable ? { winnable } : {}),
       ...(fieldReport ? { fieldReport } : {}),
