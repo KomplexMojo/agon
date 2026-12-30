@@ -241,7 +241,8 @@ Options:
                 goals in order (reach:exit|reach:<x>/<y>, defeat:<id>, take:<id>, guard:<id>[:radius], follow:<id>[:distance],
                 lead:<id>[:distance], hold:<x>/<y>:<ticks>, survive[:distance]), JSON { goals, tactics? } or a .json file.
                 goal_oriented follows the goals, strategy_focused and user_controlled the tactics too; any other actor
-                ignores it. The create result lists ignored parts and unknown targets under strategyReport.
+                ignores it. The create result lists ignored parts under strategyReport. An id may be a spec's
+                id= or its built <id>-<n>; a target the level lacks is refused.
   --prompt        Prompt override (llm-plan)
   --budget-loop   Enable budget loop (layout then actors)
   --budget-pool   Budget pool weight entry (repeatable): id=weight (e.g., player=0.2)

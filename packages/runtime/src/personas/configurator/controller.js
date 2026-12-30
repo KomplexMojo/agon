@@ -119,6 +119,9 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     levelObjectRequests: services.levelObjectRequests,
     // #301 — relational placement constraints: the `--place` spec grammar and its canonical shape.
     parsePlacementConstraint: services.parsePlacementConstraint,
+    // #1187 — a spec id (`guard`) or a built id (`guard-1`) in any field that names an actor.
+    resolveActorRefs: services.resolveActorRefs,
+    requireKnownStrategyTargets: services.requireKnownStrategyTargets,
     normalizePlacementConstraints: services.normalizePlacementConstraints,
     // #867 — level objectives: the `--objective` spec grammar, and whether this level can satisfy them.
     parseObjectiveSpec: services.parseObjectiveSpec,

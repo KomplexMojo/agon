@@ -556,6 +556,13 @@ times as many turns before the answer is `deferred`. Z3 was measured against the
 the verdict is in `docs/design/winnability-solver-ledger.md`. Pinned by
 `tests/personas/configurator/configurator-winnable.test.mjs`.
 
+### Actor references (#1187)
+
+`actor-refs.js` owns which names a spec may use for an actor. `resolveActorRefs` turns a spec's own id
+(`guard`) into the built id (`guard-1`) in every field that names an actor, as the specs are read, and
+refuses an id that stands for several actors. `requireKnownStrategyTargets` refuses a built level whose
+strategies name nobody; a level loaded for play is not checked (the goal stalls).
+
 ### Relational placement constraints (#301, 2026-10-18)
 
 `placement-constraints.js` owns the shape, the `--place` grammar (`parsePlacementConstraint`,

@@ -1,6 +1,6 @@
 // agon create `strategy=` on delver and warden specs (Phase 2b), end to end: the level carries
 // each actor's strategy beside the roster, the create result reports the parts an actor's
-// thinking will not follow and the targets the level lacks, and malformed ones are refused.
+// thinking will not follow, and malformed ones (or targets the level lacks, #1187) are refused.
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
@@ -35,7 +35,7 @@ test("compact goals reach every actor a card makes, beside the roster", () => {
   }
 });
 
-test("a JSON strategy file carries tactics; parts an actor ignores and unknown targets are reported", () => {
+test("a JSON strategy file carries tactics; parts an actor ignores are reported", () => {
   const dir = mkdtempSync(join(tmpdir(), "agon-strategy-file-"));
   const file = join(dir, "guard.json");
   writeFileSync(file, JSON.stringify({
@@ -46,7 +46,7 @@ test("a JSON strategy file carries tactics; parts an actor ignores and unknown t
     "--delver", `count=1;id=hero;affinity=wind;motivation=user_controlled;${FLOOR}`,
     "--delver", `count=1;id=sharp;affinity=earth;motivation=exploring+strategy_focused;${FLOOR};strategy=${file}`,
     "--delver", `count=1;id=plain;affinity=earth;motivation=exploring+goal_oriented;${FLOOR};strategy=${file}`,
-    "--warden", `count=1;id=keeper;affinity=fire;motivation=stationary;strategy=defeat:ghost`,
+    "--warden", `count=1;id=keeper;affinity=fire;motivation=stationary;strategy=defeat:hero`,
   ]);
   try {
     assert.equal(run.result.status, 0, run.result.stderr);
@@ -54,7 +54,7 @@ test("a JSON strategy file carries tactics; parts an actor ignores and unknown t
       [{ when: { vital: "health", below: 40 }, do: { kind: "retreat" } }]);
     const byActor = (left, right) => (left.actorId < right.actorId ? -1 : 1);
     assert.deepEqual([...run.json.strategyReport].sort(byActor), [
-      { actorId: "keeper-1", depth: "none", ignored: ["goals"], unknownTargets: ["ghost"] },
+      { actorId: "keeper-1", depth: "none", ignored: ["goals"] },
       { actorId: "plain-1", depth: "goals", ignored: ["tactics"] },
     ]);
   } finally {

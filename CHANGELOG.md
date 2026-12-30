@@ -10,6 +10,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- `agon create` / `agon_create`: `--tactic` `leader=`, `--place`, `leader=`, `escort=`, `strategy` targets and `--objective` take a spec's `id=` as well as the built `<id>-<n>`; an `id=` with `count` above 1 is refused, naming its actors. A `strategy` that names an actor the level lacks is now refused (it was reported under `strategyReport` and stalled in play) (#1187).
 - `agon recipes --kind tactic`, `agon recipe torch`, `agon_recipe_list` and `agon_recipe_show` include `torch`, priced for `light`, the only kind a torch is (#1188).
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
 
