@@ -636,6 +636,9 @@ Inputs/outputs:
   A vital written exactly as the default (`health:1:0`, `mana:0:0`, `stamina:0:0`, `durability:1:0`) counts as unset.
   A held push or pull that costs more mana than the actor's mana max can never be cast; it is kept, warned on stderr,
   and listed in the result's `unaffordableCasts` as `{ actorId, affinity, range, intensity, mana, manaMax }` (#732).
+- A trap (`--hazard`, or one a tactic adds) whose emit or draw costs more mana a turn than its mana max can
+  never stay lit. It is kept, warned about on stderr and listed in the result's `unpayableTraps` as
+  `{ actorId, affinity, range, intensity, upkeep, manaMax }` (#1185). A trap with no `mana=` has a max of 0.
 - `--delver` and `--warden` accept `strategy=`: standing orders each actor the card makes follows on its own turns.
   Compact goals run in order: `reach:exit|reach:<x>/<y>`, `defeat:<id>`, `take:<id>`, `guard:<id>[:radius]`,
   `follow:<id>[:distance]`, `lead:<id>[:distance]` (to the exit), `hold:<x>/<y>:<ticks>`, `survive[:distance]`.

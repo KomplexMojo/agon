@@ -15,6 +15,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 ### Added
 
 - `holdsBack` on `view().actors` (#1180): why a fighter in sight does not cast, `{ reason: "casts_take_nothing", targetId, targetLabel }`. The `notice.inSight` params and `inSight` of `agon play-session` and the `agon_play_*` tools carry it, and the default words read "its casts do nothing to you".
+- `agon create` / `agon_create`: a trap whose emit or draw costs more mana a turn than its mana max, so it can never stay lit, is warned about on stderr and listed under `unpayableTraps` (#1185).
 - `play:ascii --logical-keys <json>`: scripted keys by name (`["ArrowUp","Enter"]`), played after `--keys`. `agon play` passes them through.
 - Types for what is inside `session.view()`, and for `view()` and `frame().view` on the game controller and `createGame` (#1192): `PlayView`, `PlayPlayer`, `PlayActor`, `PlayHazard`, `PlayStatus` and the rest, exported from `/client`. These fields were `any`, so a misspelt field compiled. A strict TypeScript game now has to allow for `player` being null and for an actor's `vitals`, `affinities` and `motivations` being hidden by fog. JavaScript games are not affected.
 
@@ -26,7 +27,9 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - Playtest scenarios (`scenarioArgs`, `createArgs`): a warden no longer starts with only the weapons the player has equipped (#1191); it takes another harmful kind's, at the same price. Levels for some seeds change.
 - `agon create` / `agon_create`: a warden or minion that a `--tactic` seats keeps off the cells round every resource, so the resource's cage closes. Where there is too little room the level still builds and the tactic's `placementReport` row names who stands there. Levels built with `ambush`, `retinue`, `boss_room` or `auto` can seat their wardens differently for the same seed (#1186).
 - `agon create` / `agon_create`: `--tactic` `leader=`, `--place`, `leader=`, `escort=`, `strategy` targets and `--objective` take a spec's `id=` as well as the built `<id>-<n>`; an `id=` with `count` above 1 is refused, naming its actors. A `strategy` that names an actor the level lacks is now refused (it was reported under `strategyReport` and stalled in play) (#1187).
+- Playtest scenarios (`scenarioArgs`, `createArgs`): the traps in every scenario but `fields` are now range 1, intensity 2, `mana=regen:40:40:8`, so a harmful one costs a delver something instead of being healed back or going out for good (#1185). Levels and their prices change.
 - `agon recipes --kind tactic`, `agon recipe torch`, `agon_recipe_list` and `agon_recipe_show` include `torch`, priced for `light`, the only kind a torch is (#1188).
+- Playtest scenarios (`scenarioArgs`, `createArgs`): a warden no longer starts with only the weapons the player has equipped (#1191); it takes another harmful kind's, at the same price. Levels for some seeds change.
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
 
 ## 0.18.0

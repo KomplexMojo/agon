@@ -62,6 +62,9 @@ const configuratorApplyAuthoredActorVitalFloors = createConfiguratorPersona({ cl
 // #732: the casts an authored actor holds but its mana max can never pay for, for the create result.
 const configuratorReportUnaffordableCasts = createConfiguratorPersona({ clock: UNUSED_CLOCK })
   .authorCandidates.reportUnaffordableCasts;
+// #1185: the traps whose upkeep their mana max can never pay, for the create result.
+const configuratorReportUnpayableUpkeep = createConfiguratorPersona({ clock: UNUSED_CLOCK })
+  .authorCandidates.reportUnpayableUpkeep;
 
 const SCHEMAS = Object.freeze({
   solverRequest: SOLVER_REQUEST_SCHEMA,
@@ -245,6 +248,7 @@ export async function orchestrateBuild({
   // #371: values someone set that a vital floor raised, for the create result.
   const vitalsReport = [];
   const unaffordableCasts = [];
+  const unpayableTraps = [];
   let fieldReport;
   let solverRequest = null;
   let solverResult = null;
@@ -750,6 +754,9 @@ export async function orchestrateBuild({
 
     resolvedActors = resolvedActors || actorsInput.actors;
     const barrierCellKey = (point) => `${point?.x},${point?.y}`;
+    // #1185: asked once every trap is seated (authored, tactic and field ones) and the unaffordable dropped.
+    unpayableTraps.push(...placedActors.filter((actor) => actor?.category === "hazard")
+      .flatMap(configuratorReportUnpayableUpkeep));
     const rosterBeforeBarriers = [...actorsInput.actors, ...placedActors];
     const occupiedBeforeBarriers = new Set(
       rosterBeforeBarriers
@@ -960,6 +967,7 @@ export async function orchestrateBuild({
     solverDecisions,
     vitalsReport,
     unaffordableCasts,
+    unpayableTraps,
     spendProposal,
     budgetReceipt,
     affinityRules,

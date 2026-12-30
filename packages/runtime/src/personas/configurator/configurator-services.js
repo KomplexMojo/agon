@@ -45,6 +45,7 @@ import {
   applyAffinityDerivedVitalRequirements,
   applyAuthoredActorVitalFloors,
   reportUnaffordableCasts,
+  reportUnpayableUpkeep,
   applyMotivationDerivedVitalRequirements,
   applyViabilityDerivedVitalRequirements,
   assessDelverStructure,
@@ -406,6 +407,8 @@ export function attachConfiguratorServices({ fsm } = {}) {
     applyAuthoredActorVitalFloors,
     /** #732 — held casts dearer than the actor's mana max: reported, never raised. */
     reportUnaffordableCasts,
+    /** #1185 — a trap's emit or draw dearer a turn than its mana max: reported, never raised. */
+    reportUnpayableUpkeep,
     /**
      * "What are this card's vitals, with defaults applied?" — a question about card
      * shape, which is why the Allocator asks it rather than answering it. It priced
