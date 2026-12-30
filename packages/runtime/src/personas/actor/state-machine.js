@@ -184,7 +184,7 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     const heldBackEntry = payload.heldBackEntry;
     if (heldBackEntry && typeof heldBackEntry.actorId === "string" && heldBackEntry.actorId) {
       const heldBack = { ...(context.heldBack || {}) };
-      if (Object.keys(heldBackEntry.entry ?? {}).length > 0) heldBack[heldBackEntry.actorId] = { ...heldBackEntry.entry };
+      if (Object.keys(heldBackEntry.entry ?? {}).length > 0) heldBack[heldBackEntry.actorId] = structuredClone(heldBackEntry.entry);
       else delete heldBack[heldBackEntry.actorId];
       if (Object.keys(heldBack).length > 0) nextContext.heldBack = heldBack;
       else delete nextContext.heldBack;

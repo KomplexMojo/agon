@@ -178,9 +178,9 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 - **What it replaces:** a wait, or a round of its room. A walk to the exit, a cast, a take, a heal, a retreat (#1119), a command and an order come first. An attacker that sees someone it can still hurt goes for them.
 - **Who holds:** a `stationary` actor, one that cannot move, and one nobody has struck: a guard keeps its place beside someone who only stands there. One whose own lit field harms its attacker stays too.
-- **Hits from out of sight:** a hit often shoves it out of sight of whoever cast it, so a cast from someone unseen counts as theirs once a hostile it cannot hurt is beside it.
+- **Hits from out of sight:** a hit often shoves it out of sight of whoever cast it, so a cast from someone unseen counts as theirs once a hostile it cannot hurt is beside it. Hit again with no fighter in sight, round a corner say, it goes from where it last saw them.
 
-It is kept per actor in the view's `heldBack` (`{ struck?, targetId?, reason? }`): the turn it was last struck and, while it neither casts nor does anything else but move or wait, whom it holds back from and why (`"casts_take_nothing"`). The play session shows the last two as `holdsBack` on `view().actors`.
+It is kept per actor in the view's `heldBack` (`{ struck?, lastSeen?: { id, x, y }, targetId?, reason? }`): the turn it was last struck, where it last saw the one it cannot hurt and, while it neither casts nor does anything else but move or wait, whom it holds back from and why (`"casts_take_nothing"`). The play session shows `targetId` and `reason` as `holdsBack` on `view().actors`.
 
 **Healing allies (#1117).** An actor with a motivation of its own and an equipped push of a restoring kind (growth, fortify, light) casts it at a hurt ally in reach, whichever motivations it has. An open attack comes first, as do commands, orders, a reflex and leaving a lethal field; walking and following wait.
 

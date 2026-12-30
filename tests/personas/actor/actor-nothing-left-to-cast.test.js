@@ -159,6 +159,18 @@ test("struck from out of sight, it steps away once that hostile is beside it aga
   assert.equal((await ask({ known: { struck: -3 } })).actions[0].kind, "wait", "eight turns on it has forgotten");
 });
 
+test("hit again round a corner, it goes from where it last saw its attacker", async () => {
+  const lastSeen = { id: "foe", x: 4, y: 3 };
+  const gone = { lifecycle: "exited" }; // out of its sight: the observation the runtime scopes would leave it out
+  const hit = await ask({ receivedHits: UNSEEN, known: { struck: 4, lastSeen }, foe: gone });
+  assert.equal(hit.actions[0].kind, "move");
+  assert.ok(away(hit.actions[0].params.target, lastSeen) >= 2, JSON.stringify(hit.actions));
+  assert.equal(hit.context.heldBack.self.reason, undefined, "it sees no one to explain");
+  assert.deepEqual(hit.context.heldBack.self.lastSeen, lastSeen);
+  assert.equal((await ask({ known: { struck: 4, lastSeen }, foe: gone })).actions[0].kind, "wait", "not hit again: it holds");
+  assert.equal((await ask({ receivedHits: UNSEEN, foe: gone })).actions[0].kind, "wait", "it never saw who it was");
+});
+
 test("an attacker with someone else in sight it can hurt goes for them", async () => {
   const { actions } = await ask({ self: { motivations: ["attacking"] }, receivedHits: STRUCK, others: [["other", { x: 8, y: 3 }]] });
   assert.equal(actions[0].kind, "move");

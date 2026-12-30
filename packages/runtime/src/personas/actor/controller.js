@@ -2953,7 +2953,8 @@ const WAY_OUT_STEPS = 3;
  * within WAY_OUT_STEPS, nearer to an ally; no step on the way goes nearer to them. No step leads into worse harm. One that cannot move, or that is `stationary`, holds.
  *
  * Returns null when this does not apply, else `{ entry, steps }`: `entry` is what the Actor keeps, the
- * turn it was last struck and whom it holds back from; `steps` holds its step, if it has one.
+ * turn it was last struck, where it last saw the one it cannot hurt, and whom it holds back from while it
+ * sees them; `steps` holds its step, if it has one.
  */
 function resolveHoldingBack({ known, record, kinds, view, observation, payload, baseTiles, simConfig, spentCasts, tick }) {
   if (!record?.position || record.lifecycle !== "alive" || !kinds.some(motivationHasCombatRole)
@@ -2968,19 +2969,24 @@ function resolveHoldingBack({ known, record, kinds, view, observation, payload, 
   // A trap or a pickup is left to the field rules, as for a retreat (#1119).
   const threats = resolveThreats(view, record.id).filter(({ actor }) => (actor.motivations ?? []).length > 0);
   const [nearest] = threats.filter(unhurt);
+  const lastSeen = nearest ? { id: nearest.actor.id, x: nearest.actor.position.x, y: nearest.actor.position.y } : known?.lastSeen;
   const hits = Array.isArray(payload?.receivedHits) ? payload.receivedHits : [];
   const struckBy = (id) => hits.some((hit) => hit.sourceId === id);
   // A hit shoves it out of sight of whoever cast it, so a cast from someone unseen counts as theirs.
   const struckNow = threats.some((threat) => unhurt(threat) && struckBy(threat.actor.id));
   const now = Number.isFinite(tick) ? tick : 0;
-  const struck = struckNow || hits.some((hit) => hit.event === "cast" && !hit.sourceId) ? now
+  const struckUnseen = hits.some((hit) => hit.event === "cast" && !hit.sourceId);
+  const struck = struckNow || struckUnseen ? now
     : now - known?.struck < SPENT_CAST_TURNS ? known.struck : undefined;
-  const entry = { ...(struck === undefined ? {} : { struck }), ...(nearest ? { targetId: nearest.actor.id, reason: "casts_take_nothing" } : {}) };
-  const reached = nearest && struck !== undefined && (struckNow || nearest.distance <= 1);
+  const entry = { ...(struck === undefined ? {} : { struck }), ...(lastSeen && (nearest || struck !== undefined) ? { lastSeen } : {}), ...(nearest ? { targetId: nearest.actor.id, reason: "casts_take_nothing" } : {}) };
+  // Hit with no fighter in sight, round a corner say, it goes from where it last saw the one it cannot hurt.
+  const hidden = struckUnseen && threats.length === 0 && lastSeen && spentSlots(spentCasts, lastSeen.id).length > 0;
+  const reached = hidden || (nearest && struck !== undefined && (struckNow || nearest.distance <= 1));
   // An attacker with someone else in sight it can still hurt goes for them instead.
   const hunts = kinds.some(motivationPursues) && threats.some((threat) => !unhurt(threat));
   if (!reached || hunts || record.capabilities?.canMove === false || kinds.includes("stationary")) return { entry, steps: [] };
-  const gap = (cell) => Math.min(...threats.map(({ actor }) => chebyshev(cell, actor.position)));
+  const against = hidden ? [lastSeen] : threats.map(({ actor }) => actor.position);
+  const gap = (cell) => Math.min(...against.map((position) => chebyshev(cell, position)));
   const allies = sideOf(view, record.id).allies.filter(({ actor }) => (actor.motivations ?? []).length > 0);
   const toAlly = (cell) => Math.min(...allies.map(({ actor }) => chebyshev(cell, actor.position)));
   const safety = (cell) => fieldUtilityRanks({ endPosition: cell, actorRecord: record, affinityFields: observation?.affinityFields,
@@ -3425,7 +3431,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         holdsBack = Boolean(holdingBack?.entry.targetId) && reflex.proposals.length === 0;
         const strays = !actorCanExit(decidingActor) || mobilityPlacesActor(mobilityKinds);
         const steps = keepNear ? keepProposalsNear(holdingBack?.steps ?? [], keepNear) : holdingBack?.steps ?? [];
-        if (holdsBack && steps.length > 0
+        if (reflex.proposals.length === 0 && steps.length > 0
           && derivedProposals.every(({ kind }) => kind === "wait" || (kind === "move" && strays))) derivedProposals = goalProposals = steps;
       }
       if (healsAllies && isSelfDirected(observationView, strategyActorId, payload)) {
@@ -3450,9 +3456,9 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (derivedProposals.length === 0 && (strategyTurn || isSelfDirected(observationView, strategyActorId, payload))) derivedProposals = [{ kind: "wait" }];
       if (yieldsMove && derivedProposals[0]?.kind === "move") derivedProposals = [{ kind: "wait" }];
     }
-    const heldBack = holdingBack && { ...(holdingBack.entry.struck === undefined ? {} : { struck: holdingBack.entry.struck }),
-      ...(holdsBack && derivedProposals.every(({ kind }) => kind === "wait" || kind === "move")
-        ? { targetId: holdingBack.entry.targetId, reason: holdingBack.entry.reason } : {}) };
+    const { targetId: heldTarget, reason: heldReason, ...heldMemory } = holdingBack?.entry ?? {};
+    const heldBack = holdingBack && { ...heldMemory, ...(holdsBack && derivedProposals.every(({ kind }) => kind === "wait" || kind === "move")
+      ? { targetId: heldTarget, reason: heldReason } : {}) };
     // CR.6 — the Actor derives CANDIDATE proposals. Budget admissibility used to
     // be decided here by a local filterBudgetedProposals; the policy now lives in
     // personas/allocator/proposal-admissibility.js and reaches the Actor only as
