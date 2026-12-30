@@ -18,7 +18,7 @@
  */
 import { HUD_VITAL_LABELS } from "../render/actor-hud-model.js";
 import { BATTLE_LOG_WORDS, conditionNote } from "../render/battle-log-lines.js";
-import { aimLabel, keyLabel, LEVELS, lootLabel, motivationNote, revealNote, signed } from "./messages.js";
+import { aimLabel, keyLabel, LEVELS, lootLabel, motivationNote, revealNote, signed } from "./message-words.js";
 
 /** Friendlier words for core's rejection codes; the raw name is the fallback. */
 export const REJECTION_MESSAGES = Object.freeze({

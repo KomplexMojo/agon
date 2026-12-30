@@ -1,5 +1,5 @@
 import { advanceActorExit, EXIT_DWELL_TICKS } from "../rules/actor-exit.ts";
-import type { ActorCastTrail, ActorSpreadEmber, ActorPosition, ActorRecord, ActorRegistrySnapshot, ActorVitalKind, ActorAffinityKey, TerrainKind, AffinityKind, AffinityExpression, ActorVitalRecord } from './actor-types.ts';
+import type { ActorCastTrail, ActorSpreadEmber, ActorPosition, ActorRecord, ActorRegistrySnapshot, ActorVitalKind, ActorAffinityKey, TerrainKind, AffinityKind, AffinityExpression, ActorVitalRecord, ActorMoveRejection } from './actor-types.ts';
 
 import { validateActorRecordVitals, changeActorVital, regenerateActor } from './actor-vitals.ts';
 import { chargeActorAffinityUpkeep, recoverActorAffinity } from '../rules/actor-upkeep.ts';
@@ -13,9 +13,7 @@ import { validateActorHoldings, exposeDefeatHoldings, takeActorHolding } from '.
 
 const TERRAIN = new Set<TerrainKind>(['wall', 'floor', 'spawn', 'exit']);
 
-/** ValidationError names a refused move reports (`validate/inputs.ts`). */
-export type ActorMoveRejection = 'WrongActor' | 'InvalidCapability' | 'OutOfBounds' | 'NotAdjacent'
-  | 'BlockedByWall' | 'ActorCollision';
+export type { ActorMoveRejection };
 const ACTOR_FIELDS = new Set([
   'id', 'alignment', 'position', 'lifecycle', 'defeatVital', 'vitals',
   'capabilities', 'motivations', 'affinities', 'activeAffinityKey', 'holdings', 'exitDwell', 'escortOf', 'minionOf', 'bondLapsed', 'affinityExhausted',

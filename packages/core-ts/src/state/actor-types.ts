@@ -234,3 +234,26 @@ export type ActorAction = { actorId: string; tick: number } & (
   // #460: raise a line of barriers at a tile with an equipped push (#413's raise, now its own action).
   | { kind: "raise_barrier"; params: { target: ActorPosition; affinityKey?: ActorAffinityKey } }
 );
+
+/** ValidationError names a refused move reports (`validate/inputs.ts`). */
+export type ActorMoveRejection = 'WrongActor' | 'InvalidCapability' | 'OutOfBounds' | 'NotAdjacent'
+  | 'BlockedByWall' | 'ActorCollision';
+
+/**
+ * What the cast and affinity rules ask of the actor registry (`actor-registry.ts`, which is one).
+ * Declared here so that those rules, which the registry's own imports lead back to, need not import
+ * it (#1182).
+ */
+export interface ActorRegistryPort {
+  getActor(id: string): ActorRecord | null;
+  getActorsAt(point: ActorPosition): ActorRecord[];
+  changeVital(id: string, key: ActorVitalKind, delta: number): number;
+  spendAffinityCharge(id: string, key: ActorAffinityKey, cost: number): boolean;
+  soakActor(id: string, turns: number): boolean;
+  explainMove(id: string, target: ActorPosition, from?: ActorPosition): ActorMoveRejection | null;
+  moveActor(id: string, target: ActorPosition): boolean;
+  isWall(point: ActorPosition): boolean;
+  isMovementBlocked(point: ActorPosition): boolean;
+  raiseBarrierAt(point: ActorPosition, record: Omit<ActorRecord, 'id' | 'position'>): string | null;
+  leaveCastTrail(trail: ActorCastTrail): void;
+}
