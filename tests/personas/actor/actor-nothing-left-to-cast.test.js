@@ -76,15 +76,29 @@ test("with no step out of reach it holds, and says why", async () => {
   assert.ok(turns.slice(2).every((turn) => turn.says?.targetId === "foe" && turn.says.reason === "casts_take_nothing"), JSON.stringify(turns));
 });
 
-test("with no step out of reach it goes towards an ally in sight", async () => {
-  // Against the east wall: the cells up and down the wall are as near its attacker as it is.
+test("against a wall it goes along it, towards an ally in sight", async () => {
+  // No neighbouring cell is further from its attacker, but two steps up or down the wall are.
   const tiles = ["######", "S....#", "#....#", "#....#", "#....#", "#....E", "######"];
   const light = { kind: "light", expression: "emit", stacks: 5, intensity: 1 };
-  const self = fighter("warden", "self", { x: 4, y: 2 }, ["defending"], [push("fire"), light]);
-  const ally = fighter("warden", "ally", { x: 4, y: 5 }, ["stationary"], [push("water")]);
-  const turns = await play({ tiles, rooms: [], ticks: 4, actors: [self, striker("fire", { x: 3, y: 2 }), ally] });
-  const step = turns.find((turn) => turn.did === "move");
-  assert.deepEqual(step?.self, { x: 4, y: 3 }, JSON.stringify(turns));
+  for (const [allyY, stepY] of [[5, 4], [1, 2]]) {
+    const self = fighter("warden", "self", { x: 4, y: 3 }, ["defending"], [push("fire"), light]);
+    const ally = fighter("warden", "ally", { x: 3, y: allyY }, ["stationary"], [push("water")]);
+    const turns = await play({ tiles, rooms: [], ticks: 4, actors: [self, striker("fire", { x: 3, y: 3 }), ally] });
+    assert.deepEqual(turns.find((turn) => turn.did === "move")?.self, { x: 4, y: stepY }, JSON.stringify(turns));
+  }
+});
+
+test("it leaves a corner", async () => {
+  const turns = await play({ actors: [fighter("warden", "self", { x: 9, y: 1 }, ["defending"], [push("fire")]),
+    { ...striker("fire", { x: 8, y: 2 }), motivations: ["stationary", "defending"] }], ticks: 9 });
+  assert.ok(turns.some((turn) => away(turn.self, turn.foe) >= 2), JSON.stringify(turns));
+});
+
+test("with no way out of reach it goes nearer to an ally", async () => {
+  // A dead end two cells wide: every cell of it is beside its attacker.
+  const { actions } = await ask({ receivedHits: STRUCK, tiles: ["######", "#....#", "#....#", "######"], self: { position: { x: 4, y: 1 } },
+    foe: { position: { x: 3, y: 2 } }, others: [["ally", { x: 1, y: 2 }, "dungeon"]] });
+  assert.deepEqual(actions.map(({ kind, params }) => [kind, params.target]), [["move", { x: 3, y: 1 }]]);
 });
 
 test("nobody strikes it: it keeps its place, and still says why it does not cast", async () => {
@@ -112,7 +126,71 @@ test("it tries its cast again once the memory of it has lapsed", async () => {
   assert.ok(turns.filter((turn) => turn.did === "cast_affinity").length === 2, JSON.stringify(turns));
 });
 
+/** One turn asked of the persona itself, after it has seen its fire take nothing from `foe`. */
+async function ask({ self = {}, foe = {}, others = [], receivedHits = [], known = {}, payload = {}, tiles = HALL } = {}) {
+  const [{ createActorPersona }, { TickPhases }] = await Promise.all([
+    import("../../../packages/runtime/src/personas/actor/persona.js"),
+    import("../../../packages/runtime/src/personas/_shared/tick-state-machine.mts"),
+  ]);
+  const one = (id, alignment, position, motivations, affinities) => ({ id, alignment, lifecycle: "alive", position, motivations, affinities,
+    activeAffinityKey: `${affinities[0].kind}:${affinities[0].expression}`,
+    capabilities: { canMove: true, canCast: true, canEquip: false, canExit: false, blocksMovement: true },
+    vitals: { health: { current: 40, max: 40, regen: 0 }, mana: { current: 40, max: 40, regen: 0 } } });
+  const actors = [{ ...one("self", "dungeon", { x: 5, y: 3 }, ["defending"], [push("fire")]), ...self },
+    { ...one("foe", "external", { x: 4, y: 3 }, ["defending"], [push("earth")]), ...foe },
+    ...others.map(([id, position, side = "external"]) => one(id, side, position, ["defending"], [push("earth")]))];
+  const persona = createActorPersona({ clock: () => "fixed", from: { state: "idle",
+    context: { lastEvent: null, updatedAt: "fixed", lastProposalCount: 0, spentCasts: { self: { foe: { "fire:push": 4 } } }, heldBack: { self: known } } } });
+  const turn = { actorId: "self", observation: { tick: 5, actors, tiles: { baseTiles: tiles } }, baseTiles: tiles, initialState: { actors }, receivedHits, ...payload };
+  persona.advance({ phase: TickPhases.OBSERVE, event: "observe", payload: turn, tick: 5 });
+  persona.advance({ phase: TickPhases.DECIDE, event: "decide", payload: turn, tick: 5 });
+  return persona.advance({ phase: TickPhases.DECIDE, event: "propose", payload: turn, tick: 5 });
+}
+const STRUCK = [{ tick: 4, event: "cast", kind: "earth", expression: "push", sourceId: "foe" }];
+const UNSEEN = [{ tick: 4, event: "cast", kind: "earth", expression: "push" }];
+
+test("struck from out of sight, it steps away once that hostile is beside it again", async () => {
+  assert.equal((await ask()).actions[0].kind, "wait", "not struck yet");
+  assert.equal((await ask({ receivedHits: STRUCK })).actions[0].kind, "move");
+  const shoved = await ask({ receivedHits: UNSEEN });
+  assert.equal(shoved.actions[0].kind, "move", "the one who struck it may be the one it now sees");
+  assert.equal(shoved.context.heldBack.self.struck, 5);
+  assert.equal((await ask({ known: { struck: 1 } })).actions[0].kind, "move");
+  assert.equal((await ask({ known: { struck: -3 } })).actions[0].kind, "wait", "eight turns on it has forgotten");
+});
+
+test("an attacker with someone else in sight it can hurt goes for them", async () => {
+  const { actions } = await ask({ self: { motivations: ["attacking"] }, receivedHits: STRUCK, others: [["other", { x: 8, y: 3 }]] });
+  assert.equal(actions[0].kind, "move");
+  assert.equal(actions[0].params.target.x, 6);
+  const defender = await ask({ receivedHits: STRUCK, others: [["other", { x: 7, y: 3 }]] });
+  // A defender does not, and its way out leads away from both: up or down between them, not towards the other.
+  assert.equal(defender.actions[0].kind, "move");
+  assert.equal(defender.actions[0].params.target.x, 5);
+});
+
+test("a lit field of another kind still harms its attacker, so it stays", async () => {
+  const { actions, context } = await ask({ receivedHits: STRUCK, self: { affinitySlots: 2, equippedAffinityKeys: ["fire:push", "decay:emit"],
+    affinities: [push("fire"), { kind: "decay", expression: "emit", stacks: 2, intensity: 1 }] } });
+  assert.equal(actions[0].kind, "wait");
+  assert.equal(context.heldBack?.self?.reason, undefined);
+});
+
+test("a solver is offered the step alone, and it ranks with a move rather than below a wait", async () => {
+  const { actions, effects, intentions } = await ask({ receivedHits: STRUCK,
+    payload: { runtimeDecisioning: { enabled: true, mode: "solver", preferred: "solver", targetAdapter: "z3" } } });
+  assert.deepEqual(actions, []);
+  assert.deepEqual(effects[0].request.problem.data.candidateActions.map(({ action }) => action.kind), ["move"]);
+  assert.deepEqual(intentions, []);
+  const plain = await ask({ receivedHits: STRUCK });
+  assert.ok(plain.intentions[0].intentClass > 100, JSON.stringify(plain.intentions));
+});
+
+test("a command clears what it held back from", async () => {
+  const { context } = await ask({ receivedHits: STRUCK, known: { struck: 3, targetId: "foe", reason: "casts_take_nothing" }, payload: { command: { kind: "wait" } } });
+  assert.equal(context.heldBack, undefined);
+});
+
 // ## TODO: Test Permutations
-// - an attacker with a second hostile it can still hurt goes for that one
-// - its own lit emit still harms the attacker: it stays and says nothing
-// - struck from out of sight: it steps away once that hostile is beside it again
+// - pulled in by a pull instead of pushed: it steps out again
+// - an escort steps out only as far as its ally's distance allows

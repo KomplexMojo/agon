@@ -131,8 +131,9 @@ export const DEFAULT_MESSAGES = Object.freeze({
   "notice.soaked": ({ turns }) => `Soaked for ${turns} more ${turns === 1 ? "turn" : "turns"}: each move costs more stamina.`,
   "notice.fieldRestores": ({ vitals = [] }) => `Field here: restores ${vitals.map(vitalName).join(", ")}`,
   "notice.departure": ({ actor, how, by }) => `${fullName(actor)} ${how === "exited" ? "left by the exit" : GONE_WORDS[actor?.role] ?? "is gone"}${goneByWords(by)}`,
-  "notice.inSight": ({ actor, revealed, motivations, off, soaked, condition }) => `${fullName(actor)}${revealNote({ revealed, motivations })}`
-    + `${off ? ` (${offWords(off)})` : ""}${soaked ? ` (soaked ${soaked})` : ""}${condition?.band ? ` (${conditionNote(condition, actor?.role)})` : ""}`,
+  "notice.inSight": ({ actor, revealed, motivations, off, soaked, condition, holdsBack }) => `${fullName(actor)}${revealNote({ revealed, motivations })}`
+    + `${off ? ` (${offWords(off)})` : ""}${soaked ? ` (soaked ${soaked})` : ""}${condition?.band ? ` (${conditionNote(condition, actor?.role)})` : ""}`
+    + `${holdsBack ? ` (its casts do nothing to ${holdsBack.self ? "you" : holdsBack.targetLabel ?? holdsBack.targetId})` : ""}`,
   "notice.party": ({ members = [] }) => `Party: ${members.map((member) => {
     const name = `${member.label ?? "?"} ${member.id}${motivationNote(member.motivations)}${MEMBER_STATE_WORDS[member.state] ?? ""}`;
     return member.active ? `[${name}]` : name;

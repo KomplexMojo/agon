@@ -2943,14 +2943,17 @@ function resolveFallBackTurn({ entry, dangers, inSight, takes, record, observati
   return { proposals: harmed ? null : [{ kind: "wait" }], entry: memory };
 }
 
+/** #1180: how far ahead a fighter looks for a cell out of its attacker's reach: out of a corner takes three steps. */
+const WAY_OUT_STEPS = 3;
+
 /**
  * #1180 (Darren, 2026-12-29): what a fighter does about someone every one of its casts takes nothing from
  * (`spentCasts`). Struck by them lately and still in their reach (struck last turn, or beside them), it
- * steps further from every fighter against it, or, with no such step, nearer to an ally without going
- * nearer to them. No step leads into worse harm. One that cannot move, or that is `stationary`, holds.
+ * goes to the nearest cell further from every fighter against it, along a wall if need be, or, with none
+ * within WAY_OUT_STEPS, nearer to an ally; no step on the way goes nearer to them. No step leads into worse harm. One that cannot move, or that is `stationary`, holds.
  *
  * Returns null when this does not apply, else `{ entry, steps }`: `entry` is what the Actor keeps, the
- * turn it was last struck and whom it holds back from; `steps` are its ways out, best first.
+ * turn it was last struck and whom it holds back from; `steps` holds its step, if it has one.
  */
 function resolveHoldingBack({ known, record, kinds, view, observation, payload, baseTiles, simConfig, spentCasts, tick }) {
   if (!record?.position || record.lifecycle !== "alive" || !kinds.some(motivationHasCombatRole)
@@ -2983,12 +2986,19 @@ function resolveHoldingBack({ known, record, kinds, view, observation, payload, 
   const safety = (cell) => fieldUtilityRanks({ endPosition: cell, actorRecord: record, affinityFields: observation?.affinityFields,
     affinityContributions: observation?.affinityContributions }).safety;
   const here = { gap: gap(record.position), toAlly: toAlly(record.position), safety: safety(record.position) };
-  const cells = adjacentOpenCells(record.position, { view, payload, baseTiles, actorId: record.id })
-    .filter((cell) => safety(cell) >= here.safety
-      && canAffordMove({ kind: "move", params: { target: cell } }, record, simConfig?.actionCosts?.movementStamina));
-  const out = cells.filter((cell) => gap(cell) > here.gap);
-  const near = cells.filter((cell) => gap(cell) >= here.gap && toAlly(cell) < here.toAlly);
-  const [best] = (out.length > 0 ? out : near).sort((a, b) => (allies.length > 0 ? toAlly(a) - toAlly(b) : 0));
+  const byAlly = (a, b) => (allies.length > 0 ? toAlly(a.cell) - toAlly(b.cell) : 0);
+  // The cells it could step on to without going nearer to them or into worse harm, each with the first step there.
+  const visited = new Set([`${record.position.x},${record.position.y}`]);
+  const onFrom = (from, first) => adjacentOpenCells(from, { view, payload, baseTiles, actorId: record.id })
+    .filter((cell) => !visited.has(`${cell.x},${cell.y}`) && gap(cell) >= here.gap && safety(cell) >= here.safety && visited.add(`${cell.x},${cell.y}`))
+    .map((cell) => ({ cell, first: first ?? cell }));
+  const near = onFrom(record.position).filter(({ cell }) => canAffordMove({ kind: "move", params: { target: cell } }, record,
+    simConfig?.actionCosts?.movementStamina));
+  const wayOut = (cells, steps) => {
+    const out = cells.filter(({ cell }) => gap(cell) > here.gap).sort(byAlly);
+    return out.length > 0 || steps >= WAY_OUT_STEPS ? out[0] : wayOut(cells.flatMap(({ cell, first }) => onFrom(cell, first)), steps + 1);
+  };
+  const best = (wayOut(near, 1) ?? near.filter(({ cell }) => toAlly(cell) < here.toAlly).sort(byAlly)[0])?.first;
   const steps = best ? guardLethalFields([{ kind: "move", params: { target: best } }], { record, observation, view, payload, simConfig }) : [];
   return { entry, steps };
 }
