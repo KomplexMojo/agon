@@ -74,6 +74,53 @@ test("only a friendly actor keeps such a memory", async () => {
   assert.ok(allies.every((entry) => entry === undefined));
 });
 
+// #1157: with `exploring` in the stack it looks for an ally it lost once, then leaves without it.
+const DOOR = ["#############", "S.....#.....#", "E.....#.....#", "#...........#", "#.....#.....#", "#############"];
+const lantern = (actor) => ({ ...actor, affinities: [{ kind: "light", expression: "emit", stacks: 9 }], activeAffinityKey: "light:emit",
+  vitals: { ...actor.vitals, mana: pool(2000, 200) } });
+const cellsOf = (trail) => trail.map((turn) => turn.pal).filter(Boolean).map(({ x, y }) => `${x},${y}`);
+const stepsBack = (cells) => cells.filter((cell, index) => index > 1 && cell === cells[index - 2] && cell !== cells[index - 1]).length;
+
+for (const kinds of [["friendly", "exploring"], ["exploring", "friendly"], ["friendly", "exploring", "goal_oriented"], ["friendly", "exploring", "attacking"]]) {
+  test(`${kinds.join("+")} leaves a level where its ally stands still (#1157)`, async () => {
+    for (const [x, y] of [[8, 3], [9, 2], [10, 3]]) {
+      for (const light of [(actor) => actor, lantern]) {
+        const { trail } = await play(DOOR, [light(delver("pal", 9, 3, kinds)), delver("ally", x, y, ["stationary"])], 40);
+        const cells = cellsOf(trail);
+        assert.equal(trail.at(-1).pal, null, `ally at ${x},${y}: ${cells.join(" ")}`);
+        assert.ok(cells.length <= 20, `${cells.length} turns`);
+        // One look is one step back and one on again.
+        assert.ok(stepsBack(cells) <= 2, cells.join(" "));
+      }
+    }
+  });
+}
+
+test("it does go back once to look for the ally it lost (#1157)", async () => {
+  const { trail, allies } = await play(DOOR, [delver("pal", 9, 3, ["friendly", "exploring"]), delver("ally", 9, 2, ["stationary"])], 40);
+  const apartFrom = trail.filter((turn) => turn.pal).map((turn) => apart(turn.pal, turn.ally));
+  const lost = apartFrom.findIndex((distance) => distance > 1);
+  assert.ok(lost >= 0 && apartFrom.slice(lost).some((distance) => distance === 1), apartFrom.join(" "));
+  assert.ok(allies.some((entry) => entry?.looked?.includes("ally")));
+});
+
+test("in generated four-room levels an ally that walks out does not leave it pacing (#1157)", async () => {
+  // It paced for some 150 of 160 turns on these three seeds of the first sixteen.
+  const { runScenario } = await import("../../../scripts/testing/simulation-lib.mjs");
+  const spec = (id, motivation) => `count=1;id=${id};motivation=${motivation};vitals=health:60:2,mana:60:6,stamina:10:2,durability:10:1`;
+  const runs = await Promise.all([1, 4, 8].map((seed) => runScenario({ id: `four-rooms-${seed}`, ticks: 80, args: ["--room", "size=medium;count=4",
+    "--delver", spec("pal", "friendly+exploring"), "--delver", spec("mate", "exploring"), "--seed", String(seed)] })));
+  for (const run of runs) assert.equal(run.metrics?.exited, 2, `${run.id}: ${run.createError ?? run.runError ?? JSON.stringify(run.metrics)}`);
+});
+
+test("plain friendly still stays with an ally that stands still, in the same level (#1157)", async () => {
+  for (const kinds of [["friendly"], ["friendly", "goal_oriented"]]) {
+    const { trail } = await play(DOOR, [delver("pal", 9, 3, kinds), delver("ally", 9, 2, ["stationary"])], 60);
+    assert.equal(apart(trail.at(-1).pal, trail.at(-1).ally), 1, kinds.join("+"));
+  }
+});
+
 // ## TODO: Test Permutations
+// - an ally whose tile it cannot reach again: the look ends after its turns
 // - a warden pair, one patrolling and one friendly
 // - an ally defeated out of sight: the friendly actor finds the body and moves on

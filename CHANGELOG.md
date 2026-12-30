@@ -7,6 +7,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 ### Changed (rules)
 
 - Computer-controlled characters plan their routes with only the barriers and characters they can see, or remember seeing (#1104). Their routes used to bend round someone out of sight. Runs and saves with such characters replay differently.
+- A character with both `friendly` and `exploring` looks once for an ally it has lost and then leaves the level without it (#1157). It used to walk back and forth, often until the end of the run, when its ally stood still or had gone on ahead. A `friendly` character without `exploring` still stays with an ally that stands still. Runs and saves with such characters replay differently.
 
 ### Added
 
