@@ -97,6 +97,7 @@ import { composeMixedRooms } from "./mixed-room-composition.js";
 import { placeActors } from "./actor-placement.js";
 import { prepareObjectPlacement, completeObjectPlacement, levelObjectRequests } from "./object-placement.js";
 import { parsePlacementConstraint, normalizePlacementConstraints } from "./placement-constraints.js";
+import { requireKnownStrategyTargets, resolveActorRefs } from "./actor-refs.js";
 import { checkLevelObjectives, parseObjectiveSpec, withLevelObjectives } from "./objective-authoring.js";
 import { checkLevelWinnable, describeWinnable, requireLevelWinnable } from "./winnability.js";
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
@@ -494,6 +495,8 @@ export function attachConfiguratorServices({ fsm } = {}) {
     completeObjectPlacement,
     levelObjectRequests,
     parsePlacementConstraint,
+    requireKnownStrategyTargets,
+    resolveActorRefs,
     normalizePlacementConstraints,
     parseObjectiveSpec,
     checkLevelObjectives,

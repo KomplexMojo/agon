@@ -640,13 +640,16 @@ Inputs/outputs:
   JSON `{ goals, tactics? }` (inline or a `.json` file) adds tactics, `{ when, do }` rules checked first each turn.
   `goal_oriented` actors follow the goals, `strategy_focused` and `user_controlled` the tactics too; any other actor
   ignores it. The level keeps strategies in `initial-state.json` under `strategies`, keyed by actor id; the result's
-  `strategyReport` lists ignored parts and target ids the level lacks (reported, never refused). Strategies are free;
+  `strategyReport` lists ignored parts (reported, never refused). A target id the level lacks is refused (#1187). Strategies are free;
   the thinking motivation is what is priced.
   ```bash
   node packages/adapters-cli/src/cli/agon.mjs create --room "size=medium;count=2" \
     --delver "count=1;id=hero;affinity=light;motivation=user_controlled" \
     --delver "count=5;id=pal;affinity=earth;motivation=exploring+goal_oriented;strategy=follow:hero-1:2"
   ```
+- Every field that names an actor (`escort=`, `leader=`, `strategy=` targets, `--tactic`'s `leader=`, `--place`'s
+  `delver:`/`warden:`, `--objective`'s `actorId=`/`actorIds=`) takes the spec's own `id=` (`guard`) or the built id
+  (`guard-1`). A spec `id=` with `count` above 1 is refused, naming its actors (#1187).
 - `--delver` and `--warden` accept `escort=<id>[:<distance>]` for an `escorting` actor (#251): the ally it keeps near
   and within how many tiles. Leave the id out (`escort=:3`) to keep the default ally, the playable delver; leave the
   distance out for the default, 2. The level keeps escorts in `initial-state.json` under `escorts`, keyed by actor id;

@@ -46,6 +46,7 @@ import {
 import { actorStrategyDepth, actorStrategyIgnoredParts } from "../actor/persona.js";
 import { resolveAffinityManaCost } from "./affinity-rules.js";
 import { leftoverCategory } from "./unified-actors.js";
+import { strategyTargets } from "./actor-refs.js";
 import { normalizeMotivations } from "./motivation-loadouts.js";
 import {
   assessActorLogicalValidity,
@@ -239,11 +240,7 @@ export function reportActorStrategies(initialState) {
     if (!strategy) continue;
     const motivations = Array.isArray(actor.motivations) ? actor.motivations : [];
     const ignored = actorStrategyIgnoredParts(strategy, motivations);
-    const named = [
-      ...(strategy.goals || []).map((goal) => goal?.target),
-      ...(strategy.tactics || []).flatMap((tactic) => [tactic?.when?.defeated, tactic?.do?.params?.targetId]),
-    ].filter((id) => typeof id === "string" && id !== "nearest_hostile");
-    const unknownTargets = [...new Set(named.filter((id) => !ids.has(id)))];
+    const unknownTargets = [...new Set(strategyTargets(strategy).filter((id) => !ids.has(id)))];
     if (ignored.length === 0 && unknownTargets.length === 0) continue;
     findings.push({ actorId: actor.id, depth: actorStrategyDepth(motivations),
       ...(ignored.length > 0 ? { ignored } : {}), ...(unknownTargets.length > 0 ? { unknownTargets } : {}) });

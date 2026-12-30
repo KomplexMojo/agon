@@ -1869,12 +1869,12 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
       .filter(Boolean)
       .map((value, index) => ({ prompt: value, value: parseWardenSpec(value, index + 1, { defaultAffinity: dungeonAffinity, warnings }) }));
     // #301: relational placement constraints, parsed by the Configurator's own grammar.
-    const placementConstraints = normalizeList(args.place)
+    let placementConstraints = normalizeList(args.place)
       .map((entry) => String(entry || "").trim())
       .filter(Boolean)
       .map((value, index) => configurator.parsePlacementConstraint(value, index));
     // #867: level objectives, read by the Configurator's grammar; it checks them against the built level.
-    const objectives = normalizeList(args.objective)
+    let objectives = normalizeList(args.objective)
       .map((entry) => String(entry || "").trim())
       .filter(Boolean)
       .map((value, index) => configurator.parseObjectiveSpec(value, index));
@@ -1955,6 +1955,14 @@ export function createAuthoringSpecs({ makeId, readStrategyFile = NO_STRATEGY_FI
         }));
       }
     }
+    // #1187: every field that names an actor takes its spec's id or the built one.
+    const resolved = configurator.resolveActorRefs({
+      delvers: parsedDelvers.map((entry) => entry.value), wardens: parsedWardens.map((entry) => entry.value),
+      tactics, placement: placementConstraints, objectives,
+    });
+    parsedDelvers.forEach((entry, index) => { entry.value = resolved.delvers[index]; });
+    parsedWardens.forEach((entry, index) => { entry.value = resolved.wardens[index]; });
+    ({ tactics, placement: placementConstraints, objectives } = resolved);
     // 2026-10-29: a delver's own minions are a retinue it leads, added after the mix is picked, so
     // they join any tactic (`auto` included) and draw no seed (a named leader and roles pick nothing).
     parsedDelvers.forEach((entry) => {

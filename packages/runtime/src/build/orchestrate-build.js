@@ -856,6 +856,8 @@ export async function orchestrateBuild({
     if (favour.length > 0) {
       fieldReport = configuratorBuild.finishFieldConditions({ conditions: favour, report: fieldReport, layout, actors: initialState.actors });
     }
+    // #1187 — a strategy may name only actors the level has.
+    configuratorBuild.requireKnownStrategyTargets(initialState);
     // #867 — the level's objectives, checked by the Configurator against the roster it just built.
     simConfig = configuratorBuild.withLevelObjectives({ simConfig, initialState, objectives: configuratorInputs?.objectives });
     // #893 — objectives are free; the Allocator lists them on the receipt as zero-cost lines.
