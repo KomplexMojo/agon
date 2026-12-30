@@ -259,7 +259,7 @@ test("same simConfig seed reproduces identical accepted move sequences", async (
   assert.deepEqual(acceptedMoveSignature(runA.frames), acceptedMoveSignature(runB.frames));
 });
 
-test.skip("changing only simConfig seed changes at least one random move sequence", async () => {
+test("changing only simConfig seed changes at least one random move sequence", async () => {
   const runA = await runRuntimeScenario({ ticks: 8, seed: 101 });
   const runB = await runRuntimeScenario({ ticks: 8, seed: 202 });
 
@@ -273,6 +273,8 @@ test("single-tick random run keeps all configured actors in core state", async (
   assert.equal(snapshot.actors.length, roster().length);
 });
 
+// STAYS SKIPPED — the runner records an init frame before the first tick, so a zero-step run has one
+// frame, not none (checked 2026-12-30).
 test.skip("zero-step random run produces no tick frames while preserving actors", async () => {
   const { snapshot, frames } = await runRuntimeScenario({ ticks: 0, seed: 4 });
 

@@ -283,6 +283,8 @@ test("sandbox session validation rejects string schemaVersion", async () => {
   assert.match(result.errors.join("\n"), /schemaVersion/);
 });
 
+// STAYS SKIPPED — validateSandboxSession requires only the budget receipt ref, because the others are
+// written as the sandbox is built (checked 2026-12-30).
 test.skip("sandbox session validation rejects null non-budget artifact refs", async () => {
   const { validateSandboxSession } = await loadValidator();
   const artifact = readFixture("sandbox-session-artifact-v1-default-room.json");
