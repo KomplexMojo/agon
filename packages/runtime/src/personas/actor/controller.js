@@ -2279,7 +2279,7 @@ function buildOpenWayProposals({ place, actorRecord, view, payload, simConfig, b
   const slots = breakingSlots(actorRecord, castManaBase);
   const tileKinds = resolveTileKinds(view, payload);
   if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
-  // Between two barriers it may squeeze through (#1147), which a goal's own step does not look for.
+  // Between two barriers it may squeeze through (#1147); a chest lost from sight comes here with no step tried.
   const [, ...squeeze] = findPath(actorRecord.position, place, tileKinds, baseTiles) ?? [];
   if (squeeze.length > 0 && squeeze.every(({ x, y }) => tileKinds[y]?.[x] === 0)) return [{ kind: "move", params: { target: squeeze[0] } }];
   if (slots.length === 0 || !shutByBreakable({ place, actorRecord, view, payload, tileKinds, baseTiles })) return null;
@@ -2527,6 +2527,7 @@ function resolveStrategyTurn({ entry, payload, observation, observationView, sim
       actorId, Number.isFinite(tick) ? tick : 0, TEMPERAMENT_SALT),
     tileKinds: resolveTileKinds(observationView, payload),
     baseTiles,
+    knownBlockers: payload?.knownBlockers,
     reservedTargets: payload?.reservedTargets,
     // #718: what struck this actor last turn, as core scoped it for the actor (its own hits only).
     received: Array.isArray(payload?.receivedHits) ? payload.receivedHits : [],
