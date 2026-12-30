@@ -189,3 +189,83 @@ test("actor persona keeps manual live LLM runtime requests on the same solver_re
   assert.equal(result.effects[0].request.problem.data.providerPolicy.liveLlmMode, "manual_nondeterministic");
   assert.equal(result.effects[0].request.problem.data.providerPolicy.model, "phi4-mini");
 });
+
+// #1125: with the way out held, the solver chooses among the plain path's own steps. It was offered every
+// neighbouring step as well, and a step aside or back ranks above the wait, so it paced for ever.
+const HALL = ["#########", "E.......#", "#########"];
+const ROOM = ["#####E###", "#####.###", "#####.###", "#.......#", "#.......#", "#########"];
+const pool = (current) => ({ current, max: 20, regen: 0 });
+const mover = (id, [x, y], extra = {}) => ({ id, alignment: "external", lifecycle: "alive", position: { x, y }, defeatVital: "health",
+  capabilities: { canMove: true, canCast: true, canEquip: true, canTake: true, canExit: true, blocksMovement: true },
+  motivations: ["exploring"], affinities: [], activeAffinityKey: null, holdings: [],
+  vitals: { health: pool(20), mana: pool(20), stamina: pool(20), durability: pool(20) }, ...extra });
+const foe = (id, at, extra = {}) => mover(id, at, { alignment: "dungeon", motivations: ["stationary"], ...extra });
+const slab = (id, at, extra = {}) => foe(id, at, { defeatVital: "durability", motivations: [], capabilities: { canMove: false, blocksMovement: true, blocksSight: true }, ...extra });
+
+/** One turn of `self`: the ids offered to the solver, its top-ranked action, and the action with no solver. */
+async function turnOf(self, others, tiles, exit, { seen = [], extra = {} } = {}) {
+  const { createActorPersona } = await import("../../../packages/runtime/src/personas/actor/persona.js");
+  const { TickPhases } = await import("../../../packages/runtime/src/personas/_shared/tick-state-machine.mts");
+  const kinds = tiles.map((row, y) => [...row].map((cell, x) => {
+    const on = [self, ...others, ...seen].find(({ position }) => position.x === x && position.y === y);
+    return cell === "#" ? 1 : on ? (on.raisedBy ? 2 : 1) : 0;
+  }));
+  const run = (solver) => {
+    const payload = { actorId: self.id, observation: { actors: [self, ...seen], tiles: { baseTiles: tiles, kinds } }, baseTiles: tiles, exitApproach: exit,
+      initialState: { actors: [{ ...self, ...(solver ? { runtimeDecisioning: true, decisionMode: "solver" } : {}) }, ...others, ...seen] }, ...extra };
+    const persona = createActorPersona({ clock: () => "fixed" });
+    persona.advance({ phase: TickPhases.OBSERVE, event: "observe", payload, tick: 1 });
+    persona.advance({ phase: TickPhases.DECIDE, event: "decide", payload, tick: 1 });
+    return persona.advance({ phase: TickPhases.DECIDE, event: "propose", payload, tick: 1 });
+  };
+  const { candidateActions, objectives } = run(true).effects[0].request.problem.data;
+  const before = (a, b) => { const at = a.rank.findIndex((value, index) => value !== b.rank[index]); return at < 0 ? 0 : b.rank[at] - a.rank[at]; };
+  const [top] = [...objectives.actorDecision.candidates].sort(before);
+  return { offered: candidateActions.map(({ id }) => id), chosen: candidateActions.find(({ id }) => id === top.candidateActionId).action, plain: run(false).actions[0] };
+}
+const act = ({ kind, params }) => [kind, params?.target];
+
+for (const motivations of [["exploring"], ["stealthy"], ["friendly"], ["attacking"], ["exploring", "goal_oriented"]]) {
+  test(`${motivations.join("+")}: a solver-decided character ends beside whoever holds its way, as without a solver (#1125)`, async () => {
+    const cases = [["corridor", HALL, { x: 1, y: 1 }, [7, 1], [foe("w", [4, 1])]], ["approach", HALL, { x: 1, y: 1 }, [5, 1], [foe("w", [1, 1])]],
+      ["room", ROOM, { x: 5, y: 1 }, [2, 4], [foe("w", [5, 2])]], ["barriers", ROOM, { x: 5, y: 1 }, [2, 4], [slab("b1", [5, 3]), slab("b2", [4, 3]), slab("b3", [6, 3])]],
+      ["raised barrier", HALL, { x: 1, y: 1 }, [7, 1], [slab("r", [4, 1], { raisedBy: "w" })]]];
+    for (const [name, tiles, exit, from, others] of cases) {
+      let at = from;
+      const trail = [];
+      for (let turn = 0; turn < 14; turn += 1) {
+        const { chosen, plain } = await turnOf(mover("d", at, { motivations }), others, tiles, exit);
+        assert.deepEqual(act(chosen), act(plain), `${name}, at ${at}`);
+        const to = chosen.params?.target;
+        if (chosen.kind === "move" && !others.some(({ position }) => position.x === to.x && position.y === to.y)) at = [to.x, to.y];
+        trail.push(at.join());
+      }
+      assert.equal(new Set(trail.slice(-4)).size, 1, `${name}: ${trail.join(" ")}`);
+    }
+  });
+}
+
+test("on the exit a solver-decided character waits to be let out, not steps back off it (#1125)", async () => {
+  const { offered, chosen } = await turnOf(mover("d", [0, 1]), [], HALL, { x: 1, y: 1 });
+  assert.deepEqual([offered, chosen.kind], [["wait_here"], "wait"]);
+});
+
+test("a retreating character's own step is the one a solver takes (#1125, #1119)", async () => {
+  // Badly hurt beside a foe, with the way out open past two free cells: it was free to fight on instead.
+  const hurt = { health: pool(2), mana: pool(20), stamina: pool(20), durability: pool(20) };
+  const self = mover("d", [3, 4], { motivations: ["attacking"], vitals: hurt });
+  const { offered, chosen, plain } = await turnOf(self, [], ROOM, { x: 5, y: 1 }, { seen: [foe("w", [2, 4])] });
+  assert.deepEqual(act(chosen), act(plain));
+  assert.deepEqual(offered.filter((id) => id.startsWith("move_")).length, 1, offered.join());
+});
+
+test("with a way open the solver still chooses among every neighbouring step (#1125)", async () => {
+  const { offered } = await turnOf(mover("d", [3, 4]), [], ROOM, { x: 5, y: 1 });
+  for (const id of ["move_north", "move_west", "move_east", "wait_here"]) assert.ok(offered.includes(id), offered.join());
+});
+
+test("a character that cannot leave has no way out to be held (#1125)", async () => {
+  const self = foe("w", [3, 4], { motivations: ["defending"], capabilities: { ...mover("x", [0, 0]).capabilities, canExit: false } });
+  const { offered } = await turnOf(self, [foe("h", [5, 2])], ROOM, { x: 5, y: 1 });
+  assert.ok(offered.includes("move_west"), offered.join());
+});

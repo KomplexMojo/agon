@@ -492,8 +492,10 @@ function cloneCandidateParams(proposal) {
  * what a strategy asks for comes before the extras (#1142, Darren, 2026-12-24), as it does when no
  * solver is asked. Ranked with them, a cast by an actor whose motivations do not fight lost to the
  * wait. A goal that only keeps the actor near someone (`keepNear`) limits the steps.
+ * With its way out held (`wayOutIsHeld`) or while it retreats, too, it is offered no step of its own
+ * accord (`ownStepsOnly`, #1125): a step aside ranks above the wait beside the holder, so it paced for ever.
  */
-function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals = [], tileKinds, baseTiles, goalGiven = false, keepNear = null }) {
+function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals = [], tileKinds, baseTiles, goalGiven = false, ownStepsOnly = false, keepNear = null }) {
   const baseCandidates = [];
   const seen = new Set();
   const addCandidate = (candidateId, action) => {
@@ -528,7 +530,7 @@ function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals 
 
   if (goalGiven && baseCandidates.length > 0) return baseCandidates;
 
-  const steps = goalGiven ? [] : buildAdjacentMoveProposals({ actor, tileKinds, baseTiles });
+  const steps = goalGiven || ownStepsOnly ? [] : buildAdjacentMoveProposals({ actor, tileKinds, baseTiles });
   const movementCandidates = keepNear ? keepProposalsNear(steps, keepNear) : steps;
   movementCandidates.forEach((proposal, index) => {
     addCandidate(
@@ -554,6 +556,17 @@ function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals 
   );
 
   return baseCandidates;
+}
+
+/**
+ * #1125: whether an actor that leaves by `exit` has no step to take there: no open way, or one that ends on
+ * or crosses a held cell. Nor has one that stands on the exit, where it waits to be let out.
+ */
+function wayOutIsHeld({ position, exit, tileKinds, baseTiles }) {
+  if (!exit || !position || !Array.isArray(tileKinds)) return false;
+  if (Array.isArray(baseTiles) && chebyshevDistance(position, findExitFromTiles(baseTiles)) === 0) return true;
+  const way = findPath(position, exit, tileKinds, baseTiles);
+  return !way || way.slice(1).some(({ x, y }) => tileKinds[y]?.[x] !== 0);
 }
 
 /**
@@ -1219,7 +1232,7 @@ function buildRuntimeDecisionSolverRequest({ envelope, payload, actorId, tick, c
   return request;
 }
 
-function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick, baseTiles, exit, rememberedContact = null, goalProposals = [], keepNear = null }) {
+function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick, baseTiles, exit, rememberedContact = null, goalProposals = [], retreats = false, keepNear = null }) {
   const decisionConfig = resolveRuntimeDecisionConfig({ payload, actorId, view, observation });
   if (!decisionConfig) {
     return null;
@@ -1239,6 +1252,7 @@ function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick,
     tileKinds,
     baseTiles,
     goalGiven: goalProposals.length > 0,
+    ownStepsOnly: retreats || wayOutIsHeld({ position: actor.position, exit, tileKinds, baseTiles }),
     keepNear,
   });
   if (candidateActions.length === 0) {
@@ -3521,6 +3535,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           exit,
           rememberedContact,
           goalProposals,
+          retreats: Boolean(retreatTurn?.proposals),
           keepNear,
         })
       : null;
