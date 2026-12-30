@@ -23,6 +23,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - With runtime decisioning on, a character whose way out is held or sealed waits beside it as it does without, instead of pacing between two tiles (#1125). It also stays on the exit to leave, and keeps to its own step while it retreats. A solver or a live LLM is then offered only what the character itself proposes, and a wait.
 - A `reach`, `hold` or `lead` goal on a cell nobody can stand on (a wall, or a barrier or chest the actor has seen) is `stalled` with `no_route`, and the turn goes to the actor's motivations (#1154). The actor used to walk up to it and try the refused step, or wait there, for the rest of the level.
 - A strategy goal's step goes diagonally between two others when no other way is open (#1151), as a walk to the exit does. The goal used to be `stalled` with `no_route`.
+- Playtest scenarios (`scenarioArgs`, `createArgs`): a warden no longer starts with only the weapons the player has equipped (#1191); it takes another harmful kind's, at the same price. Levels for some seeds change.
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
 
 ## 0.18.0
