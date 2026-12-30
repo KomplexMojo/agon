@@ -99,6 +99,7 @@ import { placeActors } from "./actor-placement.js";
 import { prepareObjectPlacement, completeObjectPlacement, levelObjectRequests } from "./object-placement.js";
 import { parsePlacementConstraint, normalizePlacementConstraints } from "./placement-constraints.js";
 import { requireKnownStrategyTargets, resolveActorRefs } from "./actor-refs.js";
+import { autoplaySeats, idleSeats } from "./autoplay.js";
 import { checkLevelObjectives, parseObjectiveSpec, withLevelObjectives } from "./objective-authoring.js";
 import { checkLevelWinnable, describeWinnable, requireLevelWinnable } from "./winnability.js";
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
@@ -500,6 +501,8 @@ export function attachConfiguratorServices({ fsm } = {}) {
     parsePlacementConstraint,
     requireKnownStrategyTargets,
     resolveActorRefs,
+    autoplaySeats,
+    idleSeats,
     normalizePlacementConstraints,
     parseObjectiveSpec,
     checkLevelObjectives,

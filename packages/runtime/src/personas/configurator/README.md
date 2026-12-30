@@ -570,6 +570,11 @@ the verdict is in `docs/design/winnability-solver-ledger.md`. Pinned by
 refuses an id that stands for several actors. `requireKnownStrategyTargets` refuses a built level whose
 strategies name nobody; a level loaded for play is not checked (the goal stalls).
 
+### Seats in a run with no player (#1199)
+
+`autoplay.js`: `autoplaySeats` gives each `user_controlled` actor the motivations to play itself, and
+`idleSeats` names those that only waited in a run. The Allocator prices what autoplay adds.
+
 ### Relational placement constraints (#301, 2026-10-18)
 
 `placement-constraints.js` owns the shape, the `--place` grammar (`parsePlacementConstraint`,

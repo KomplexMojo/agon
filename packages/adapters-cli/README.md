@@ -1015,6 +1015,13 @@ host's run output. The run also persists the Allocator-issued
 `runtime-budget-receipt.json`; when a gameplay bundle is stitched, it includes that
 artifact unchanged. The stitched bundle is the one file a client loads to play the run back.
 
+A run has no player, so a `user_controlled` actor does only what its other motivations do; one that only waited is named
+under `warnings` (`code: "idle_seat"`). `--autoplay` (#1199) has the computer play every such actor: it drops
+`user_controlled` and adds what is missing to move and think (`exploring` when it has no mobility and is not
+`attacking`; `goal_oriented` when it has no cognition; `strategy_focused` when its strategy has tactics). The Allocator
+prices the changed level as it does any override, the result lists the seats under `autoplay`, and the level as played is
+written to `resolved-initial-state.json` with its receipt.
+
 ### `configurator`
 Build `SimConfigArtifact` + `InitialStateArtifact` outputs from deterministic configurator inputs.
 With no `--budget`, the Allocator's reference budget (2500 tokens) and price list apply and

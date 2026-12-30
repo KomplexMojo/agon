@@ -122,6 +122,9 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     // #1187 — a spec id (`guard`) or a built id (`guard-1`) in any field that names an actor.
     resolveActorRefs: services.resolveActorRefs,
     requireKnownStrategyTargets: services.requireKnownStrategyTargets,
+    // #1199 — the players' seats of a run with no player: handed to the computer, or reported idle.
+    autoplaySeats: services.autoplaySeats,
+    idleSeats: services.idleSeats,
     normalizePlacementConstraints: services.normalizePlacementConstraints,
     // #867 — level objectives: the `--objective` spec grammar, and whether this level can satisfy them.
     parseObjectiveSpec: services.parseObjectiveSpec,

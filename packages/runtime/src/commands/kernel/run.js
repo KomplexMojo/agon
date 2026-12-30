@@ -40,6 +40,7 @@ export function createRunCommands(ctx) {
     if (!Number.isFinite(seed)) {
       throw new Error("run requires a valid --seed value.");
     }
+    if (args.autoplay !== undefined && args.autoplay !== true) throw new Error("run --autoplay takes no value.");
     const worldStateCheckpoints = normalizeWorldStateCheckpoints(args["world-state-checkpoints"], { ticks });
     const pendingWorldStateCheckpoints = new Set(worldStateCheckpoints);
     const simConfig = await readJson(simConfigPath);
@@ -133,7 +134,14 @@ export function createRunCommands(ctx) {
       vitalSpecs,
       vitalDefaults,
     });
-    const overridesApplied = tileOverrideResult.mutated || actorOverrideResult.mutated;
+    // #1199: `--autoplay` hands each player's seat to the computer; what that adds is priced below.
+    let autoplay = [];
+    if (args.autoplay === true) {
+      const played = createConfiguratorPersona({ clock: UNUSED_CLOCK }).autoplaySeats(initialState);
+      autoplay = played.seats;
+      Object.assign(initialState, played.initialState);
+    }
+    const overridesApplied = tileOverrideResult.mutated || actorOverrideResult.mutated || autoplay.length > 0;
     // #278: an overridden level is priced again by the Allocator, against the budget of the
     // receipt `agon create` wrote beside it. The run plays as overridden either way.
     let levelPricing = await readLevelPricing(ctx, { simConfig, simConfigPath });
@@ -331,8 +339,16 @@ export function createRunCommands(ctx) {
       });
     }
 
+    const idle = createConfiguratorPersona({ clock: UNUSED_CLOCK }).idleSeats({ initialState, tickFrames });
+    const warnings = idle.length > 0 && ticks > 0
+      ? [{ code: "idle_seat", actorIds: idle, message: `${idle.join(", ")} did nothing: a run has no player.`
+        + (args.autoplay === true ? "" : " Pass --autoplay to have the computer play the seat.") }]
+      : [];
+    warnings.forEach(({ message }) => commandLog(`run: ${message}`));
+
     commandLog(`run: wrote ${outDir}`);
-    return { outDir, runtimeBudgetReceipt, ...(overridePricing ? { pricingReport: overridePricing.report } : {}) };
+    return { outDir, runtimeBudgetReceipt, ...(overridePricing ? { pricingReport: overridePricing.report } : {}),
+      ...(autoplay.length > 0 ? { autoplay } : {}), ...(warnings.length > 0 ? { warnings } : {}) };
   }
   async function manualMove(args = {}) {
     return buildManualMoveAction({
