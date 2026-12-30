@@ -68,6 +68,36 @@ test("the catalogue is well formed", () => {
   }
 });
 
+// #1191: a warden armed only with what the player has equipped is no contest (the two casts cancel
+// or mirror each other), so none starts that way.
+test("no warden's every weapon matches the player's equipped slots, for seeds 0 to 39", () => {
+  const specs = (args, flag) => args.filter((_, index) => args[index - 1] === flag);
+  const weapons = (spec) => (/(?:^|;)equip=([^;]*)/.exec(spec)?.[1] ?? "").split(",")
+    .map((entry) => entry.split(":").slice(0, 2).join(":")).filter((entry) => /:(push|pull)$/.test(entry));
+  const mirrored = [];
+  for (const scenario of catalog.scenarios) {
+    for (let seed = 0; seed < 40; seed += 1) {
+      const args = scenarioArgs(scenario, seed);
+      const player = weapons(specs(args, "--delver").find((spec) => spec.includes("motivation=user_controlled")));
+      for (const warden of specs(args, "--warden")) {
+        const own = weapons(warden);
+        if (own.length && own.every((entry) => player.includes(entry))) mirrored.push(`${scenario.id} seed ${seed}: ${own.join(",")}`);
+      }
+    }
+  }
+  expect(mirrored).toEqual([]);
+});
+
+test("a rearmed warden keeps its range and intensity, and holds the kind it equips", () => {
+  // Seed 2: {A} is growth, a restoring kind, so both sides would be armed with decay:push.
+  const args = scenarioArgs(catalog.scenarios.find((entry) => entry.id === "first-look"), 2);
+  const guard = args[args.indexOf("--warden") + 1];
+  const [, kind] = /equip=([a-z]+):push/.exec(guard);
+  expect(kind).not.toBe("decay");
+  expect(guard).toContain(`affinities=${kind}:push:2:1`);
+  expect(guard).toContain("affinity=decay;");
+});
+
 test("a grade (#422) takes the place of the scenario's budget", () => {
   const graded = scenarioArgs(catalog.scenarios[0], 7, "C");
   expect(graded.slice(0, 2)).toEqual(["--grade", "C"]);
