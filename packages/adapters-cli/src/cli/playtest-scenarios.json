@@ -174,7 +174,7 @@
         "--warden",
         "count=1;id=hunter;affinity={D};affinities={D}:pull:2:2;equip={D}:pull;motivation=attacking;vitals=health:20:1,mana:36:2,stamina:10:1,durability:10:1",
         "--hazard",
-        "affinity={C};expression=emit;stacks=2;intensity=1;proximityRadius=1;mana=regen:40:40:5",
+        "affinity={C};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8",
         "--resource",
         "permanenceMode=consumable;vital=health;delta=10",
         "--resource",
@@ -250,7 +250,7 @@
         "--warden",
         "count=1;id=foe;affinity={B};affinities={B}:push:2:1;equip={B}:push;motivation=defending;vitals=health:25:1,mana:30:3,stamina:10:2,durability:10:1",
         "--hazard",
-        "affinity={C};expression=emit;stacks=2;intensity=1;proximityRadius=1;mana=regen:40:40:5",
+        "affinity={C};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8",
         "--resource",
         "permanenceMode=consumable;vital=health;delta=10"
       ]
@@ -358,9 +358,9 @@
         "--warden",
         "count=4;id=guard;affinity={B};affinities={B}:push:2:1;equip={B}:push;motivation=defending;vitals=health:24:1,mana:20:2,stamina:10:1,durability:10:1",
         "--hazard",
-        "affinity={C};expression=emit;stacks=2;intensity=2;proximityRadius=1;mana=regen:40:40:5",
+        "affinity={C};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8",
         "--hazard",
-        "affinity={D};expression=emit;stacks=2;intensity=2;proximityRadius=1;mana=regen:40:40:5"
+        "affinity={D};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8"
       ]
     },
     {
@@ -384,13 +384,13 @@
         "--warden",
         "count=2;id=hunter;affinity={D};affinities={D}:push:3:1;equip={D}:push;motivation=attacking;vitals=health:30:1,mana:30:2,stamina:12:1,durability:10:1",
         "--hazard",
-        "affinity={C};expression=emit;stacks=2;intensity=2;proximityRadius=1;mana=regen:40:40:5",
+        "affinity={C};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8",
         "--hazard",
-        "affinity={D};expression=emit;stacks=2;intensity=2;proximityRadius=1;mana=regen:40:40:5",
+        "affinity={D};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8",
         "--hazard",
-        "affinity={B};expression=emit;stacks=2;intensity=2;proximityRadius=1;mana=regen:40:40:5",
+        "affinity={B};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8",
         "--hazard",
-        "affinity={A};expression=emit;stacks=2;intensity=1;proximityRadius=1;mana=regen:40:40:5"
+        "affinity={A};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8"
       ]
     },
     {
@@ -413,7 +413,7 @@
         "--warden",
         "count=1;id=boss;affinity={C};affinities={C}:emit:2:1,{C}:push:3:2;equip={C}:push;motivation=defending;vitals=health:53:2,mana:72:3,stamina:12:1,durability:12:1",
         "--hazard",
-        "affinity={D};expression=emit;stacks=2;intensity=2;proximityRadius=1;mana=regen:40:40:5",
+        "affinity={D};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8",
         "--tactic",
         "minefield;hazards=3",
         "--tactic",
@@ -526,7 +526,7 @@
         "--warden",
         "count=1;id=hunter;affinity={D};affinities={D}:pull:2:2;equip={D}:pull;motivation=attacking;vitals=health:20:1,mana:36:2,stamina:10:1,durability:10:1",
         "--hazard",
-        "affinity={C};expression=emit;stacks=2;intensity=1;proximityRadius=1;mana=regen:40:40:5",
+        "affinity={C};expression=emit;stacks=1;intensity=2;proximityRadius=1;mana=regen:40:40:8",
         "--resource",
         "permanenceMode=consumable;vital=health;delta=10",
         "--resource",
