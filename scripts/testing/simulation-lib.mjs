@@ -32,6 +32,8 @@ export const SILENT_STREAK_LIMIT = 20;
 export const IDLE_ATTACKER_LIMIT = 10;
 /** #621 (a metric, not a rule): consecutive safe turns spent resting while a vital refills that count as a grind. */
 export const WAIT_REGEN_LIMIT = 10;
+/** #1190: turns in a row an actor may spend stepping back and forth between the same two cells. */
+export const PACING_LIMIT = 10;
 
 export const RULES = Object.freeze({
   create_failed: "agon create refused the level",
@@ -44,6 +46,7 @@ export const RULES = Object.freeze({
   authored_vitals: "an actor's vitals differ from the ones its spec authored",
   no_exit: "the scenario expects a delver to leave, and none did",
   idle_attacker: `an attacking actor had a hostile in sight and cast reach for ${IDLE_ATTACKER_LIMIT}+ turns in a row and landed no cast`,
+  pacing: `an actor stepped back and forth between the same two cells for ${PACING_LIMIT}+ turns in a row`,
   unaffordable_cast: "the scenario equips a push or pull that costs more than its actor's max mana, so the run never exercises it",
 });
 
@@ -144,6 +147,7 @@ export function analyzeRun({ initialState, frames, castManaBase = null }) {
       vitals: actor.vitals,
       proposed: 0, accepted: 0, casts: 0, moves: 0, freeCasts: [],
       refusedStreak: 0, maxRefusedStreak: 0, silentStreak: 0, maxSilentStreak: 0, idleStreak: 0, maxIdleStreak: 0, idleNote: null,
+      paceStreak: 0, maxPaceStreak: 0, paceNote: null, cells: [actor.position],
       minVitals: {}, lifecycle: actor.lifecycle, exitedAt: null, defeatedAt: null, sawHostile: false, unseenDefeat: false, waitRegenStreak: 0, maxWaitRegenStreak: 0,
       unaffordable: isObjectActor(actor) ? [] : unaffordableCasts(actor, castManaBase),
     };
@@ -197,6 +201,7 @@ export function analyzeRun({ initialState, frames, castManaBase = null }) {
       }
       record.lifecycle = entry.lifecycle;
       record.final = { position: entry.position, vitals: entry.vitals };
+      trackPacing(record, entry, lifecycleBefore.get(record.id));
     }
     trackIdleAttackers(actors, frame.emittedSnapshot?.view?.registry, frame.acceptedActions ?? []);
     trackHostileSight(actors, frame.emittedSnapshot?.view?.registry, frame.acceptedActions ?? []);
@@ -213,6 +218,24 @@ export function analyzeRun({ initialState, frames, castManaBase = null }) {
     }
   }
   return { ticks, actors, metrics: summarizeMetrics(actors, ticks) };
+}
+
+const sameCell = (a, b) => Boolean(a && b) && a.x === b.x && a.y === b.y;
+
+/**
+ * #1190: counts the turns in a row each of which ended with a step between the same two cells.
+ * A turn without a step ends the streak.
+ */
+function trackPacing(record, entry, lifecycleBefore) {
+  if (record.object || lifecycleBefore !== "alive" || !entry.position) return;
+  const [previous, earlier] = record.cells;
+  const stepped = !sameCell(entry.position, previous);
+  record.paceStreak = !stepped ? 0 : sameCell(entry.position, earlier) && record.paceStreak > 0 ? record.paceStreak + 1 : 1;
+  record.cells = [entry.position, previous];
+  if (record.paceStreak > record.maxPaceStreak) {
+    record.maxPaceStreak = record.paceStreak;
+    record.paceNote = `(${previous.x},${previous.y}) and (${entry.position.x},${entry.position.y})`;
+  }
 }
 
 /**
@@ -346,6 +369,9 @@ export function checkRules(scenario, analysis) {
     }
     if (record.maxIdleStreak >= IDLE_ATTACKER_LIMIT) {
       violations.push({ rule: "idle_attacker", actor: record.id, detail: `${record.maxIdleStreak} turns; ${record.idleNote}` });
+    }
+    if (record.maxPaceStreak >= PACING_LIMIT) {
+      violations.push({ rule: "pacing", actor: record.id, detail: `${record.maxPaceStreak} turns between ${record.paceNote}` });
     }
     for (const detail of record.unaffordable ?? []) violations.push({ rule: "unaffordable_cast", actor: record.id, detail });
     if (record.defeatedAt !== null && record.defeatedAt <= 1 && !record.furniture) {

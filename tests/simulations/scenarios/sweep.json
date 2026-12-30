@@ -540,6 +540,13 @@
         "affinity=dark;expression=emit;stacks=3;mana=60;manaRegen=3",
         "--resource",
         "affinity=wind;expression=push;stacks=3;mana=60;manaRegen=3"
+      ],
+      "knownIssues": [
+        {
+          "rule": "pacing",
+          "actor": "pal-4",
+          "issue": "#1204"
+        }
       ]
     },
     {
@@ -676,6 +683,28 @@
         "count=1;id=pal;affinity=earth;affinities=earth:push:2:1;equip=earth:push;motivation=friendly;vitals=health:40:2,mana:60:6,stamina:10:2,durability:10:1",
         "--warden",
         "count=1;id=scout;affinity=decay;affinities=decay:push:2:1;equip=decay:push;motivation=exploring;vitals=health:40:2,mana:60:6,stamina:10:2,durability:10:1"
+      ]
+    },
+    {
+      "id": "sweep-friendly-explorer-pacing",
+      "note": "a friendly explorer and a plain one cross four rooms: the friendly one steps back for its ally and on again for the rest of the run (#1157)",
+      "ticks": 160,
+      "args": [
+        "--seed",
+        "2",
+        "--room",
+        "size=medium;count=4",
+        "--delver",
+        "count=1;id=a;motivation=friendly+exploring",
+        "--delver",
+        "count=1;id=b;motivation=exploring"
+      ],
+      "knownIssues": [
+        {
+          "rule": "pacing",
+          "actor": "a-1",
+          "issue": "#1157"
+        }
       ]
     }
   ]
