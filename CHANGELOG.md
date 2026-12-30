@@ -4,6 +4,17 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Changed (breaking)
+
+- The deprecated aliases are removed (#1193): each name below is now importable from one entry only. Import it from the entry named; the value is the same.
+  - From `/terminal`, now on `/client`: `HOLD_ORDER_TICKS`, `INTENT`, `WATCH_INTENT`, `affinityLabel`, `allyWarningLines`, `battleLines`, `motivationNote`, `revealNote`, `slotLevelLabel`, `vitalChangeLine`.
+  - From `/client`, now on `/terminal`: `HELP_LINES`, `WATCH_HELP_LINES`.
+  - From `/client`, now on `/skin`: `ENTITY_SPRITE_ROLES`, `RESOURCE_BUNDLE_DRESSING_SCHEMA`, `RESOURCE_BUNDLE_SCHEMA`, `createDefaultResourceBundleArtifact`, `dressResourceBundle`, `elementArtCoverage`, `elementKeyFor`, `listResourceBundleAssetFiles`, `normalizeEntitySpriteState`, `resolveElementArt`, `validateResourceBundleArtifact`, `validateResourceBundleDressing`.
+  - From `/skin`, now on `/vocabulary`: `GAME_AFFINITY_EXPRESSIONS`, `GAME_AFFINITY_KINDS`, `GAME_MOTIVATION_DISPLAY_GROUPS`, `GAME_MOTIVATION_FAMILIES`, `GAME_MOTIVATION_KINDS`, `GAME_MOTIVATION_KIND_IDS`, `GAME_VITAL_KEYS`.
+  - From `/authoring`: `traitKinds`; use `affinityTraitKinds` on `/client`.
+
+  The file-path subpaths are unchanged.
+
 ### Added
 
 - `play:ascii --logical-keys <json>`: scripted keys by name (`["ArrowUp","Enter"]`), played after `--keys`. `agon play` passes them through.
