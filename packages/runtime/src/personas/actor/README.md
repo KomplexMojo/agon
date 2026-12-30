@@ -164,7 +164,7 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Nothing to do (#522).** An actor with a motivation of its own (anything but `user_controlled` or `ai_controlled`) that finds nothing it can do, boxed into a dead end for instance, proposes `wait` rather than nothing, so its turn and the telemetry say it waited. Objects and the player's actor still propose nothing. On the solver route every wait is the candidate `wait_here`.
 
-**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`) and for a strategy's goals (#1093), as in tactics (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees. Seven rules follow:
+**Whom an attacker goes for (#830).** On the motivation path (`attacking`, `defending`) and for a strategy's goals (#1093), as in tactics (#731), a hostile is a threat: never a barrier or a resource with no affinity, which carry the dungeon's alignment and are often all an actor in an unlit level sees; nor a pickup the actor can take from (#1158), unless a field it keeps lit harms. Seven rules follow:
 
 - **Structures are struck only in the way.** When structures shut every route to the threat (or to where it was last seen), an attacker casts at the first one on the route, and walks up to it first if it is out of reach. A structure it can walk over (a chest) or through (a barrier it raised) is not in the way.
 - **No step into a hostile's cell.** Core refuses it, so the actor waits beside a hostile that holds the way. A step up behind an ally is still proposed, since the ally may have moved on by then.

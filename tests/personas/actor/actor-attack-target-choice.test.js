@@ -185,6 +185,49 @@ for (const kind of HARMFUL) {
   });
 }
 
+/** An affinity pickup as the build makes one: it carries what it gives, and the dungeon's alignment. */
+const pickup = (position, kind = "wind", expression = "push") => ({ ...structure("loot", position, false),
+  affinities: [{ kind, expression, stacks: 1, intensity: 1 }], activeAffinityKey: `${kind}:${expression}`,
+  vitals: { durability: pool(10), mana: pool(20) },
+  holdings: [{ id: "h", kind: "affinity", affinity: kind, expression, stacks: 1, intensity: 1, claimedBy: null }] });
+const TAKE = { kind: "take", params: { targetId: "loot", holdingId: "h" } };
+
+for (const kind of KINDS) {
+  test(`an attacker takes a ${kind} pickup beside it and never casts at it (#1158)`, async () => {
+    for (const motivations of [["attacking"], ["defending"], ["exploring", "attacking"], ["attacking", "goal_oriented"]]) {
+      const label = motivations.join("+");
+      const self = attacker("fire", { x: 2, y: 2 }, { motivations, canExit: true });
+      const [action] = (await load())(self, [pickup({ x: 3, y: 2 }, kind)]);
+      assert.deepEqual(action, TAKE, label);
+      const far = (await load())(self, [pickup({ x: 4, y: 2 }, kind)]);
+      assert.ok(far.every((other) => other.kind !== "cast_affinity"), `${label}: ${JSON.stringify(far)}`);
+    }
+  });
+}
+
+test("a pickup does not draw an attacker's cast from the hostile behind it (#1158)", async () => {
+  const turn = await load();
+  const [action] = turn(attacker("fire", { x: 2, y: 2 }), [pickup({ x: 3, y: 2 }), warden({ x: 4, y: 2 })]);
+  assert.deepEqual(action, { kind: "cast_affinity", params: { targetId: "foe" } });
+});
+
+test("an emptied pickup is not cast at either (#1158)", async () => {
+  const emptied = pickup({ x: 3, y: 2 });
+  emptied.holdings[0].claimedBy = "atk";
+  const actions = (await load())(attacker("fire", { x: 2, y: 2 }), [emptied]);
+  assert.ok(actions.every((action) => !["cast_affinity", "equip_affinity"].includes(action.kind)), JSON.stringify(actions));
+});
+
+test("a pickup whose field harms, or that it cannot take is still a target (#1158)", async () => {
+  const self = attacker("fire", { x: 2, y: 2 });
+  const strike = { kind: "cast_affinity", params: { targetId: "loot" } };
+  const handless = { ...self, capabilities: { ...self.capabilities, canTake: false } };
+  assert.deepEqual((await load())(self, [pickup({ x: 4, y: 2 }, "decay", "emit")])[0], strike, "harmful field");
+  assert.deepEqual((await load())(handless, [pickup({ x: 4, y: 2 })])[0], strike, "cannot take");
+  // A field that does it no harm is no reason to strike.
+  assert.notDeepEqual((await load())(self, [pickup({ x: 4, y: 2 }, "growth", "emit")])[0], strike, "harmless field");
+});
+
 // ## TODO: Test Permutations
 // - two slots, one spent on the target: the other is cast
 // - a remembered hostile (#516) behind a plugged corridor: the plug is struck

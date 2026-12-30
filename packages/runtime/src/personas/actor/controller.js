@@ -265,8 +265,8 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   if (!action || !actorPosition || !profile) return none;
   const seen = Array.isArray(visibleActors) ? visibleActors : [];
   const endPosition = candidateEndPosition(action, actorPosition);
-  const beforeHostile = nearestHostile(actorPosition, seen);
-  const afterHostile = nearestHostile(endPosition, seen);
+  const beforeHostile = nearestHostile(actorPosition, seen, actorRecord);
+  const afterHostile = nearestHostile(endPosition, seen, actorRecord);
   const explicitTargetId = typeof action?.params?.targetId === "string" ? action.params.targetId : null;
   const explicitTarget = explicitTargetId
     ? seen.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
@@ -578,7 +578,7 @@ function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals 
  * defaulting an absent flag has to guess and half of them would guess "allied".
  *
  * `hostile` is allegiance alone, so a barrier carries it too and may be cast at when it is in the
- * way; `nearestHostile` and `resolveNearestHostile` both leave inert structures out (#830).
+ * way; `nearestHostile` and `resolveNearestHostile` both leave out inert structures (#830) and pickups (#1158).
  */
 function decisionActorRecord(actor) {
   return projectRuntimeDecisionActor(actor);
@@ -645,13 +645,13 @@ function candidateSignature(kind, params) {
 }
 
 
-function nearestHostile(position, visibleActors) {
+function nearestHostile(position, visibleActors, self) {
   if (!position) return null;
   let nearest = null;
   let distance = Infinity;
   for (const actor of visibleActors) {
-    // #830: furniture is not something to close on; it may still be cast at when it is in the way.
-    if (actor?.hostile !== true || !actor.position || isInertStructure(actor)) continue;
+    // #830: furniture is not something to close on; it may still be cast at when it is in the way. Nor is a pickup (#1158).
+    if (actor?.hostile !== true || !actor.position || isInertStructure(actor) || isPickupFor(self, actor)) continue;
     const nextDistance = chebyshevDistance(position, actor.position);
     if (Number.isFinite(nextDistance) && nextDistance < distance) {
       nearest = actor;
@@ -784,7 +784,7 @@ function takeIsWorthATurn(action, origin, actorRecord, visibleActors) {
  */
 function equipReachesHostile(action, origin, actorRecord, visibleActors) {
   if (!actorRecord || actorRecord.capabilities?.canCast === false) return false;
-  const nearest = nearestHostile(origin, visibleActors.filter((entry) => entry.remembered !== true));
+  const nearest = nearestHostile(origin, visibleActors.filter((entry) => entry.remembered !== true), actorRecord);
   const slot = castableSlots(recordAfterEquip(actorRecord, action.params))
     .find((entry) => `${entry.kind}:${entry.expression}` === action.params?.affinityKey);
   return Boolean(nearest && slot && !restoresTarget(slot) && nearest.distance <= slot.stacks);
@@ -1025,13 +1025,13 @@ function buildProfileDecisionObjective({
   const proposalSignatures = signaturesOf(proposals);
   const goalSignatures = signaturesOf(goalProposals);
   const flags = Array.isArray(motivationProfile.flags) ? motivationProfile.flags : [];
-  const beforeHostile = nearestHostile(actor.position, visibleActors);
+  const beforeHostile = nearestHostile(actor.position, visibleActors, actorRecord);
   const wounded = Boolean(actorRecord) && candidateActions.some(({ action }) => action?.kind === "take")
     && harmOfCell(actor.position, { record: actorRecord, affinityFields, affinityContributions }).wound > 0;
   const rows = candidateActions.map((candidate, index) => {
     const action = candidate.action;
     const endPosition = candidateEndPosition(action, actor.position);
-    const afterHostile = nearestHostile(endPosition, visibleActors);
+    const afterHostile = nearestHostile(endPosition, visibleActors, actorRecord);
     const explicitTargetId = typeof action?.params?.targetId === "string" ? action.params.targetId : null;
     const explicitTarget = explicitTargetId
       ? visibleActors.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
@@ -1439,6 +1439,16 @@ function isInertStructure(other) {
   return !(Array.isArray(other.affinities) && other.affinities.length > 0);
 }
 
+/**
+ * #1158: something `self` takes from instead of attacking: what cannot move, holds something and is open to it
+ * (core's take rule, #435), emptied or not. It is a target all the same while a field it keeps lit harms.
+ */
+function isPickupFor(self, other) {
+  return Boolean(self?.capabilities?.canTake) && other?.lifecycle === "alive" && other.capabilities?.canMove === false
+    && (other.holdings ?? []).length > 0 && actorHoldingsClaimableBy(self, other)
+    && !projectActorFieldsAt([other], other.position).some((field) => affinityRole(field.kind, field.expression) === "attack");
+}
+
 /** Every threat in sight as `{ actor, distance }`, nearest first; ties keep the observation's order. */
 function resolveThreats(view, actorId) {
   if (!view?.actors || !Array.isArray(view.actors)) return [];
@@ -1448,7 +1458,7 @@ function resolveThreats(view, actorId) {
     .filter((other) => other && other.id !== actorId && other.position
       && !["defeated", "exited"].includes(other.lifecycle)
       && !alignmentsAreAllied(selfActor.alignment, other.alignment)
-      && !isInertStructure(other))
+      && !isInertStructure(other) && !isPickupFor(selfActor, other))
     .map((other) => ({ actor: other, distance: chebyshev(selfActor.position, other.position) }))
     .sort((left, right) => left.distance - right.distance);
 }
