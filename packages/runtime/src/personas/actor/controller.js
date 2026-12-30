@@ -2944,6 +2944,72 @@ function resolveFallBackTurn({ entry, dangers, inSight, takes, record, observati
   return { proposals: harmed ? null : [{ kind: "wait" }], entry: memory };
 }
 
+/** #1180: how far ahead a fighter looks for a cell out of its attacker's reach: out of a corner takes three steps. */
+const WAY_OUT_STEPS = 3;
+
+/**
+ * #1180 (Darren, 2026-12-29): what a fighter does about someone every one of its casts takes nothing from
+ * (`spentCasts`). Struck by them lately and still in their reach (struck last turn, or beside them), it
+ * goes to the nearest cell further from every fighter against it, along a wall if need be, or, with none
+ * within WAY_OUT_STEPS, nearer to an ally; no step on the way goes nearer to them. No step leads into worse harm. One that cannot move, or that is `stationary`, holds.
+ *
+ * Returns null when this does not apply, else `{ entry, steps }`: `entry` is what the Actor keeps, the
+ * turn it was last struck, where it last saw the one it cannot hurt, and whom it holds back from while it
+ * sees them; `steps` holds its step, if it has one.
+ */
+function resolveHoldingBack({ known, record, kinds, view, observation, payload, baseTiles, simConfig, spentCasts, tick }) {
+  if (!record?.position || record.lifecycle !== "alive" || !kinds.some(motivationHasCombatRole)
+    || Object.keys(spentCasts ?? {}).length === 0) return null;
+  const castManaBase = simConfig?.actionCosts?.castManaBase;
+  // Its own lit field may still harm someone its casts do not.
+  const fieldHarms = ({ id, position }) => record.capabilities?.canCast !== false && projectActorFieldsAt([record], position)
+    .some((field) => affinityRole(field.kind, field.expression) === "attack"
+      && !spentSlots(spentCasts, id).some((key) => key.startsWith(`${field.kind}:`)));
+  const unhurt = ({ actor }) => spentSlots(spentCasts, actor.id).length > 0 && weapons(record).length > 0
+    && weaponsLeft(record, actor.id, spentCasts, castManaBase).length === 0 && !fieldHarms(actor);
+  // A trap or a pickup is left to the field rules, as for a retreat (#1119).
+  const threats = resolveThreats(view, record.id).filter(({ actor }) => (actor.motivations ?? []).length > 0);
+  const [nearest] = threats.filter(unhurt);
+  const lastSeen = nearest ? { id: nearest.actor.id, x: nearest.actor.position.x, y: nearest.actor.position.y } : known?.lastSeen;
+  const hits = Array.isArray(payload?.receivedHits) ? payload.receivedHits : [];
+  const struckBy = (id) => hits.some((hit) => hit.sourceId === id);
+  // A hit shoves it out of sight of whoever cast it, so a cast from someone unseen counts as theirs.
+  const struckNow = threats.some((threat) => unhurt(threat) && struckBy(threat.actor.id));
+  const now = Number.isFinite(tick) ? tick : 0;
+  const struckUnseen = hits.some((hit) => hit.event === "cast" && !hit.sourceId);
+  const struck = struckNow || struckUnseen ? now
+    : now - known?.struck < SPENT_CAST_TURNS ? known.struck : undefined;
+  const entry = { ...(struck === undefined ? {} : { struck }), ...(lastSeen && (nearest || struck !== undefined) ? { lastSeen } : {}), ...(nearest ? { targetId: nearest.actor.id, reason: "casts_take_nothing" } : {}) };
+  // Hit with no fighter in sight, round a corner say, it goes from where it last saw the one it cannot hurt.
+  const hidden = struckUnseen && threats.length === 0 && lastSeen && spentSlots(spentCasts, lastSeen.id).length > 0;
+  const reached = hidden || (nearest && struck !== undefined && (struckNow || nearest.distance <= 1));
+  // An attacker with someone else in sight it can still hurt goes for them instead.
+  const hunts = kinds.some(motivationPursues) && threats.some((threat) => !unhurt(threat));
+  if (!reached || hunts || record.capabilities?.canMove === false || kinds.includes("stationary")) return { entry, steps: [] };
+  const against = hidden ? [lastSeen] : threats.map(({ actor }) => actor.position);
+  const gap = (cell) => Math.min(...against.map((position) => chebyshev(cell, position)));
+  const allies = sideOf(view, record.id).allies.filter(({ actor }) => (actor.motivations ?? []).length > 0);
+  const toAlly = (cell) => Math.min(...allies.map(({ actor }) => chebyshev(cell, actor.position)));
+  const safety = (cell) => fieldUtilityRanks({ endPosition: cell, actorRecord: record, affinityFields: observation?.affinityFields,
+    affinityContributions: observation?.affinityContributions }).safety;
+  const here = { gap: gap(record.position), toAlly: toAlly(record.position), safety: safety(record.position) };
+  const byAlly = (a, b) => (allies.length > 0 ? toAlly(a.cell) - toAlly(b.cell) : 0);
+  // The cells it could step on to without going nearer to them or into worse harm, each with the first step there.
+  const visited = new Set([`${record.position.x},${record.position.y}`]);
+  const onFrom = (from, first) => adjacentOpenCells(from, { view, payload, baseTiles, actorId: record.id })
+    .filter((cell) => !visited.has(`${cell.x},${cell.y}`) && gap(cell) >= here.gap && safety(cell) >= here.safety && visited.add(`${cell.x},${cell.y}`))
+    .map((cell) => ({ cell, first: first ?? cell }));
+  const near = onFrom(record.position).filter(({ cell }) => canAffordMove({ kind: "move", params: { target: cell } }, record,
+    simConfig?.actionCosts?.movementStamina));
+  const wayOut = (cells, steps) => {
+    const out = cells.filter(({ cell }) => gap(cell) > here.gap).sort(byAlly);
+    return out.length > 0 || steps >= WAY_OUT_STEPS ? out[0] : wayOut(cells.flatMap(({ cell, first }) => onFrom(cell, first)), steps + 1);
+  };
+  const best = (wayOut(near, 1) ?? near.filter(({ cell }) => toAlly(cell) < here.toAlly).sort(byAlly)[0])?.first;
+  const steps = best ? guardLethalFields([{ kind: "move", params: { target: best } }], { record, observation, view, payload, simConfig }) : [];
+  return { entry, steps };
+}
+
 /** The neighbouring cells an actor at `from` could step onto now, in direction order. */
 function adjacentOpenCells(from, { view, payload, baseTiles, actorId }) {
   const tileKinds = resolveTileKinds(view, payload);
@@ -3325,6 +3391,11 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     let goalProposals = [];
     // Set when a goal gives no action but holds the actor within a distance of its ally.
     const keepNear = (followsStrategy && strategyTurn.keepNear) || escortTurn?.keepNear || null;
+    // #1180 — whom its casts take nothing from, and its way out of their reach.
+    const holdingBack = shouldEmitActions && strategyActorId && !commandProposals
+      ? resolveHoldingBack({ known: view().context.heldBack?.[strategyActorId], record: decidingActor, kinds: mobilityKinds,
+        view: observationView, observation, payload, baseTiles, simConfig, spentCasts, tick }) : null;
+    let holdsBack = false;
     // #1120 — the field sources a reflexive actor flinched from lately.
     let flinches = shouldEmitActions && strategyActorId ? recentFlinches(view().context.flinches?.[strategyActorId], tick) : null;
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
@@ -3357,6 +3428,15 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           : resting(buildMotivatedProposals({ observation, payload: { ...walkPayload, tick }, simConfig, personaSeed, rememberedContact, rememberedAlly, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null }));
         if (keepNear) derivedProposals = keepProposalsNear(derivedProposals, keepNear);
+        // #1180 — a round of its room or a wait gives way to a step out of reach. A walk to the exit, the wait on it
+        // that lets the actor leave, and a chase do not.
+        holdsBack = Boolean(holdingBack?.entry.targetId) && reflex.proposals.length === 0;
+        const strays = !actorCanExit(decidingActor) || mobilityPlacesActor(mobilityKinds);
+        const steps = keepNear ? keepProposalsNear(holdingBack?.steps ?? [], keepNear) : holdingBack?.steps ?? [];
+        const leaves = steps.length > 0 && actorCanExit(decidingActor)
+          && chebyshevDistance(decidingActor.position, findExitFromTiles(baseTiles)) === 0;
+        if (reflex.proposals.length === 0 && steps.length > 0 && !leaves
+          && derivedProposals.every(({ kind }) => kind === "wait" || (kind === "move" && strays))) derivedProposals = goalProposals = steps;
       }
       if (healsAllies && isSelfDirected(observationView, strategyActorId, payload)) {
         const last = view().context.moves?.[strategyActorId];
@@ -3380,6 +3460,9 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (derivedProposals.length === 0 && (strategyTurn || isSelfDirected(observationView, strategyActorId, payload))) derivedProposals = [{ kind: "wait" }];
       if (yieldsMove && derivedProposals[0]?.kind === "move") derivedProposals = [{ kind: "wait" }];
     }
+    const { targetId: heldTarget, reason: heldReason, ...heldMemory } = holdingBack?.entry ?? {};
+    const heldBack = holdingBack && { ...heldMemory, ...(holdsBack && derivedProposals.every(({ kind }) => kind === "wait" || kind === "move")
+      ? { targetId: heldTarget, reason: heldReason } : {}) };
     // CR.6 — the Actor derives CANDIDATE proposals. Budget admissibility used to
     // be decided here by a local filterBudgetedProposals; the policy now lives in
     // personas/allocator/proposal-admissibility.js and reaches the Actor only as
@@ -3512,6 +3595,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ...(flinches ? { flinchEntry: { actorId: strategyActorId, entry: flinches } } : {}),
       ...(shouldEmitActions && strategyActorId ? { fieldEntry: { actorId: strategyActorId,
         entry: { ...(Object.keys(rememberedHarm).length > 0 ? { harm: rememberedHarm } : {}), ...(rest ? { rest } : {}) } } } : {}),
+      ...(shouldEmitActions && strategyActorId ? { heldBackEntry: { actorId: strategyActorId, entry: heldBack } } : {}),
       ...(spentCasts ? { spentEntry: { actorId: strategyActorId, entry: spentCasts } } : {}),
       // #457 — where a move was proposed from, and #478 which holding a take claimed, so next
       // turn can tell it was refused.
