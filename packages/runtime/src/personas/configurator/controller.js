@@ -140,6 +140,8 @@ export function createConfiguratorPersona({ initialState = ConfiguratorStates.UN
     reportTactics: services.reportTactics,
     // #398 — tactics it knows (`ambush`) compiled into placement constraints, with a report row each.
     compileTactics: services.compileTactics,
+    // #1186 — which of a tactic's creatures had to stand on the ring round a pickup, said on its row.
+    noteOnRings: services.noteOnRings,
     // #402 — a tactic list it didn't author (the LLM's) checked before the build.
     validateTactics: services.validateTactics,
     // #956 — what a tactic themed to one kind adds, for the recipe catalogue to have priced.

@@ -536,7 +536,9 @@ Inputs/outputs:
 - `--tactic` (repeatable, `tactics` on `agon_create`) asks for a placement tactic: `<ambush|retinue|minefield|shrine|torch|boss_room|maze>[;key=value...]`.
   The Director reads it and refuses an unknown tactic, naming the known ones; the list rides in the plan
   (`directives.tactics`) and the BuildSpec (`plan.hints.tactics`), and the result echoes it as `tactics`. Each tactic
-  gets a row in `placementReport`. `ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true]` (#398) puts that
+  gets a row in `placementReport`. A creature a tactic seats keeps off the cells round every resource, so the resource's
+  cage closes, unless `--place` puts it there; with too little room for that the level still builds and the row's `note`
+  names who stands there (#1186). `ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true]` (#398) puts that
   many of the level's resources (default 1) in a room (`room=`, else one picked from the seed, never the entry room)
   and seats that many of its wardens (default 2) there out of sight of the room's doorways; `visible=true` seats them
   in the open within 2 of the loot instead. A room that can't hide them all hides what fits and the row says so

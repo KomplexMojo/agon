@@ -160,16 +160,17 @@ function inRoom(room) {
 }
 
 /**
- * Compile the tactics into placement constraints. Returns `{ placement, report, actors, hazards }`:
+ * Compile the tactics into placement constraints. Returns `{ placement, report, actors, hazards, offRings }`:
  * the authored constraints followed by the compiled ones, one report row per tactic in order,
- * the actors the tactics add (retinue minions) and the hazards they add (minefields, shrines).
+ * the actors the tactics add (retinue minions) and the hazards they add (minefields, shrines), and the ids of
+ * the creatures the tactics seat, which the placement search keeps off the pickups' cages (#1186).
  * `hazards` are the level's authored hazards, so new ids and cells stay clear of them. `tokenCosts`
  * are the Allocator's prices by actor id, which pick a boss room's leader; `focal` is the room the
  * layout was shaped around (#983); `maze` is `{ plan, made }`, the halls asked for and carved (#985).
  */
 export function compileTactics({ tactics = [], layout, actors = [], resources = [], hazards = [], placement = [], seed = 0,
   tokenCosts = {}, focal = null, maze = null } = {}) {
-  if (!Array.isArray(tactics) || tactics.length === 0) return { placement, report: [], actors: [], hazards: [] };
+  if (!Array.isArray(tactics) || tactics.length === 0) return { placement, report: [], actors: [], hazards: [], offRings: [] };
   const data = layout?.data || layout || {};
   const allRooms = (Array.isArray(data.rooms) ? data.rooms : []).filter((room) => typeof room?.id === "string");
   const named = new Set((Array.isArray(placement) ? placement : [])
@@ -324,7 +325,29 @@ export function compileTactics({ tactics = [], layout, actors = [], resources = 
   const fitted = fitTacticsToTiles({ report, actors: added, hazards: addedHazards, placement: compiled }, (made) => levelSeats({
     layout, resources, hazards: [...unplaced, ...made.hazards], actors: [...actors, ...made.actors], placement: [...placement, ...made.placement],
   }));
-  return { ...fitted, placement: [...placement, ...fitted.placement] };
+  const offRings = [...new Set(fitted.placement.flatMap(({ subject, near }) => [subject, near?.target])
+    .filter((ref) => ref?.kind === "warden").map(({ ref }) => ref))];
+  return { ...fitted, placement: [...placement, ...fitted.placement], offRings };
+}
+
+/** Everyone a tactic row seats: an ambush's guards, a leader and its minions. */
+const seatedBy = (row) => (row?.applied
+  ? [...(Array.isArray(row.guards) ? row.guards : []), row.leader, ...(Array.isArray(row.minions) ? row.minions.map(({ id }) => id) : [])] : []);
+
+/**
+ * #1186: say on a tactic's row which of its creatures had to stand on the ring round a pickup, where they
+ * leave its cage open. `onRings` is the placement's `[{ actor, pickup }]`.
+ */
+export function noteOnRings({ report = [], onRings = [] }) {
+  return report.map((row) => {
+    const seated = seatedBy(row);
+    const byPickup = new Map();
+    onRings.filter(({ actor }) => seated.includes(actor))
+      .forEach(({ actor, pickup }) => byPickup.set(pickup, [...(byPickup.get(pickup) ?? []), actor]));
+    if (byPickup.size === 0) return row;
+    const note = [...byPickup].map(([pickup, ids]) => `too little room to keep ${ids.join(", ")} off the ring round ${pickup}`).join("; ");
+    return { ...row, note: row.note ? `${row.note}; ${note}` : note };
+  });
 }
 
 // The sizes a tactic takes when its spec gives none, for quoting what it adds.

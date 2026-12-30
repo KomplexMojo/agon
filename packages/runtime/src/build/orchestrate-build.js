@@ -498,6 +498,8 @@ export async function orchestrateBuild({
       // #301: the authored relational placement constraints, then the compiled tactics (#398).
       ...(compiled.placement.length > 0 ? { placement: compiled.placement } : {}),
       ...(keepOpen.length > 0 ? { keepOpen } : {}),
+      // #1186: the creatures a tactic seats keep off the pickups' cages.
+      ...(compiled.offRings.length > 0 ? { offRings: compiled.offRings } : {}),
       meta: createBuildMeta(spec, producedBy, "object_placement"),
     });
     if (!objectPlacement?.ok) {
@@ -822,6 +824,9 @@ export async function orchestrateBuild({
     resolvedActors = actorsInput.actors;
     if (bossRoom) {
       compiledTacticReport = configuratorBuild.finishBossRoom({ report: compiledTacticReport, layout, actors: actorsInput.actors });
+    }
+    if (objectPlacement.onRings) {
+      compiledTacticReport = configuratorBuild.noteOnRings({ report: compiledTacticReport, onRings: objectPlacement.onRings });
     }
     if (maze) {
       compiledTacticReport = configuratorBuild.finishMaze({ report: compiledTacticReport, layout, actors: actorsInput.actors });
