@@ -14,7 +14,7 @@ const ENTRIES = ["client", "authoring", "authoring/browser", "skin", "vocabulary
 
 /** What a game writes: right calls compile, and each marked line must be refused. */
 const CONSUMER = `
-import { createPlaySession, createGameController, buildBoardFrame, windowSizeForViewport, playWindowBounds, rejectionMessage } from "@agon-engine/engine/client";
+import { createPlaySession, createGameController, buildBoardFrame, windowSizeForViewport, playWindowBounds, rejectionMessage, type PlayView, type PlayPlayer, type PlayActor } from "@agon-engine/engine/client";
 import { authorLevel } from "@agon-engine/engine/authoring/browser";
 import { loadPlaytestScenarios, scenarioArgs, createArgs } from "@agon-engine/engine/authoring";
 import { createGame, renderScreen } from "@agon-engine/engine/terminal";
@@ -52,6 +52,42 @@ export async function read() {
   return [frame.cells[0][0].glyph, frame.entities[0].id, game.screen({ color: "256" }), game.toggleSlotAffinity("a", "b"), tools];
 }
 renderScreen({ view: {}, levelName: "one", color: "256", windowSize: 11 });
+// #1192: what view() returns, read as a strict game reads it.
+export async function readView(simConfig: object, initialState: object) {
+  const session = await createPlaySession({ simConfig, initialState });
+  const view: PlayView = session.view();
+  const player: PlayPlayer | null = view.player;
+  const first: PlayActor | undefined = view.actors[0];
+  const game = await createGameController({ levels: [] });
+  // @ts-expect-error the player is null once they have left
+  view.player.id;
+  if (!player || !first) return null;
+  // @ts-expect-error a misspelt field
+  player.postion;
+  // @ts-expect-error a misspelt field
+  first.affinites;
+  // @ts-expect-error a misspelt field
+  view.actorz;
+  // @ts-expect-error a misspelt field
+  view.status.outcom;
+  // @ts-expect-error a misspelt field
+  view.hazards[0].restore;
+  // @ts-expect-error the light may not show an actor's vitals
+  first.vitals.health;
+  // @ts-expect-error there is no such affinity
+  if (first.affinities?.[0].kind === "ice") return null;
+  // @ts-expect-error a misspelt field, through the controller
+  game.view().rowz;
+  // @ts-expect-error a misspelt field, through its frame
+  game.frame().view.rowz;
+  const health: number = player.vitals.find((vital) => vital.key === "health")?.current ?? 0;
+  const theirs: number = first.vitals?.health?.current ?? 0;
+  const at: { x: number; y: number } = player.position;
+  const kind: "fire" | "water" | "earth" | "wind" | "growth" | "decay" | "corrode" | "fortify" | "light" | "dark" = player.affinities[0].kind;
+  const rows: string[] = game.frame().view.rows;
+  const restores: boolean = view.hazards[0].restores;
+  return { health, theirs, at, kind, rows, restores, won: view.status.outcome === "won" };
+}
 // A union keeps what it knows: done is a name or null, not anything.
 type Done = ReturnType<ReturnType<typeof createCharacterSheet>["apply"]> extends { done: infer D } ? D : never;
 export const done: 0 extends 1 & Done ? "any" : "known" = "known";

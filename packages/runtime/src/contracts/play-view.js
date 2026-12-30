@@ -6,8 +6,7 @@
  *
  * Additive changes (a new field) are a minor engine version; a removed or renamed field is a
  * breaking change named in `CHANGELOG.md`. `PLAY_VIEW_VERSION` bumps only on a breaking change.
- * Values inside these fields (an actor's `vitals`, a `field` cell) keep their own shape; this lists
- * names, not nested value types.
+ * This lists names; `play-view-types.ts` gives each field's type, and the values inside it (#1192).
  */
 export const PLAY_VIEW_VERSION = 1;
 

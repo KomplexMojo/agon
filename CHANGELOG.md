@@ -7,6 +7,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 ### Added
 
 - `play:ascii --logical-keys <json>`: scripted keys by name (`["ArrowUp","Enter"]`), played after `--keys`. `agon play` passes them through.
+- Types for what is inside `session.view()`, and for `view()` and `frame().view` on the game controller and `createGame` (#1192): `PlayView`, `PlayPlayer`, `PlayActor`, `PlayHazard`, `PlayStatus` and the rest, exported from `/client`. These fields were `any`, so a misspelt field compiled. A strict TypeScript game now has to allow for `player` being null and for an actor's `vitals`, `affinities` and `motivations` being hidden by fog. JavaScript games are not affected.
 
 ### Fixed
 
