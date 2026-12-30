@@ -11,7 +11,8 @@ import { AFFINITY_COLOR_HEX } from "../render/affinity-palette.js";
 import { WINDOW_DEFAULT } from "../render/window-size.js";
 import { LEVELS, affinityLabel, allyWarningData, battleLinesData, castable, currentMana, equippedKeys, orderChoices, rejectionMessageData, runningLevel, takeRefusalData, targetsInSight, vitalChangeData } from "./messages.js";
 import { DEFAULT_MESSAGES, formatMessage, msg } from "./message-catalogue.js";
-import { buildPanelModel } from "./panel-model.js";
+import { buildNotices } from "./notices.js";
+import { buildPanelMessages, buildPanelModel } from "./panel-model.js";
 import { buildHelpModel } from "./help-model.js";
 
 /**
@@ -709,6 +710,9 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   /** #822: the open panel as `{ type, title, lines, choices, selected, hint }` (the notebook adds `map`), with no key named; null when none is open. */
   const panelModel = () => buildPanelModel({ panel, view: panel ? session.view() : null, catalogue });
 
+  /** #1176: `panelModel()` with a `{ id, params }` message where each text is, for a client with its own words; null when none is open. */
+  const panelMessages = () => buildPanelMessages({ panel, view: panel ? session.view() : null });
+
   /** #822: the help as `{ id, title, text, intents }` topics, with no key named, in the game's own words. */
   const helpModel = () => buildHelpModel({ catalogue });
 
@@ -756,12 +760,13 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   function setWindow(tiles) { windowSize = Number.isInteger(tiles) && tiles > 0 ? tiles : null; }
   /**
    * What a client needs to draw the current frame: the session's view, the level, the turn count,
-   * the message, whether help shows, the window, the aim cursor and the open panel (raw:
+   * the message, the situation as `notices` (`{ id, params }`, #1176), whether help shows, the window, the aim cursor and the open panel (raw:
    * layout is the client's; `panelModel()` has its words, `panelChoices()` is the button form of a list).
    */
   function frame() {
+    const view = session.view();
     return {
-      view: session.view(),
+      view,
       levelName: levels[levelIndex].name,
       grade: levels[levelIndex].simConfig?.meta?.cost?.grade ?? null,
       levelIndex,
@@ -769,6 +774,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
       turns,
       message,
       messageData: structuredClone(messageData),
+      notices: buildNotices(view),
       // #895: the turn events of the same call, as on `state().events`, so a draw client needs only the frame.
       events: structuredClone(events),
       showHelp,
@@ -779,5 +785,5 @@ export async function createGameController({ levels, startIndex = 0, createSessi
   }
   // #868: `arrivingCharacter()` is the character the current level was entered with (null: as authored),
   // for a client to keep beside a save so `resume.arrivingCharacter` can bring it back.
-  return { handle, command, switchTo, frame, state, view, debugView, captureInput, save, replay, arrivingCharacter: () => arriving, slots, toggleSlotAffinity, tuneSlot, panelModel, helpModel, panelChoices, setWindow, pointAt };
+  return { handle, command, switchTo, frame, state, view, debugView, captureInput, save, replay, arrivingCharacter: () => arriving, slots, toggleSlotAffinity, tuneSlot, panelModel, panelMessages, helpModel, panelChoices, setWindow, pointAt };
 }

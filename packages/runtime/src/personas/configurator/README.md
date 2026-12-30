@@ -240,7 +240,8 @@ mana max raised to one cast) fill only a value left unset at 0; a regen of 1 mea
 smaller than one cast keeps that affinity off, both as the author wrote. `applyAuthoredActorVitalFloors` applies
 the movement, cast and viability floors to each authored actor in `agon create` and returns every max or regen
 someone set that a floor still raised, such as a pool below one step, health below the viability floor or a
-regen written as 0 (#1018: raised, and reported). A delver's or warden's vital counts as set, in every field, when
+delver's regen written as 0 (#1018: raised, and reported). A warden's health or durability regen written as 0
+stands (#1173: an enemy's healing goes with its power); one left out is filled (`regenWhenOmitted`). A delver's or warden's vital counts as set, in every field, when
 any field differs from `DEFAULT_VITALS`; the create result lists them under `vitalsReport`.
 `reportUnaffordableCasts` (#732) names each push or pull an actor with a motivation holds whose cast price
 is above its mana max: core never pays more than the pool holds, so that cast is never made and the Actor
@@ -617,7 +618,8 @@ each loadout derived from core's `AFFINITY_TABLE`, never picked per kind: *shiel
 kind; *support* pushes the restoring kind whose primary vital is the leader's defeat vital; *striker*
 takes the leader's kind in the first harmful expression it lacks (pull and draw steal for every kind,
 push and emit harm only for a damaging kind). A leader with no affinity gets supports only. Minions
-carry the leader's motivations and the actor viability floor, so they are priced like any warden;
+carry the leader's motivations and the actor viability floor, less its health and durability regen
+(#1173: the weakest enemies do not heal; a delver's minions keep it), so they are priced like any warden;
 `fitRetinues` drops minions from the end until the Allocator's `wardenShareApproved` holds for the
 receipt, and the row says `the warden share affords k of n minions`. `roles=shield+support` names
 the roles in order instead of `size` (a role the leader cannot fill is left out, with a note). A
@@ -736,11 +738,11 @@ must fit or the spec is refused naming both, and a role default that does not fi
 ## Drift guardrails
 - Canonical source: `controller.js` + `state-machine.js`. The 1-line `.mts` re-export shims were deleted 2026-08-01; consumers import `persona.js` (the controller barrel), not the state machine.
 - Keep README, contracts, fixtures, and any state-diagram metadata in sync when states/events/subscriptions change.
-- Table-driven persona tests (phase/transition fixtures) are the safety net; turn off `TS_NODE_TRANSPILE_ONLY` in CI to catch signature drift.
+- Table-driven persona tests (phase/transition fixtures) are the safety net.
 - Entry points are `.js`. There is no `.mts` twin (no `ts-node/esm` required).
 
 
-## Unified actor normalization (rewrite in progress)
+## Unified actor normalization
 
 `normalizeActorDefinition(input)` is a pure authoring method on the public
 Configurator controller. It accepts one of the five `category` presets plus
@@ -756,9 +758,7 @@ All motivations and owned affinity/expression pairs are preserved. Core-owned
 validators enforce common vital/inventory/holding shapes. Explicit null values
 are rejected where the property requires a value; only omitted values default.
 
-The existing artifact builders now use this normalized authoring seam. Director
-and transport producers still need migration to the new input shape; this does
-not yet establish CLI/MCP/UI equivalence or a working production runner.
+Every artifact builder uses this seam.
 
 `resolveActorTurnCosts({ rules?, movementStamina })` assembles the unified turn
 window's vital costs. It reads all five authored mana tiers for all forty pairs,

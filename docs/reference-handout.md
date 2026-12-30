@@ -7,7 +7,7 @@ flowchart LR
   UI["ui-ascii"] --> Runtime["runtime"]
   CLI["adapters-cli"] --> Runtime
   Runtime --> Core["core-ts"]
-  Runtime <--> Adapters["adapters-web/adapters-test"]
+  Adapters["adapters-web/adapters-test"] --> Runtime
   Adapters --> External["IPFS / blockchain / LLM / storage"]
 ```
 

@@ -13,11 +13,12 @@
  *
  * Params are data, not text: numbers, ids, affinity keys (`fire:push`), vital keys, positions,
  * grants. The exceptions are names an author gave (`label`, `targetLabel`, `sourceLabel`), an
- * Actor validation error (`error`), and a battle-log line (`battleLine`, render's wording,
- * #554), which this catalogue does not own.
+ * Actor validation error (`error`), and a battle-log line (`battleLine`, #554), whose data twin is
+ * `battle`.
  */
 import { HUD_VITAL_LABELS } from "../render/actor-hud-model.js";
-import { aimLabel, keyLabel, LEVELS, lootLabel, revealNote, signed } from "./messages.js";
+import { BATTLE_LOG_WORDS, conditionNote } from "../render/battle-log-lines.js";
+import { aimLabel, keyLabel, LEVELS, lootLabel, motivationNote, revealNote, signed } from "./messages.js";
 
 /** Friendlier words for core's rejection codes; the raw name is the fallback. */
 export const REJECTION_MESSAGES = Object.freeze({
@@ -57,6 +58,42 @@ const withWords = ({ affinityKey }) => (affinityKey ? ` with ${keyLabel(affinity
 const levelName = (field) => LEVELS[field]?.name ?? field;
 const pairLevel = ({ stacks, intensity }) => `r${stacks} ×${intensity ?? 1}`;
 
+// #1176: the pieces of the `notice.*` sentences. Someone is `W1 warden_1`; `shortName` is the label alone.
+const fullName = (who) => `${who?.label ? `${who.label} ` : ""}${who?.id}`;
+const shortName = (who) => who?.label ?? who?.id;
+const poolWords = ({ mana }) => (mana ? ` — now ${mana.current}/${mana.max}` : "");
+/** Why an affinity is off: `off until mana is full — now 3/8`, or for good. */
+export const offWords = (off) => (off.forGood ? `off: upkeep ${off.upkeep} > max mana ${off.maxMana}`
+  : `off until mana is full${poolWords(off)}${off.otherDrains ? "; other lasting slot still drains" : ""}`);
+const placeWords = (at) => (at === "exit" ? "the exit" : `${at?.x},${at?.y}`);
+function doingWords(goal) {
+  if (!goal) return "";
+  switch (goal.kind) {
+    case "reach": return `reach ${placeWords(goal.place)}`;
+    case "hold": return `hold ${placeWords(goal.place)}`;
+    case "lead": return `lead ${goal.target} to ${placeWords(goal.place)}`;
+    case "survive": return "survive";
+    default: return `${goal.kind} ${goal.target}`;
+  }
+}
+// How each kind of thing leaves (#428): an exit is a departure, never mistaken for a defeat.
+const GONE_WORDS = Object.freeze({ delver: "was defeated", warden: "was defeated", hazard: "was destroyed", barrier: "was destroyed" });
+const goneByWords = (by) => (by ? ` by ${fullName(by)}'s ${by.field ? "field" : `${by.kind} ${by.expression}`}` : "");
+const MEMBER_STATE_WORDS = Object.freeze({ defeated: " (defeated)", escaped: " (escaped)" });
+
+function inspectionWords({ actor, age, watched, revealed, vitals = {}, affinities = [], motivations }) {
+  const read = [...Object.entries(vitals).filter(([, vital]) => vital.max > 0).map(([key, vital]) => `${vitalName(key)} ${vital.current}/${vital.max}`),
+    ...affinities.map((pair) => `${pair.kind} ${pair.expression} ${pairLevel(pair)}`)];
+  const body = (revealed !== 0 && read.join(", ")) || "nothing readable";
+  return `${watched ? "Watching" : "Inspected"} ${fullName(actor)} (${age === 0 ? "now" : `${age} ${age === 1 ? "turn" : "turns"} ago`}): ${body}${revealed === 0 ? "" : motivationNote(motivations)}`;
+}
+
+function defeatedWords({ source, affinityKey, vital }) {
+  const attack = affinityKey ? keyLabel(affinityKey) : null;
+  const who = source?.self ? (attack ? `your own ${attack}` : "yourself") : attack ? `${fullName(source)}'s ${attack}` : fullName(source);
+  return `You were defeated${source ? ` by ${who}` : ""}.${vital ? ` Your ${vital} ran out.` : ""}`;
+}
+
 const REJECTION_TEMPLATES = Object.fromEntries(Object.entries(REJECTION_MESSAGES)
   .map(([reason, text]) => [`rejection.${reason}`, () => text]));
 
@@ -77,6 +114,34 @@ export const DEFAULT_MESSAGES = Object.freeze({
     const amount = change.self ? ` ${change.current}/${change.max}` : "";
     return `${who} ${vitalName(change.vital)}${amount} (${signed(change.hit)}${regen})`;
   }).join("  "),
+
+  // #554: the battle log's lines (`message` on each `view().battleLog` row, #1176).
+  ...BATTLE_LOG_WORDS,
+
+  // #1176: the situation (`notices.js`). No key is named, and no board letter either: those are the client's.
+  "notice.won": () => "You won the level!",
+  "notice.escaped": () => "You escaped!",
+  "notice.defeated": defeatedWords,
+  "notice.atExit": () => "You reached the exit. Wait a turn to step through.",
+  "notice.hostileNear": ({ actor, distance }) => `Now: deal with ${shortName(actor)} (${distance} away).`,
+  "notice.allyDoing": ({ actor, doing }) => `Now: ${shortName(actor)} ${doingWords(doing)}.`,
+  "notice.findExit": () => "Find the exit.",
+  "notice.traps": () => "Mind the traps.",
+  "notice.affinityOff": (p) => `${keyLabel(p.affinityKey)}: ${offWords(p)}`,
+  "notice.soaked": ({ turns }) => `Soaked for ${turns} more ${turns === 1 ? "turn" : "turns"}: each move costs more stamina.`,
+  "notice.fieldRestores": ({ vitals = [] }) => `Field here: restores ${vitals.map(vitalName).join(", ")}`,
+  "notice.departure": ({ actor, how, by }) => `${fullName(actor)} ${how === "exited" ? "left by the exit" : GONE_WORDS[actor?.role] ?? "is gone"}${goneByWords(by)}`,
+  "notice.inSight": ({ actor, revealed, motivations, off, soaked, condition }) => `${fullName(actor)}${revealNote({ revealed, motivations })}`
+    + `${off ? ` (${offWords(off)})` : ""}${soaked ? ` (soaked ${soaked})` : ""}${condition?.band ? ` (${conditionNote(condition, actor?.role)})` : ""}`,
+  "notice.party": ({ members = [] }) => `Party: ${members.map((member) => {
+    const name = `${member.label ?? "?"} ${member.id}${motivationNote(member.motivations)}${MEMBER_STATE_WORDS[member.state] ?? ""}`;
+    return member.active ? `[${name}]` : name;
+  }).join("  ")}`,
+  "notice.order": ({ actor, status, doing, goal, goals }) => {
+    const what = status === "done" ? "done" : status === "ignored" ? "ignores its orders" : doingWords(doing);
+    return `${shortName(actor)} ${what}${goals > 1 && status !== "done" ? ` ${goal + 1}/${goals}` : ""}${["searching", "stalled"].includes(status) ? ` (${status})` : ""}`;
+  },
+  "notice.inspection": inspectionWords,
 
   "take.sealedAlly": ({ targetId, targetLabel }) => `${targetLabel ?? targetId}'s gear stays with them — allies do not strip fallen allies.`,
   "take.nothingHere": () => "Nothing here to take.",

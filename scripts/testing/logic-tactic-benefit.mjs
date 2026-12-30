@@ -331,8 +331,8 @@ async function traceRun(world, horizon, choose) {
  * ⚠️ THE SHIPPED POLICY IS THE DETERMINISTIC PATH. Nothing in the runtime, the build or the CLI
  * sets `runtimeDecisioning`, so in a level the Actor ranks only its motivations' own proposals,
  * and an `exploring` delver proposes one step along its route: field safety has nothing to
- * choose between. The solver request path expands the candidates (every step, and a wait) and
- * ranks them with the same objective. The 2026-09 lookahead probe drove THAT path and read the
+ * choose between. The solver request path expands the candidates (every step, and a wait;
+ * not on a turn a goal gave the actions, #1142) and ranks them with the same objective. The 2026-09 lookahead probe drove THAT path and read the
  * winner off the rows, so its 19/45 and the `actor_lookahead` gate measure an Actor the game
  * does not run. `expand: true` reproduces that path here as a control — "expand the candidates,
  * keep the order" — which is the cheapest fix there is.

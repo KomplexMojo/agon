@@ -19,7 +19,7 @@ Scoped change skill for **external IO adapters**. Load this when the work is abo
 - `packages/adapters-web/src/adapters/**`
 - `packages/adapters-test/src/adapters/**` (deterministic fixtures; no live services in tests)
 - Port call shapes only as needed: `packages/runtime/src/ports/effects.js`, `packages/runtime/src/ports/solver.js`
-- Guards: `tests/architecture/z3-adapter-copies-in-sync.test.js`, `tests/architecture/actor-adapter-policy-residue.test.js`, `tests/architecture/adapters-cli-no-actor-authoring.test.js`, `tests/architecture/cr4-llm-call-site-inventory.test.js`
+- Guards: `tests/architecture/package-layering.test.js`, `tests/architecture/actor-adapter-policy-residue.test.js`, `tests/architecture/adapters-cli-no-actor-authoring.test.js`, `tests/architecture/cr4-llm-call-site-inventory.test.js`
 
 ## Forbidden
 
@@ -27,13 +27,13 @@ Scoped change skill for **external IO adapters**. Load this when the work is abo
 - Importing adapter packages from `runtime` or `core-ts`.
 - Live external calls from the Vitest suite — use `adapters-test` fixtures.
 - Silently “fulfilling” LLM/external-fact effects when the adapter is missing — match port/`dispatchEffect` contracts.
-- Diverging CLI vs web copies of the same adapter without updating the sync guard.
+- A second copy of an adapter another adapter package already has.
 - Persona internals imports from adapters (controllers/contracts only if a facade is explicitly required — prefer ports).
 
 ## Workflow
 
 1. Confirm the capability is IO (transport, serialization to an external system), not domain policy.
-2. Implement under the correct adapter package; mirror CLI/web when the guard requires parity.
+2. Implement under the correct adapter package.
 3. Ensure runtime reaches the adapter only via ports/`dispatchEffect` (or the documented solver path).
 4. Prefer fixture doubles in `adapters-test` for deterministic coverage.
 5. Same-diff adapter README / CLI README when flags or behavior users see changed.
@@ -41,8 +41,8 @@ Scoped change skill for **external IO adapters**. Load this when the work is abo
 ## Validation
 
 ```bash
-pnpm run test:vitest -- tests/architecture/actor-adapter-policy-residue.test.js tests/architecture/adapters-cli-no-actor-authoring.test.js tests/architecture/z3-adapter-copies-in-sync.test.js tests/architecture/ports-and-adapters-boundary.test.js
-pnpm run test:vitest -- tests/adapters-cli/ tests/adapters-web/ tests/adapters-test/   # narrow further to the touched surface when possible
+pnpm run test:vitest -- tests/architecture/actor-adapter-policy-residue.test.js tests/architecture/adapters-cli-no-actor-authoring.test.js tests/architecture/package-layering.test.js tests/architecture/ports-and-adapters-boundary.test.js
+pnpm run test:vitest -- tests/adapters-cli/ tests/adapters-test/   # narrow further to the touched surface when possible
 pnpm run typecheck   # if typed adapter surfaces changed
 ```
 

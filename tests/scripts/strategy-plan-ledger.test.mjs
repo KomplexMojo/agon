@@ -14,7 +14,7 @@ import { createHybridConstraintSolverAdapter } from "../../packages/adapters-cli
 const NUMBERS = [2000, 2002, 2003, 2005, 2009];
 const actorsOf = (number) => encounter(number).level.initialState.actors;
 
-// A subset: over the whole verdict set 12 of 140 end differently (see the page).
+// A subset: over the whole verdict set 15 of 140 end differently (see the page).
 // 2008 was in the sample until #1147 and #1129 changed how its fight goes.
 test("the greedy rule dealt through the plan's channel ends a sample of encounters as greed does", async () => {
   for (const number of NUMBERS) {

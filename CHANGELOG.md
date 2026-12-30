@@ -6,6 +6,37 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Added
 
+- `play:ascii --logical-keys <json>`: scripted keys by name (`["ArrowUp","Enter"]`), played after `--keys`. `agon play` passes them through.
+
+### Fixed
+
+- `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
+
+## 0.18.0
+
+### Added
+
+- `frame().notices` on the game controller, and `buildNotices(view)` on `/client` (#1176): the situation as `{ id, params }` messages, most pressing first (nearest hostile, exit, traps, an affinity that is off, departures, who is in sight, party, orders, inspections, how the level ended), so a client words it without taking English apart. The words are `notice.*` ids in `DEFAULT_MESSAGES`. `agon play-session --json` and the `agon_play_*` tools on a live game return them as `notices`.
+- `panelMessages()` on the game controller (and `createGame`) (#1176): `panelModel()` with a `{ id, params }` message wherever it has a text.
+- `message` on each `view().battleLog` row (#1176): its `text` as `{ id, params }`, worded by `log.*` ids in `DEFAULT_MESSAGES`. The ally warnings in `frame().messageData` carry it as `battle`.
+
+### Changed
+
+- A hazard, barrier or pickup that was hit reads as `intact`, `chipped`, `cracked` or `about to break` in the battle log and the "In sight" line (#1177), not `unhurt`, `hurt`, `bloodied` or `near defeat`. The bands in the data are unchanged.
+- The terminal's note on an affinity slot that is off shows the mana pool it waits for (`off until mana is full — now 3/8`), as it was meant to since #454.
+
+## 0.17.0
+
+### Changed (rules)
+
+- A warden's health or durability regen written as 0 is kept, and costs nothing (#1173). It used to be raised to 1, so every enemy healed, and a player who hit one and backed away to regain mana could never finish it. A delver's 0 is still raised and reported, and so is a mana regen of 0. A regen left out still gets the floor's 1: leave it out of a vitals object, or write it empty in a spec (`health:20:`). A spec that already gives a warden `health:20:0` builds a warden that does not heal, and costs less.
+- The minions of a warden's `retinue` or `boss_room` no longer regain health or durability (#1173), and cost 2 tokens less each. A delver's own minions still do.
+
+
+## 0.16.0
+
+### Added
+
 - `restores` on each `view().hazards` record (#989): `true` when all the hazard does is give a vital back, as a shrine or a torch does.
 - `panelModel()` on the game controller (and `createGame`) (#822): the open panel as `{ type, title, lines, choices, selected, hint }`, with no key named, so a client no longer strips terminal key hints out of the text. It covers the affinity, loot and order lists, the target, inspect and watch pickers, aiming a cast or a barrier, and the notebook, whose drawing is `map: { rows, legend }`. On the pickers and aiming, `action` says what confirming does (`cast`, `raise`, `inspect`, `watch`, `unwatch`). Affinity choices add `slot`, `note` and `role`. The words are `panel.*` ids in `DEFAULT_MESSAGES`. `panelChoices()` and the terminal's text are unchanged. Each `orderChoices()` entry also carries `message`, its label as `{ id, params }`.
 - `helpModel()` on the game controller and `buildHelpModel({ mode, catalogue })` on `/client` (#822): the help as `{ id, title, text, intents }` topics with no key named, for playing (`mode: "play"`) or watching a recorded run (`"watch"`). The words are `help.*` ids in `DEFAULT_MESSAGES`. `HELP_LINES` and `WATCH_HELP_LINES` are unchanged and stay the terminal's text.
@@ -37,6 +68,11 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Changed (rules)
 
+- With solver decisions on, an actor following a strategy, an order or a goal chooses only between the actions that goal proposes (#1142). It could pick a wait or a stray step instead, and without `attacking` or `defending` the strategy's cast ranked last.
+- Actors that want the same tile no longer get it in name order (#1138). When they meant to do the same kind of thing last turn, a coin from the run's seed decides who chooses first, so a replay still matches. A recorded play session with such a tie plays out differently.
+- A cast is no longer wasted because another cast moved its caster first (#1164). If the target was in reach where the caster stood when the turn began, the cast leaves from there. Some evenly matched fights could never end: the defender shoved the attacker out of its line every turn, and the attacker paid for casts that hit nothing. A caster that is downed first still loses its cast. Between equals the side that stood still now tends to win, since both sides land their casts and walking in costs the stamina that decides who strikes first. `turn.casts` entries carry `from` when a cast left from a cell its caster had been shoved off. Recorded runs and play sessions with such a shove play out differently.
+- An actor following a strategy, a standing order, escort duty or a goal it adopted takes its place in the turn by what it does, as a commanded one does (#1132). Its casts used to resolve last unless it was also `attacking` or `defending`; its steps are now classed the same way, so one that closes on a hostile resolves earlier. A recorded run that depends on the old order plays out differently.
+- A `goal_oriented` or `strategy_focused` actor breaks a barrier of the cage round a chest it is after when no way leads to it (#1161): for a level's `collect` objective, once no room is left to search, or for a `take` it was ordered. It gave the chest up. Cages of other chests are left alone. Saves with such an actor on such a level replay differently and are refused.
 - A `goal_oriented` or `strategy_focused` actor that walks out by itself first takes on the level's required objectives (#1118): it searches the rooms for what it is to defeat or collect, gives up what it cannot find or do, and then leaves. It used to walk straight out and lose the level. Saves with such an actor on a level with objectives replay differently and are refused.
 - A `reflexive` actor flinches once from each field that harms it, then plays on for eight turns (#1120). It used to pace at the edge of a harmful field on its way, or stand in it, and never leave the level. Saves with such an actor replay differently and are refused.
 - Actors that do the same kind of thing in one turn no longer go in name order (#1129). First comes a caster its target could not see when the turn started, then whoever has more stamina, then a coin from the run's seed, so a replay still matches. A recorded play session with such a tie plays out differently.
@@ -47,6 +83,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - An escort steps aside when it and others wall in the ally it follows (#1107). A computer-controlled leader with three minions often never moved. Saves with an escort replay differently and are refused.
 - `stealthy` and `friendly` no longer walk a `stationary`, `patrolling`, `random` or `escorting` actor to the exit (#1110). They only rank the steps the mobility motivation offers. An escort, such as a minion, whose ally has left the level now stays in it. With `exploring`, or with no mobility motivation, nothing changes. Saves with such an actor replay differently and are refused.
 - A `goal_oriented` or `strategy_focused` actor on its way to an exit it adopted casts at a hostile in reach, if its posture fights, and takes the loot beside it, without leaving its route (#1121). It used to walk past both.
+- An actor that can leave by the exit stops for useful loot beside it when no hostile is in reach and no field wounds it (#1115). It used to walk past, however hurt. Wardens take loot only when they have nothing else to do, as before. Saves with loot on an actor's way replay differently and are refused.
 - An emit or draw field doubles against an opposite slot, and corrode's against a structure, at every distance, as a cast does (#990). Before, a field's harm was capped at its own strength, so within about half its reach the doubling was partly or wholly lost.
 - An emit or draw field reaches a barrier that blocks sight, and stops there (#991). Harmful fields wear a barrier down, fortify's emit repairs it, and draws steal from it. Before, no field touched one. What a barrier hides, and what can be seen of it, is unchanged.
 
@@ -89,6 +126,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - An actor with a restoring push heals an ally in reach that can use the whole heal, on its own, support minions included (#1117). It used to need a strategy or an order.
 - An attacker keeps at a target its own push or pull knocked out of its sight: it walks to where that cast sends it (#1102). It used to forget the target and stand still.
 - An attacker that holds no attack it could ever pay for no longer walks up to a hostile (#1141), except with runtime decisioning on. It paced beside it and never left.
+- A thinking character that also defends casts back at a hostile in its reach instead of walking on to the exit (#1096).
 - An attacker with an emit or draw stays where that reaches its target when it has nothing to cast (#1103). It used to walk back and forth beside it.
 - A `friendly` character remembers where it last saw its ally and goes back there (#1099). In the dark it used to lose its ally at the first gap and leave alone.
 - A guard that the `ambush` tactic seats no longer takes the loot it guards (#1097). `InitialState` gains an optional `baits` map from guard to loot. Other wardens loot as before.
@@ -103,9 +141,6 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A game with a seat change before a multi-actor tick (`actTick`, `agon_play_tick`) resumes to the same state (#1023). The tick now logs who was seated; the CLI and MCP game no longer moves the wrong party member between calls. Saves from before the fix replay as they did.
 - The play view contract (`PLAY_VIEW_ACTOR_FIELDS`, `PLAY_VIEW_PLAYER_FIELDS`) lists every field the view carries (#1031): `revealed`, `affinityOff`, `affinityUnpayable`, `tokenCost`, `pickup` and `minionRole`. An actor's `vitals` and `affinities` are now listed as optional, because under fog they are absent while its `revealed` is 0. The view itself is unchanged.
 - The legal-command list offers a move through a barrier the seat raised itself, which core allows, and no move to a seat that cannot move, such as a trap an AI drives (#1044).
-
-### Fixed
-
 - `agon play`, `agon play-session` and the drawn runs of `agon tick` work in the published package (#994). The terminal client they start, and its bundled levels, were not in it.
 - The installed `agon` command runs when npm links it (#988). `npx agon ...` and `node_modules/.bin/agon ...` exited 0 without doing anything.
 - `@agon-engine/engine/ui-ascii/character-cli.mjs` loads and runs (#988). The built file had two shebang lines, and it also started the terminal client.
@@ -113,6 +148,10 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - The MCP tick tools (`agon_show_state`, `agon_tick_forward`, `agon_tick_backward`) find every run and scenario made in the session, whatever directory it was written to (#1013).
 - MCP tools refuse an argument their schema does not name, instead of dropping it and answering `ok` (#1011). Schemas no longer offer arguments their command ignores: `dryRun` on `agon_configure`, the planner's fields on `agon_llm` and `agon_ollama`, and `out`, `createdAt` or `runId` where they did nothing. A vitals object keeps its `current`.
 - `agon sandbox-move` (`agon_sandbox_move`) refuses a step into another actor (#1025), as a run does. It wrote a level that no longer loaded.
+
+### Known issues
+
+- A duel between a fortify attacker and a corrode defender can go on for ever: each heals what the other does (#1168). Earlier versions do the same.
 
 ## 0.15.0
 

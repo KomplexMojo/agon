@@ -21,7 +21,7 @@ describe("decide-order measurement (#164)", () => {
     expect(await runScenario(roles, { ids: ["actor_a"] })).toEqual(await runScenario(roles, { ids: ["actor_z"] }));
   });
 
-  it("detects a contested approach to the exit settled by who is named first", async () => {
+  it("detects a contested approach to the exit settled by a tie", async () => {
     const roles = [role("delver_1", "delver", 3, 3), role("delver_2", "delver", 3, 2)];
     expect(await isOrderDependent(roles)).toBe(true);
   });

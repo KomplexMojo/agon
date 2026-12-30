@@ -8,7 +8,7 @@ import { planEffectFulfillment, FulfillmentDispositions } from "./effect-fulfill
 // without importing persona internals (charter: external code imports persona
 // controllers only).
 export { FulfillmentDispositions };
-export { describeActorOrdering, orderActorsByIntention, orderActorsForDecision, orderActorsForResolution } from "./actor-ordering.js";
+export { describeActorOrdering, orderActorsForDecision, orderActorsForResolution } from "./actor-ordering.js";
 // #867: level objectives and the run outcome are end-of-run policy, so the Moderator's.
 export { RUN_OUTCOME_START, advanceRunOutcome, evaluateLevelObjectives, seatEndedBy } from "./objective-evaluation.js";
 // #933: a harness's injections land at the next tick boundary, withdrawals first, in commit order.

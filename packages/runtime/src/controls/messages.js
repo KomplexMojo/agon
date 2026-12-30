@@ -146,10 +146,12 @@ export function battleLines(view) {
 export function allyWarningData(view) {
   const tick = view.tick;
   return (view.battleLog || []).filter((line) => line.ally && line.tick === tick).map((line) => {
+    // #1176: the line as data too, for a game that words it itself.
+    const battle = line.message ? { battle: line.message } : {};
     // #582: a line that already states the amount and the net needs no suffix.
-    if (line.detailed) return msg("battle.allyWarningDetailed", { targetId: line.targetId, battleLine: line.text });
+    if (line.detailed) return msg("battle.allyWarningDetailed", { targetId: line.targetId, battleLine: line.text, ...battle });
     const change = (view.vitalChanges || []).find((c) => c.actorId === line.targetId && c.hit < 0);
-    return msg("battle.allyWarning", { targetId: line.targetId, battleLine: line.text,
+    return msg("battle.allyWarning", { targetId: line.targetId, battleLine: line.text, ...battle,
       ...(change ? { change: { vital: change.vital, delta: change.hit } } : {}) });
   });
 }

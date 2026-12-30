@@ -155,9 +155,11 @@ export function applyMovementStaminaFloor(vitals, card = null) {
  * Raises, never lowers -- an author who asked for health 50 keeps 50. Stamina is untouched: its
  * floor is derived from movement, not from this constant.
  *
+ * `keepRegen` names vitals whose regen stands as written, 0 included (#1173).
+ *
  * The Allocator prices the result through the existing vitals path; this module reads no prices.
  */
-export function applyActorViabilityFloor(vitals) {
+export function applyActorViabilityFloor(vitals, { keepRegen = [] } = {}) {
   if (!vitals || typeof vitals !== "object") return vitals;
   for (const [key, floor] of Object.entries(ACTOR_VIABILITY_FLOOR)) {
     const vital = vitals[key];
@@ -169,7 +171,7 @@ export function applyActorViabilityFloor(vitals) {
     // silently heal one: an author who wrote health 40/50 means 40, and this floor has no business
     // topping it up. Only a vital sitting below the floor gets brought up to it.
     vital.current = Math.max(current, Math.min(max, floor.max));
-    vital.regen = Math.max(Number.isInteger(vital.regen) ? vital.regen : 0, floor.regen);
+    if (!keepRegen.includes(key)) vital.regen = Math.max(Number.isInteger(vital.regen) ? vital.regen : 0, floor.regen);
   }
   return vitals;
 }
@@ -178,11 +180,25 @@ export function applyActorViabilityFloor(vitals) {
 // resources and barriers are authored on their own paths and never floored.
 const VIABILITY_FLOOR_CATEGORIES = Object.freeze(["delver", "warden"]);
 
+// #1173 (Darren, 2026-12-24): an enemy's healing goes with its power, so a warden may have none. A
+// health or durability regen of 0 that its author wrote stands. A delver's is still raised: it has to
+// recover between fights. Mana is not healing, and a caster without mana regen soon stops acting.
+const HEALING_VITALS = Object.freeze(["health", "durability"]);
+const mayLackHealing = (category, vital) => category === "warden" && HEALING_VITALS.includes(vital);
+
+/** The healing vitals whose regen of 0 a warden's author wrote: the vital differs from its default. */
+function authoredHealing(actor) {
+  const category = leftoverCategory(actor);
+  return HEALING_VITALS.filter((vital) => mayLackHealing(category, vital)
+    && Number.isInteger(actor.vitals?.[vital]?.regen)
+    && ["current", "max", "regen"].some((field) => actor.vitals[vital][field] !== DEFAULT_VITALS[vital][field]));
+}
+
 /**
  * Report, never raise: every delver or warden vital below ACTOR_VIABILITY_FLOOR in a
  * loaded InitialState. `agon create` applies the floor while authoring (above); a
  * hand-written level loaded for play is checked with this instead and played as
- * written. A vital the actor lacks counts as 0.
+ * written. A vital the actor lacks counts as 0. A warden without healing is allowed (#1173).
  * Returns `[{ actorId, vital, field, value, floor }]`, empty when all clear.
  */
 export function reportActorViabilityFloor(initialState) {
@@ -190,9 +206,11 @@ export function reportActorViabilityFloor(initialState) {
   const presentation = initialState?.presentation || {};
   for (const actor of Array.isArray(initialState?.actors) ? initialState.actors : []) {
     if (typeof actor?.id !== "string") continue;
-    if (!VIABILITY_FLOOR_CATEGORIES.includes(presentation[actor.id]?.category)) continue;
+    const category = presentation[actor.id]?.category;
+    if (!VIABILITY_FLOOR_CATEGORIES.includes(category)) continue;
     for (const [vital, floor] of Object.entries(ACTOR_VIABILITY_FLOOR)) {
       for (const field of ["max", "regen"]) {
+        if (field === "regen" && mayLackHealing(category, vital)) continue;
         const raw = actor.vitals?.[vital]?.[field];
         const value = Number.isFinite(raw) ? raw : 0;
         if (value < floor[field]) findings.push({ actorId: actor.id, vital, field, value, floor: floor[field] });
@@ -360,7 +378,7 @@ export function applyViabilityDerivedVitalRequirements(actor) {
     }
   }
   const before = JSON.stringify(actor.vitals);
-  applyActorViabilityFloor(actor.vitals);
+  applyActorViabilityFloor(actor.vitals, { keepRegen: authoredHealing(actor) });
   return before !== JSON.stringify(actor.vitals);
 }
 
@@ -375,7 +393,7 @@ const AUTHORED_ACTOR_FLOORS = Object.freeze([
  * each did to a value someone set: reported, never changed in the dark. A delver's or warden's
  * vital is written whole (`health:20:0`), so one that differs from DEFAULT_VITALS in any field was
  * set in all of them, a regen of 0 included (#1018). One at its default counts as unset and is
- * filled silently. The build makes barriers itself, so on other actors a default value is unset.
+ * filled silently. A warden's health or durability regen of 0 is kept (#1173). The build makes barriers itself, so on other actors a default value is unset.
  * Returns `[{ actorId, vital, field, set, built, floor }]` for the max and regen fields.
  */
 export function applyAuthoredActorVitalFloors(actor) {

@@ -1,12 +1,12 @@
 ---
-description: Cursor does not write to Agon; it owns Primordial's UI/UX and asks for framework changes through issues.
+description: Cursor does not write to Agon; it works on Primordial's UI/UX and asks for framework changes through issues.
 alwaysApply: true
 ---
 
 # Agon is read-only for Cursor (Darren, 2026-11-06)
 
 **Do not edit, create, delete, commit or push anything in this repository.** Agon is the public
-framework, and Claude owns its architecture and design. Cursor owns **Primordial** (`../primordial`): the UI/UX,
+framework, and Claude owns its architecture and design. Cursor works on **Primordial** (`../primordial`): the UI/UX,
 the phone app and graphical clients, skin, art, audio and content.
 
 - Reading this repository is fine: Primordial links it (`link:../agon/packages/*`), so read code and

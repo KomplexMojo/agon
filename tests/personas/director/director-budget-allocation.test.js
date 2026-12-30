@@ -46,7 +46,8 @@ assert.equal(result.ok, true);
 const allocation = result.allocation;
 assert.equal(allocation.schema, "agon/BudgetAllocationArtifact");
 assert.equal(allocation.schemaVersion, 1);
-assert.deepEqual(allocation.meta, meta);
+// The Allocator makes the split, so it signs it, whoever asked.
+assert.deepEqual(allocation.meta, { ...meta, producedBy: "allocator" });
 assert.equal(allocation.budgetRef.schema, "agon/BudgetArtifact");
 assert.equal(allocation.priceListRef.schema, "agon/PriceList");
 assert.deepEqual(allocation.policy, { reserveTokens: 100, maxActorSpend: 300 });

@@ -49,6 +49,7 @@ import {
   buildAdjacentMoveProposals,
   chebyshevDistance,
   findPath,
+  findWayUpToHolder,
   actorCanExit,
   isDiagonalStepAllowed,
   isOccupied,
@@ -236,8 +237,8 @@ const ACTOR_INTENT_CLASS = Object.freeze({
   NONE: 0,
 });
 
-/** What a command may mean (#1128): anything. It is free to fight, to pursue and to move. */
-const COMMANDED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
+/** What a command or a goal may mean (#1128, #1132): anything. It is free to fight, to pursue and to move. */
+const DIRECTED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
 
 /**
  * THE SINGLE AUTHORITY on what an action MEANS for this actor. One function, two callers:
@@ -251,16 +252,16 @@ const COMMANDED_PROFILE = Object.freeze({ combatTier: 1, mobilityTier: 1 });
  * already paid to remove once, and `moderator/actor-ordering.js` claimed in its own header
  * that no second derivation existed while one sat 200 lines away.
  *
- * `commanded` (#1128): the action was ordered by whoever controls the actor, so its motivations
- * had no say in it. It is read with `COMMANDED_PROFILE`, by what it does, and never ranks below
- * waiting.
+ * `directed`: the action came from a command (#1128) or from a goal the actor follows (#1132: a
+ * strategy, a standing order, escort duty), so its motivations had no say in it. It is read with
+ * `DIRECTED_PROFILE`, by what it does, and never ranks below waiting.
  *
  * Pure: positions, profile and the visible-actor list in, `{ intentClass, intentTag }` out, with
  * the `targetId` a combat cast is aimed at.
  */
-export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, commanded = false } = {}) {
+export function classifyActorIntent({ action, actorPosition, actorRecord, motivationProfile, visibleActors, exit, directed = false, wounded = false } = {}) {
   const none = { intentClass: ACTOR_INTENT_CLASS.NONE, intentTag: "profile_mismatch" };
-  const profile = commanded ? COMMANDED_PROFILE : motivationProfile;
+  const profile = directed ? DIRECTED_PROFILE : motivationProfile;
   if (!action || !actorPosition || !profile) return none;
   const seen = Array.isArray(visibleActors) ? visibleActors : [];
   const endPosition = candidateEndPosition(action, actorPosition);
@@ -269,10 +270,11 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   const explicitTargetId = typeof action?.params?.targetId === "string" ? action.params.targetId : null;
   const explicitTarget = explicitTargetId
     ? seen.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
-    : commanded ? hostileStruckAtTile(action, actorPosition, seen) : null;
-  // A commander may see what the actor does not (a party shares its sight). The actor cannot judge
-  // that target's reach or side, so it takes the cast for the attack it most likely is.
-  const targetUnseenByCaster = commanded && explicitTargetId !== null && explicitTargetId !== actorRecord?.id
+    : directed ? hostileStruckAtTile(action, actorPosition, seen) : null;
+  // It may be sent at someone it does not see: a commander sees more (a party shares its sight), and
+  // a tactic may name its target outright. The actor cannot judge that target's reach or side, so it
+  // takes the cast for the attack it most likely is.
+  const targetUnseenByCaster = directed && explicitTargetId !== null && explicitTargetId !== actorRecord?.id
     && !seen.some((entry) => entry?.id === explicitTargetId);
   if (action.kind === "cast_affinity"
     && profile.combatTier > 0
@@ -315,14 +317,26 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
   if (action.kind === "equip_affinity" && Number.isInteger(action.params?.stacks) && namedHeal(action, actorRecord)) {
     return { intentClass: ACTOR_INTENT_CLASS.IN_RANGE_COMBAT, intentTag: "readies_heal" };
   }
+  // #1115: loot worth a turn comes before walking on; a take of anything else waits until there is nothing to do.
+  if (action.kind === "take" && !wounded && takeIsWorthATurn(action, actorPosition, actorRecord, seen)) {
+    return { intentClass: ACTOR_INTENT_CLASS.HOSTILE_PROGRESS, intentTag: "useful_take" };
+  }
   if (action.kind === "equip_affinity" || action.kind === "take" || action.kind === "watch") {
     return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
   }
   if (action.kind === "wait") {
     return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: "wait" };
   }
-  if (commanded) return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
+  if (directed) return { intentClass: ACTOR_INTENT_CLASS.WAIT, intentTag: action.kind };
   return none;
+}
+
+/**
+ * What a ranked row reports to the Moderator. A goal's action reports what it does (#1132); the
+ * rank keeps the motivations' class, because that is what chose between the goal's own proposals.
+ */
+function reportedIntent(row, intentIndex = 0) {
+  return row.features?.directedIntent ?? { intentClass: row.rank[intentIndex], intentTag: row.rationaleTags?.[0] };
 }
 
 /**
@@ -331,7 +345,7 @@ export function classifyActorIntent({ action, actorPosition, actorRecord, motiva
  * WHY THIS IS READING AND NOT RE-DERIVING. The decision objective is SELF-DESCRIBING: it
  * publishes `order` (the member names) alongside each candidate's `rank` (the integers), so
  * `rank[order.indexOf("intentClass")]` is the value the posing persona itself computed and
- * published. Nothing here re-decides what an action means, which is the whole point — the
+ * published, and a goal's own action carries its `directedIntent` beside it. Nothing here re-decides what an action means, which is the whole point — the
  * Actor already classified it once, and a second classifier in glue would be the second
  * authority `classifyActorIntent`'s header exists to forbid.
  *
@@ -362,13 +376,12 @@ export function resolveIntentFromDecision({ solverRequest, selectedActionId } = 
     (row) => isObject(row) && row.candidateActionId === selectedActionId,
   );
   if (!isObject(winner) || !Array.isArray(winner.rank)) return null;
-  const intentClass = winner.rank[intentIndex];
+  const { intentClass, intentTag } = reportedIntent(winner, intentIndex);
   if (!Number.isFinite(intentClass)) return null;
-  const tag = Array.isArray(winner.rationaleTags) ? nonEmpty(winner.rationaleTags[0]) : null;
   return {
     actorId,
     intentClass: Number(intentClass),
-    intentTag: tag || "unknown",
+    intentTag: nonEmpty(intentTag) || "unknown",
     ...castTargetOf(winner),
     tick: Number.isInteger(envelope.tick) ? envelope.tick : 0,
   };
@@ -473,7 +486,14 @@ function cloneCandidateParams(proposal) {
   return { ...proposal };
 }
 
-function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals = [], tileKinds, baseTiles }) {
+/**
+ * What a solver chooses between: the actor's proposals, then every neighbouring step and a wait.
+ * On a turn a goal gave actions (`goalGiven`), only the proposals, or a wait if the budget left none:
+ * what a strategy asks for comes before the extras (#1142, Darren, 2026-12-24), as it does when no
+ * solver is asked. Ranked with them, a cast by an actor whose motivations do not fight lost to the
+ * wait. A goal that only keeps the actor near someone (`keepNear`) limits the steps.
+ */
+function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals = [], tileKinds, baseTiles, goalGiven = false, keepNear = null }) {
   const baseCandidates = [];
   const seen = new Set();
   const addCandidate = (candidateId, action) => {
@@ -506,7 +526,10 @@ function buildRuntimeDecisionCandidateActions({ actor, actorId, tick, proposals 
     );
   });
 
-  const movementCandidates = buildAdjacentMoveProposals({ actor, tileKinds, baseTiles });
+  if (goalGiven && baseCandidates.length > 0) return baseCandidates;
+
+  const steps = goalGiven ? [] : buildAdjacentMoveProposals({ actor, tileKinds, baseTiles });
+  const movementCandidates = keepNear ? keepProposalsNear(steps, keepNear) : steps;
   movementCandidates.forEach((proposal, index) => {
     addCandidate(
       buildCandidateActionId(proposal, proposalList.length + index, actor?.position),
@@ -722,6 +745,36 @@ const namedHeal = (action, actorRecord) => castableSlots(actorRecord)
 function castHealsAlly(action, origin, actorRecord, visibleActors) {
   const ally = visibleActors.find((entry) => entry?.id === action.params?.targetId && entry.hostile === false);
   return Boolean(ally && namedHeal(action, actorRecord) && actionCanReachTarget(action, origin, ally, actorRecord));
+}
+
+/** The holding a take names, or undefined when its source is not in sight. */
+const holdingNamed = ({ targetId, holdingId }, actors) => actors.find((other) => other?.id === targetId)?.holdings
+  ?.find((holding) => holding.id === holdingId);
+
+/** Whether taking a holding costs a vital (#1121). */
+const costsAVital = (holding) => holding?.vitals?.some((grant) => grant.delta < 0) ?? false;
+
+/** Whether a holding would do this actor any good: an affinity, a higher maximum or regeneration, or a vital it lacks. */
+function holdingIsOfUse(holding, actorRecord) {
+  if (costsAVital(holding)) return false;
+  if (holding?.kind === "affinity") return true;
+  return (holding?.vitals ?? []).some(({ key, delta, regen }) => {
+    const pool = actorRecord?.vitals?.[key];
+    return Boolean(pool) && (regen > 0 || (delta > 0 && (holding.permanenceMode !== "consumable" || pool.current < pool.max)));
+  });
+}
+
+/**
+ * #1115 (Darren, 2026-12-24): whether an actor on the move stops for this take. Only one that can leave
+ * by the exit does; a warden loots when it has nothing else to do. The holding must be of use, and no
+ * hostile that fights may be in reach: next to the actor, or as far as the actor's own attack goes.
+ * Nor does one a field is wounding (`wounded`, asked by the caller).
+ */
+function takeIsWorthATurn(action, origin, actorRecord, visibleActors) {
+  if (!actorCanExit(actorRecord) || !holdingIsOfUse(holdingNamed(action.params ?? {}, visibleActors), actorRecord)) return false;
+  const reach = Math.max(1, ...castableSlots(actorRecord).filter((slot) => !restoresTarget(slot)).map((slot) => slot.stacks));
+  return !visibleActors.some((entry) => entry?.hostile === true && !entry.remembered
+    && (entry.motivations ?? []).length > 0 && chebyshevDistance(origin, entry.position) <= reach);
 }
 
 /**
@@ -947,6 +1000,7 @@ function buildProfileDecisionObjective({
   exit,
   tileKinds,
   baseTiles,
+  goalProposals = [],
 }) {
   if (!motivationProfile) {
     const rows = buildCompatibilityDecisionRows({
@@ -965,11 +1019,15 @@ function buildProfileDecisionObjective({
       candidates: rows,
     };
   }
-  const proposalSignatures = new Set((Array.isArray(proposals) ? proposals : [])
+  const signaturesOf = (list) => new Set((Array.isArray(list) ? list : [])
     .filter(isObject)
     .map((proposal) => candidateSignature(proposal.kind, isObject(proposal.params) ? proposal.params : proposal)));
+  const proposalSignatures = signaturesOf(proposals);
+  const goalSignatures = signaturesOf(goalProposals);
   const flags = Array.isArray(motivationProfile.flags) ? motivationProfile.flags : [];
   const beforeHostile = nearestHostile(actor.position, visibleActors);
+  const wounded = Boolean(actorRecord) && candidateActions.some(({ action }) => action?.kind === "take")
+    && harmOfCell(actor.position, { record: actorRecord, affinityFields, affinityContributions }).wound > 0;
   const rows = candidateActions.map((candidate, index) => {
     const action = candidate.action;
     const endPosition = candidateEndPosition(action, actor.position);
@@ -979,14 +1037,8 @@ function buildProfileDecisionObjective({
       ? visibleActors.find((entry) => entry?.id === explicitTargetId && entry.hostile === true)
       : null;
     const actorProposal = proposalSignatures.has(candidateSignature(action?.kind, action?.params));
-    const { intentClass, intentTag } = classifyActorIntent({
-      action,
-      actorPosition: actor.position,
-      actorRecord,
-      motivationProfile,
-      visibleActors,
-      exit,
-    });
+    const reading = { action, actorPosition: actor.position, actorRecord, motivationProfile, visibleActors, exit, wounded };
+    const { intentClass, intentTag } = classifyActorIntent(reading);
     // #1114: an equip that readies a cast is aimed at the hostile it reaches, as a step towards one is.
     const target = explicitTarget || (action?.kind === "move" || intentTag === "readies_cast" ? afterHostile?.actor : null);
     // Raw counts, not scaled: each is its own lexicographic member now, so nothing can
@@ -1036,6 +1088,7 @@ function buildProfileDecisionObjective({
         fieldSafety: field.safety,
         fieldBenefit: field.benefit,
         castReserveSource: reserve.source,
+        ...(goalSignatures.has(candidateSignature(action?.kind, action?.params)) ? { directedIntent: classifyActorIntent({ ...reading, directed: true }) } : {}),
       },
       rationaleTags,
     };
@@ -1166,7 +1219,7 @@ function buildRuntimeDecisionSolverRequest({ envelope, payload, actorId, tick, c
   return request;
 }
 
-function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick, baseTiles, exit, rememberedContact = null }) {
+function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick, baseTiles, exit, rememberedContact = null, goalProposals = [], keepNear = null }) {
   const decisionConfig = resolveRuntimeDecisionConfig({ payload, actorId, view, observation });
   if (!decisionConfig) {
     return null;
@@ -1185,6 +1238,8 @@ function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick,
     proposals,
     tileKinds,
     baseTiles,
+    goalGiven: goalProposals.length > 0,
+    keepNear,
   });
   if (candidateActions.length === 0) {
     return null;
@@ -1214,6 +1269,7 @@ function buildRuntimeDecisionEffect({ payload, observation, view, actorId, tick,
     exit,
     tileKinds,
     baseTiles,
+    goalProposals,
   });
   const objectives = actorDecision
     ? { ...(baseObjectives || {}), actorDecision }
@@ -2134,19 +2190,19 @@ function blockingStructures(view, payload, tileKinds) {
 }
 
 /**
- * #1116: the structure to break to open the way to the exit, or null while there is one, or would be
- * once everyone who can move has moved on. It is next to the actor and no further from the exit than
+ * #1116: the structure to break to open the way to `place`, or null while there is one, or would be
+ * once everyone who can move has moved on. It is next to the actor and no further from there than
  * the actor is, and never one of its own side's (a barrier its player raised, say).
  */
-function structureShuttingExit({ actorRecord, exit, view, payload, tileKinds, baseTiles }) {
+function structureShutting({ actorRecord, place, view, payload, tileKinds, baseTiles }) {
   const structures = blockingStructures(view, payload, tileKinds);
   const walls = baseTiles.map((row, y) => [...String(row)].map((_, x) => (isPassable({ x, y }, null, baseTiles) ? 0 : 1)));
   for (const { position } of structures) walls[position.y][position.x] = 1;
   // A raised barrier counts as wall, corners and all: `findPath` squeezes past no corner of one (#1147).
   const solid = baseTiles.map((row, y) => [...String(row)].map((cell, x) => (tileKinds[y]?.[x] === RAISED_BARRIER_TILE_KIND ? "#" : cell)).join(""));
   // `findPath` takes its goal cell as open, so a structure standing on it is asked about apart.
-  if (walls[exit.y]?.[exit.x] === 0 && findPath(actorRecord.position, exit, walls, solid)) return null;
-  const stepsLeft = (from) => findPath(from, exit, null, baseTiles)?.length ?? Infinity;
+  if (walls[place.y]?.[place.x] === 0 && findPath(actorRecord.position, place, walls, solid)) return null;
+  const stepsLeft = (from) => findPath(from, place, null, baseTiles)?.length ?? Infinity;
   const own = stepsLeft(actorRecord.position);
   return structures.filter((other) => (view?.actors ?? []).includes(other)
     && !alignmentsAreAllied(actorRecord.alignment, other.alignment)
@@ -2171,9 +2227,13 @@ function buildWayOutProposal({ steps, actorRecord, view, payload, simConfig, spe
   // A route through a raised barrier (#413) is planned as open, so its step is one that cannot be taken yet.
   const takeable = ({ kind, params }) => kind !== "move" || tileKinds[params.target.y]?.[params.target.x] === 0;
   if (steps.some(takeable)) return null;
-  const structure = structureShuttingExit({ actorRecord, exit, view, payload, tileKinds, baseTiles });
+  const structure = structureShutting({ actorRecord, place: exit, view, payload, tileKinds, baseTiles });
   if (!structure) return null;
-  const castManaBase = simConfig?.actionCosts?.castManaBase;
+  return strikeStructure({ structure, actorRecord, spentCasts, castManaBase: simConfig?.actionCosts?.castManaBase });
+}
+
+/** The turn that strikes a structure beside the actor by the attacker's rules, a weapon in the pack drawn first, or null. */
+function strikeStructure({ structure, actorRecord, castManaBase, spentCasts }) {
   const skip = Object.keys(spentCasts?.[structure.id] ?? {});
   const strike = buildAffinityCastProposal({ actor: actorRecord, actorRecord, hostile: { actor: structure, distance: 1 }, castManaBase, skip })
     ?? buildCastRangeProposal({ actorRecord, distance: 1, castManaBase, skip });
@@ -2181,6 +2241,53 @@ function buildWayOutProposal({ steps, actorRecord, view, payload, simConfig, spe
   const packed = (actorRecord.affinities ?? []).find((pair) => isCastableExpression(pair.expression) && attacksNow(actorRecord, pair, castManaBase)
     && !skip.includes(`${pair.kind}:${pair.expression}`));
   return packed ? { kind: "equip_affinity", params: { affinityKey: `${packed.kind}:${packed.expression}` } } : null;
+}
+
+/** The pushes and pulls that could break a structure beside this actor, mana it would have to wait for included. */
+function breakingSlots(record, castManaBase) {
+  if (record?.capabilities?.canCast === false) return [];
+  const equipped = castableSlots(record).filter((slot) => attacksNow(record, slot, castManaBase));
+  const held = equipped.length > 0 || !record?.capabilities?.canEquip ? equipped
+    : (record.affinities ?? []).filter((pair) => isCastableExpression(pair.expression) && attacksNow(record, pair, castManaBase));
+  return held.filter((slot) => canEverCast(record, slot, 1, castManaBase));
+}
+
+/**
+ * #1161: whether structures shut the way to `place`, and breaking those not on this actor's side would
+ * open it. Whoever can move and stands in the way is left to move on: no barrier is broken for that.
+ */
+function shutByBreakable({ place, actorRecord, view, payload, tileKinds, baseTiles }) {
+  const structures = blockingStructures(view, payload, tileKinds);
+  const leads = (standing) => {
+    const walls = baseTiles.map((row, y) => [...String(row)].map((_, x) => (isPassable({ x, y }, null, baseTiles) ? 0 : 1)));
+    for (const { position } of standing) walls[position.y][position.x] = 1;
+    return walls[place.y]?.[place.x] === 0 && Boolean(findPath(actorRecord.position, place, walls, baseTiles));
+  };
+  return !leads(structures) && leads(structures.filter((other) => alignmentsAreAllied(actorRecord.alignment, other.alignment)));
+}
+
+/**
+ * #1161 (Darren, 2026-12-24): the turn that opens the cage round the chest at `place`, once no way leads
+ * there: a step through a gap between barriers, a step up to the barrier in the way, a strike at it, or
+ * a wait for the mana. Null when this actor cannot open it.
+ */
+function buildOpenWayProposals({ place, actorRecord, view, payload, simConfig, baseTiles, spentCasts }) {
+  const castManaBase = simConfig?.actionCosts?.castManaBase;
+  const slots = breakingSlots(actorRecord, castManaBase);
+  const tileKinds = resolveTileKinds(view, payload);
+  if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
+  // Between two barriers it may squeeze through (#1147), which a goal's own step does not look for.
+  const [, ...squeeze] = findPath(actorRecord.position, place, tileKinds, baseTiles) ?? [];
+  if (squeeze.length > 0 && squeeze.every(({ x, y }) => tileKinds[y]?.[x] === 0)) return [{ kind: "move", params: { target: squeeze[0] } }];
+  if (slots.length === 0 || !shutByBreakable({ place, actorRecord, view, payload, tileKinds, baseTiles })) return null;
+  const up = findWayUpToHolder(actorRecord.position, place, tileKinds, baseTiles);
+  if (up?.length > 1) return [{ kind: "move", params: { target: up[1] } }];
+  const structure = structureShutting({ actorRecord, place, view, payload, tileKinds, baseTiles });
+  if (!structure) return null;
+  const strike = strikeStructure({ structure, actorRecord, castManaBase, spentCasts });
+  if (strike) return [strike];
+  const spent = spentSlots(spentCasts, structure.id);
+  return slots.some((slot) => !spent.includes(`${slot.kind}:${slot.expression}`)) ? [{ kind: "wait" }] : null;
 }
 
 /**
@@ -2381,7 +2488,7 @@ export function actorStrategyIgnoredParts(strategy, motivationKinds) {
  * order, kept in the Actor context) or else the level's (`initialState.strategies`).
  * Returns null for an actor with no strategy.
  */
-function resolveStrategyTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, baseTiles, adopted, depth: fixedDepth, personaSeed, spentCasts = {}, walker, actOnWay }) {
+function resolveStrategyTurn({ entry, payload, observation, observationView, simConfig, actorId, tick, baseTiles, adopted, depth: fixedDepth, personaSeed, spentCasts = {}, walker, actOnWay, opensCage = false }) {
   const strategy = adopted ?? entry?.order ?? payload?.initialState?.strategies?.[actorId];
   if (!strategy) return null;
   const actor = resolveActor(observationView, actorId, observation);
@@ -2432,6 +2539,9 @@ function resolveStrategyTurn({ entry, payload, observation, observationView, sim
     canAffordCast: (slot) => canAffordCast(record, slot, castManaBase),
     canExit: actorCanExit(record),
     ...(actOnWay ? { actOnWay } : {}),
+    // #1161: a `take` opens the cage of its chest; a walk does only when the level's search is for one.
+    opensCage,
+    openWay: (place) => buildOpenWayProposals({ place, actorRecord: record, view: observationView, payload, simConfig, baseTiles, spentCasts }),
     exitStep: () => {
       // #1092: an adopted walk is its motivation's own, and stalls when that has no step to take.
       if (walker) return walker();
@@ -2500,9 +2610,8 @@ function attackReaches(record, distance) {
  * `fight` is the goal's own (`fightTarget`).
  */
 function actionsOnWay({ kinds, record, view, actorId, lastTurn, tick, payload, simConfig, spentCasts, fight }) {
-  const harmful = ({ targetId, holdingId }) => view.actors.find((other) => other?.id === targetId)?.holdings
-    ?.find((holding) => holding.id === holdingId)?.vitals?.some((grant) => grant.delta < 0) ?? false;
-  const takes = buildTakingProposals(record, view, { lastTurn, tick }).filter((proposal) => !harmful(proposal.params));
+  const takes = buildTakingProposals(record, view, { lastTurn, tick })
+    .filter((proposal) => !costsAVital(holdingNamed(proposal.params, view.actors)));
   if (!kinds.some(motivationHasCombatRole)) {
     const answer = answerAttacker({ kinds, record, view, payload, simConfig, spentCasts });
     return answer ? [answer] : takes;
@@ -2548,7 +2657,8 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
   const answersLevel = actorCanExit(record) && !mobilityPlacesActor(kinds) && !kinds.every((kind) => motivationHoldsPosition(kind));
   const asked = answersLevel ? nextObjectiveStep({ simConfig, presentation: payload?.initialState?.presentation, record, view: observationView,
     tileKinds: resolveTileKinds(observationView, payload), baseTiles: rest.baseTiles,
-    dealtCasts: payload?.dealtCasts, visibleCells: payload?.visibleCells, memory: entry?.level }) : null;
+    dealtCasts: payload?.dealtCasts, visibleCells: payload?.visibleCells, memory: entry?.level,
+    opensBarriers: breakingSlots(record, simConfig?.actionCosts?.castManaBase).length > 0 }) : null;
   const fightsFirst = kinds.includes("attacking") && prey && asked?.goal && !(asked.goal.target === prey.actor.id);
   // A turn spent on something else (a fight, a retreat, a rest) costs its step nothing.
   const followsStep = Boolean(asked?.goal) && !fightsFirst && !paused;
@@ -2567,7 +2677,7 @@ function resolveCognitionTurn({ entry, payload, observation, observationView, si
     return steps.length > 0 ? steps : null;
   };
   const turn = resolveStrategyTurn({ ...rest, payload, observation, observationView, simConfig, actorId, tick, personaSeed, spentCasts,
-    entry: sameGoal ? entry : {}, adopted: { goals: [goal] }, walker,
+    entry: sameGoal ? entry : {}, adopted: { goals: [goal] }, walker, opensCage: followsStep && Boolean(asked.opensCage),
     actOnWay: (fight) => actionsOnWay({ kinds, record, view: observationView, actorId, lastTurn, tick, payload, simConfig, spentCasts, fight }) });
   if (!turn) return null;
   const safe = turn.proposals && guardLethalFields(turn.proposals, { record, observation, view: observationView, payload, simConfig });
@@ -3196,6 +3306,9 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           && resolveNearestHostile(observationView, strategyActorId) ? null : view().context.patrols?.[strategyActorId] ?? null })
       : undefined;
     let derivedProposals = [];
+    let goalProposals = [];
+    // Set when a goal gives no action but holds the actor within a distance of its ally.
+    const keepNear = (followsStrategy && strategyTurn.keepNear) || escortTurn?.keepNear || null;
     // #1120 — the field sources a reflexive actor flinched from lately.
     let flinches = shouldEmitActions && strategyActorId ? recentFlinches(view().context.flinches?.[strategyActorId], tick) : null;
     // #457 — a move refused last turn (the actor still stands where it proposed it from)
@@ -3208,12 +3321,13 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     if (shouldEmitActions) {
       // #1117 — whatever else it would do, an actor that is not commanded or under orders weighs a heal,
       // unless it is getting itself out of harm.
+      // `goalProposals` are those a goal gave (#1132), kept apart from a retreat or a heal of the actor's own.
       let healsAllies = !commandProposals && !(followsStrategy && strategyTurn.proposals) && !retreatTurn?.proposals;
       if (commandProposals) derivedProposals = commandProposals;
-      else if (followsStrategy && strategyTurn.proposals) derivedProposals = strategyTurn.proposals;
-      else if (escortTurn?.proposals) derivedProposals = escortTurn.proposals;
+      else if (followsStrategy && strategyTurn.proposals) derivedProposals = goalProposals = strategyTurn.proposals;
+      else if (escortTurn?.proposals) derivedProposals = goalProposals = escortTurn.proposals;
       else if (retreatTurn?.proposals) derivedProposals = retreatTurn.proposals;
-      else if (cognitionTurn?.proposals) derivedProposals = resting(cognitionTurn.proposals);
+      else if (cognitionTurn?.proposals) derivedProposals = goalProposals = resting(cognitionTurn.proposals);
       else {
         const reflex = strategyActorId
           && resolveActorMotivationKinds(observationView, strategyActorId, payload).includes("reflexive")
@@ -3226,8 +3340,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           ? reflex.proposals
           : resting(buildMotivatedProposals({ observation, payload: { ...walkPayload, tick }, simConfig, personaSeed, rememberedContact, rememberedAlly, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null }));
-        if (followsStrategy && strategyTurn.keepNear) derivedProposals = keepProposalsNear(derivedProposals, strategyTurn.keepNear);
-        if (escortTurn?.keepNear) derivedProposals = keepProposalsNear(derivedProposals, escortTurn.keepNear);
+        if (keepNear) derivedProposals = keepProposalsNear(derivedProposals, keepNear);
       }
       if (healsAllies && isSelfDirected(observationView, strategyActorId, payload)) {
         const last = view().context.moves?.[strategyActorId];
@@ -3259,6 +3372,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       ? []
       : commandProposals
         || (Array.isArray(payload.proposals) && payload.proposals.length > 0 ? payload.proposals : derivedProposals);
+    if (candidates !== derivedProposals) goalProposals = [];
     const budgetReceipt = payload.budgetReceipt || payload.budget?.receipt || payload.budget?.receiptArtifact || null;
     const budgetAllocation = payload.budgetAllocation || payload.budget?.allocation || null;
     const hasBudget = Boolean(budgetReceipt || budgetAllocation);
@@ -3296,6 +3410,8 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           baseTiles,
           exit,
           rememberedContact,
+          goalProposals,
+          keepNear,
         })
       : null;
     if (shouldEmitActions && (!Array.isArray(candidateProposals) || candidateProposals.length === 0) && !runtimeDecisionEffect) {
@@ -3352,7 +3468,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           affinityFields: Array.isArray(observation?.affinityFields) ? observation.affinityFields : [],
           affinityContributions: observation?.affinityContributions,
           exit: actorCanExit(actorRecord) ? resolveExit(payload, observationView, baseTiles, simConfig) : null,
-          tileKinds: resolveTileKinds(observationView, payload), baseTiles,
+          tileKinds: resolveTileKinds(observationView, payload), baseTiles, goalProposals,
         });
         const winner = objective.candidates.reduce((best, row) =>
           compareDecisionRanks(row.rank, best.rank) > 0 ? row : best);
@@ -3363,7 +3479,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           continue;
         }
         actions.push(selected.action);
-        // A command was not ranked against anything; it is classified as commanded below.
+        // A command was not ranked against anything; it is classified as directed below.
         if (!commandProposals) selectedRanks.set(actorId, winner);
       }
     }
@@ -3446,17 +3562,11 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
       if (action.kind === "emit_log" || action.kind === "emit_telemetry") continue;
       if (!chosenByActor.has(actorId)) chosenByActor.set(actorId, action);
     }
-    // A cast made for a goal is an attack whatever the actor's posture, as a commanded one is (#1128), so it
-    // resolves with the others; classed by a posture that does not fight, it came after them and missed.
-    const followsGoal = Boolean((followsStrategy && strategyTurn.proposals) || cognitionTurn?.proposals);
-    const castsForGoal = (action) => followsGoal && action.kind === "cast_affinity"
-      && !isInertStructure((observationView?.actors ?? []).find((other) => other?.id === action.params?.targetId));
     // A command and effect-only output have no selected row; the same classifier reads them.
     const intentions = [...chosenByActor.entries()].map(([actorId, action]) => buildActorIntention({
       actorId,
-      ...(selectedRanks.has(actorId) && !castsForGoal(action) ? {
-        intentClass: selectedRanks.get(actorId).rank[0],
-        intentTag: selectedRanks.get(actorId).rationaleTags[0],
+      ...(selectedRanks.has(actorId) ? {
+        ...reportedIntent(selectedRanks.get(actorId)),
         ...castTargetOf(selectedRanks.get(actorId)),
       } : classifyActorIntent({
         action,
@@ -3465,7 +3575,7 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
         motivationProfile: buildMotivationProfile(observationView, actorId, payload),
         visibleActors: resolveVisibleActors(observationView, actorId),
         exit,
-        commanded: commandProposals !== null || castsForGoal(action),
+        directed: commandProposals !== null,
       })),
       tick,
     }));

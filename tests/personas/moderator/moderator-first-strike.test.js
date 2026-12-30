@@ -87,11 +87,6 @@ test("the diagnostic view gives the order and what decided it", () => {
   ]);
 });
 
-test("the proposing order still breaks ties on id (#164)", () => {
-  assert.deepEqual(moderator.orderActorsForDecision({ actorIds: ["c", "a", "b"],
-    previousIntentions: ["c", "a", "b"].map((id) => intention(id)) }), ["a", "b", "c"]);
-});
-
 // ## TODO: Test Permutations
 // - an ambusher among four tied casters
 // - a seed that is negative or larger than 32 bits

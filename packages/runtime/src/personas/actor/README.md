@@ -60,7 +60,7 @@ Taking candidates enumerate unclaimed holdings on the sources core lets this rec
 (`actorHoldingsOpen` + `actorHoldingsClaimableBy`: an enemy corpse, or an intact one that
 cannot move, #435 / AK-7 — same-side corpses stay sealed) in the same
 or an adjacent cell for living actors with `canTake`. They use the stationary
-intent class and existing tuple. Source and holding IDs determine stable ordering;
+intent class and existing tuple, except loot worth a stop (#1115, below), which ranks as closing on a hostile does. Source and holding IDs determine stable ordering;
 solver candidate IDs distinguish separate holdings. Core owns atomic claims,
 one-stack affinity rewards and authored vital grants. Newly acquired pairs remain
 unequipped. Defeated/exited sources are excluded from combat targeting, and solver
@@ -180,6 +180,8 @@ Dynamic actors express behavior through **stackable motivations** organised into
 - **Range:** it sets the push to the ally's distance first, which takes a turn. A push shoves what it hits, but never past its own range (#482), so the ally stays where it stands, and the cast costs less mana. The turn after setting it, the healer casts if it reaches at all, so an ally stepping in and out is still healed.
 - **Line:** it does not cast when any living actor, a trap included, is on the line between them, since that actor would take the heal.
 
+**Loot on the way (#1115).** An actor that can leave by the exit stops for loot beside it before it walks on. The loot must be of use: an affinity, a raised maximum or regeneration, or a vital it lacks, and nothing that costs it a vital. No hostile that fights may be in reach (next to it, or as far as its own attack goes), and no field may be wounding it. Orders, retreating, healing an ally and an attack in reach come first. Each item costs a turn, and it never steps aside for one. An actor that cannot leave, such as a warden, takes loot only when it has nothing else to do.
+
 **A guard leaves its bait (#1097).** An actor does not take from a resource that `InitialState.baits` lists for it: the loot an ambush seated it to guard. It takes from anything else as before, and other wardens may take that loot.
 
 **Retreating (#1119).** An actor that fights (`attacking`, `defending`) and is near defeat, a quarter or less of its defeat vital, breaks off when a hostile with motivations of its own is in sight. Commands, orders and escorts come first, and an actor that holds its position stays.
@@ -201,7 +203,7 @@ Intelligence is represented through Cognition motivations — there is no separa
 - `strategy_focused` adopts the same way but re-plans every turn, so it switches goal when the situation changes (an explorer that spots a hostile while attacking turns on it).
 - **An adopted goal follows the rules of the motivations it came from (#1092).** The fight is the attacker's (above); the exit walk is that of `stealthy` or `friendly` when the actor has one, else of `exploring`, held ways included; and it leaves lethal fields as any motivated actor does. The goal stalls, and the turn goes to the motivations before the actor adopts again, when it has nothing left to hurt its target with (`no_effect`) or no step it can take, pay for or survive (`no_step`). `goal_oriented` drops a target that is neither in sight nor its remembered contact. An actor that cannot leave by the exit never adopts it.
 - **It acts on the way to an adopted exit (#1121, #1096).** Without leaving its route, an `attacking` or `defending` actor casts at the nearest threat in reach that its casts still hurt, setting its slot's range first when that is what its mana will pay for, a `stealthy` or `friendly` one answers whoever struck it (#1098), and any thinking actor takes the loot beside it, except loot that costs it a vital. It never steps aside or waits for either: with nothing of the kind to do, it walks on. After eight such turns in a row (`ACT_ON_WAY_TURNS`) it tries its next step before it acts again, so a target it cannot bring down does not keep it from the exit. Only an adopted walk does this (to the exit, or on a search for an objective); an ordered `reach` just walks.
-- **It takes on what the level asks for first (#1118).** A thinking actor that walks out by itself adopts a step towards the first required objective still open (`objective-goals.js`): `defeat` or `take` a target it sees, or `reach` a place to look: where it last saw its target, else the nearest floor it has not looked at in the nearest room it has not searched. Then it leaves. The other kinds add no step: leaving meets `reach_exit` and `survive` by itself (so it does not wait a `survive` out), an ally to `escort` walks out by itself or keeps with it, and `within` is only a clock. It judges by what it has seen, not by the Moderator's verdict: it counts its own takes, not its party's. It leaves alone a source that holds anything harmful. Every target and room has one budget of turns (`OBJECTIVE_PATIENCE_TURNS`, twice the walk, and a room's size), which a fight, a retreat or a rest does not use up, so the search always ends. An attacker fights whoever is in sight first; orders and authored strategies come before all of it. Its posture does not matter for a `defeat` it is asked for. The memory is `context.cognition[actorId].level`; the cells it sees arrive as `payload.visibleCells`, only on levels with authored objectives.
+- **It takes on what the level asks for first (#1118).** A thinking actor that walks out by itself adopts a step towards the first required objective still open (`objective-goals.js`): `defeat` or `take` a target it sees, or `reach` a place to look: where it last saw its target, else the nearest floor it has not looked at in the nearest room it has not searched. Then it leaves. The other kinds add no step: leaving meets `reach_exit` and `survive` by itself (so it does not wait a `survive` out), an ally to `escort` walks out by itself or keeps with it, and `within` is only a clock. It judges by what it has seen, not by the Moderator's verdict: it counts its own takes, not its party's. It leaves alone a source that holds anything harmful. Once every room is searched or given up, a `collect` still short opens cages (#1161): the build rings each resource with barriers, which hide it too, so the actor breaks one barrier at the nearest floor it found no way to and looks there. A cage it gives up counts for all the hidden floor joined to it, and an actor with no cast that breaks a barrier tries none. A `take` it was ordered opens the cage of its chest too, for 60 turns in all (`OPENING_TURNS`). Neither breaks a barrier of its own side, nor one while only somebody who can move stands in the way. Every target and room has one budget of turns (`OBJECTIVE_PATIENCE_TURNS`, twice the walk, and a room's size), which a fight, a retreat or a rest does not use up, so the search always ends. An attacker fights whoever is in sight first; orders and authored strategies come before all of it. Its posture does not matter for a `defeat` it is asked for. The memory is `context.cognition[actorId].level`; the cells it sees arrive as `payload.visibleCells`, only on levels with authored objectives.
 - With nothing to adopt, or as a `user_controlled` or `ai_controlled` actor, it plays its motivations as before. The adopted goal is kept per actor in `context.cognition[actorId]` (`{ adopted, goal, status, ... }`), apart from `context.strategies`, which holds only what was ordered or authored.
 
 With a strategy, cognition sets how much of it the actor follows (see *Strategies* below).
@@ -285,6 +287,7 @@ For known profiles, the `objectives.actorDecision` contract carries one Actor-au
 per candidate, ordered by intent class, target finish, **cover alignment, stealth alignment**, field safety, field
 benefit, cast reserve, **actor proposal**, then input order.
 
+(On a goal's turn the goal's proposals are the only candidates, #1142, so what follows is about an actor's own motivations.)
 v4 demoted `actorProposal` from an intent class of 600 to that second-to-last tiebreak, and it is the change that
 made every other member of this tuple matter. A candidate matching the Actor's own deterministic proposal used to
 outrank every alternative outright: measured over 3,942 decision steps that was 100% of them, and in 495 of the 498
@@ -394,7 +397,7 @@ play by accident.
   classed by **what it does**, whatever the actor's motivations (#1128): a cast at a hostile in reach (by
   name, or as the first actor on the line to a tile) is combat, and so is a cast at a named actor it cannot see itself, since its commander
   may (a party shares its sight); a step towards the nearest hostile, or an equip that brings one into reach, is pursuit, a step towards the exit is
-  exit progress, any other step a sidestep or a retreat, and everything else ranks with waiting.
+  exit progress, any other step a sidestep or a retreat, a take worth a stop (#1115) ranks with pursuit, and everything else ranks with waiting.
 
 The runner only routes `actorCommands` to the named actor's payload (an unknown id throws); it does not
 interpret them; it does call this persona's exported `normalizeActorCommand` first, so a malformed command
@@ -480,6 +483,16 @@ reads anything else.
 `reflexive` ignores the strategy, `goal_oriented` follows the goals, `strategy_focused` and
 `user_controlled` (on turns it is not commanded) follow the goals and the tactics. What an actor
 does not follow is ignored and reported (`actorStrategyIgnoredParts`), never refused.
+
+**When its action resolves (#1132).** An action a goal gave (a strategy, a standing order, escort duty or
+an adopted goal) reports **what it does** to the Moderator, as a command does (see *Commanded actors*),
+whatever the actor's motivations: a cast at a hostile in reach is combat. The candidate ranking still uses
+the motivations' class, so the choice between a goal's own proposals is unchanged. On turns a goal gives no
+action, the actor's motivations choose and class it as usual. When a solver chooses, it is offered only the
+turn's proposals if a goal gave any (#1142), or a wait if the budget left none, not the neighbouring steps and
+the wait it gets otherwise. A `follow` within its distance gives no action, and the solver is then offered only
+steps that keep that distance. So it cannot set the strategy aside. The class also sets who proposes first next turn (#164).
+Proof: `tests/personas/actor/actor-goal-intent.test.js`.
 
 **Sight bounds it.** A goal whose target the actor cannot see is `searching` and hands the turn to
 its motivations (a `follow` that saw its target first walks to the last-seen spot instead); one that cannot be met is `stalled` with a reason (`unknown_target`, `no_route`,

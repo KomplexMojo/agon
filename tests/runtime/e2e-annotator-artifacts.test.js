@@ -92,9 +92,10 @@ test("annotator affinity summary artifacts are deterministic and schema-valid", 
   }));
   floored[1].vitals = {
     ...floored[1].vitals,
-    health: { current: 9, max: 10, regen: 1 },
+    // A warden's written healing of 0 stands (#1173); its pools and its mana regen are still raised.
+    health: { current: 9, max: 10, regen: 0 },
     mana: { current: 10, max: 10, regen: 1 },
-    durability: { current: 10, max: 10, regen: 1 },
+    durability: { current: 10, max: 10, regen: 0 },
     // Hazard-mapped actor keeps fixture stamina; viability floor only hits authored actors.
     stamina: { current: 0, max: 0, regen: 0 },
   };

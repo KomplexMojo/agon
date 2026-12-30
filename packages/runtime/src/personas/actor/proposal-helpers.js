@@ -492,7 +492,7 @@ export function wallsNear(position, tileKinds, baseTiles) {
  * walk ends beside the holder rather than pacing between two cells. Null when terrain itself has
  * no route, or the actor already stands on that cell. `start` may be a portal nobody may step onto.
  */
-function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
+export function findWayUpToHolder(start, goal, tileKinds, baseTiles) {
   if (!Array.isArray(tileKinds) || !Array.isArray(baseTiles)) return null;
   const width = String(baseTiles[0] ?? "").length;
   const open = openCells(width, tileKinds, baseTiles);

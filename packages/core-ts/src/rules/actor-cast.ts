@@ -6,6 +6,8 @@ import { receiverAbsorbedAmount, receiverUnabsorbedAmount } from './actor-receiv
 import { affinityTableRow } from '../state/affinity-table.ts';
 import { lineOfSightSteps } from '../state/visibility.ts';
 
+const chebyshev = (a: ActorPosition, b: ActorPosition) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
 /**
  * #971: pay one use of `pair`. A grant with its own charge pays from it (no vital changes); anything
  * else pays from the caster's mana, as before. Returns the caster mana delta (0 for a charge).
@@ -127,22 +129,22 @@ type SoakRegistry = Pick<ReturnType<typeof createActorRegistry>, 'soakActor'>;
  * rest 1). A step goes only into a free cell: a wall, the board's
  * edge, any living actor (the caster included) or a target that cannot move stops it there,
  * with no extra harm. Costs the target no stamina. A push never carries its target beyond the
- * caster's own range (Darren, 2026-10-30), so the same push can hit it again.
+ * cast's own range (Darren, 2026-10-30), so the same push can hit it again from there. `source` is
+ * where the cast left from (`castOrigin`); a pull stops short of that cell though its caster was shoved off it.
  */
-function displaceTarget(registry: DisplaceRegistry, sourceId: string, targetId: string,
+function displaceTarget(registry: DisplaceRegistry, source: ActorPosition, targetId: string,
   pair: ActorAffinityEntry): ActorDisplacement[] {
-  const source = registry.getActor(sourceId)!;
   const from = registry.getActor(targetId)?.position;
   if (!from) return [];
   const away = pair.expression === 'push' ? 1 : -1;
-  const step = { x: Math.sign(from.x - source.position.x) * away, y: Math.sign(from.y - source.position.y) * away };
+  const step = { x: Math.sign(from.x - source.x) * away, y: Math.sign(from.y - source.y) * away };
   if (step.x === 0 && step.y === 0) return [];
   let at = from;
   const steps = Math.max(1, affinityIntensity(pair)) * (affinityTableRow(pair.kind)?.displaceSteps ?? 1);
   const reach = actorCastRange(pair);
   for (let moved = 0; moved < steps; moved += 1) {
     const next = { x: at.x + step.x, y: at.y + step.y };
-    if (Math.max(Math.abs(next.x - source.position.x), Math.abs(next.y - source.position.y)) > reach) break;
+    if (chebyshev(next, source) > reach || chebyshev(next, source) === 0) break;
     if (registry.explainMove(targetId, next) !== null
       || registry.getActorsAt(next).some(other => other.lifecycle === 'alive')) break;
     registry.moveActor(targetId, next);
@@ -153,7 +155,7 @@ function displaceTarget(registry: DisplaceRegistry, sourceId: string, targetId: 
 
 export function castFocusedActorAffinity(
   registry: Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital'> & Partial<Pick<ReturnType<typeof createActorRegistry>, 'spendAffinityCharge'>> & Partial<DisplaceRegistry> & Partial<SoakRegistry>,
-  sourceId: string, targetId: string, manaCosts: ActorCastPrices, castKey?: ActorAffinityKey,
+  sourceId: string, targetId: string, manaCosts: ActorCastPrices, castKey?: ActorAffinityKey, castFrom?: ActorPosition,
 ): ActorCastResult {
   assertActorCastPrices(manaCosts);
   const reject = (rejection: string): ActorCastResult => ({ accepted: false, changes: [], rejection });
@@ -163,8 +165,8 @@ export function castFocusedActorAffinity(
   const pair = selectActorCastAffinity(source, castKey);
   if (typeof pair === 'string') return reject(pair);
   if (target?.lifecycle !== 'alive') return reject('InvalidTarget');
-  if (Math.max(Math.abs(source.position.x - target.position.x),
-    Math.abs(source.position.y - target.position.y)) > actorCastRange(pair)) return reject('TargetOutOfRange');
+  const from = castFrom ?? source.position;
+  if (chebyshev(from, target.position) > actorCastRange(pair)) return reject('TargetOutOfRange');
   const effect = getActorAffinityEffect(pair.kind, pair.expression);
   if (effect.operation === 'drain' && sourceId === targetId) return reject('InvalidTarget');
   const cost = castManaCost(manaCosts, pair);
@@ -207,7 +209,7 @@ export function castFocusedActorAffinity(
   const turns = lands && pair.expression === 'push' ? soakTurns(pair, affinityIntensity(pair)) : 0;
   const soaked = turns > 0 && registry.soakActor?.(targetId, turns) ? [{ actorId: targetId, turns }] : [];
   const displaced = lands && registry.moveActor
-    ? displaceTarget(registry as DisplaceRegistry, sourceId, targetId, pair) : [];
+    ? displaceTarget(registry as DisplaceRegistry, from, targetId, pair) : [];
   return { accepted: true, changes: [...changes, ...effects,
     ...(paid !== 0 ? [{ actorId: sourceId, vital: 'mana' as const, delta: paid }] : [])], displaced, soaked,
     ...(reception ? { reception } : {}) };
@@ -279,17 +281,46 @@ type TileCastRegistry = Pick<ReturnType<typeof createActorRegistry>, 'getActor' 
 
 // The checks a cast and a raise at a tile share: a living caster that can cast, its slot, and reach.
 function tileCastPair(registry: TileCastRegistry, sourceId: string, target: ActorPosition,
-  castKey?: ActorAffinityKey): ActorAffinityEntry | string {
+  castKey?: ActorAffinityKey, castFrom?: ActorPosition): ActorAffinityEntry | string {
   const source = registry.getActor(sourceId);
   if (source?.lifecycle !== 'alive') return 'WrongActor';
   if (!source.capabilities.canCast) return 'InvalidCapability';
   const pair = selectActorCastAffinity(source, castKey);
   if (typeof pair === 'string') return pair;
   if (!target || !Number.isSafeInteger(target.x) || !Number.isSafeInteger(target.y)) return 'InvalidTarget';
-  if (Math.max(Math.abs(source.position.x - target.x), Math.abs(source.position.y - target.y)) > actorCastRange(pair)) {
-    return 'TargetOutOfRange';
-  }
+  if (chebyshev(castFrom ?? source.position, target) > actorCastRange(pair)) return 'TargetOutOfRange';
   return pair;
+}
+
+type CastLine = Pick<TileCastRegistry, 'getActorsAt' | 'isWall'>;
+
+/** The line a cast travels: the cells it crosses, and the living actors on the cell that stops it, if any. */
+function traceCast(registry: CastLine, sourceId: string, from: ActorPosition, target: ActorPosition): { crossed: ActorPosition[]; met: ActorRecord[]; at?: ActorPosition } {
+  const crossed: ActorPosition[] = [];
+  for (const { cell, corner } of lineOfSightSteps(from, target)) {
+    if (corner && (registry.isWall(corner[0]) || registry.isWall(corner[1]))) break;
+    const met = registry.getActorsAt(cell).filter(actor => actor.lifecycle === 'alive' && actor.id !== sourceId);
+    if (met.length > 0) return { crossed, met, at: { x: cell.x, y: cell.y } };
+    if (registry.isWall(cell)) break;
+    crossed.push(cell);
+  }
+  return { crossed, met: [] };
+}
+
+/**
+ * #1164 (Darren, 2026-12-24): where a cast leaves from. `stoodAt` is where the caster stood before
+ * another's cast moved it this turn; being shoved does not waste a cast that had its target.
+ * - Aimed at an actor: from where it is, if that strikes the actor, else from where it stood, if that does.
+ * - Aimed at a tile: from where it stood, so the line is the one it aimed, unless the tile is out of range there.
+ */
+export function castOrigin(registry: CastLine, source: ActorRecord, target: ActorPosition, pair: ActorAffinityEntry,
+  { stoodAt, aimedId }: { stoodAt?: ActorPosition; aimedId?: string } = {}): ActorPosition {
+  if (!stoodAt) return source.position;
+  const inRange = (from: ActorPosition) => chebyshev(from, target) <= actorCastRange(pair);
+  if (aimedId === undefined) return inRange(stoodAt) ? stoodAt : source.position;
+  const strikes = (from: ActorPosition) => inRange(from) && (chebyshev(from, target) === 0
+    || traceCast(registry, source.id, from, target).met.some(actor => actor.id === aimedId));
+  return !strikes(source.position) && strikes(stoodAt) ? stoodAt : source.position;
 }
 
 /**
@@ -302,32 +333,28 @@ function tileCastPair(registry: TileCastRegistry, sourceId: string, target: Acto
  * same whether it hits or not. A cast at the caster's own tile is a cast at itself. A turn's cast
  * aimed at another actor (`targetId`) travels this same line to that actor's tile (#538), and there
  * strikes the actor it names, whoever shares the tile (#999): `aimedId`. On the caster's own tile
- * it strikes that actor at once.
+ * it strikes that actor at once. `castFrom` is where it leaves from when that is not the caster's
+ * tile (`castOrigin`).
  */
 export function castActorAffinityAtTile(
   registry: TileCastRegistry,
-  sourceId: string, target: ActorPosition, manaCosts: ActorCastPrices, castKey?: ActorAffinityKey, aimedId?: string,
+  sourceId: string, target: ActorPosition, manaCosts: ActorCastPrices, castKey?: ActorAffinityKey, aimedId?: string, castFrom?: ActorPosition,
 ): ActorTileCastResult {
   assertActorCastPrices(manaCosts);
   const reject = (rejection: string): ActorTileCastResult => ({ accepted: false, changes: [], raised: [], rejection });
-  const pair = tileCastPair(registry, sourceId, target, castKey);
+  const pair = tileCastPair(registry, sourceId, target, castKey, castFrom);
   if (typeof pair === 'string') return reject(pair);
   const source = registry.getActor(sourceId)!;
+  const from = castFrom ?? source.position;
   const hit = (targetId: string, path: ActorPosition[]): ActorTileCastResult =>
-    ({ ...castFocusedActorAffinity(registry, sourceId, targetId, manaCosts, affinityKey(pair)), raised: [], path, struckId: targetId });
-  if (source.position.x === target.x && source.position.y === target.y) return hit(aimedId ?? sourceId, []);
+    ({ ...castFocusedActorAffinity(registry, sourceId, targetId, manaCosts, affinityKey(pair), from), raised: [], path, struckId: targetId });
+  if (from.x === target.x && from.y === target.y) return hit(aimedId ?? sourceId, []);
   const cost = castManaCost(manaCosts, pair);
   if (cost === undefined) return reject('InvalidActionValue');
   if (affinityPayableMana(source, affinityKey(pair)) < cost) return reject('InsufficientMana');
-  const crossed: ActorPosition[] = [];
-  for (const { cell, corner } of lineOfSightSteps(source.position, target)) {
-    if (corner && (registry.isWall(corner[0]) || registry.isWall(corner[1]))) break;
-    const here = registry.getActorsAt(cell).filter(actor => actor.lifecycle === 'alive' && actor.id !== sourceId);
-    const struck = here.find(actor => actor.id === aimedId) ?? here[0];
-    if (struck) return hit(struck.id, [...crossed, { x: cell.x, y: cell.y }]);
-    if (registry.isWall(cell)) break;
-    crossed.push(cell);
-  }
+  const { crossed, met, at } = traceCast(registry, sourceId, from, target);
+  const struck = met.find(actor => actor.id === aimedId) ?? met[0];
+  if (struck) return hit(struck.id, [...crossed, at!]);
   if (pair.expression === 'push') {
     registry.leaveCastTrail({ sourceId, kind: pair.kind, stacks: pair.stacks, intensity: affinityIntensity(pair), cells: crossed });
   }

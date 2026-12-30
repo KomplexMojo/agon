@@ -1,7 +1,7 @@
 %% Architecture overview (Ports & Adapters)
 flowchart LR
-  subgraph Game["Game: Primordial (consumer; private repo after #747)"]
-    GameClients["phone app, playtest launcher,\narchived web UI, lore, art"]
+  subgraph Game["Game: Primordial (consumer; private repo)"]
+    GameClients["phone app, playtest launcher,\nlore, art"]
   end
   GameClients -->|"declared API surface only\n(framework-game-boundary.json); never core-ts"| Interfaces
   GameClients -->|"declared API surface only"| Runtime
@@ -14,7 +14,8 @@ flowchart LR
 
   subgraph Runtime["Runtime (TypeScript)"]
     CommandKernel["shared command kernel"]
-    CardAuthoring["card-authoring commands\nnormalize cards + apply properties"]
+    AuthoringBuild["authoring-build\nsequences the build round"]
+    Controls["game controller + message catalogue\nkeys -> commands; ids + values a client words"]
     RuntimePorts["runtime runner + ports\ncore-owned EffectKind; fail-loud mapping"]
     CoreFacade["core-facade + core-setup\npreview/playback helpers"]
     PlaySession["play-session\nact / view / status; one command = one tick"]
@@ -38,14 +39,14 @@ flowchart LR
 
   subgraph Core["core-ts"]
     CoreEngine["deterministic state + rules + effects + render buffers"]
-    CombatCore["core.applyAttack"]
+    CastCore["casts: range, cost, reception,\nknock-back, defeat"]
     AffinityCore["hazard affinity fields + interaction/cancellation matrix"]
     VisibilityCore["visibility radius + supercover LOS\n+ target-dark concealment"]
     MotivationCore["motivation behavior profiles\n(pricing is Allocator policy)"]
     CoreEngine --- AffinityCore
     CoreEngine --- VisibilityCore
     CoreEngine --- MotivationCore
-    CoreEngine --- CombatCore
+    CoreEngine --- CastCore
   end
 
   subgraph Adapters["Adapters (IO boundary)"]
@@ -64,6 +65,8 @@ flowchart LR
     Storage["Persistence"]
   end
 
+  UIAscii --> Controls
+  Controls --> PlaySession
   UIAscii --> PlaySession
   UIAscii --> RunViewer
   PlaySession --> CoreFacade
@@ -81,7 +84,7 @@ flowchart LR
   MCP --> ACli
   AWeb --> CommandKernel
   ACli --> CommandKernel
-  CommandKernel --> CardAuthoring
+  CommandKernel --> AuthoringBuild
   CommandKernel --> RuntimePorts
   CoreFacade --> RuntimePorts
   CoreFacade --> CoreEngine
@@ -103,10 +106,10 @@ flowchart LR
   DirectorPersona -- "BuildSpec" --> ConfiguratorPersona
   ConfiguratorPersona -- "spend proposal" --> AllocatorPersona
   AllocatorPersona -- "BudgetReceiptArtifact" --> AnnotatorPersona
-  CardAuthoring -- "price/receipt requests" --> AllocatorPersona
+  AuthoringBuild -- "price/receipt requests" --> AllocatorPersona
   ModeratorPersona -- "affinity actions + persona order +\nfulfilment plan (CR.5): the runner\nexecutes, it does not decide" --> RuntimeFSM
-  ActorPersona -- "attack action" --> RuntimeFSM
-  RuntimeFSM -- "apply_attack directive" --> CombatCore
+  ActorPersona -- "move / cast / equip / take / wait" --> RuntimeFSM
+  RuntimeFSM -- "ordered actions" --> CastCore
   ActorPersona -- "solver_request effect\n+ Actor-owned tuple" --> RuntimeFSM
   AllocatorPersona -- "solver_request effect\n+ Allocator-owned problem" --> SolverHost
   RuntimeFSM -- "tile geometry + surviving dark\nper-observer scope" --> VisibilityCore

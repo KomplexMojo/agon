@@ -23,6 +23,7 @@ pnpm run play:ascii -- --run <dir>                 # play a level `agon create -
 pnpm run play:ascii -- --sim-config <p> --initial-state <p>
 pnpm run play:ascii -- --keys "ddss" --no-color     # scripted: apply keys, print, exit
 pnpm run play:ascii -- --keys "ddss" --json         # scripted, as { ok, level, turns, status, screen, warnings? }
+pnpm run play:ascii -- --logical-keys '["d","Enter"]' --json   # scripted keys with names, as a JSON list
 pnpm run play:ascii -- --no-fog                     # debug: see the whole map
 pnpm run play:ascii -- --ascii                      # walls as - | + instead of box-drawing (also AGON_ASCII=1; ?ascii=1 on the phone app)
 pnpm run play:ascii -- --record game.json           # on quit, save the played commands

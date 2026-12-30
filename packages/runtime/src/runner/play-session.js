@@ -72,7 +72,7 @@ import { createObjectiveFacts, recordObjectiveFacts } from "./objective-facts.js
 import { UNUSED_CLOCK } from "../personas/_shared/require-clock.js";
 import { EIGHT_WAY_DELTAS } from "../personas/_shared/movement-directions.js";
 import { buildActorHudModel } from "../render/actor-hud-model.js";
-import { battleLogLine } from "../render/battle-log-lines.js";
+import { battleLogLine, battleLogMessage } from "../render/battle-log-lines.js";
 import { soundCueOf } from "../render/sound-cues.js";
 import { ASCII_FOG_GLYPH, ASCII_TERRAIN_GLYPHS, asciiCastPathDirection, asciiCastPathGlyph } from "../render/visualization-snapshot.js";
 import { wallGlyphAt, wallBlobMaskAt, wallGlyphChars, wallMaskAt } from "../render/wall-glyphs.js";
@@ -567,16 +567,21 @@ export async function createPlaySession({
       .map(({ entry, ally }) => soundCueOf(entry, { seatId: activeId, friendly: ally })).filter(Boolean);
   }
 
-  /** The last `limit` battle-log lines the seat may read, oldest first: `{ tick, event, text }`. */
+  /** The last `limit` battle-log lines the seat may read, oldest first: `{ tick, event, text, message }`, `message` being `text` as `{ id, params }` (#1176). */
   function battleLogView(limit = 30) {
+    const roles = actorRoles(readSnapshot().actors, presentation);
+    const roleOf = (id) => presentation[id]?.category ?? roles[id] ?? null;
     return battleLog.filter(({ readers }) => readers.includes(activeId)).slice(-limit)
       // #933: an arrival or withdrawal the seat did not see reads without who or where.
       .map((row) => (row.seenBy && !row.seenBy.includes(activeId) ? { ...row, entry: { tick: row.entry.tick, event: row.entry.event } } : row))
-      .map(({ entry, ally, effect, ours }) => ({ tick: entry.tick, event: entry.event, ...(ally ? { ally: true, targetId: entry.targetId } : {}),
+      .map(({ entry, ally, effect, ours }) => {
+        const who = { seatId: activeId, labelOf: (id) => labels.get(id) ?? null, roleOf, effect, showCondition: Boolean(ours) };
+        return { tick: entry.tick, event: entry.event, ...(ally ? { ally: true, targetId: entry.targetId } : {}),
         // #618: the seat's own defeat, as the Annotator logged it, with the vital that ran out (what the player can read on their HUD).
         ...(entry.event === "defeat" && entry.targetId === activeId ? { seatDefeat: true, ...(entry.defeatVital ? { defeatVital: entry.defeatVital } : {}) } : {}),
         ...(effect ? { detailed: true } : {}),
-        text: battleLogLine(entry, { seatId: activeId, labelOf: (id) => labels.get(id) ?? null, effect, showCondition: Boolean(ours) }) }));
+        text: battleLogLine(entry, who), message: battleLogMessage(entry, who) };
+      });
   }
 
   // #479: a mobile actor the seat has seen stays known at its last position until the seat
@@ -1023,9 +1028,10 @@ export async function createPlaySession({
     return rawCasts().flatMap((cast) => {
       const source = snapshot.actors.find((actor) => actor.id === cast.sourceId);
       if (!source) return [];
+      const origin = cast.from ?? source.position; // #1164: a shoved caster's cast may leave from where it stood
       const path = cast.path.map((cell, index) => ({ x: cell.x, y: cell.y,
-        glyph: asciiCastPathGlyph(index === 0 ? source.position : cast.path[index - 1], cell, cast.expression),
-        direction: asciiCastPathDirection(index === 0 ? source.position : cast.path[index - 1], cell, cast.expression) }))
+        glyph: asciiCastPathGlyph(index === 0 ? origin : cast.path[index - 1], cell, cast.expression),
+        direction: asciiCastPathDirection(index === 0 ? origin : cast.path[index - 1], cell, cast.expression) }))
         .filter((cell) => !visible || visible[cell.y]?.[cell.x]);
       const involved = cast.sourceId === activeId || cast.targetId === activeId;
       if (path.length === 0 && !involved) return [];

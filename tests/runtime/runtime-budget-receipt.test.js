@@ -108,7 +108,7 @@ test("runtime captures actual direct and core outcomes, then delegates receipt p
   const receipt = await runReceipt();
 
   // ROW ORDER IS NOW THE MODERATOR'S RESOLUTION ORDER, not collection order. Both actors
-  // surface `wait` (intent class 100), so the tie breaks on actor id and `delver` resolves
+  // surface `wait` (intent class 100), so the first-strike rule (#1129) picks one, here `delver`, which resolves
   // its whole turn before `warden` starts -- where previously the two actors' actions
   // interleaved in the order the decide loop happened to collect them. Units, outcomes and
   // totals are unchanged; only who goes first is, which is the entire point of the binding.

@@ -17,16 +17,23 @@ import {
   asciiRememberedCellStyle,
   buildAsciiCellStyles,
 } from "../../runtime/src/render/ascii-cell-style.js";
-import { PLAY_SIGHT, PLAYER_MOTIVATION } from "../../runtime/src/runner/play-session.js";
+import { PLAY_SIGHT } from "../../runtime/src/runner/play-session.js";
 import { ASCII_AIM_GLYPH, ASCII_ENTITY_GLYPHS, ASCII_FIELD_MARK_GLYPH, ASCII_TERRAIN_GLYPHS, asciiGlyphForActor } from "../../runtime/src/render/visualization-snapshot.js";
 import { HELP_LINES } from "./keymap.js";
 import { playWindowBounds } from "../../runtime/src/render/window-size.js";
 import { GAME_COLOR_PALETTE } from "../../runtime/src/contracts/game-elements.js";
 import { HUD_VITAL_LABELS } from "../../runtime/src/render/actor-hud-model.js";
-import { conditionNote } from "../../runtime/src/render/battle-log-lines.js";
+import { formatMessage, offWords } from "../../runtime/src/controls/message-catalogue.js";
+import {
+  affinityOffNotice, departureNotices, fieldRestoresNotice, immediateNotice, inSightNotices, inspectionNotices,
+  orderNotices, partyNotice, trapsNotice,
+} from "../../runtime/src/controls/notices.js";
 import { motivationNote, revealNote, slotLevelLabel } from "../../runtime/src/controls/messages.js";
 
 export { motivationNote, revealNote, slotLevelLabel };
+
+/** #1176: a notice in the shared words; null stays null, so a line with nothing to say is left out. */
+const words = (notice) => (notice ? formatMessage(notice) : null);
 
 const BAR_WIDTH = 10;
 const RESET = "\u001b[0m";
@@ -219,16 +226,7 @@ export function overlayDefeatMarks(rows, marks, floorChar, styles = null, cellSt
  * The player's own emit never acts on them, so it is not named. Read from the view's field cells.
  */
 export function fieldHereLine(view) {
-  const at = view.player?.position;
-  const cell = at ? view.field?.[at.y]?.[at.x] : null;
-  if (!Array.isArray(cell)) return null;
-  const vitals = new Set();
-  for (const entry of cell) {
-    if (entry.restores !== true || !entry.vital) continue;
-    if (Array.isArray(entry.sources) && entry.sources.every((id) => id === view.player.id)) continue;
-    vitals.add(HUD_VITAL_LABELS[entry.vital] ?? entry.vital);
-  }
-  return vitals.size ? `Field here: restores ${[...vitals].join(", ")}` : null;
+  return words(fieldRestoresNotice(view));
 }
 
 /** Vitals the actor actually has: a 0/0 pool is absent, not empty. */
@@ -242,20 +240,9 @@ function presentVitals(player) {
  * view only (so fog hides what it hides); nothing here is a second goal system.
  */
 export function goalLadder(view) {
-  const from = view?.player?.position;
-  const hostiles = (view?.actors || []).filter((actor) => actor.role === "warden" && actor.position);
-  if (from && hostiles.length > 0) {
-    const away = (actor) => Math.max(Math.abs(actor.position.x - from.x), Math.abs(actor.position.y - from.y));
-    const nearest = [...hostiles].sort((a, b) => away(a) - away(b))[0];
-    return { immediate: `Now: deal with ${nearest.label ?? nearest.id} (${away(nearest)} away).` };
-  }
-  const ally = (view?.orders || []).find((entry) => entry.status !== "done" && entry.doing);
-  if (ally) return { immediate: `Now: ${ally.label ?? ally.id} ${goalPhrase(ally.doing)}.` };
-  return {};
+  const immediate = words(immediateNotice(view));
+  return immediate ? { immediate } : {};
 }
-
-/** #989: a hazard in sight that can harm; one that only restores (a shrine) is not a trap. */
-const trapsInSight = (view) => (view.hazards || []).some((hazard) => hazard.restores !== true);
 
 export function statusLine(status, message, { traps = false, trapGlyph, immediate } = {}) {
   if (message) return message;
@@ -274,22 +261,7 @@ export function statusLine(status, message, { traps = false, trapGlyph, immediat
  * never restart until that drain stops (unequip, or that slot goes off too).
  */
 export function exhaustedAffinityNote(player, key, { offKeys = null } = {}) {
-  const unpayable = (player?.unpayableAffinities || []).find((entry) => entry.key === key);
-  if (unpayable) return `  (off: upkeep ${unpayable.upkeep} > max mana ${unpayable.maxMana})`;
-  const mana = player?.vitals?.mana;
-  const pool = mana && Number.isFinite(mana.current) && Number.isFinite(mana.max)
-    ? ` — now ${mana.current}/${mana.max}` : "";
-  const equipped = player?.equippedAffinityKeys || [];
-  const off = offKeys ?? (Array.isArray(player?.exhaustedAffinityKeys) ? player.exhaustedAffinityKeys
-    : (player?.affinityExhausted ? equipped : []));
-  const known = Array.isArray(player?.affinities) ? player.affinities : [];
-  const otherLastingOn = equipped.some((other) => {
-    if (other === key || off.includes(other)) return false;
-    const pair = known.find((entry) => `${entry.kind}:${entry.expression}` === other);
-    return pair && (pair.expression === "emit" || pair.expression === "draw");
-  });
-  const drain = otherLastingOn ? "; other lasting slot still drains" : "";
-  return `  (off until mana is full${pool}${drain})`;
+  return `  (${offWords(affinityOffNotice(player, key, offKeys ?? undefined).params)})`;
 }
 
 /**
@@ -333,20 +305,7 @@ export function revealedDetail(actor) {
 
 /** #497: what an inspection read, kept with its age: `Inspected W1 warden_1 (2 turns ago): HP 7/10 ...`. */
 export function inspectionLines(view) {
-  return (Array.isArray(view.inspections) ? view.inspections : []).map((entry) => {
-    const age = entry.age === 0 ? "now" : `${entry.age} ${entry.age === 1 ? "turn" : "turns"} ago`;
-    const vitals = Object.entries(entry.vitals ?? {}).filter(([, vital]) => vital.max > 0)
-      .map(([key, vital]) => `${HUD_VITAL_LABELS[key] ?? key} ${vital.current}/${vital.max}`);
-    const affinities = (entry.affinities ?? []).map((pair) => `${pair.kind} ${pair.expression} r${pair.stacks} ×${pair.intensity ?? 1}`);
-    const body = entry.revealed === 0 ? "nothing readable" : [...vitals, ...affinities].join(", ") || "nothing readable";
-    return `${entry.watched ? "Watching" : "Inspected"} ${entry.label ? `${entry.label} ` : ""}${entry.id} (${age}): ${body}${entry.revealed === 0 ? "" : motivationNote(entry.motivations)}`;
-  });
-}
-
-function memberNote(status) {
-  if (status?.defeated) return " (defeated)";
-  if (status?.exited) return " (escaped)";
-  return "";
+  return inspectionNotices(view).map(words);
 }
 
 /**
@@ -354,13 +313,7 @@ function memberNote(status) {
  * by the short label the view gives it (Tab plays the next).
  */
 export function partyLine(party) {
-  if (!Array.isArray(party) || party.length < 2) return null;
-  return `Party: ${party.map((member) => {
-    // Every member is user_controlled; the rest of its stack is what says how it acts alone.
-    const own = (member.motivations ?? []).filter((motivation) => motivation !== PLAYER_MOTIVATION);
-    const name = `${member.label ?? "?"} ${member.id}${motivationNote(own)}${memberNote(member.status)}`;
-    return member.active ? `[${name}]` : name;
-  }).join("  ")}`;
+  return words(partyNotice(party));
 }
 
 /**
@@ -375,30 +328,13 @@ export function hudLine(view, { turns } = {}) {
   return [who, vitals, `tick ${view.tick}${Number.isInteger(turns) ? `, ${turns} ${turns === 1 ? "turn" : "turns"}` : ""}`, state].filter(Boolean).join(" · ");
 }
 
-function goalPhrase(goal) {
-  if (!goal) return "";
-  const place = (at) => (at === "exit" ? "the exit" : `${at.x},${at.y}`);
-  switch (goal.kind) {
-    case "reach": return `reach ${place(goal.place)}`;
-    case "hold": return `hold ${place(goal.place)}`;
-    case "lead": return `lead ${goal.target} to ${place(goal.place)}`;
-    case "survive": return "survive";
-    default: return `${goal.kind} ${goal.target}`;
-  }
-}
-
 /**
  * Who is under orders and how it is going (Phase 2b), one entry each:
  * `Orders: D3 follow hero-1 (1/2)  D4 defeat W1 (searching)`.
  */
 export function ordersLine(orders) {
-  if (!Array.isArray(orders) || orders.length === 0) return null;
-  return `Orders: ${orders.map((entry) => {
-    const doing = entry.status === "done" ? "done" : entry.status === "ignored" ? "ignores its orders" : goalPhrase(entry.doing);
-    const step = entry.goals > 1 && entry.status !== "done" ? ` ${entry.goal + 1}/${entry.goals}` : "";
-    const how = ["searching", "stalled"].includes(entry.status) ? ` (${entry.status})` : "";
-    return `${entry.label ?? entry.id} ${doing}${step}${how}`;
-  }).join("  ")}`;
+  const notices = orderNotices(orders);
+  return notices.length ? `Orders: ${notices.map(words).join("  ")}` : null;
 }
 
 /** #617: what a step and a sprint cost in stamina, straight and diagonal; empty when the view does not say. */
@@ -419,28 +355,8 @@ export function soakedNote(actor) {
  * how hurt it looked then, and how long ago (#692); never its vitals.
  */
 export function inSightLine(view) {
-  const seen = [...(view.actors || []), ...(view.hazards || [])].filter((actor) => actor.label);
-  if (seen.length === 0) return null;
-return `In sight: ${seen.map((actor) => {
-    const mana = actor.vitals?.mana;
-    const pool = mana && Number.isFinite(mana.current) && Number.isFinite(mana.max)
-      ? ` — now ${mana.current}/${mana.max}` : "";
-    const offNote = actor.affinityUnpayable
-      ? ` (off: upkeep ${actor.affinityUnpayable.upkeep} > max mana ${actor.affinityUnpayable.maxMana})`
-      : actor.affinityOff ? ` (off until mana is full${pool})` : "";
-    return `${actor.label} ${actor.id}${revealNote(actor)}${offNote}`
-      + (soakedNote(actor) ? ` (${soakedNote(actor).trim()})` : "")
-      + (conditionNote(actor.condition) ? ` (${conditionNote(actor.condition)})` : "");
-  }).join("  ")}`;
-}
-
-// How each kind of thing leaves (#428): an exit is a departure, never mistaken for a defeat.
-const GONE_PHRASE = Object.freeze({ delver: "was defeated", warden: "was defeated", hazard: "was destroyed", barrier: "was destroyed" });
-
-function defeatByPhrase(by) {
-  if (!by) return "";
-  const who = `${by.label ? `${by.label} ` : ""}${by.id}`;
-  return by.field ? ` by ${who}'s field` : ` by ${who}'s ${by.kind} ${by.expression}`;
+  const seen = inSightNotices(view);
+  return seen.length ? `In sight: ${seen.map(words).join("  ")}` : null;
 }
 
 /** #554: the battle log's last `limit` lines, newest last (`T3 You cast ...`). The runtime words them; this only lays them out. */
@@ -451,11 +367,7 @@ export function battleLogLines(view, limit = 4) {
 
 /** Who left during the last turn, one event each: `D3 pal-1 left by the exit` (#428). */
 export function departuresLine(view) {
-  const gone = Array.isArray(view.departures) ? view.departures : [];
-  if (gone.length === 0) return null;
-  return gone.map((entry) => `${entry.label ? `${entry.label} ` : ""}${entry.id} `
-    + (entry.how === "exited" ? "left by the exit" : GONE_PHRASE[entry.role] ?? "is gone")
-    + defeatByPhrase(entry.by)).join("; ");
+  return departureNotices(view).map(words).join("; ") || null;
 }
 
 /** Who or what defeated the player: the last cast that landed on them, else a field they stood in. */
@@ -594,7 +506,7 @@ export function renderScreen({
       info,
       log: battleLogLines(view, 30).reverse(),
       tick: tickLine,
-      status: statusLine(view.status, message, { traps: trapsInSight(view), trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }),
+      status: statusLine(view.status, message, { traps: Boolean(trapsNotice(view)), trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }),
       panel: Array.isArray(panel) ? panel : [],
       help: helpLines,
     };
@@ -606,7 +518,7 @@ export function renderScreen({
   if (moveCostLine(view.player)) lines.push(moveCostLine(view.player));
   for (const line of [partyLine(view.party), ordersLine(view.orders), inSightLine(view), ...inspectionLines(view), departuresLine(view), fieldHereLine(view)]) if (line) lines.push(line);
   lines.push(tickLine);
-  lines.push(statusLine(view.status, message, { traps: trapsInSight(view), trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }));
+  lines.push(statusLine(view.status, message, { traps: Boolean(trapsNotice(view)), trapGlyph: view.legend?.glyphs?.hazard, immediate: goalLadder(view).immediate }));
   lines.push(...battleLogLines(view));
   if (Array.isArray(panel) && panel.length > 0) {
     lines.push("");

@@ -1,19 +1,18 @@
 const assert = require("node:assert/strict");
-const { existsSync, readFileSync, readdirSync, realpathSync, statSync } = require("node:fs");
-const { dirname, extname, isAbsolute, join, relative, resolve, sep } = require("node:path");
+const { readFileSync, realpathSync } = require("node:fs");
+const { resolve } = require("node:path");
+const { ROOT, collectSourceFiles, importSpecifiers, isInside, maskSource, resolveImportTarget, toRepoPath } = require("./import-graph.js");
 
-const ROOT = resolve(__dirname, "../..");
 const PACKAGES_ROOT = resolve(ROOT, "packages");
 const CORE_ROOT = resolve(PACKAGES_ROOT, "core-ts/src");
 const RUNTIME_ROOT = resolve(PACKAGES_ROOT, "runtime/src");
 const UI_ASCII_ROOT = resolve(PACKAGES_ROOT, "ui-ascii/src");
 
-const SOURCE_EXTENSIONS = new Set([".cjs", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"]);
-const SKIPPED_DIRECTORIES = new Set(["dist", "node_modules"]);
 const FORBIDDEN_RUNTIME_DEPENDENCIES = new Set([
   "adapters-web",
   "adapters-cli",
   "adapters-test",
+  "engine",
   "ui-web",
   "ui-ascii",
 ]);
@@ -22,143 +21,21 @@ const FORBIDDEN_CORE_IO = [
   { label: "fetch(", pattern: /\bfetch\s*\(/ },
   { label: "process.", pattern: /\bprocess\s*\./ },
   { label: "Date.now", pattern: /\bDate\s*\.\s*now\b/ },
+  // Core holds no dates at all, so the constructor is refused with or without an argument.
+  { label: "new Date", pattern: /\bnew\s+Date\b/ },
+  { label: "performance.now", pattern: /\bperformance\s*\.\s*now\b/ },
+  { label: "timers", pattern: /\b(?:setTimeout|setInterval|setImmediate|queueMicrotask|requestAnimationFrame)\s*\(/ },
+  { label: "crypto", pattern: /\bcrypto\b|\b(?:randomUUID|getRandomValues|randomBytes)\s*\(/ },
+  { label: "globalThis", pattern: /\bglobalThis\b/ },
+  { label: "console", pattern: /\bconsole\s*\./ },
+  // Charter: "Core APIs remain synchronous and deterministic."
+  { label: "asynchronous code", pattern: /\b(?:async|await)\b|\bPromise\b/ },
+  { label: "locale-dependent text", pattern: /\.\s*(?:toLocale\w*|localeCompare)\s*\(|\bIntl\s*\./ },
   { label: "Math.random", pattern: /\bMath\s*\.\s*random\b/ },
   { label: "localStorage", pattern: /\blocalStorage\b/ },
   { label: "indexedDB", pattern: /\bindexedDB\b/ },
   { label: "require(", pattern: /\brequire\s*\(/ },
 ];
-
-function toRepoPath(path) {
-  return relative(ROOT, path).split(sep).join("/");
-}
-
-function isInside(path, directory) {
-  const pathFromDirectory = relative(directory, path);
-  return pathFromDirectory === "" || (!pathFromDirectory.startsWith(`..${sep}`) && !isAbsolute(pathFromDirectory));
-}
-
-function collectSourceFiles(directory, files = []) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) collectSourceFiles(path, files);
-    } else if (entry.isFile() && SOURCE_EXTENSIONS.has(extname(entry.name))) {
-      files.push(path);
-    }
-  }
-  return files;
-}
-
-function maskSource(source, { strings }) {
-  let masked = "";
-  let state = "code";
-  let quote = "";
-
-  for (let index = 0; index < source.length; index += 1) {
-    const character = source[index];
-    const next = source[index + 1];
-
-    if (state === "line-comment") {
-      if (character === "\n") {
-        masked += "\n";
-        state = "code";
-      } else {
-        masked += " ";
-      }
-      continue;
-    }
-
-    if (state === "block-comment") {
-      if (character === "*" && next === "/") {
-        masked += "  ";
-        index += 1;
-        state = "code";
-      } else {
-        masked += character === "\n" ? "\n" : " ";
-      }
-      continue;
-    }
-
-    if (state === "string") {
-      if (character === "\\" && next !== undefined) {
-        masked += strings ? "  " : `${character}${next}`;
-        index += 1;
-      } else {
-        masked += strings && character !== "\n" ? " " : character;
-        if (character === quote) state = "code";
-      }
-      continue;
-    }
-
-    if (character === "/" && next === "/") {
-      masked += "  ";
-      index += 1;
-      state = "line-comment";
-    } else if (character === "/" && next === "*") {
-      masked += "  ";
-      index += 1;
-      state = "block-comment";
-    } else if (character === "'" || character === '"' || character === "`") {
-      quote = character;
-      state = "string";
-      masked += strings ? " " : character;
-    } else {
-      masked += character;
-    }
-  }
-
-  return masked;
-}
-
-function specifierFromStatement(statement) {
-  const fromSpecifier = statement.match(/\bfrom\s*["']([^"']+)["']/);
-  if (fromSpecifier) return fromSpecifier[1];
-
-  const sideEffectSpecifier = statement.match(/^\s*import\s*["']([^"']+)["']/);
-  return sideEffectSpecifier ? sideEffectSpecifier[1] : null;
-}
-
-function importSpecifiers(source) {
-  const specifiers = [];
-  const lines = maskSource(source, { strings: false }).split(/\r?\n/);
-  const statementStart = /^\s*(?:import\b(?!\s*\()|export\s+(?:type\s+)?(?:\*|\{))/;
-
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!statementStart.test(lines[index])) continue;
-
-    let statement = lines[index];
-    let end = index;
-    let specifier = specifierFromStatement(statement);
-
-    // Named imports and re-exports can put `from "..."` on a later line. Join
-    // continuation lines before matching: the old line-only persona guard hid
-    // 16 violations until this exact blind spot was removed.
-    while (!specifier && !/;\s*$/.test(statement) && end + 1 < lines.length) {
-      end += 1;
-      statement += ` ${lines[end]}`;
-      specifier = specifierFromStatement(statement);
-    }
-
-    if (specifier) specifiers.push(specifier);
-    index = end;
-  }
-
-  return specifiers;
-}
-
-function resolveImportTarget(importingFile, specifier) {
-  const unresolved = resolve(dirname(importingFile), specifier);
-  const candidates = [unresolved];
-
-  if (extname(unresolved) === "") {
-    for (const extension of SOURCE_EXTENSIONS) candidates.push(`${unresolved}${extension}`);
-    for (const extension of SOURCE_EXTENSIONS) candidates.push(join(unresolved, `index${extension}`));
-  } else if (!existsSync(unresolved) && extname(unresolved) === ".js") {
-    candidates.push(`${unresolved.slice(0, -3)}.ts`, `${unresolved.slice(0, -3)}.mts`);
-  }
-
-  return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? null;
-}
 
 function lineNumberAt(source, index) {
   return source.slice(0, index).split(/\r?\n/).length;
@@ -274,4 +151,16 @@ test("ui-ascii imports only itself, runtime, and node built-ins", () => {
     0,
     formatViolations("ui-ascii dependency direction violation(s):", violations),
   );
+});
+
+test.each([
+  ["fs", "fs.readFileSync(p)"], ["fetch(", "fetch(url)"], ["process.", "process.env.X"], ["Date.now", "Date.now()"],
+  ["new Date", "new Date(0)"], ["performance.now", "performance.now()"], ["timers", "setTimeout(f, 1)"],
+  ["Math.random", "Math.random()"], ["crypto", "crypto.subtle"], ["globalThis", "globalThis.x"], ["console", "console.log(1)"],
+  ["asynchronous code", "async function f() {}"], ["locale-dependent text", "a.localeCompare(b)"],
+  ["localStorage", "localStorage.x"], ["indexedDB", "indexedDB.open(n)"], ["require(", 'require("x")'],
+])("the core purity rule for %s fires on code and not on prose", (label, code) => {
+  const { pattern } = FORBIDDEN_CORE_IO.find((rule) => rule.label === label);
+  assert.ok(pattern.test(maskSource(code, { strings: true })), `${label} misses: ${code}`);
+  assert.ok(!pattern.test(maskSource(`// ${code}\nconst note = ${JSON.stringify(code)};`, { strings: true })), `${label} matches prose`);
 });

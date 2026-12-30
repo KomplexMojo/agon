@@ -26,7 +26,9 @@ pnpm run demo:cli
 
 The browser UI (Design, Preview, Run, Diagnostics) was archived in the private Primordial repository
 (#744), with the phone app and the graphical clients. In this repository, play and watch runs with the
-reference terminal client (`pnpm run play:ascii`, `agon play`).
+reference terminal client: `pnpm run play:ascii` (bundled levels), `agon play --dir <level>`, `agon play --web` (the
+same game in a browser tab), `--watch --run <dir>` (step through a finished run) and `agon play-session` (turn by turn, for
+an agent). [`packages/ui-ascii/README.md`](../packages/ui-ascii/README.md) has the keys and options.
 
 ## Runtime Cost Display Contract (T3.0)
 

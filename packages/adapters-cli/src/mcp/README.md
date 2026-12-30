@@ -849,8 +849,8 @@ Example call:
 
 ```json
 {
-  "levelGen": "tests/fixtures/configurator/level-gen-v1-basic.json",
-  "actors": "tests/fixtures/configurator/actors-v1-basic.json",
+  "levelGen": "tests/fixtures/configurator/level-gen-input-v1-hazard.json",
+  "actors": "tests/fixtures/configurator/actors-v1-affinity-base.json",
   "outDir": "/tmp/agon/configurator",
   "runId": "run_configurator_basic"
 }
@@ -978,7 +978,7 @@ Example call:
 ```json
 {
   "text": "A dark dungeon with one fire delver and one hazard.",
-  "catalog": "tests/fixtures/e2e/e2e-catalog-v1-basic.json",
+  "catalog": "tests/fixtures/pool/catalog-basic.json",
   "fixture": "tests/fixtures/adapters/llm-generate-summary.json",
   "model": "fixture",
   "ticks": 4,
@@ -1447,7 +1447,7 @@ Example call:
 
 ```json
 {
-  "artifactMap": "tests/fixtures/adapters/ipfs-artifact-map-v1-basic.json",
+  "artifactMap": "tests/fixtures/adapters/ipfs-artifacts-map.json",
   "fixtureCid": "bafyfixturecid",
   "outDir": "/tmp/agon/ipfs-publish"
 }
@@ -1487,7 +1487,7 @@ Example call:
 {
   "cid": "bafyexamplecid",
   "file": ["spec.json", "manifest.json"],
-  "fixtureMap": "tests/fixtures/adapters/ipfs-load-map-v1-basic.json",
+  "fixtureMap": "tests/fixtures/adapters/ipfs-artifacts-map.json",
   "outDir": "/tmp/agon/ipfs-load"
 }
 ```
@@ -1523,8 +1523,8 @@ Example call:
 {
   "rpcUrl": "http://127.0.0.1:8545",
   "address": "0x1234",
-  "fixtureChainId": "tests/fixtures/adapters/chain-id.json",
-  "fixtureBalance": "tests/fixtures/adapters/balance.json",
+  "fixtureChainId": "tests/fixtures/adapters/blockchain-chain-id.json",
+  "fixtureBalance": "tests/fixtures/adapters/blockchain-balance.json",
   "outDir": "/tmp/agon/blockchain"
 }
 ```
@@ -1564,10 +1564,10 @@ Example call:
 ```json
 {
   "rpcUrl": "http://127.0.0.1:8545",
-  "card": "tests/fixtures/cards/card-v1-basic.json",
+  "card": "tests/fixtures/adapters/card-config-delver.json",
   "tokenId": "card-1",
-  "fixtureChainId": "tests/fixtures/adapters/chain-id.json",
-  "fixtureMint": "tests/fixtures/adapters/mint.json",
+  "fixtureChainId": "tests/fixtures/adapters/blockchain-chain-id.json",
+  "fixtureMint": "tests/fixtures/adapters/blockchain-mint.json",
   "outDir": "/tmp/agon/blockchain-mint"
 }
 ```
@@ -1607,8 +1607,8 @@ Example call:
 {
   "rpcUrl": "http://127.0.0.1:8545",
   "tokenId": "card-1",
-  "fixtureChainId": "tests/fixtures/adapters/chain-id.json",
-  "fixtureLoad": "tests/fixtures/adapters/load.json",
+  "fixtureChainId": "tests/fixtures/adapters/blockchain-chain-id.json",
+  "fixtureLoad": "tests/fixtures/adapters/blockchain-load.json",
   "outDir": "/tmp/agon/blockchain-load"
 }
 ```
@@ -1768,6 +1768,7 @@ A live game, played a few turns per call, through `agon play-session` (see `pack
 { "ok": true, "command": "play-session", "action": "act", "name": "game", "turns": 3, "active": "hero-2",
   "party": [{ "id": "hero-1", "label": "D1", "active": false, "position": { "x": 4, "y": 2 }, "status": { "tick": 3, "exited": false, "atExit": false, "defeated": false } }, "..."],
   "inSight": [{ "label": "W1", "id": "card_warden_1-1", "role": "warden", "position": { "x": 6, "y": 2 } }],
+  "notices": [{ "id": "notice.hostileNear", "params": { "actor": { "id": "card_warden_1-1", "label": "W1", "role": "warden", "position": { "x": 6, "y": 2 } }, "distance": 2 } }, "..."],
   "results": [{ "tick": 2, "accepted": [{ "actorId": "hero-2", "kind": "wait" }], "rejected": [] }],
   "hud": "D2 hero-2 · HP 10/10 MP 10/10 ST 10/10 DU 10/10 · tick 3, 3 turns",
   "screen": "..." }

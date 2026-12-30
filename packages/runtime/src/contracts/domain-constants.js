@@ -548,6 +548,14 @@ export const ACTOR_VIABILITY_FLOOR = Object.freeze({
   durability: Object.freeze({ max: 10, regen: 1 }),
 });
 
+/**
+ * The regen of a vital whose author gave a pool and left its regen out: the viability floor's, so
+ * that leaving it out is not read as asking for none (#1173). A pool at its default is an unset vital.
+ */
+export function regenWhenOmitted(vital, max) {
+  return max > DEFAULT_VITALS[vital].max ? ACTOR_VIABILITY_FLOOR[vital]?.regen ?? DEFAULT_VITALS[vital].regen : DEFAULT_VITALS[vital].regen;
+}
+
 function isNonEmptyString(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
@@ -1003,6 +1011,19 @@ export function normalizeVitals(vitals, defaults = DEFAULT_VITALS) {
     acc[key] = normalizeVitalRecord(source[key], defaults[key] || { current: 0, max: 0, regen: 0 });
     return acc;
   }, {});
+}
+
+/**
+ * `normalizeVitals` for an actor someone authored: a pool given without its regen gets
+ * `regenWhenOmitted`, so a warden's written regen of 0 can still be told from one left out (#1173).
+ */
+export function normalizeAuthoredVitals(vitals) {
+  const normalized = normalizeVitals(vitals, DEFAULT_VITALS);
+  for (const key of VITAL_KEYS) {
+    const given = vitals?.[key];
+    if (given && typeof given === "object" && given.regen === undefined) normalized[key].regen = regenWhenOmitted(key, normalized[key].max);
+  }
+  return normalized;
 }
 
 export const EXPRESSION_SPATIAL_DEFAULTS = Object.freeze({

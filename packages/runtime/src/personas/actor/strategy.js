@@ -311,6 +311,8 @@ function stepAway(from, threat, context) {
 const WAIT = Object.freeze({ kind: "wait" });
 /** #1121: how many turns in a row an adopted exit walk may fight or loot before it takes a step. */
 const ACT_ON_WAY_TURNS = 8;
+/** #1161: how many turns in all a `take` may spend opening the cage of its chest. */
+const OPENING_TURNS = 60;
 const gone = (actor) => actor?.lifecycle === "defeated" || actor?.lifecycle === "exited";
 
 function visibleActor(view, id) {
@@ -351,6 +353,14 @@ function evaluateGoal(goal, entry, context) {
     const steps = context.exitStep();
     return steps ? active(steps, extra) : stalled("no_step");
   };
+  // #1161: barriers shut every way to the chest it is after, so it opens one of them.
+  // The level's search has its own budget; any other goal spends so many turns on it, then stalls for good.
+  const openingTurns = entry.openingTurns ?? 0;
+  const spent = openingTurns > 0 ? { openingTurns } : {};
+  const opening = (place) => {
+    const proposals = context.opensCage || openingTurns < OPENING_TURNS ? context.openWay?.(place) : null;
+    return proposals ? active(proposals, { openingTurns: openingTurns + 1, openingAt: { ...place } }) : null;
+  };
   if (unknownTarget) return stalled("unknown_target");
 
   switch (goal.kind) {
@@ -361,7 +371,7 @@ function evaluateGoal(goal, entry, context) {
       const acts = actsOnWay();
       if (acts) return acts;
       const step = stepToward(self.position, goal.place, context);
-      if (!step.route) return stalled("no_route");
+      if (!step.route) return (context.opensCage && opening(goal.place)) || stalled("no_route");
       return active(step.move ? [step.move] : [WAIT]);
     }
     case "defeat": {
@@ -371,7 +381,8 @@ function evaluateGoal(goal, entry, context) {
       return attack(target);
     }
     case "take": {
-      if (!target) return searching;
+      // The way to a cage may take its chest out of sight: it goes on to where it saw it.
+      if (!target) return (entry.openingAt && opening(entry.openingAt)) || { ...searching, ...spent };
       if (target.lifecycle === "exited") return stalled("target_gone");
       // A source core keeps closed (a living actor that can move) is defeated first (#435).
       if (!actorHoldingsOpen(target)) return attack(target);
@@ -385,8 +396,8 @@ function evaluateGoal(goal, entry, context) {
         return active([{ kind: "take", params: { targetId: target.id, holdingId: loot[0].id } }]);
       }
       const step = stepToward(self.position, target.position, context, { stopAdjacent: true });
-      if (!step.route) return stalled("no_route");
-      return active(step.move ? [step.move] : [WAIT]);
+      if (!step.route) return opening(target.position) ?? { ...stalled("no_route"), ...spent };
+      return active(step.move ? [step.move] : [WAIT], spent);
     }
     case "guard": {
       if (!target) return searching;
@@ -620,7 +631,7 @@ function tacticProposal(action, context, goal) {
 // What a goal remembers between turns, kept in its progress entry until the goal changes:
 // when a hold began, where a target was last seen, since when an ally has been out of sight,
 // and for how many turns in a row an adopted exit walk has acted instead of stepping (#1121).
-const GOAL_MEMORY = Object.freeze(["heldSince", "lastSeen", "unseenSince", "actingOnWay"]);
+const GOAL_MEMORY = Object.freeze(["openingTurns", "openingAt", "heldSince", "lastSeen", "unseenSince", "actingOnWay"]);
 const goalMemory = (from) => Object.fromEntries(GOAL_MEMORY.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]));
 
 /**

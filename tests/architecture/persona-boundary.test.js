@@ -1,8 +1,8 @@
 const assert = require("node:assert/strict");
 const { existsSync, readFileSync, readdirSync, statSync } = require("node:fs");
-const { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } = require("node:path");
+const { basename, join, relative, resolve, sep } = require("node:path");
+const { ROOT, collectSourceFiles, importSpecifiers, isInside, resolveImportTarget, toRepoPath } = require("./import-graph.js");
 
-const ROOT = resolve(__dirname, "../..");
 const PACKAGES_ROOT = resolve(ROOT, "packages");
 const PERSONAS_ROOT = resolve(PACKAGES_ROOT, "runtime/src/personas");
 const ALLOWLIST_PATH = resolve(__dirname, "persona-boundary-allowlist.json");
@@ -16,32 +16,9 @@ const PERSONAS = new Set([
   "annotator",
   "moderator",
 ]);
-const SOURCE_EXTENSIONS = new Set([".js", ".mjs", ".mts", ".ts"]);
 // `controller.mts` is gone: the 1-line .mts shims were deleted 2026-08-01 and every
 // importer now uses the `persona.js` barrel (or `controller.js` from inside the persona).
 const PUBLIC_BASENAMES = new Set(["controller.js", "persona.js"]);
-const SKIPPED_DIRECTORIES = new Set(["node_modules", "dist"]);
-
-function toRepoPath(path) {
-  return relative(ROOT, path).split(sep).join("/");
-}
-
-function isInside(path, directory) {
-  const pathFromDirectory = relative(directory, path);
-  return pathFromDirectory === "" || (!pathFromDirectory.startsWith(`..${sep}`) && !isAbsolute(pathFromDirectory));
-}
-
-function collectSourceFiles(directory, files = []) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) collectSourceFiles(path, files);
-    } else if (entry.isFile() && SOURCE_EXTENSIONS.has(extname(entry.name))) {
-      files.push(path);
-    }
-  }
-  return files;
-}
 
 function allPackageSourceFiles() {
   const files = [];
@@ -55,62 +32,6 @@ function allPackageSourceFiles() {
   return files.sort();
 }
 
-function importSpecifiers(source) {
-  const specifiers = [];
-  const lines = source.split(/\r?\n/);
-  const fromSpecifier = /\bfrom\s*["']([^"']+)["']/;
-  // Statement forms whose trailing `from "..."` we care about: every `import`,
-  // plus re-exports (`export {`, `export *`, `export type {`). This gate
-  // deliberately excludes `export function|const|class|default|…` so brace
-  // counting below never wanders into a declaration body.
-  const importStatement = /^\s*(?:import\b|export\s+(?:type\s+)?[*{])/;
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) continue;
-
-    const requireCall = /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g;
-    for (const match of line.matchAll(requireCall)) specifiers.push(match[1]);
-
-    if (!importStatement.test(line)) continue;
-
-    // A named import/export list can wrap across lines, leaving the trailing
-    // `from "..."` on the closing-brace line — where the old line-anchored
-    // regex could not see it. Collapse continuation lines (an open `{` not yet
-    // balanced) into one logical statement before matching the specifier.
-    let statement = line;
-    let end = i;
-    while (
-      !fromSpecifier.test(statement) &&
-      (statement.match(/\{/g) || []).length > (statement.match(/\}/g) || []).length &&
-      end + 1 < lines.length
-    ) {
-      end += 1;
-      statement += ` ${lines[end]}`;
-    }
-
-    const staticImport = statement.match(fromSpecifier);
-    if (staticImport) specifiers.push(staticImport[1]);
-    i = end;
-  }
-  return specifiers;
-}
-
-function resolveImportTarget(importingFile, specifier) {
-  if (!specifier.startsWith(".")) return null;
-
-  const unresolved = resolve(dirname(importingFile), specifier);
-  const candidates = [unresolved];
-  if (extname(unresolved) === "") {
-    for (const extension of SOURCE_EXTENSIONS) candidates.push(`${unresolved}${extension}`);
-    for (const extension of SOURCE_EXTENSIONS) candidates.push(join(unresolved, `index${extension}`));
-  } else if (!existsSync(unresolved) && extname(unresolved) === ".js") {
-    candidates.push(`${unresolved.slice(0, -3)}.ts`, `${unresolved.slice(0, -3)}.mts`);
-  }
-
-  return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? null;
-}
-
 function targetPersona(importedFile) {
   if (!isInside(importedFile, PERSONAS_ROOT)) return null;
   const [persona] = relative(PERSONAS_ROOT, importedFile).split(sep);
@@ -122,7 +43,7 @@ function scanViolations() {
   for (const importingFile of allPackageSourceFiles()) {
     const source = readFileSync(importingFile, "utf8");
     for (const specifier of importSpecifiers(source)) {
-      const importedFile = resolveImportTarget(importingFile, specifier);
+      const importedFile = specifier.startsWith(".") ? resolveImportTarget(importingFile, specifier) : null;
       if (!importedFile) continue;
 
       const persona = targetPersona(importedFile);

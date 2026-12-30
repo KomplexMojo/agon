@@ -122,8 +122,9 @@ earlier in the sequence loses its own action that turn. Pinned by
 The Moderator also rules the order actors **propose** in (#164, `orderActorsForDecision` in
 `actor-ordering.js`). An actor deciding earlier claims contested tiles first, through the
 runner's `reservedTargets`, so this order is load-bearing too. It sorts by the **previous**
-tick's intent class (highest first), ties on actor id; tick 1 has no intentions and is id
-order. Pinned by `tests/personas/moderator/moderator-decide-order.test.js`.
+tick's intent class (highest first). Ties go to a coin from the run's seed, the tick and the actor
+(#1138, Darren, 2026-12-24), so no name claims tiles more often; tick 1 has no intentions, so the coin
+orders everyone. Pinned by `tests/personas/moderator/moderator-decide-order.test.js`.
 
 **Who strikes first (#1129, Darren, 2026-12-24).** Resolution order (`orderActorsForResolution`) sorts
 by the **current** tick's intent class, highest first. Actors in one class are told apart by, in order:
@@ -136,7 +137,7 @@ by the **current** tick's intent class, highest first. Actors in one class are t
 
 The Actor names the target (`ActorIntentionV1.targetId`), the runner reads the stamina and core's sight
 rule (`facts`), and the rule is here. Actor ids and the actor list's order do not decide. The proposing
-order above keeps its id tie. Pinned by `tests/personas/moderator/moderator-first-strike.test.js` and
+order above uses only a coin, drawn apart from this one. Pinned by `tests/personas/moderator/moderator-first-strike.test.js` and
 `tests/runtime/runtime-first-strike.test.js`.
 
 **Hibernation (vast boards).** Before decide-order, `filterAwakeActorIds` in

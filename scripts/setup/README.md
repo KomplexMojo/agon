@@ -24,19 +24,8 @@ Run this when setting up a new machine, repairing vault symlinks, refreshing Cla
    and symlinks each skill into `~/.claude/skills/`.
 4. **MCP** — registers `@modelcontextprotocol/server-filesystem` against `~/vault`
    in `~/.claude/settings.json` so Claude can query / edit the vault.
-6. **Repo migration** *(primary only, one-shot)* — moves all non-load-bearing docs out of
-   the repo and into the vault:
-   - `docs/implementation-plans/` → `vault/plans/completed/`
-   - Loose root design docs (`Design.md`, `Financial Model Design.md`,
-     `UI-DESIGNER-PROMPT.md`, `WORKFLOW.md`, `README_FILES_SUMMARY.md`) → `vault/concepts/`
-   - `docs/majestic-plotting-globe.md`, `docs/mockups/` → `vault/concepts/`
-   - `local-codex/*` → `vault/plans/{active,backlog}/`, `vault/sources/codex-snapshots/`,
-     `vault/concepts/`; `local-codex/` is recreated as **symlinks back into the vault** so
-     Codex tooling keeps working unchanged
-   - `WORKFLOW-print*.{svg,pdf}` → `vault/sources/workflow-renders/`
-   - Root-level sample artifact JSONs → `vault/sources/sample-artifacts/`
-   - Stale test-output dumps → deleted
-   - `.gitignore` updated to keep these from re-entering the repo
+6. **Repo migration** *(primary only, one-shot, done)* — moved the non-load-bearing docs out of the repo and into the
+   vault. `local-codex/` is symlinks back into the vault:
    - `docs/VAULT.md` written as a pointer
    - `CLAUDE.md` and `AGENTS.md` patched with vault-aware session-start protocol
 8. **Verify** — sanity checks each component.
