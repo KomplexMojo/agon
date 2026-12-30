@@ -4,13 +4,6 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
-### Changed (rules)
-
-- Computer-controlled characters plan their routes with only the barriers and characters they can see, or remember seeing (#1104). Their routes used to bend round someone out of sight. Runs and saves with such characters replay differently.
-- An `attacking` or `defending` character takes an affinity pickup instead of casting at it first (#1158). It attacks a pickup only when the pickup keeps a harmful emit or draw lit, or when it cannot take from it. Runs and saves with such characters replay differently.
-- An `attacking` or `defending` character whose every attack takes nothing from the one hitting it steps out of their reach, or towards an ally, instead of standing still (#1180). It holds where neither is possible. Runs and saves with such characters replay differently.
-- A character with both `friendly` and `exploring` looks once for an ally it has lost and then leaves the level without it (#1157). It used to walk back and forth, often until the end of the run, when its ally stood still or had gone on ahead. A `friendly` character without `exploring` still stays with an ally that stands still. Runs and saves with such characters replay differently.
-- An `attacking` character that can leave the level gives up a fight that goes nowhere (#1168): once six of its casts in a row leave the target with no less health and durability than before, it walks to the exit, and fights on only if it has no way there or sees the target weaker than ever. Two fighters who healed each exchange away used to go on for the rest of the run. Orders and authored strategies are followed as before. Runs and saves with such characters replay differently.
 ### Changed (breaking)
 
 - The deprecated aliases are removed (#1193): each name below is now importable from one entry only. Import it from the entry named; the value is the same.
@@ -21,6 +14,15 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
   - From `/authoring`: `traitKinds`; use `affinityTraitKinds` on `/client`.
 
   The file-path subpaths are unchanged.
+- Types for what is inside `session.view()`, and for `view()` and `frame().view` on the game controller and `createGame` (#1192): `PlayView`, `PlayPlayer`, `PlayActor`, `PlayHazard`, `PlayStatus` and the rest, exported from `/client`. These fields were `any`, so a misspelt field compiled. A strict TypeScript game now has to allow for `player` being null and for an actor's `vitals`, `affinities` and `motivations` being hidden by fog. JavaScript games are not affected.
+
+### Changed (rules)
+
+- Computer-controlled characters plan their routes with only the barriers and characters they can see, or remember seeing (#1104). Their routes used to bend round someone out of sight. Runs and saves with such characters replay differently.
+- An `attacking` or `defending` character takes an affinity pickup instead of casting at it first (#1158). It attacks a pickup only when the pickup keeps a harmful emit or draw lit, or when it cannot take from it. Runs and saves with such characters replay differently.
+- An `attacking` or `defending` character whose every attack takes nothing from the one hitting it steps out of their reach, or towards an ally, instead of standing still (#1180). It holds where neither is possible. Runs and saves with such characters replay differently.
+- A character with both `friendly` and `exploring` looks once for an ally it has lost and then leaves the level without it (#1157). It used to walk back and forth, often until the end of the run, when its ally stood still or had gone on ahead. A `friendly` character without `exploring` still stays with an ally that stands still. Runs and saves with such characters replay differently.
+- An `attacking` character that can leave the level gives up a fight that goes nowhere (#1168): once six of its casts in a row leave the target with no less health and durability than before, it walks to the exit, and fights on only if it has no way there or sees the target weaker than ever. Two fighters who healed each exchange away used to go on for the rest of the run. Orders and authored strategies are followed as before. Runs and saves with such characters replay differently.
 
 ### Added
 
@@ -28,7 +30,6 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon create` / `agon_create`: a trap whose emit or draw costs more mana a turn than its mana max, so it can never stay lit, is warned about on stderr and listed under `unpayableTraps` (#1185).
 - `agon run --autoplay` (`autoplay` on `agon_run`) has the computer play every `user_controlled` actor; the motivations it adds are priced by the Allocator. A run in which such an actor only waits now says so under `warnings` (#1199).
 - `play:ascii --logical-keys <json>`: scripted keys by name (`["ArrowUp","Enter"]`), played after `--keys`. `agon play` passes them through.
-- Types for what is inside `session.view()`, and for `view()` and `frame().view` on the game controller and `createGame` (#1192): `PlayView`, `PlayPlayer`, `PlayActor`, `PlayHazard`, `PlayStatus` and the rest, exported from `/client`. These fields were `any`, so a misspelt field compiled. A strict TypeScript game now has to allow for `player` being null and for an actor's `vitals`, `affinities` and `motivations` being hidden by fog. JavaScript games are not affected.
 
 ### Fixed
 
@@ -40,7 +41,6 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon create` / `agon_create`: `--tactic` `leader=`, `--place`, `leader=`, `escort=`, `strategy` targets and `--objective` take a spec's `id=` as well as the built `<id>-<n>`; an `id=` with `count` above 1 is refused, naming its actors. A `strategy` that names an actor the level lacks is now refused (it was reported under `strategyReport` and stalled in play) (#1187).
 - Playtest scenarios (`scenarioArgs`, `createArgs`): the traps in every scenario but `fields` are now range 1, intensity 2, `mana=regen:40:40:8`, so a harmful one costs a delver something instead of being healed back or going out for good (#1185). Levels and their prices change.
 - `agon recipes --kind tactic`, `agon recipe torch`, `agon_recipe_list` and `agon_recipe_show` include `torch`, priced for `light`, the only kind a torch is (#1188).
-- Playtest scenarios (`scenarioArgs`, `createArgs`): a warden no longer starts with only the weapons the player has equipped (#1191); it takes another harmful kind's, at the same price. Levels for some seeds change.
 - A run with live LLM decisions reports the picked action's intention to the Moderator, so its cast no longer resolves after every other actor's (#1165).
 - `agon runs list` / `agon_runs_list` list every run when one holds a malformed file; that command folder has `status: "unreadable"` and an `error` naming the file (#1194). The command used to fail.
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
