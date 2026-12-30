@@ -73,8 +73,7 @@ for (const seeds of [[0, 1, 2, 3], [4, 5, 6], [7, 13, 17]]) {
 }
 
 const vitals = () => ({ health: { current: 10, max: 10, regen: 1 } });
-const warden = (id) => ({ id, category: "warden", motivations: ["defending"], vitals: vitals(),
-  affinities: [{ kind: "water", expression: "push", stacks: 2, intensity: 1 }], activeAffinityKey: "water:push" });
+const warden = (id) => ({ id, category: "warden", motivations: ["defending"], vitals: vitals() });
 
 async function build({ tactics, placement, guards = 1, shape, size = 40 }) {
   const { orchestrateBuild } = await import("../../../packages/runtime/src/build/orchestrate-build.js");
