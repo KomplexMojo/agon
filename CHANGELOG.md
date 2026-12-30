@@ -41,6 +41,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - `agon recipes --kind tactic`, `agon recipe torch`, `agon_recipe_list` and `agon_recipe_show` include `torch`, priced for `light`, the only kind a torch is (#1188).
 - Playtest scenarios (`scenarioArgs`, `createArgs`): a warden no longer starts with only the weapons the player has equipped (#1191); it takes another harmful kind's, at the same price. Levels for some seeds change.
 - A run with live LLM decisions reports the picked action's intention to the Moderator, so its cast no longer resolves after every other actor's (#1165).
+- `agon runs list` / `agon_runs_list` list every run when one holds a malformed file; that command folder has `status: "unreadable"` and an `error` naming the file (#1194). The command used to fail.
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
 
 ## 0.18.0

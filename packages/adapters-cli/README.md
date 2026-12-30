@@ -276,7 +276,8 @@ Inputs/outputs:
 ### `runs list`
 Lists prior runs from the output root with their status, inputs, and key outputs in newest-first
 order. This is the index command for automation callers that need to enumerate recent runs before
-drilling into a specific `runId` with `show`.
+drilling into a specific `runId` with `show`. A command folder that cannot be read (a file that is not JSON) is
+listed with `status: "unreadable"` and an `error` naming the file; the other runs are listed as usual.
 
 Inputs/outputs:
 - Input: optional `--limit N`, `--since <ISO date>`, and `--out-dir`.

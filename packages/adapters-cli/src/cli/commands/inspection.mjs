@@ -648,6 +648,24 @@ export async function summarizeRunShowFromCommandOutDirs({
   };
 }
 
+// The first file in a command folder that is not JSON, to name it in the listing.
+async function findUnparsableJson(outDir) {
+  for (const name of (await readdir(outDir)).filter((file) => file.endsWith(".json")).sort()) {
+    try { await readJson(join(outDir, name)); } catch { return name; }
+  }
+  return null;
+}
+
+// #1194: one command folder that cannot be read is listed with why, and does not stop the listing.
+async function indexRunCommand({ runId, command, outDir }) {
+  try {
+    return await summarizeRunIndexCommand({ runId, command, outDir });
+  } catch (error) {
+    const file = await findUnparsableJson(outDir).catch(() => null);
+    return { command, runId, status: "unreadable", outDir, createdAt: "", error: `${file ? `${file}: ` : ""}${error.message}` };
+  }
+}
+
 async function summarizeRunsIndex({ rootDir } = {}) {
   const runIds = await listDirectoryNames(rootDir);
   const runs = [];
@@ -656,7 +674,7 @@ async function summarizeRunsIndex({ rootDir } = {}) {
     const commandNames = await listDirectoryNames(runDir);
     const commands = [];
     for (const command of commandNames) {
-      commands.push(await summarizeRunIndexCommand({
+      commands.push(await indexRunCommand({
         runId,
         command,
         outDir: join(runDir, command),
