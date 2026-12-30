@@ -40,13 +40,8 @@ const RUNTIME_LAYERS = {
   ports: ["contracts"],
   personas: ["contracts"],
 };
-/** Persona code that reads a render module: known, tracked, and exact (an unused row fails). */
-const RUNTIME_LAYER_EXCEPTIONS = {
-  "packages/runtime/src/personas/actor/proposal-helpers.js -> packages/runtime/src/render/visualization-snapshot.js":
-    "the terrain characters of a level's tile rows are declared with the drawing code",
-  "packages/runtime/src/personas/configurator/guidance-level-builder.js -> packages/runtime/src/render/affinity-palette.js":
-    "the Configurator paints its guidance preview (framework-game-boundary.json skinConsumers, #741)",
-};
+/** Imports that break a runtime layer: known, tracked, and exact (an unused row fails). */
+const RUNTIME_LAYER_EXCEPTIONS = {};
 
 /** Import cycles that exist today: exact, and only allowed to go. */
 const KNOWN_CYCLES = [];

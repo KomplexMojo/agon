@@ -9,8 +9,8 @@
 // retires the near-duplicate sizing formula that used to live below as the fallback.
 import { generateGridLayoutFromInput } from "./level-layout.js";
 import { deriveLevelGenFromRoomCards } from "./card-model.js";
-import { AFFINITY_COLOR_HEX, resolveStackIntensity } from "../../render/affinity-palette.js";
-import { GAME_COLOR_PALETTE } from "../../contracts/game-elements.js";
+import { GAME_AFFINITY_COLOR_HEX as AFFINITY_COLOR_HEX, GAME_COLOR_PALETTE } from "../../contracts/game-elements.js";
+import { resolveStackIntensity } from "../../contracts/stack-intensity.js";
 
 // Tile colours come from the canonical palette, not from a copy here.
 //
