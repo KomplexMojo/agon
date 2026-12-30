@@ -216,11 +216,73 @@ test("user_controlled follows its own strategy only on turns it is not commanded
   assert.notDeepEqual(positionOf(session, "pal"), { x: 7, y: 1 }, "unseated and uncommanded, it follows its strategy");
 });
 
+const BARRIER = { category: "barrier", id: "slab", position: { x: 5, y: 3 }, vitals: { durability: { current: 40, max: 40, regen: 0 } } };
+/** The goals that end on a place, each naming `place`; `lead` leads the hero. */
+const goalsAt = (place) => [{ kind: "reach", place }, { kind: "hold", place, ticks: 3 }, { kind: "lead", target: "hero", place, distance: 9 }];
+
+test("a goal on a wall beside open floor stalls instead of being tried for ever (#1154)", async () => {
+  // Two walls: one the actor would have to walk up to, one it stands beside.
+  for (const goal of [...goalsAt({ x: 5, y: 0 }), ...goalsAt({ x: 1, y: 0 })]) {
+    const session = await play([HERO, companion("pal", { x: 2, y: 1 }, ["stationary", "goal_oriented"], { goals: [goal] }, LANTERN)]);
+    await waitTurns(session, 3);
+    const label = JSON.stringify(goal);
+    assert.deepEqual(session.strategies().pal, { goal: 0, status: "stalled", reason: "no_route" }, label);
+    assert.deepEqual(positionOf(session, "pal"), { x: 2, y: 1 }, label);
+  }
+});
+
+test("a goal on a barrier's cell stalls once the actor sees or remembers the barrier (#1154)", async () => {
+  const [reach, hold, lead] = goalsAt({ x: 5, y: 3 });
+  // A leader waits for an ally it cannot see, so this one has a light, and sees the barrier at once.
+  for (const [goal, extra] of [[reach], [hold], [lead, LANTERN]]) {
+    const session = await play([HERO, BARRIER, companion("pal", { x: 2, y: 3 }, ["exploring", "goal_oriented"], { goals: [goal] }, extra)]);
+    const statuses = [];
+    for (let turn = 0; turn < 20 && positionOf(session, "pal"); turn += 1) {
+      await session.act({ kind: "wait" });
+      statuses.push(session.strategies().pal.status);
+    }
+    const label = `${goal.kind}: ${statuses.join(" ")}`;
+    assert.equal(statuses[0], extra ? "stalled" : "active", `it knows of the barrier only once it sees it; ${label}`);
+    const first = statuses.indexOf("stalled");
+    assert.ok(first >= 0 && statuses.slice(first).every((status) => status === "stalled"), `it does not come back for it; ${label}`);
+  }
+});
+
+test("a place someone who can move stands on is still walked to and waited for (#1154)", async () => {
+  const session = await play([HERO, warden("guest", { x: 5, y: 3 }), companion("pal", { x: 3, y: 3 }, ["stationary", "goal_oriented"], { goals: [{ kind: "reach", place: { x: 5, y: 3 } }] })]);
+  await waitTurns(session, 5);
+  assert.deepEqual(positionOf(session, "pal"), { x: 4, y: 3 });
+  assert.equal(session.strategies().pal.status, "active");
+});
+
+test("a goal's step squeezes between two others when that is the only way (#1151)", async () => {
+  const tiles = ["#####", "S..##", "#...E", "#####"];
+  const goals = [{ kind: "reach", place: { x: 2, y: 2 } }, { kind: "hold", place: { x: 2, y: 2 }, ticks: 5 }, { kind: "guard", target: "friend", radius: 1 },
+    { kind: "follow", target: "friend", distance: 1 }];
+  for (const goal of goals) {
+    const session = await createPlaySession(buildUnifiedLevel({ id: "pinch", tiles, actors: [{ ...HERO, position: { x: 2, y: 1 } },
+      warden("post", { x: 1, y: 2 }), companion("friend", { x: 3, y: 2 }, ["stationary"], null, LANTERN),
+      companion("pal", { x: 1, y: 1 }, ["stationary", "goal_oriented"], { goals: [goal] }, LANTERN)] }));
+    await waitTurns(session, 1);
+    assert.deepEqual(positionOf(session, "pal"), { x: 2, y: 2 }, goal.kind);
+  }
+});
+
+test("it goes round two others rather than between them while a way round is open (#1151)", async () => {
+  const tiles = ["#####", "S...#", "#...#", "#...E", "#####"];
+  const session = await createPlaySession(buildUnifiedLevel({ id: "round", tiles, actors: [{ ...HERO, position: { x: 1, y: 1 } }, warden("post", { x: 2, y: 2 }),
+    companion("pal", { x: 1, y: 2 }, ["stationary", "goal_oriented"], { goals: [{ kind: "reach", place: { x: 2, y: 1 } }] }, LANTERN)] }));
+  await waitTurns(session, 1);
+  assert.deepEqual(positionOf(session, "pal"), { x: 1, y: 3 });
+});
+
 // ## TODO: Test Permutations
 // - guard: a hostile entering the radius around the guarded ally is engaged; with none, the guard returns to the ally.
 // - lead: the leader waits for an ally more than `distance` behind, and walks on when it catches up.
 // - take: a living target that can move is defeated first, then each unclaimed holding is taken in id order; done when none are left.
 // - survive: a hostile within `distance` makes the actor step to the neighbour farthest from it.
 // - tactics: vital/below, defeated, tickAtLeast conditions; a cast_affinity at "nearest_hostile"; the first matching tactic wins.
-// - a stalled "no_route" goal (a place walled off) and a "target_gone" follow (the ally exits).
+// - a "target_gone" follow (the ally exits).
+// - a goal stalled on a barrier's cell goes on once the actor sees the barrier has fallen.
+// - the squeeze is not taken past a wall's corner or a raised barrier's.
 // - two actors under orders keep separate progress in one Actor context; a replay reaches the same progress.

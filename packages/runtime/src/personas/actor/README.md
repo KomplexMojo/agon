@@ -495,7 +495,7 @@ steps that keep that distance. So it cannot set the strategy aside. The class al
 Proof: `tests/personas/actor/actor-goal-intent.test.js`.
 
 **Sight bounds it.** A goal whose target the actor cannot see is `searching` and hands the turn to
-its motivations (a `follow` that saw its target first walks to the last-seen spot instead); one that cannot be met is `stalled` with a reason (`unknown_target`, `no_route`,
+its motivations (a `follow` that saw its target first walks to the last-seen spot instead); one that cannot be met is `stalled` with a reason (`unknown_target`, `no_route`: no way there, or a cell no one can stand on, a wall or a barrier it has seen (#1154),
 `target_gone`, `ally_source`; `no_effect`, no cast left that can hurt the target or that its mana can ever pay for; `cannot_exit`, #1093). Strategy proposals replace the motivated candidates for that turn; the decision
 tuple still picks among them, and core still judges legality.
 
