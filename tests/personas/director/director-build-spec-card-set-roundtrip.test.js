@@ -333,6 +333,8 @@ test("a warden selection is omitted when the explicit pool list leaves wardens u
   assert.deepEqual(spec.configurator.inputs.actors, []);
 });
 
+// STAYS SKIPPED — extractSummaryFromCardSet returns the summary as it came when the cardSet is empty,
+// so it adds no resources or hazards arrays (checked 2026-12-30).
 test.skip("empty cardSet produces empty resources and hazards arrays in resolved summary", async () => {
   const { extractSummaryFromCardSet } = await loadSelections();
   const summary = extractSummaryFromCardSet({ goal: "empty", cardSet: [] });

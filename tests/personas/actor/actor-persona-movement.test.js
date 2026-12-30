@@ -174,6 +174,8 @@ assert.equal(result.actions.length, 1, "stationary motivation must produce exact
 assert.equal(result.actions[0].kind, "wait", "stationary motivation must produce wait, not move");
 });
 
+// STAYS SKIPPED — the Actor takes no authored patrol route: `motivation.route` is not read, and this
+// actor waits (checked 2026-12-30).
 test.skip("actor persona with patrolling route proposes route movement instead of BFS to exit", async () => {
   const result = await proposeOnce({
     actor: {
@@ -204,7 +206,7 @@ test("actor persona with attacking motivation moves toward a visible opponent be
   assert.deepEqual(result.actions[0].params, { target: { x: 1, y: 1 } });
 });
 
-test.skip("actor persona with defending hold point proposes wait at hold point", async () => {
+test("actor persona with defending hold point proposes wait at hold point", async () => {
   const result = await proposeOnce({
     actor: {
       id: "defender",
@@ -216,7 +218,7 @@ test.skip("actor persona with defending hold point proposes wait at hold point",
   assert.equal(result.actions[0].kind, "wait");
 });
 
-test.skip("actor persona with user_controlled motivation emits no autonomous proposal", async () => {
+test("actor persona with user_controlled motivation emits no autonomous proposal", async () => {
   const result = await proposeOnce({
     actor: {
       id: "manual",
@@ -227,12 +229,12 @@ test.skip("actor persona with user_controlled motivation emits no autonomous pro
   assert.equal(result.actions.length, 0);
 });
 
-test.skip("actor persona with stationary motivation and no exit still proposes wait", async () => {
+test("actor persona with stationary motivation and no exit still proposes wait", async () => {
   const result = await proposeOnce({
     actor: {
       id: "stationary-no-exit",
       position: { x: 1, y: 1 },
-      motivation: { mobility: "stationary" },
+      motivation: { kind: "stationary" },
     },
     baseTiles: ["#####", "#...#", "#####"],
   });
@@ -252,12 +254,12 @@ test("actor persona with absent motivation defaults to exploring toward exit", a
   assert.deepEqual(result.actions[0].params, { target: { x: 2, y: 1 } });
 });
 
-test.skip("actor persona with exploring motivation and unreachable exit proposes wait", async () => {
+test("actor persona with exploring motivation and unreachable exit proposes wait", async () => {
   const result = await proposeOnce({
     actor: {
       id: "blocked-explorer",
       position: { x: 1, y: 1 },
-      motivation: { mobility: "exploring" },
+      motivation: { kind: "exploring" },
     },
     baseTiles: ["#####", "#.#E#", "#####"],
   });

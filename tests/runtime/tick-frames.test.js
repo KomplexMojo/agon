@@ -46,6 +46,8 @@ test("runtime records tick frames and fulfillment", async () => {
   assert.ok(Array.isArray(emitFrame.fulfilledEffects));
 });
 
+// STAYS SKIPPED — no code emits a `resource_captured` frame event, and this level has nothing to capture
+// or trigger it (checked 2026-12-30).
 test.skip("apply frame events include resource_captured when an actor steps on a resource tile", async () => {
   const runtime = await createRuntimeWithCore();
   await runtime.init({ seed: -1, simConfig: null });
@@ -54,6 +56,8 @@ test.skip("apply frame events include resource_captured when an actor steps on a
   assert.ok(applyFrame.events.some((event) => event.kind === "resource_captured"));
 });
 
+// STAYS SKIPPED — no code emits a `vital_delta` frame event, and this level has nothing to capture
+// or trigger it (checked 2026-12-30).
 test.skip("apply frame events include vital_delta with vitalKind, delta, and mode on capture", async () => {
   const runtime = await createRuntimeWithCore();
   await runtime.init({ seed: -1, simConfig: null });
@@ -62,6 +66,8 @@ test.skip("apply frame events include vital_delta with vitalKind, delta, and mod
   assert.ok(applyFrame.events.some((event) => event.kind === "vital_delta" && event.vitalKind && Number.isFinite(event.delta) && event.mode));
 });
 
+// STAYS SKIPPED — no code emits a `hazard_triggered` frame event, and this level has nothing to capture
+// or trigger it (checked 2026-12-30).
 test.skip("apply frame events include hazard_triggered when an actor enters an affinity hazard tile", async () => {
   const runtime = await createRuntimeWithCore();
   await runtime.init({ seed: -1, simConfig: null });

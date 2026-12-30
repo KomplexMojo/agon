@@ -123,15 +123,13 @@ distinction matters before you "fix" any of them. Re-audited 2026-08-14: the bou
 or existing equivalent coverage. The 14 plausible body-carrying candidates were executed;
 all still failed for identifiable product gaps, so none was a stale disabled regression.
 
-The post-audit source inventory is 178 explicit `.skip` call sites: 139 empty permutation
-placeholders and 39 body-carrying/control call sites. Vitest reports 184 skipped tests because
-the disabled Cmd+Arrow suite contains eight cases while the zero-backlog generated authority
-loop contributes no runtime cases.
+Re-audited 2026-12-30 (#1198): the body-carrying skips that pass were enabled, and each one
+left has a `// STAYS SKIPPED` comment saying why.
 
 | Kind | Looks like | What to do |
 |---|---|---|
 | **Unwritten permutation stubs** (the large majority) | `test.skip("name", () => {});` — **empty body** | Nothing manual. These are named permutations awaiting `/local-test-gen`; the file also carries a `## TODO: Test Permutations` marker. Un-skipping one creates a **vacuously passing empty test**. |
-| **Aspirational tests** | `test.skip(...)` with a **real body**, tagged `// STAYS SKIPPED — …` | Leave until the behavior exists. These describe features the code does not implement (patrolling routes, `user_controlled` motivation, `resource_captured`/`hazard_triggered` frame events, a defeated-actor gate). They were added **already skipped** in `d1a2b6e2`, so none of them is a disabled regression. |
+| **Aspirational tests** | `test.skip(...)` with a **real body**, tagged `// STAYS SKIPPED — …` | Leave until the behavior exists. These describe features the code does not implement (patrol routes, `resource_captured`/`hazard_triggered` frame events) or expectations the code deliberately differs from. Each one's comment says which. |
 | **G1 authority backlog** | generated `test.skip` in `tests/architecture/persona-authority.test.js` | Leave. One skip per *unowned* persona behavior, each naming the finding that blocks it (DECISION D-k). The count IS the backlog metric — it drops when a finding closes, not when someone enables a test. |
 | **Opt-in external integration** | a running test calls `t.skip(...)` unless its explicit environment flag is set | Leave out of the deterministic default suite. `e2e-llm-live-runtime.test.js` requires `AGON_LLM_LIVE=1` and a configured live provider. |
 
