@@ -258,7 +258,7 @@ function remapResolved(resolved, objects) {
 
 const entityIndex = (key) => Number(key.slice(4));
 
-function buildPlacementContext({ layout, hazards = [], resources = [], actors = [], affinityRules, placement, keepOpen = [] } = {}) {
+function buildPlacementContext({ layout, hazards = [], resources = [], actors = [], affinityRules, placement, keepOpen = [], offRings = [] } = {}) {
   if (!layout || typeof layout !== "object" || Array.isArray(layout)) {
     return { status: "error", reason: "invalid_layout" };
   }
@@ -412,7 +412,7 @@ function buildPlacementContext({ layout, hazards = [], resources = [], actors = 
   }
   return { status: pending.length === 0 ? "bypass" : "ready", layout, objects, pending, fixed, cells, candidates, blocking, spawn, exit,
     freeCells: cells.filter((cell) => !occupied.has(pointKey(cell))),
-    affinityRules, constraints: resolved, relational, involved, cutCells, seenFrom };
+    affinityRules, constraints: resolved, relational, involved, cutCells, seenFrom, offRings: new Set(offRings) };
 }
 
 /** Author the complete binary assignment and reachability problem. */
@@ -447,7 +447,7 @@ export function buildObjectPlacementProblem(args = {}) {
   const widest = Math.max(1, ...spacedFixed.map((point) => point.reach),
     ...context.pending.map((object) => (object.kind === "actor" ? 0 : fieldReach(object.value))));
   const reach = Math.max(context.pending.length, others > 0 ? (2 * widest + 1) ** 2 * others + 1 : 0);
-  const apart = firstApartCells(context, spacedFixed);
+  const { apart, offRingOf } = seatOffRings(context, spacedFixed);
   const usefulCandidates = (object, pendingIndex) => {
     const list = context.candidates[pendingIndex];
     if (apart) return list.filter((cellIndex) => cellIndex <= apart[pendingIndex]);
@@ -534,10 +534,11 @@ export function buildObjectPlacementProblem(args = {}) {
 
   const relational = encodeRelationalConstraints(context, placementVariableIds, variables, constraints);
   if (relational.failure) return relational.failure;
+  const rings = encodeRings(context, placementVariableIds, spacedFixed, offRingOf, variables, constraints);
   const spacing = encodeSpacing(context, placementVariableIds, spacedFixed, variables, constraints);
   const objective = {
     kind: "lexicographic",
-    priorities: [...relational.priorities, ...spacing, ...context.pending.map((object, index) => ({
+    priorities: [...relational.priorities, ...rings, ...spacing, ...context.pending.map((object, index) => ({
       id: objectiveId(object.id, index),
       sense: "minimize",
       expression: {
@@ -566,7 +567,7 @@ export function buildObjectPlacementProblem(args = {}) {
  * (first-seating.js): nothing pending seals the route, and every relation is a plain `near` or `far`
  * between two things. No object then needs a candidate past its own. Null when that does not apply.
  */
-function firstApartCells(context, spacedFixed) {
+function firstApartCells(context, spacedFixed, offRingOf) {
   if (context.pending.some((object) => object.sealsRoute)) return null;
   if (context.relational.some(({ entry }) => entry.constraint.count !== undefined || entry.constraint.arrange)) return null;
   const pendingIndexOf = new Map(context.pending.map((object, index) => [`obj:${object.index}`, index]));
@@ -580,13 +581,94 @@ function firstApartCells(context, spacedFixed) {
   return firstSeating({
     cells: context.cells,
     things: context.pending.map((object, index) => ({
-      actor: object.kind === "actor", reach: fieldReach(object.value), candidates: context.candidates[index],
+      key: `obj:${object.index}`, actor: object.kind === "actor", reach: fieldReach(object.value),
+      candidates: context.candidates[index], offRingOf: offRingOf.get(`obj:${object.index}`),
     })),
     relations: relations.map((relation) => ({
       ...relation, left: pendingIndexOf.get(relation.left), right: pendingIndexOf.get(relation.right),
     })),
     fixedPoints: spacedFixed,
   });
+}
+
+/**
+ * #1186: the pickups each creature a tactic seats (`offRings`) must not touch: standing on the ring of
+ * cells round one leaves its cage open. `Map<creature key, Set<pickup key>>`. A pair an authored
+ * constraint puts within 1 is left out: the author placed that creature there.
+ */
+function ringPairs(context, spacedFixed) {
+  const pickups = [...context.pending.filter((object) => object.kind === "resource").map((object) => `obj:${object.index}`),
+    ...spacedFixed.filter((point) => point.pickup).map((point) => point.key)];
+  const together = new Set(context.constraints
+    .filter((entry) => entry.near?.target.kind === "entity" && entry.near.distance <= 1 && entry.constraint.count === undefined)
+    .flatMap((entry) => entry.subjects.flatMap((subject) => [`${subject}|${entry.near.target.key}`, `${entry.near.target.key}|${subject}`])));
+  return new Map(context.pending.filter((object) => object.kind === "actor" && context.offRings.has(object.id))
+    .map((object) => `obj:${object.index}`)
+    .map((creature) => [creature, new Set(pickups.filter((pickup) => !together.has(`${creature}|${pickup}`)))])
+    .filter(([, kept]) => kept.size > 0));
+}
+
+/**
+ * #1186: the first seating with every such creature off the rings. When there is too little room, each
+ * creature in turn keeps off only if the rest can still be seated, so the solver's problem stays as small
+ * as it was. Returns the cells (`apart`, null when the solver must search) and the pairs still asked for.
+ */
+function seatOffRings(context, spacedFixed) {
+  const wanted = ringPairs(context, spacedFixed);
+  const all = firstApartCells(context, spacedFixed, wanted);
+  if (all || wanted.size === 0) return { apart: all, offRingOf: wanted };
+  let apart = firstApartCells(context, spacedFixed, new Map());
+  if (!apart) return { apart, offRingOf: wanted };
+  let offRingOf = new Map();
+  for (const [creature, pickups] of wanted) {
+    const more = new Map([...offRingOf, [creature, pickups]]);
+    const seating = firstApartCells(context, spacedFixed, more);
+    if (seating) { apart = seating; offRingOf = more; }
+  }
+  return { apart, offRingOf };
+}
+
+/**
+ * #1186: one slack per creature counts the pickups it touches, by the rows `encodeFieldReach` uses. It is
+ * minimised before the spacing of objects, after any authored arrangement, and never refuses a level.
+ */
+function encodeRings(context, placementVariableIds, spacedFixed, offRingOf, variables, constraints) {
+  const slackTerms = [];
+  const touches = (left, right) => Math.max(Math.abs(left.x - right.x), Math.abs(left.y - right.y)) <= 1;
+  context.pending.forEach((creature, creatureIndex) => {
+    const pickups = offRingOf.get(`obj:${creature.index}`);
+    if (!pickups) return;
+    const slack = `ring_${creature.index}`;
+    let used = false;
+    placementVariableIds[creatureIndex].forEach(({ id, cellIndex }, cellOrder) => {
+      const cell = context.cells[cellIndex];
+      const fixedNear = spacedFixed.filter((point) => pickups.has(point.key) && touches(point, cell)).length;
+      const terms = context.pending.flatMap((object, index) => (pickups.has(`obj:${object.index}`)
+        ? placementVariableIds[index].filter((entry) => touches(context.cells[entry.cellIndex], cell))
+          .map((entry) => ({ variableId: entry.id, coefficient: 1 })) : []));
+      if (terms.length === 0 && fixedNear === 0) return;
+      used = true;
+      constraints.push({ id: `${slack}_cell_${cellOrder}`, kind: "linear", relation: "<=", rightHandSide: pickups.size - fixedNear,
+        terms: [...terms, { variableId: id, coefficient: pickups.size }, { variableId: slack, coefficient: -1 }] });
+    });
+    if (!used) return;
+    variables.push({ id: slack, kind: "integer", min: 0, max: pickups.size });
+    slackTerms.push({ variableId: slack, coefficient: 1 });
+  });
+  return slackTerms.length === 0 ? []
+    : [{ id: "off_pickup_rings", sense: "minimize", expression: { kind: "linear", terms: slackTerms } }];
+}
+
+/** #1186: the creatures that ended up on a ring all the same, as `[{ actor, pickup }]`, for the tactic report. */
+function ringSeats(prepared, solved) {
+  if (!prepared.offRings?.size) return [];
+  const spacedFixed = spacedFixedPoints(prepared);
+  const positions = placementPositions(prepared, solved);
+  const ids = new Map([...prepared.objects.map((object) => [`obj:${object.index}`, object.id]), ...spacedFixed.map((point) => [point.key, point.id])]);
+  spacedFixed.forEach((point) => positions.set(point.key, point));
+  return [...ringPairs(prepared, spacedFixed)].flatMap(([creature, pickups]) => [...pickups]
+    .filter((pickup) => distanceToTarget(positions.get(creature), { kind: "entity", key: pickup }, positions) <= 1)
+    .map((pickup) => ({ actor: ids.get(creature), pickup: ids.get(pickup) })));
 }
 
 /**
@@ -600,16 +682,18 @@ function fieldReach(value) {
 }
 
 // #370: hazards and resources already in place (authored coordinates, or placed with the layout),
-// each with its field's reach (#403).
+// each with its field's reach (#403), its key and whether it is a pickup (#1186).
 function spacedFixedPoints(context) {
   const data = dataOf(context.layout) || {};
-  return [
-    ...(Array.isArray(data.hazards) ? data.hazards : []),
-    ...(Array.isArray(data.resources) ? data.resources : []),
-  ].map((value) => { const point = normalizePoint(value); return point && { ...point, reach: fieldReach(value) }; })
-    .filter(Boolean)
-    .concat(context.objects.filter((object) => object.kind !== "actor" && context.fixed.has(object.index))
-      .map((object) => ({ ...context.fixed.get(object.index), reach: fieldReach(object.value) })));
+  const standing = (values, pickup) => (Array.isArray(values) ? values : []).map((value, index) => {
+    const point = normalizePoint(value);
+    const key = `${pickup ? "resource" : "hazard"}:${index}`;
+    return point && { ...point, reach: fieldReach(value), key, id: value.id ?? key, pickup };
+  }).filter(Boolean);
+  return [...standing(data.hazards, false), ...standing(data.resources, true),
+    ...context.objects.filter((object) => object.kind !== "actor" && context.fixed.has(object.index))
+      .map((object) => ({ ...context.fixed.get(object.index), reach: fieldReach(object.value),
+        key: `obj:${object.index}`, id: object.id, pickup: object.kind === "resource" }))];
 }
 
 /**
@@ -918,10 +1002,12 @@ function applyPlacements(prepared, solved, source) {
   const allHazards = [...(Array.isArray(data.hazards) ? data.hazards : []), ...hazards];
   delete data.hazards;
   const report = placementReport(prepared, solved);
+  const onRings = ringSeats(prepared, solved);
   return { ok: true, source, layout: output,
     actors: [...hazardActors(allHazards, prepared.affinityRules), ...resourceActors(resources)],
     ...(Object.keys(actorPositions).length > 0 ? { actorPositions } : {}),
-    ...(report.length > 0 ? { placementReport: report } : {}) };
+    ...(report.length > 0 ? { placementReport: report } : {}),
+    ...(onRings.length > 0 ? { onRings } : {}) };
 }
 
 function evaluateLinear(expression, assignments) {
