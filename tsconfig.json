@@ -31,7 +31,6 @@
     "docs/**/*"
   ],
   "exclude": [
-    "node_modules",
-    "docs/design/archive/**/*"
+    "node_modules"
   ]
 }
