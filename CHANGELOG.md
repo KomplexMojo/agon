@@ -40,6 +40,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - Playtest scenarios (`scenarioArgs`, `createArgs`): the traps in every scenario but `fields` are now range 1, intensity 2, `mana=regen:40:40:8`, so a harmful one costs a delver something instead of being healed back or going out for good (#1185). Levels and their prices change.
 - `agon recipes --kind tactic`, `agon recipe torch`, `agon_recipe_list` and `agon_recipe_show` include `torch`, priced for `light`, the only kind a torch is (#1188).
 - Playtest scenarios (`scenarioArgs`, `createArgs`): a warden no longer starts with only the weapons the player has equipped (#1191); it takes another harmful kind's, at the same price. Levels for some seeds change.
+- A run with live LLM decisions reports the picked action's intention to the Moderator, so its cast no longer resolves after every other actor's (#1165).
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
 
 ## 0.18.0

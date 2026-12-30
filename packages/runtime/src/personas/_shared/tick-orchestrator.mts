@@ -299,6 +299,14 @@ export function createTickOrchestrator({
     // request during decide, so the chosen action -- and therefore the intent -- does not exist
     // until the result comes back. See `resolveIntentFromDecision`.
     const intentions: unknown[] = [];
+    // Both routes read the picked candidate's intention back from the request (#1165).
+    const reportIntention = (solverRequest: SolverRequest, decision: unknown) => {
+      const intent = resolveIntentFromDecision({
+        solverRequest,
+        selectedActionId: (decision as JsonRecord | undefined)?.selectedActionId as string | undefined,
+      });
+      if (intent) intentions.push(buildActorIntention(intent));
+    };
     for (const entry of requests) {
       const envelope = entry?.request?.problem?.data;
       const providerPolicy = resolveRuntimeDecisionProviderPolicy(envelope?.providerPolicy);
@@ -310,6 +318,7 @@ export function createTickOrchestrator({
         fulfilled.push(llmOutcome.fulfilled);
         if (llmOutcome.action) {
           actions.push(llmOutcome.action);
+          reportIntention(entry.request, (llmOutcome.result as JsonRecord).decision);
         }
         if (llmOutcome.artifact) {
           artifacts.push(llmOutcome.artifact);
@@ -368,11 +377,7 @@ export function createTickOrchestrator({
         fulfilled.push({ status: solverStatus, result, tick: tickValue });
         if (normalized.ok) {
           actions.push(normalized.action);
-          const intent = resolveIntentFromDecision({
-            solverRequest: entry.request,
-            selectedActionId: normalized.decision?.selectedActionId,
-          });
-          if (intent) intentions.push(buildActorIntention(intent));
+          reportIntention(entry.request, normalized.decision);
         }
       } else {
         fulfilled.push({ status: "deferred", reason: "missing_solver", tick: tickValue });
