@@ -10,6 +10,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- `agon runs list` / `agon_runs_list` list every run when one holds a malformed file; that command folder has `status: "unreadable"` and an `error` naming the file (#1194). The command used to fail.
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
 
 ## 0.18.0

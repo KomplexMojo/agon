@@ -225,7 +225,7 @@ test("cli runs list surfaces a run directory with no command subfolders", () => 
   assert.ok(typeof run.status === "string");
 });
 
-test.skip("cli runs list reports malformed command artifacts without aborting the listing by documented GAP", () => {
+test("cli runs list reports malformed command artifacts without aborting the listing", () => {
   const workDir = mkdtempSync(join(os.tmpdir(), "agon-runs-malformed-"));
   const malformedSpec = join(workDir, "artifacts", "runs", "run_bad", "build", "spec.json");
   mkdirSync(dirname(malformedSpec), { recursive: true });
@@ -239,7 +239,10 @@ test.skip("cli runs list reports malformed command artifacts without aborting th
 
   assert.equal(result.ok, true);
   assert.ok(result.runs.some((entry) => entry.runId === "run_ok"));
-  assert.ok(result.runs.some((entry) => entry.runId === "run_bad"));
+  const bad = result.runs.find((entry) => entry.runId === "run_bad");
+  assert.equal(bad.status, "unreadable");
+  assert.equal(bad.commands[0].command, "build");
+  assert.match(bad.commands[0].error, /^spec\.json: /);
 });
 
 test("cli runs list ordering is stable across repeated calls", () => {
