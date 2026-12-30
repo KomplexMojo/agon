@@ -176,7 +176,7 @@ Dynamic actors express behavior through **stackable motivations** organised into
 
 **Nothing left to cast (#1180).** An `attacking` or `defending` actor struck by someone every one of its weapons takes nothing from does not stand there. Struck last turn, or beside them within eight turns of the last hit, it heads for the nearest cell further from every fighter it sees against it, up to three steps away (`WAY_OUT_STEPS`, enough to leave a corner), the one nearest an ally first. With no such cell it goes nearer to an ally in sight, and otherwise holds. No step goes nearer to its attackers. No step leads into worse field harm than where it stands.
 
-- **What it replaces:** a wait, or a round of its room. A walk to the exit, a cast, a take, a heal, a retreat (#1119), a command and an order come first. An attacker that sees someone it can still hurt goes for them.
+- **What it replaces:** a wait, or a round of its room. A walk to the exit, the wait on it that lets the actor leave, a cast, a take, a heal, a retreat (#1119), a command and an order come first. An attacker that sees someone it can still hurt goes for them.
 - **Who holds:** a `stationary` actor, one that cannot move, and one nobody has struck: a guard keeps its place beside someone who only stands there. One whose own lit field harms its attacker stays too.
 - **Hits from out of sight:** a hit often shoves it out of sight of whoever cast it, so a cast from someone unseen counts as theirs once a hostile it cannot hurt is beside it. Hit again with no fighter in sight, round a corner say, it goes from where it last saw them.
 

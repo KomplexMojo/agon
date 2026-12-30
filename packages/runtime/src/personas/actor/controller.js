@@ -3427,11 +3427,14 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
           : resting(buildMotivatedProposals({ observation, payload: { ...walkPayload, tick }, simConfig, personaSeed, rememberedContact, rememberedAlly, spentCasts: spentCasts ?? {}, patrolHeading,
             lastTurn: strategyActorId ? view().context.moves?.[strategyActorId] ?? null : null }));
         if (keepNear) derivedProposals = keepProposalsNear(derivedProposals, keepNear);
-        // #1180 — a round of its room or a wait gives way to a step out of reach; a walk to the exit, or a chase, does not.
+        // #1180 — a round of its room or a wait gives way to a step out of reach. A walk to the exit, the wait on it
+        // that lets the actor leave, and a chase do not.
         holdsBack = Boolean(holdingBack?.entry.targetId) && reflex.proposals.length === 0;
         const strays = !actorCanExit(decidingActor) || mobilityPlacesActor(mobilityKinds);
         const steps = keepNear ? keepProposalsNear(holdingBack?.steps ?? [], keepNear) : holdingBack?.steps ?? [];
-        if (reflex.proposals.length === 0 && steps.length > 0
+        const leaves = steps.length > 0 && actorCanExit(decidingActor)
+          && chebyshevDistance(decidingActor.position, findExitFromTiles(baseTiles)) === 0;
+        if (reflex.proposals.length === 0 && steps.length > 0 && !leaves
           && derivedProposals.every(({ kind }) => kind === "wait" || (kind === "move" && strays))) derivedProposals = goalProposals = steps;
       }
       if (healsAllies && isSelfDirected(observationView, strategyActorId, payload)) {

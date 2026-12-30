@@ -171,6 +171,19 @@ test("hit again round a corner, it goes from where it last saw its attacker", as
   assert.equal((await ask({ receivedHits: UNSEEN, foe: gone })).actions[0].kind, "wait", "it never saw who it was");
 });
 
+test("on the exit it waits to leave, whoever hits it", async () => {
+  const capabilities = { canMove: true, canCast: true, canEquip: false, canExit: true, blocksMovement: true };
+  const lastSeen = { id: "foe", x: 8, y: 4 };
+  const payload = { exitApproach: { x: 9, y: 5 } }; // a built level names the cell before its exit
+  for (const motivations of [["attacking"], ["defending"], ["exploring", "defending"]]) {
+    const at = (x) => ({ self: { position: { x, y: 5 }, motivations, capabilities }, foe: { position: { x: 8, y: 4 } } });
+    const seen = await ask({ ...at(10), foe: { position: { x: 9, y: 4 } }, receivedHits: STRUCK, payload });
+    assert.equal(seen.actions[0].kind, "wait", motivations.join("+"));
+    const unseen = await ask({ ...at(10), foe: { lifecycle: "exited" }, receivedHits: UNSEEN, known: { struck: 4, lastSeen }, payload });
+    assert.equal(unseen.actions[0].kind, "wait", motivations.join("+"));
+  }
+});
+
 test("an attacker with someone else in sight it can hurt goes for them", async () => {
   const { actions } = await ask({ self: { motivations: ["attacking"] }, receivedHits: STRUCK, others: [["other", { x: 8, y: 3 }]] });
   assert.equal(actions[0].kind, "move");
