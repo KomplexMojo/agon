@@ -2180,12 +2180,15 @@ function composeMotivatedProposals({ observation, payload, simConfig, personaSee
   return withoutStepsIntoHostiles(filtered.length > 0 ? filtered : walk, view, record);
 }
 
-/** The structures that block a cell now: those in sight, and those the level was built with that it has not seen fall. */
+/** The structures an actor knows block a cell: those in sight, and those it saw and remembers (#1104, `payload.knownBlockers`). */
 function blockingStructures(view, payload, tileKinds) {
   const seen = view?.actors ?? [];
   const seenIds = new Set(seen.map((other) => other?.id));
-  const built = (payload?.initialState?.actors ?? []).filter((other) => !seenIds.has(other?.id));
-  return [...seen, ...built].filter((other) => other?.position && isInertStructure(other) && other.capabilities.blocksMovement
+  const known = payload?.knownBlockers ?? {};
+  // Neither someone who can move nor a cell it was refused into (both kept with `until`) is a structure.
+  const remembered = (payload?.initialState?.actors ?? []).filter((other) => !seenIds.has(other?.id) && other?.position
+    && known[`${other.position.x},${other.position.y}`]?.id === other.id && known[`${other.position.x},${other.position.y}`].until === undefined);
+  return [...seen, ...remembered].filter((other) => other?.position && isInertStructure(other) && other.capabilities.blocksMovement
     && !["defeated", "exited"].includes(other.lifecycle) && tileKinds[other.position.y]?.[other.position.x] !== 0);
 }
 
@@ -3196,8 +3199,10 @@ export function createActorPersona({ initialState = ActorStates.IDLE, clock, see
     const shouldEmitActions = event === "propose";
     const seen = resolveObservation(payload);
     // #1104 — what it learned when it decided, on the grid it plans on when it proposes.
-    const observation = shouldEmitActions ? withKnownBlockers(seen, view().context.blockers?.[payload.actorId || seen?.actorId]) : seen;
+    const knownBlockers = shouldEmitActions ? view().context.blockers?.[payload.actorId || seen?.actorId] : undefined;
+    const observation = withKnownBlockers(seen, knownBlockers);
     if (observation !== seen && payload.observation === seen) payload = { ...payload, observation };
+    if (knownBlockers) payload = { ...payload, knownBlockers };
     const observationView = resolveObservationView(observation);
     const simConfig = payload.simConfig || null;
     const baseTiles = resolveBaseTiles(payload, observationView, simConfig);
