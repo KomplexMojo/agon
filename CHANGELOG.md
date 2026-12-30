@@ -7,6 +7,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 ### Changed (rules)
 
 - Computer-controlled characters plan their routes with only the barriers and characters they can see, or remember seeing (#1104). Their routes used to bend round someone out of sight. Runs and saves with such characters replay differently.
+- An `attacking` or `defending` character takes an affinity pickup instead of casting at it first (#1158). It attacks a pickup only when the pickup keeps a harmful emit or draw lit, or when it cannot take from it. Runs and saves with such characters replay differently.
 
 ### Added
 
