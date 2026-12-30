@@ -67,7 +67,11 @@ async function variedViews() {
   await led.advance({ ticks: 2 });
 
   const fogged = await createPlaySession({ ...build([hero(), actor("warden", "shade", 2, 1), actor("hazard", "trap", 1, 2, { ...LIGHT, motivations: [], affinities: [{ kind: "water", expression: "push", stacks: 1 }], activeAffinityKey: "water:push" })]), playerActorId: "hero", fog: true });
-  return { open: open.view(), led: led.view(), fogged: fogged.view(), plain: await liveView() };
+
+  // #1180: a warden whose only cast the hero's own fire takes the force out of.
+  const matched = await createPlaySession({ ...build([hero({ ...FIRE }), actor("warden", "guard", 2, 1, { ...FIRE, motivations: ["defending"] })]), playerActorId: "hero" });
+  for (let turn = 0; turn < 3; turn += 1) await matched.act({ kind: "wait" });
+  return { open: open.view(), led: led.view(), fogged: fogged.view(), matched: matched.view(), plain: await liveView() };
 }
 
 function pin(contract, value, where) {

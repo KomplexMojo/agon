@@ -92,6 +92,7 @@ export function inSightNotices(view) {
       : actor.affinityOff ? { off: { forGood: false, ...manaOf(actor) } } : {}),
     ...(actor.soaked > 0 ? { soaked: actor.soaked } : {}),
     ...(actor.condition ? { condition: structuredClone(actor.condition) } : {}),
+    ...(actor.holdsBack ? { holdsBack: { ...actor.holdsBack, ...(actor.holdsBack.targetId === view.player?.id ? { self: true } : {}) } } : {}),
   }));
 }
 

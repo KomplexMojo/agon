@@ -8,9 +8,12 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 - Computer-controlled characters plan their routes with only the barriers and characters they can see, or remember seeing (#1104). Their routes used to bend round someone out of sight. Runs and saves with such characters replay differently.
 - A character with both `friendly` and `exploring` looks once for an ally it has lost and then leaves the level without it (#1157). It used to walk back and forth, often until the end of the run, when its ally stood still or had gone on ahead. A `friendly` character without `exploring` still stays with an ally that stands still. Runs and saves with such characters replay differently.
+- An `attacking` or `defending` character takes an affinity pickup instead of casting at it first (#1158). It attacks a pickup only when the pickup keeps a harmful emit or draw lit, or when it cannot take from it. Runs and saves with such characters replay differently.
+- An `attacking` or `defending` character whose every attack takes nothing from the one hitting it steps out of their reach, or towards an ally, instead of standing still (#1180). It holds where neither is possible. Runs and saves with such characters replay differently.
 
 ### Added
 
+- `holdsBack` on `view().actors` (#1180): why a fighter in sight does not cast, `{ reason: "casts_take_nothing", targetId, targetLabel }`. The `notice.inSight` params and `inSight` of `agon play-session` and the `agon_play_*` tools carry it, and the default words read "its casts do nothing to you".
 - `play:ascii --logical-keys <json>`: scripted keys by name (`["ArrowUp","Enter"]`), played after `--keys`. `agon play` passes them through.
 
 ### Fixed
