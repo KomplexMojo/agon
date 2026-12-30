@@ -10,6 +10,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Fixed
 
+- A run with live LLM decisions reports the picked action's intention to the Moderator, so its cast no longer resolves after every other actor's (#1165).
 - `BudgetAllocation` and `WorldState` artifacts always carry `meta.producedBy` (`allocator`, `annotator`), whoever asked for them.
 
 ## 0.18.0

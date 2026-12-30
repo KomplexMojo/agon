@@ -342,3 +342,56 @@ assert.equal(result.solverResults[0].fallback.requested, true);
 assert.equal(result.solverResults[0].fallback.performed, false);
 assert.equal(result.solverResults[0].fallback.reason, "auto_llm_fallback_disabled");
 });
+
+// #1165: both fulfillment routes report the picked action's intention, read back from the request.
+// Without one the actor counts as class 0 and resolves after every actor that reported (#165).
+test("tick orchestrator reports the same intention for a solver-picked and a live-LLM-picked cast", async () => {
+const { createTickOrchestrator } = await import("../../packages/runtime/src/personas/_shared/tick-orchestrator.mts");
+const { createSolverPort } = await import("../../packages/runtime/src/ports/solver.js");
+const { buildRuntimeDecisionEnvelope } = await import("../../packages/runtime/src/personas/_shared/runtime-decision.mts");
+const { TickPhases } = await import("../../packages/runtime/src/personas/_shared/tick-state-machine.mts");
+
+const decision = { contract: "runtime-decision-v1", decisionKind: "next_move", selectedActionId: "cast_fire" };
+const cast = { kind: "cast_affinity", params: { kind: "fire", expression: "push", targetId: "def_1" } };
+const decide = async (providerPolicy, adapters) => {
+  const request = {
+    id: "req_1165", requestId: "req_1165", meta: { id: "req_1165", runId: "run_1165" }, targetAdapter: "test",
+    problem: { language: "custom", data: buildRuntimeDecisionEnvelope({
+      tick: 4,
+      actor: { id: "boss_1", role: "boss" },
+      providerPolicy,
+      candidateActions: [{ id: "cast_fire", action: cast }, { id: "wait_here", action: { kind: "wait", params: {} } }],
+      visibleActors: [{ id: "def_1", role: "defender" }],
+      objectives: { actorDecision: { contract: "actor-decision-v1", order: ["intentClass"], candidates: [
+        { candidateActionId: "cast_fire", rank: [500], rationaleTags: ["attack"], features: { actionKind: "cast_affinity", targetId: "def_1" } },
+        { candidateActionId: "wait_here", rank: [100], rationaleTags: ["wait"], features: { actionKind: "wait" } },
+      ] } },
+    }) },
+  };
+  const orchestrator = createTickOrchestrator({ clock: () => "fixed", ...adapters });
+  orchestrator.registerPersona("actor", {
+    subscribePhases: [TickPhases.DECIDE],
+    view: () => ({ state: "idle", context: {} }),
+    advance: () => ({ state: "idle", context: {}, actions: [], effects: [{ kind: "solver_request", request }], telemetry: null }),
+  });
+  await orchestrator.stepPhase("observe", {});
+  return orchestrator.stepPhase("decide", {});
+};
+
+const bySolver = await decide({ mode: "solver", preferred: "solver" }, {
+  solverPort: createSolverPort({ clock: () => "fixed" }),
+  solverAdapter: { async solve() { return { status: "fulfilled", model: { decision }, meta: { id: "res", runId: "run_1165", createdAt: "fixed" } }; } },
+});
+const byLlm = await decide({ mode: "llm", preferred: "llm", liveLlmMode: "manual_nondeterministic", model: "phi4" }, {
+  llmAdapter: { async generate() { return { response: JSON.stringify({ decision }) }; } },
+});
+
+assert.equal(byLlm.actions.length, 1);
+assert.equal(bySolver.intentions.length, 1);
+assert.equal(bySolver.intentions[0].intentClass, 500);
+assert.equal(bySolver.intentions[0].targetId, "def_1");
+assert.deepEqual(byLlm.intentions, bySolver.intentions);
+});
+
+// ## TODO: Test Permutations
+// - an LLM answer naming no candidate adds neither an action nor an intention
