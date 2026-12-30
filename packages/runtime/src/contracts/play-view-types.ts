@@ -76,6 +76,8 @@ export interface PlayActor {
   tokenCost?: number;
   pickup?: PlayPickup;
   minionRole?: string;
+  /** Why a fighter that was just struck does not cast: nothing it can cast hurts `targetId` (#1180). */
+  holdsBack?: { reason: "casts_take_nothing"; targetId: string; targetLabel: string | null };
   /** On every hazard and on nothing else: whether all it does is give a vital back. */
   restores?: boolean;
 }
