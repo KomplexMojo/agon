@@ -152,6 +152,17 @@ test('a barrier that fell, with someone standing in its gap, no longer shuts the
   expect(decide(tiles, self, [fallen, record('ally', 'external', 2, 1), barrier(2, 2)]).kind).toBe('wait');
 });
 
+test('a barrier the level was built with is not taken to stand where someone it sees stands (#1104)', () => {
+  // Two ways of one length: a barrier it sees shuts one and an ally holds the other. It never saw the
+  // barrier that stood where the ally is, nor saw it fall, so it waits for the ally to move on.
+  const tiles = ['#####', '#...#', '#.#.#', '#...E', '#####'];
+  const self = walker(['exploring'], 'earth:push', { x: 1, y: 1 });
+  const beside = barrier(2, 1);
+  const holder = record('ally', 'external', 1, 2);
+  const at = { exitApproach: { x: 3, y: 3 }, initialState: { actors: [self, beside, barrier(1, 2)] } };
+  expect(decide(tiles, self, [beside, holder], at).kind).toBe('wait');
+});
+
 test('a barrier is broken where the only gap is past the corner of a raised one (#1147)', () => {
   const tiles = ['###E#', '#...#', '#...#', '#...#', '#####'];
   const raised = barrier(2, 1, { raisedBy: 'w' });

@@ -123,13 +123,15 @@ test('the caster walks through its own barrier; anyone else is blocked', () => {
 });
 
 test('observation marks raised barriers as temporary, and open for their owner', () => {
-  const registry = room(4, 1, [caster('me', 0, 0, 'dark', 'push', 1, 1), caster('other', 3, 0, 'light', 'pull')]);
+  const registry = room(4, 1, [caster('me', 0, 0, 'dark', 'push', 1, 1), caster('other', 2, 0, 'light', 'pull'), caster('far', 3, 0, 'light', 'pull')]);
   const turn = createActorTurn(registry, 0, costs);
   turn.apply({ actorId: 'me', tick: 0, kind: 'raise_barrier', params: { target: { x: 1, y: 0 } } });
   const observation = readActorRegistryObservation(registry, 0);
   expect(observation.tiles.kinds[0][1]).toBe(RAISED_BARRIER_TILE_KIND);
   expect(scopeActorRegistryObservation(observation, 'me').tiles.kinds[0][1]).toBe(0);
   expect(scopeActorRegistryObservation(observation, 'other').tiles.kinds[0][1]).toBe(RAISED_BARRIER_TILE_KIND);
+  // #1104: two tiles off and unlit, it is out of sight, so the grid does not give it away.
+  expect(scopeActorRegistryObservation(observation, 'far').tiles.kinds[0][1]).toBe(0);
 });
 
 test('a raise is refused out of range, at an occupied tile, and with a pull', () => {
