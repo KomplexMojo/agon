@@ -1,6 +1,6 @@
 import { EIGHT_WAY_DELTAS } from "../_shared/movement-directions.js";
 import { deterministicRandom, hashRandomInputs } from "../_shared/seeded-random.js";
-import { ASCII_TERRAIN_GLYPHS } from "../../render/visualization-snapshot.js";
+import { ASCII_TERRAIN_GLYPHS } from "../../contracts/terrain-glyphs.js";
 import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
