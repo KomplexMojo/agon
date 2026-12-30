@@ -653,6 +653,7 @@ export async function createPlaySession({
   /**
    * Where the seat stands and how the level is going. `endedBy` says the seat has nothing left to play,
    * and why, as the Moderator judges it (#893): "exited", "defeated", or "won" for a level won in place.
+   * @returns {import("../contracts/play-view-types.ts").PlayStatus}
    */
   function status() {
     const seat = statusOf(activeId);
@@ -1101,6 +1102,7 @@ export async function createPlaySession({
     });
   }
 
+  /** @returns {import("../contracts/play-view-types.ts").PlayView} */
   function view() {
     const fogOn = fog && !runtime.hasActorExited(activeId);
     const snapshot = readSnapshot();

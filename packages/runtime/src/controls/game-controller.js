@@ -649,7 +649,10 @@ export async function createGameController({ levels, startIndex = 0, createSessi
     finished = false;
   }
 
-  /** The play session's current view (board, player, party, actors in sight). */
+  /**
+   * The play session's current view (board, player, party, actors in sight).
+   * @returns {import("../contracts/play-view-types.ts").PlayView}
+   */
   const view = () => session.view();
 
   /** #500: the whole level for the analysis console (`--debug`), read from the play session. */
@@ -764,6 +767,7 @@ export async function createGameController({ levels, startIndex = 0, createSessi
    * layout is the client's; `panelModel()` has its words, `panelChoices()` is the button form of a list).
    */
   function frame() {
+    /** @type {import("../contracts/play-view-types.ts").PlayView} */
     const view = session.view();
     return {
       view,

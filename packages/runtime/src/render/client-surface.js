@@ -13,6 +13,26 @@
  * @module client-surface
  */
 
+/**
+ * #1192: the types of what `view()` returns, for a TypeScript game to name.
+ * @typedef {import("../contracts/play-view-types.ts").PlayView} PlayView
+ * @typedef {import("../contracts/play-view-types.ts").PlayPlayer} PlayPlayer
+ * @typedef {import("../contracts/play-view-types.ts").PlayPlayerVital} PlayPlayerVital
+ * @typedef {import("../contracts/play-view-types.ts").PlayActor} PlayActor
+ * @typedef {import("../contracts/play-view-types.ts").PlayHazard} PlayHazard
+ * @typedef {import("../contracts/play-view-types.ts").PlayAffinity} PlayAffinity
+ * @typedef {import("../contracts/play-view-types.ts").PlayPickup} PlayPickup
+ * @typedef {import("../contracts/play-view-types.ts").PlayStatus} PlayStatus
+ * @typedef {import("../contracts/play-view-types.ts").PlayObjective} PlayObjective
+ * @typedef {import("../contracts/play-view-types.ts").PlayFieldEntry} PlayFieldEntry
+ * @typedef {import("../contracts/play-view-types.ts").PlayLoot} PlayLoot
+ * @typedef {import("../contracts/play-view-types.ts").PlayPartyMember} PlayPartyMember
+ * @typedef {import("../contracts/play-view-types.ts").PlayCast} PlayCast
+ * @typedef {import("../contracts/play-view-types.ts").PlayDeparture} PlayDeparture
+ * @typedef {import("../contracts/play-view-types.ts").PlayOrder} PlayOrder
+ * @typedef {import("../contracts/play-view-types.ts").PlayBattleLogRow} PlayBattleLogRow
+ */
+
 export {
   createPlaySession,
   replayPlaySession,
