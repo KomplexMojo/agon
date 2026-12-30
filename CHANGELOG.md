@@ -11,6 +11,16 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - An `attacking` or `defending` character whose every attack takes nothing from the one hitting it steps out of their reach, or towards an ally, instead of standing still (#1180). It holds where neither is possible. Runs and saves with such characters replay differently.
 - A character with both `friendly` and `exploring` looks once for an ally it has lost and then leaves the level without it (#1157). It used to walk back and forth, often until the end of the run, when its ally stood still or had gone on ahead. A `friendly` character without `exploring` still stays with an ally that stands still. Runs and saves with such characters replay differently.
 - An `attacking` character that can leave the level gives up a fight that goes nowhere (#1168): once six of its casts in a row leave the target with no less health and durability than before, it walks to the exit, and fights on only if it has no way there or sees the target weaker than ever. Two fighters who healed each exchange away used to go on for the rest of the run. Orders and authored strategies are followed as before. Runs and saves with such characters replay differently.
+### Changed (breaking)
+
+- The deprecated aliases are removed (#1193): each name below is now importable from one entry only. Import it from the entry named; the value is the same.
+  - From `/terminal`, now on `/client`: `HOLD_ORDER_TICKS`, `INTENT`, `WATCH_INTENT`, `affinityLabel`, `allyWarningLines`, `battleLines`, `motivationNote`, `revealNote`, `slotLevelLabel`, `vitalChangeLine`.
+  - From `/client`, now on `/terminal`: `HELP_LINES`, `WATCH_HELP_LINES`.
+  - From `/client`, now on `/skin`: `ENTITY_SPRITE_ROLES`, `RESOURCE_BUNDLE_DRESSING_SCHEMA`, `RESOURCE_BUNDLE_SCHEMA`, `createDefaultResourceBundleArtifact`, `dressResourceBundle`, `elementArtCoverage`, `elementKeyFor`, `listResourceBundleAssetFiles`, `normalizeEntitySpriteState`, `resolveElementArt`, `validateResourceBundleArtifact`, `validateResourceBundleDressing`.
+  - From `/skin`, now on `/vocabulary`: `GAME_AFFINITY_EXPRESSIONS`, `GAME_AFFINITY_KINDS`, `GAME_MOTIVATION_DISPLAY_GROUPS`, `GAME_MOTIVATION_FAMILIES`, `GAME_MOTIVATION_KINDS`, `GAME_MOTIVATION_KIND_IDS`, `GAME_VITAL_KEYS`.
+  - From `/authoring`: `traitKinds`; use `affinityTraitKinds` on `/client`.
+
+  The file-path subpaths are unchanged.
 
 ### Added
 

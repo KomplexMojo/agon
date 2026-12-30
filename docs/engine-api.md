@@ -41,16 +41,12 @@ The public API is exactly the modules listed in `apiSurface` in `tests/architect
 
 ### One home per name
 
-Some names can be imported from two entries. They are the same value, but only one entry is the home; the other is a **deprecated alias**, kept so nothing breaks. No alias is removed until the first game has moved off it, as the stability policy below says. New code imports from the home.
+Each name can be imported from one entry. The deprecated aliases that let a second entry export it too were removed in 0.19.0 (#1193; `CHANGELOG.md` lists each name and where it is now), and the table is empty:
 
 | Home | Deprecated alias on | Names |
 |---|---|---|
-| `/client` | `/terminal` | `HOLD_ORDER_TICKS`, `INTENT`, `WATCH_INTENT`, `affinityLabel`, `allyWarningLines`, `battleLines`, `motivationNote`, `revealNote`, `slotLevelLabel`, `vitalChangeLine` |
-| `/terminal` | `/client` | `HELP_LINES`, `WATCH_HELP_LINES` (they name keys; another client draws `helpModel()`) |
-| `/skin` | `/client` | `ENTITY_SPRITE_ROLES`, `RESOURCE_BUNDLE_DRESSING_SCHEMA`, `RESOURCE_BUNDLE_SCHEMA`, `createDefaultResourceBundleArtifact`, `dressResourceBundle`, `elementArtCoverage`, `elementKeyFor`, `listResourceBundleAssetFiles`, `normalizeEntitySpriteState`, `resolveElementArt`, `validateResourceBundleArtifact`, `validateResourceBundleDressing` |
-| `/vocabulary` | `/skin` | `GAME_AFFINITY_EXPRESSIONS`, `GAME_AFFINITY_KINDS`, `GAME_MOTIVATION_DISPLAY_GROUPS`, `GAME_MOTIVATION_FAMILIES`, `GAME_MOTIVATION_KINDS`, `GAME_MOTIVATION_KIND_IDS`, `GAME_VITAL_KEYS` |
 
-`/authoring/browser` is a subset of `/authoring` on purpose, so its names are not aliases. `traitKinds` on `/authoring` is an older name for `affinityTraitKinds` on `/client`; use the latter. `tests/architecture/engine-name-homes.test.js` fails when two entries share a name this table does not list, or when the two are not the same value.
+`/authoring/browser` is a subset of `/authoring` on purpose, so its names are not aliases. `tests/architecture/engine-name-homes.test.js` fails when two entries share a name.
 
 ## Installing
 
