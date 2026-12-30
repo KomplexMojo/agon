@@ -556,6 +556,11 @@ times as many turns before the answer is `deferred`. Z3 was measured against the
 the verdict is in `docs/design/winnability-solver-ledger.md`. Pinned by
 `tests/personas/configurator/configurator-winnable.test.mjs`.
 
+### Seats in a run with no player (#1199)
+
+`autoplay.js`: `autoplaySeats` gives each `user_controlled` actor the motivations to play itself, and
+`idleSeats` names those that only waited in a run. The Allocator prices what autoplay adds.
+
 ### Relational placement constraints (#301, 2026-10-18)
 
 `placement-constraints.js` owns the shape, the `--place` grammar (`parsePlacementConstraint`,

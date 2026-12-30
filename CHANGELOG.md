@@ -6,6 +6,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ### Added
 
+- `agon run --autoplay` (`autoplay` on `agon_run`) has the computer play every `user_controlled` actor; the motivations it adds are priced by the Allocator. A run in which such an actor only waits now says so under `warnings` (#1199).
 - `play:ascii --logical-keys <json>`: scripted keys by name (`["ArrowUp","Enter"]`), played after `--keys`. `agon play` passes them through.
 
 ### Fixed
