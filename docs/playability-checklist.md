@@ -45,17 +45,17 @@ learn, return to play.
 Model-driven runs use the same path as the benchmarks (AGENTS.md, Benchmark strategy): the Mac keeps the repo and results, the darren-llm box does the inference, and `remote-ollama-mac run-local` opens the tunnel and exports `OLLAMA_HOST` and `OLLAMA_MODEL` to the command it wraps. The play-sim scripts read those two variables; `--model` and `--ollama-url` override them. `--provider anthropic` swaps Ollama for the Anthropic API instead: it reads `ANTHROPIC_API_KEY` from the environment (never a flag, never logged), needs `--model` (for example `claude-haiku-5-5`), and works with `--driver seat`, `--driver t1-contact` and `--build-source llm`. Commands are logged, so a played game replays with no model call. A model run is a probe: its `summary.json` records `matrix: "local-unversioned"` and the model, and it never gates anything.
 
 ```bash
-# from a KomplexMojo/agon-ops checkout (#871)
+# the harness is in the KomplexMojo/agon-ops checkout (#871), beside an agon checkout
 bash scripts/benchmark-preflight.sh --remote          # first: empty model store, empty ssh-agent and stale pins fail silently
-cd tools/remote-ollama-control
+cd ../agon-ops/tools/remote-ollama-control
 ./bin/remote-ollama-mac run-local --route auto --profile dual --model <model> -- \
-  node ../../scripts/testing/play-sim.mjs --driver seat --scenarios first-look --seeds 0   # a model plays the whole level
+  node ../../../agon/scripts/testing/play-sim.mjs --driver seat --scenarios first-look --seeds 0   # a model plays the whole level
 ./bin/remote-ollama-mac run-local --route auto --profile dual --model <model> -- \
-  node ../../scripts/testing/play-sim.mjs --driver t1-contact --scenarios duel --seeds 0   # a model plays contact bursts
+  node ../../../agon/scripts/testing/play-sim.mjs --driver t1-contact --scenarios duel --seeds 0   # a model plays contact bursts
 ./bin/remote-ollama-mac run-local --route auto --profile dual --model <model> -- \
-  node ../../scripts/testing/play-sim.mjs --build-source llm --scenarios first-look --seeds 0   # a model builds the character
+  node ../../../agon/scripts/testing/play-sim.mjs --build-source llm --scenarios first-look --seeds 0   # a model builds the character
 ./bin/remote-ollama-mac run-local --route auto --profile dual --model <model> -- \
-  node ../../scripts/testing/play-sim-advisor.mjs --in ../../artifacts/play-sim/<run-id>        # advice over a run's cards
+  node ../../../agon/scripts/testing/play-sim-advisor.mjs --in ../../artifacts/play-sim/<run-id>        # advice over a run's cards
 ```
 
 On the Mac's own Ollama, put `--local` after `run-local` and drop `--route` and `--profile`. Results land in `artifacts/play-sim/<run-id>` (gitignored).
