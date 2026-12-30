@@ -10,6 +10,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 - A character with both `friendly` and `exploring` looks once for an ally it has lost and then leaves the level without it (#1157). It used to walk back and forth, often until the end of the run, when its ally stood still or had gone on ahead. A `friendly` character without `exploring` still stays with an ally that stands still. Runs and saves with such characters replay differently.
 - An `attacking` or `defending` character takes an affinity pickup instead of casting at it first (#1158). It attacks a pickup only when the pickup keeps a harmful emit or draw lit, or when it cannot take from it. Runs and saves with such characters replay differently.
 - An `attacking` or `defending` character whose every attack takes nothing from the one hitting it steps out of their reach, or towards an ally, instead of standing still (#1180). It holds where neither is possible. Runs and saves with such characters replay differently.
+- An `attacking` character that can leave the level gives up a fight that goes nowhere (#1168): once six of its casts in a row leave the target with no less health and durability than before, it walks to the exit, and fights on only if it has no way there or sees the target weaker than ever. Two fighters who healed each exchange away used to go on for the rest of the run. Orders and authored strategies are followed as before. Runs and saves with such characters replay differently.
 
 ### Added
 
