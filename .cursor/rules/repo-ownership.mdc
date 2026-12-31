@@ -9,8 +9,8 @@ alwaysApply: true
 framework, and Claude owns its architecture and design. Cursor works on **Primordial** (`../primordial`): the UI/UX,
 the phone app and graphical clients, skin, art, audio and content.
 
-- Reading this repository is fine: Primordial links it (`link:../agon/packages/*`), so read code and
-  docs here to understand an API.
+- Reading this repository is fine: read code and docs here to understand an API. Primordial itself runs on
+  the pinned `@agon-engine/engine` npm package, so what is on `main` here may be newer than what the game uses.
 - When the game needs something from the framework (a new export, a rule change, a bug fix), **open an issue
   in KomplexMojo/agon labelled `api-request`**. Say what the game needs, why, and which module or
   `apiSurface` entry it touches. Claude picks it up.

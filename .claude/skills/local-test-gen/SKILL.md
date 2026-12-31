@@ -23,7 +23,7 @@ Expand `## TODO: Test Permutations` stubs in test files into concrete, runnable 
 ## How to Run
 
 ```bash
-node ~/.claude/skills/local-test-gen/scripts/main.mjs
+node .claude/skills/local-test-gen/scripts/main.mjs
 ```
 
 Flags:
@@ -45,11 +45,11 @@ same local network as the host, use `--route internal` and drop
 ```bash
 ./tools/remote-ollama-control/bin/remote-ollama-mac run-local \
   --profile dual --model <ollama-model> --route external --external-host <wan-hostname-or-ip> \
-  -- node ~/.claude/skills/local-test-gen/scripts/main.mjs --model <ollama-model>
+  -- node .claude/skills/local-test-gen/scripts/main.mjs --model <ollama-model>
 
 ./tools/remote-ollama-control/bin/remote-ollama-mac run-local \
   --profile dual --model <ollama-model> --route external --external-host <wan-hostname-or-ip> \
-  -- node ~/.claude/skills/local-test-gen/scripts/main.mjs \
+  -- node .claude/skills/local-test-gen/scripts/main.mjs \
      --model <ollama-model> --file tests/ui-ascii/ui-ascii-controller.test.js \
      --runner auto --max-iterations 5 --num-ctx 65536 --num-predict 8192 \
      --reasoning-mode plan-code --source-context auto --source-char-budget 16000 \

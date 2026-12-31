@@ -36,7 +36,7 @@ const planProperties = withCommonOutput({
 export const llmTools = [
   createTool({
     name: "agon_llm",
-    description: "Run a single LLM prompt against the configured adapter.",
+    description: "Send one prompt to the Ollama-compatible model server at baseUrl and save the raw reply to llm.json. It builds nothing: for a level from text use agon_llm_plan. Without fixture it calls the server at once; it does not check AGON_LLM_LIVE.",
     command: "llm",
     inputSchema: {
       required: ["prompt"],
@@ -53,7 +53,7 @@ export const llmTools = [
   }),
   createTool({
     name: "agon_ollama",
-    description: "Alias for agon_llm using the Ollama-backed CLI command.",
+    description: "The same tool as agon_llm under an older name. Prefer agon_llm.",
     command: "ollama",
     inputSchema: {
       required: ["prompt"],
@@ -70,7 +70,7 @@ export const llmTools = [
   }),
   createTool({
     name: "agon_llm_plan",
-    description: "Generate runnable artifacts from a scenario or freeform text via the LLM planner.",
+    description: "Generate a level's runnable artifacts from a scenario or freeform text via the LLM planner. A prompt, or text without a scenario, needs a live model (AGON_LLM_LIVE=1 in the server environment) or a fixture; with neither it fails with an error. For structured specs use agon_create, which needs no model.",
     command: "llm-plan",
     inputSchema: {
       properties: planProperties,
