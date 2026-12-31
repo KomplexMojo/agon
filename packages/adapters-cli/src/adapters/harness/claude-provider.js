@@ -52,12 +52,6 @@ function toClaudeMessages(messages) {
   return out;
 }
 
-function toolChoiceFor(choice) {
-  if (choice === "required") return { type: "any" };
-  if (choice && typeof choice === "object") return { type: "tool", name: choice.name };
-  return { type: "auto" };
-}
-
 export function createClaudeHarnessProvider({ model = DEFAULT_CLAUDE_HARNESS_MODEL, client, apiKey, maxOutputTokens, fallbacks = "default" } = {}) {
   const anthropic = client || new Anthropic(apiKey ? { apiKey } : {});
 
@@ -71,13 +65,17 @@ export function createClaudeHarnessProvider({ model = DEFAULT_CLAUDE_HARNESS_MOD
     };
     if (request.tools.length > 0) {
       params.tools = request.tools.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
-      params.tool_choice = toolChoiceFor(request.toolChoice);
+      params.tool_choice = { type: "auto" };
     }
     if (fallbacks) {
       params.betas = [FALLBACK_BETA];
       params.fallbacks = fallbacks;
     }
     const response = await (fallbacks ? anthropic.beta.messages.create(params) : anthropic.messages.create(params));
+    // A reply cut off at max_tokens can hold half a tool call. Report it as an error, not as an answer.
+    if (response.stop_reason === "max_tokens") {
+      throw new Error(`Claude's reply was cut off at max_tokens (${params.max_tokens}). Raise maxOutputTokens.`);
+    }
     const content = response.content || [];
     const text = content.filter((block) => block.type === "text").map((block) => block.text).join("");
     const toolCalls = content.filter((block) => block.type === "tool_use")

@@ -9,9 +9,9 @@ The maintainer reads chat for two things: *is this going the right way*, and *is
 decision for me*. Internal mechanics belong in the durable record (commit messages, plan
 docs), not in chat.
 
-**Hard cap: at most 5 bullets, each ≤50 words.** No preamble, no restating the request, no
-closing summary. Omit any heading with nothing to say — 5 is a ceiling, not a target, and 2
-is often a good answer. Overflow belongs in the commit message or the plan, not a longer reply.
+In a progress report or handoff, write what the maintainer needs to judge direction or make a
+decision, using the headings below, and leave out any heading with nothing to say. Start with the
+verdict. Supporting detail belongs in the commit message or the plan. A question gets the answer it needs.
 
 - **Verdict** — one line: what landed, and whether it **converged or diverged** from the plan.
 - **Gates** — one line, only when code changed: suite · typecheck · guards · allowlist. Numbers, not commentary.

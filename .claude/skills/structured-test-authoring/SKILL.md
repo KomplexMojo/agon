@@ -11,7 +11,7 @@ Use the Agon MCP test tools before writing or running tests manually.
 - Prefer `agon_test_list_suites` and `agon_test_discover_patterns` before authoring a new test.
 - Prefer `agon_test_scaffold_case` over freehand test creation when the recipe fits.
 - Prefer `agon_test_run` on the narrowest relevant mode first.
-- Use Vitest-backed suites for contracts, runtime logic, CLI flows, WASM, and non-browser integrations.
+- Use Vitest-backed suites for contracts, runtime logic, CLI flows, and non-browser integrations.
 - Browser clients and their tests live in Primordial (#744); there is no browser-facing suite or browser-native runner here.
 - Do not replace domain or contract tests with UI-only tests.
 - Preserve existing assertion meaning when migrating tests.
@@ -19,8 +19,7 @@ Use the Agon MCP test tools before writing or running tests manually.
 ## Recipes
 
 `scripts/testing/recipe-catalog.mjs` is the authority — read it rather than a list here, which
-goes stale silently. This section named two recipes when eleven existed, which is worse than
-naming none: it reads as "these are your options".
+goes stale silently.
 
 `agon_test_scaffold_case` only supports the subset in `SCAFFOLDABLE_RECIPES`
 (`packages/adapters-cli/src/mcp/tools/testing.mjs`); the rest are detection-only, so a recipe

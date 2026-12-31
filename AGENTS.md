@@ -19,7 +19,7 @@ How the solo developer and the agent team work together on this repo. Short, str
 - **Both tools write to Primordial, each on its own branches** (Darren, 2026-12-24). Primordial's own `AGENTS.md → Ownership` is the rule there. A session that works here still changes Primordial only when Darren asks for it.
 - **Each tool asks the other through GitHub issues.** Claude opens issues in KomplexMojo/Primordial labelled `ui-request` for work it is not doing itself, and Cursor opens issues here labelled `api-request`, since it never edits Agon. An issue says what is needed and why, and names the module or API involved.
 - **The API surface is the contract between them.** A change that would break a module listed in `tests/architecture/framework-game-boundary.json` (`apiSurface`) lands additively here first, with a `ui-request` issue asking Primordial to move to it. The old export is removed only after Primordial has moved.
-- Reading the other repo is fine: Claude may read `../primordial` to check how an API is used, and Cursor reads `../agon` because Primordial links it.
+- Reading the other repo is fine: Claude may read `../primordial` to check how an API is used, and Cursor may read `../agon` to understand an API. Primordial runs on the pinned `@agon-engine/engine` package, not on this checkout.
 - Cursor's always-on rule here, `.cursor/rules/repo-ownership.mdc`, makes this repo read-only for Cursor.
 
 ---
@@ -40,13 +40,18 @@ How the solo developer and the agent team work together on this repo. Short, str
 
 > **Model names, not versions** — see the note in `CLAUDE.md`. **The effort level (high / medium) is the load-bearing part of each row** and must be preserved when a tier is updated.
 
-**Repo-owned skills** (canonical `.claude/skills/`, mirrored into `.cursor/skills/` for local Cursor discovery): `agentic-change-planning` (Plan/milestone routing onto a focused owner skill), `local-test-gen` (Ollama permutation expansion), `structured-test-authoring` (use the `agon_test_*` MCP tools before hand-writing a test), `tiered-test-optimizer` (the fast-pass → fix-pass recipe), persona-scoped change skills (`persona-orchestrator`, `persona-director`, `persona-configurator`, `persona-allocator`, `persona-actor`, `persona-moderator`, `persona-annotator`), ports-and-adapters skills (`architecture-dependency-direction`, `architecture-effects-routing`, `architecture-artifacts-contracts`, `architecture-adapter-io`), `farm-remote` (run a benchmark or sweep on the remote Ollama GPU box; `disable-model-invocation: true`, so it is user-invoked only and never picked up automatically), and the player-facing game skills: `game-master` (the house rules and tool map for playing the ASCII game through the `agon_*` MCP tools; model-invoked when someone talks about playing) and the user-invoked `/game-new`, `/game-play`, `/game-watch`, `/game-save`, `/game-load`, `/game-recap` and `/game-terminal` (all `disable-model-invocation: true`). The game skills drive the game; they never change code. ⚠️ `farm-remote` lived only under `.cursor/skills/` as a real directory until 2026-09-05 — Cursor could see it and Claude Code could not, and edits to it would have reached one harness and not the other, which is exactly the drift the symlink mirror exists to prevent. Every skill's canonical home is `.claude/skills/`; a real directory under `.cursor/skills/` is a defect, not a variant. Always-on Cursor rule `.cursor/rules/agentic-skill-routing.mdc` requires loading the matching skill when planning or implementing. Escalations from `fix-pass` reach the maintainer verbatim; the orchestrator never approves a boundary change itself.
+**Repo-owned skills** (canonical `.claude/skills/`, mirrored into `.cursor/skills/` for local Cursor discovery): `agentic-change-planning` (Plan/milestone routing onto a focused owner skill), `local-test-gen` (Ollama permutation expansion), `structured-test-authoring` (use the `agon_test_*` MCP tools before hand-writing a test), `tiered-test-optimizer` (the fast-pass → fix-pass recipe), persona-scoped change skills (`persona-orchestrator`, `persona-director`, `persona-configurator`, `persona-allocator`, `persona-actor`, `persona-moderator`, `persona-annotator`), ports-and-adapters skills (`architecture-dependency-direction`, `architecture-effects-routing`, `architecture-artifacts-contracts`, `architecture-adapter-io`), `farm-remote` (run a benchmark or sweep on the remote Ollama GPU box; `disable-model-invocation: true`, so it is user-invoked only and never picked up automatically), and the player-facing game skills: `game-master` (the house rules and tool map for playing the ASCII game through the `agon_*` MCP tools; model-invoked when someone talks about playing) and the user-invoked `/game-new`, `/game-play`, `/game-watch`, `/game-save`, `/game-load`, `/game-recap` and `/game-terminal` (all `disable-model-invocation: true`). The game skills drive the game; they never change code. Every skill's canonical home is `.claude/skills/`; a real directory under `.cursor/skills/` is a defect, because an edit there reaches one harness and not the other. Always-on Cursor rule `.cursor/rules/agentic-skill-routing.mdc` requires loading the matching skill when planning or implementing. Escalations from `fix-pass` reach the maintainer verbatim; the orchestrator never approves a boundary change itself.
 
 **MCP surfaces:** `agon-cli` (`agon_*` — authoring, simulation, inspection, LLM planning, IPFS, blockchain, and the `agon_test_*` test harness; `pnpm run mcp:serve`) and `serena` (structural code queries). Prefer `agon_*` tools over shelling out to `agon.mjs`. Registration for both harnesses is documented in `packages/adapters-cli/src/mcp/README.md`.
 
 ---
 
 ## Workflow
+
+This is the full pipeline, for milestone-sized work. Each handoff costs time and tokens, because the next
+agent has to rebuild the context. When the session that has the context can finish the change in a handful of
+edits, it writes the code, tests and docs itself. Hand work over when it is large and independent, or when a
+separate reviewer is the point, as in the adversarial review.
 
 ```
 Codex (ideation/plan)
@@ -106,7 +111,7 @@ Claude (docs in the SAME diff as the code — Sonnet/medium descriptive, Opus/hi
 
 ### Documentation and commits — Claude
 
-Documentation moved from GitHub Copilot to Claude on 2026-07-27. Two tiers by stakes: **descriptive** (Sonnet/medium — the content follows from a diff that already exists; the work is accuracy and concision) and **normative** (Opus/high — architectural law that every later agent obeys, where an error propagates silently; maintainer sign-off required). Which files fall in which tier is in `CLAUDE.md → Enforcement Checklist → Documentation`. Commit or push only when the maintainer asks.
+Two tiers by stakes: **descriptive** (Sonnet/medium — the content follows from a diff that already exists; the work is accuracy and concision) and **normative** (Opus/high — architectural law that every later agent obeys, where an error propagates silently; maintainer sign-off required). Which files fall in which tier is in `CLAUDE.md → Enforcement Checklist → Documentation`. Agents commit, push and open draft PRs without asking; Darren decides what merges (see *Branching*).
 
 ---
 
@@ -156,24 +161,22 @@ not a thing you quietly use.**
 
 ### `main` requires a PR — verified 2026-09-06
 
-The `Protect Main` ruleset gained a `pull_request` rule at some point after the 2026-08-21 check, and
-this file continued to assert it had none. Current state, from
-`gh api repos/KomplexMojo/agon/rulesets/14943811`:
+State of the `Protect Main` ruleset, from `gh api repos/KomplexMojo/agon/rulesets/14943811`:
 
 - rules: `deletion`, `non_fast_forward`, `pull_request`
 - `required_approving_review_count: 0` — a PR is required, **an approval is not**
 - `bypass_actors`: repository role `5` (admin), `bypass_mode: always`
 
-So the PR requirement and the solo-project model are not in tension: open the PR, merge it yourself,
-no reviewer waits on anything. Re-check with the command above before restating any of this — the
-previous version of this claim was carried forward for two weeks after it stopped being true.
+GitHub asks for no approval, but Darren does (2026-12-31): an agent commits, pushes and opens a **draft** PR
+without asking, and merges it only after Darren says so. Releases need their own yes. Re-check the ruleset with
+the command above before restating it.
 
 ## Review — solo project, self-merge is the normal path
 
 **No human second reviewer exists, and none is coming.** Do not write, plan, or report as though a PR is waiting on one.
 
-- **`main` requires a PR, but no reviewer.** The `Protect Main` ruleset carries `deletion`, `non_fast_forward` and `pull_request` with `required_approving_review_count: 0`, plus a repository-role bypass. Re-verified 2026-09-06 — the earlier note here claimed there was no `pull_request` rule, which had stopped being true. Details and the verification command: *Branching — every change goes through a branch and a PR* above.
-- **CI runs the gates.** `.github/workflows/ci.yml` runs `pnpm run typecheck`, `pnpm run test` and `pnpm run build:engine` on every PR and on `main`. **A PR merges when the `ci` check is green.** `claude-code-review.yml` stays advisory: it comments and blocks nothing. Run the same gates locally before pushing; benchmarks and `sim:sweep` stay out of CI.
+- **`main` requires a PR, but no reviewer.** Details and the verification command: *`main` requires a PR* above.
+- **CI runs the gates.** `.github/workflows/ci.yml` runs `pnpm run typecheck`, `pnpm run test` and `pnpm run build:engine` on every PR and on `main`. **A PR can merge once the `ci` check is green and Darren has said yes.** `claude-code-review.yml` stays advisory: it comments and blocks nothing. Run the same gates locally before pushing; benchmarks and `sim:sweep` stay out of CI.
 - A PR is still worth opening — it is the reviewable unit and where the reasoning is indexed — but it is a **record, not a gate**. Never block on, or ask the maintainer to arrange, a review.
 
 **What replaces a reviewer, and is therefore not optional:**
@@ -193,18 +196,8 @@ previous version of this claim was carried forward for two weeks after it stoppe
 
 **The gates catch broken code. Nothing catches a correct change aimed at the wrong mechanism.**
 
-Seven false assertions were made in one session and each was retracted: a wiring change that was a
-complete no-op, two measurement-driver bugs, a verdict from a single hand-drawn board that reversed
-when the domain widened, a constant whose comment asserted an untested cause, and a milestone that
-was specced, built, measured at exactly zero effect, and reverted. Nothing shipped broken — every
-one was caught by a control, a precondition, or an independent oracle. But they were caught *after*
-the work, and they all share one cause: **a causal story was formed and then built on without the
-story itself being tested.** Diagnosis was the last step instead of the first.
-
-The clearest case: a milestone hypothesised that `intentClass 300 > 200` caused an actor's myopia,
-specced against it, implemented it, bumped a contract version — and measured no change at all,
-because the winning candidate was ranked 600 and nobody had looked at which candidate actually won.
-One trace, before the spec, would have cost thirty seconds.
+Test the causal story before building on it. One milestone was specced and built on an untested cause and
+measured no change at all; one trace before the spec would have shown it.
 
 | Rule | The failure it prevents |
 |---|---|
@@ -231,11 +224,10 @@ the confident register of a finding is the failure this section exists to stop.
 - Architecture boundary changes update the charter + diagram in the SAME diff (Opus/high, maintainer sign-off).
 - Conform to the enforcement checklist in `CLAUDE.md` before handoff.
 - Guardrails, restated because they are absolute: dependency direction is adapters/ui → runtime → core-ts · `core-ts` performs no IO and imports nothing outside itself · external IO only through adapters at the ports boundary.
-- **Issues by default, batched builds (Darren, 2026-12-22; full rule at the top of `CLAUDE.md`).** Every identified change gets a `gh issue` without asking; build it only if it blocks the current task, otherwise in a batched session that scans for overlap first.
-- **Clean-up found but not required by the spec gets logged, not done.** Dead code, stale docs, a
-  drive-by fix, a design direction worth exploring, a disposition left open on purpose — anything
-  noticed while executing a milestone that CLAUDE.md's "every changed line traces to the current
-  milestone spec" would forbid fixing inline — becomes a `gh issue create`, not a code change and
+- **Issues by default, batched builds (Darren, 2026-12-22; full rule at the top of `CLAUDE.md`).** A tiny, safe fix goes in with the current work and is named in the PR (Darren, 2026-12-31). Every other identified change gets a `gh issue` without asking; build it only if it blocks the current task, otherwise in a batched session that scans for overlap first.
+- **Clean-up bigger than a tiny fix gets logged, not done.** Dead code, stale docs, a
+  design direction worth exploring, a disposition left open on purpose — anything
+  noticed while executing a milestone that takes more than a few lines or could change behaviour — becomes a `gh issue create`, not a code change and
   not a paragraph buried in the plan doc's prose. The issue must stand alone for an agent with no
   memory of this session: what's wrong/deferred and why, the source plan/PR it was found in, enough
   of the surrounding evidence to act on without re-deriving it, and why it's deferred rather than
@@ -267,7 +259,6 @@ the confident register of a finding is the failure this section exists to stop.
 
 - The framework's only client is the reference terminal client, `packages/ui-ascii/` (tests under `tests/ui-ascii/`). The browser UI (`ui-web`) was archived in the private Primordial repository (#744), where the phone app and graphical clients live; they reach the framework through `tests/architecture/framework-game-boundary.json`'s API surface.
 - Start here: `docs/human-interfaces.md` (offline CLI quickstart).
-- ⚠️ The Google Stitch MCP integration is **gone** — its POC files were deleted, the `Design.md` this file used to cite has never existed since, and the root `.env.example` (which held nothing but `STITCH_API_KEY`) was removed 2026-08-21. Nothing in the repo reads a Stitch key any more.
 
 ## Test strategy
 
@@ -364,10 +355,6 @@ changes, never inside the loop. It is where comparison and qualification happen.
 
 **Where the benchmarks live (verified 2026-08-21):**
 
-🔒 **Hands off until Codex finishes (maintainer, 2026-08-21).** Do not modify the benchmark branches,
-the working clones, or the program docs below while the Codex effort is in flight — that includes
-committing its loose working-tree changes, moving files into git, or tidying. Report state; change nothing.
-
 - **The catalog and harness are under source control in agon-ops** (#871), under `tools/remote-ollama-control/benchmarks/` — the canonical content-gen catalog is **100 scenarios** (25 simple · 25 affinity · 25 complex · 25 constrained) plus the execution and abstract-plan catalogs and their schemas. Results publish to the `benchmark-results` branch on agon's origin.
 - **agon `main` carries no harness.** The former `codex/benchmark-catalog` branch is not on origin and is not a source for anything; the copy that was under `tools/` is in agon-ops (#871).
 - `codex/benchmark-e3` exists **only locally** (`~/Documents/GitHub/agon-benchmark-e3`), with no commits of its own — its E3 work is entirely uncommitted working-tree change.
@@ -395,7 +382,7 @@ committing its loose working-tree changes, moving files into git, or tidying. Re
 - Any measured claim in the commit message or PR names the domain it was measured over, and the widest profile run — not the narrowest that agreed.
 - Docs updated IN THIS DIFF if behavior or boundaries changed — a doc that now contradicts the code is a blocking defect.
 - If `agon_create` schema, CLI arg mapping, or entity normalization changed: noted in the commit message. **Do not run a benchmark.**
-- Anything noticed outside the spec (dead code, stale docs, an open disposition, a design direction) is logged as a `gh issue`, not fixed inline and not left as a comment or a plan-doc aside — see `## Working agreement`.
+- Anything noticed outside the spec (dead code, stale docs, an open disposition, a design direction) is fixed in this diff and named in the PR when it is tiny and safe, otherwise logged as a `gh issue`; it is not left as a comment or a plan-doc aside — see `## Working agreement`.
 
 ---
 

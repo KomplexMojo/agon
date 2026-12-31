@@ -12,7 +12,7 @@ import {
 export const simulationTools = [
   createTool({
     name: "agon_build",
-    description: "Build artifacts from a build spec.",
+    description: "Build artifacts from a BuildSpec JSON file that already exists, such as the spec.json another tool wrote. To author a level from specs use agon_create.",
     command: "build",
     inputSchema: {
       required: ["spec"],

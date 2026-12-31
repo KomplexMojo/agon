@@ -6,7 +6,7 @@ repository (`../primordial`); the line between them is charter → "Framework vs
 
 ## Issues by default, batched builds (Darren, 2026-12-22) — READ FIRST
 
-Every identified change (bug, gap, follow-up, improvement) gets a GitHub issue in the right repo **by default, without asking Darren first**. Do not build it on the spot unless it blocks the current task. Issues are batched, scanned for overlap, sequenced, and implemented together in one large session. Output to Darren during that session stays minimal: only decisions that truly need him. The session ends with one completion brief (what merged, what was closed, what's left, any decisions). This supersedes older "fix it inline" or "issue for every fix" wording; the standalone-issue shape is in `AGENTS.md → Working agreement`.
+A tiny, safe fix (a few lines, no change in behaviour beyond the fix) goes in with the current work and is named in the PR (Darren, 2026-12-31). Every other identified change (bug, gap, follow-up, improvement) gets a GitHub issue in the right repo **by default, without asking Darren first**. Do not build it on the spot unless it blocks the current task. Issues are batched, scanned for overlap, sequenced, and implemented together in one large session. Output to Darren during that session stays minimal: only decisions that truly need him. The session ends with one completion brief (what merged, what was closed, what's left, any decisions). This supersedes older "fix it inline" or "issue for every fix" wording; the standalone-issue shape is in `AGENTS.md → Working agreement`.
 
 ---
 
@@ -26,7 +26,7 @@ Claude is the **orchestration, implementation, and documentation engine**. Codex
 
 The maintainer reads chat for **two things only**: *is this going the right way*, and *is there a decision for me*. Internal mechanics belong in the durable record, not in chat.
 
-**Hard cap: at most 5 bullets, each ≤50 words.** No preamble, no restating the request, no closing summary. Omit any heading with nothing to say — 5 is a ceiling, not a target, and 2 is a good answer. If it will not fit, the overflow belongs in the commit message or the plan, not in a longer reply.
+In a progress report or handoff, write what the maintainer needs to judge direction or make a decision, using the headings below, and leave out any heading with nothing to say. Start with the verdict. Supporting detail belongs in the commit message or the plan. A question gets the answer it needs.
 
 - **Verdict** — one line: what landed, and whether it **converged or diverged** from the plan.
 - **Gates** — one line, only when code changed: suite · typecheck · guards · allowlist. Numbers, not commentary.
@@ -113,7 +113,7 @@ The skills live in `.claude/skills/`; their roster and mirroring rules are `AGEN
 | High-level orientation / how concepts cluster | The persona READMEs and `docs/architecture-charter.md` — there is no code-graph tool here |
 
 - **Serena answers live from the language server.** There is no index to rebuild, watch, or sanity-check.
-- ⚠️ **Re-run `python3 scripts/setup/patch-serena-ignored-dirs.py` after every `uv tool upgrade serena-agent`.** `build`/`dist` are hardcoded as ignored directories in Serena's TypeScript adapter, *before* config or `.gitignore` is consulted — no config key reaches them, and an upgrade silently restores the blind spot. This was the repo's fifth ignore-list trap: when adopting any tool, check not just *what* its ignore list holds but *whether config can reach it at all*. **Next check:** the `--check` step already runs in `session-refresh.sh`, but since nothing forces a Serena upgrade to happen in step, also eyeball this bullet itself every quarter or so — a workaround tied to one tool's internals is exactly the kind of thing that goes stale silently.
+- ⚠️ **Re-run `python3 scripts/setup/patch-serena-ignored-dirs.py` after every `uv tool upgrade serena-agent`.** `build`/`dist` are hardcoded as ignored directories in Serena's TypeScript adapter, *before* config or `.gitignore` is consulted — no config key reaches them, and an upgrade silently restores the blind spot. `session-refresh.sh` runs the script's `--check` step each session.
 - ⚠️ **`tsconfig.json` must keep `allowJs: true` and `include: packages/*/src/**/*`.** Without them the `.js`/`.mjs` majority of the repo is outside the TypeScript program and `find_referencing_symbols` returns `{}` for it while definitions still resolve — a silent, one-sided failure. `tsconfig.json` is consumed only by editors and language servers; the typecheck gate uses `tsconfig.typecheck.json`.
 - ⚠️ **An empty result is not proof of absence.** Pass `relative_path` to `find_symbol` — without it, it degrades silently and returns wrong rows instead of erroring. `find_referencing_symbols` errors loudly.
 - **Failure policy:** if Serena is unavailable, say so and read the files — never guess structure from filenames.
@@ -122,7 +122,7 @@ The skills live in `.claude/skills/`; their roster and mirroring rules are `AGEN
 
 `bash scripts/setup/agent-context.sh` writes `local-codex/CodeContext.md` — branch, commit, and the Serena query cheatsheet — and mirrors it into the per-worktree vault cache. Codex reads the snapshot, then verifies structural claims with its own tooling; Claude cites Serena queries when justifying a target area.
 
-> **There is no code-graph tool in this repo.** Graphify was removed 2026-09-06: nothing consumed it, `graphify-out/wiki/` was never generated, and its report's own "community structure" was 673 unnamed communities of which 367 listed zero nodes. Structural questions go to Serena; conceptual orientation to the charter and the persona READMEs. Do not reintroduce a graph without a named consumer.
+> **There is no code-graph tool in this repo.** Structural questions go to Serena; conceptual orientation to the charter and the persona READMEs. Do not reintroduce a graph without a named consumer.
 
 ---
 
@@ -142,7 +142,7 @@ pnpm run mcp:serve                                    # agon-cli MCP server (ago
 pnpm run demo:cli                                     # CLI demo
 ```
 
-**CI runs the gates.** `.github/workflows/ci.yml` runs typecheck, the full suite and the engine bundle build on every PR and on `main`; a PR merges when the `ci` check is green (see `AGENTS.md → Review`). Run the same gates locally before pushing. Benchmarks and `sim:sweep` stay out of CI.
+**CI runs the gates.** `.github/workflows/ci.yml` runs typecheck, the full suite and the engine bundle build on every PR and on `main`; a PR can merge once the `ci` check is green and Darren has said yes (see `AGENTS.md → Review`). Run the same gates locally before pushing. Benchmarks and `sim:sweep` stay out of CI.
 
 **Benchmarks never substitute for tests.** If a benchmark run surfaced it and a deterministic test could have, the fix is the test — a recorded failing `toolArgs` replays with no LLM. **Full-scale remote runs stay outside development** (maintainer, 2026-08-13): never start one from a session, never gate a diff on one. **Local `--local` subset runs are in the loop** (maintainer, 2026-08-25) for debugging code deltas, never as a gate, and `scripts/benchmark-preflight.sh` first. The harness, catalog, preflight and result reader live in the private **KomplexMojo/agon-ops** repository (#871), run from a checkout beside agon. Canonical content-gen scenario count: 100 (source: `loadScenarioCatalog()`). Read results rather than producing them — fetch `benchmark-results` and use `benchmark-result-reader.js` (`latest_attempt` for current health, `latest_success` for the last qualifying baseline; identity mismatch is an error). Full rule in `AGENTS.md → Benchmark strategy`.
 
@@ -191,7 +191,7 @@ Run on every diff. **Fix failures — don't just flag them.** The guards in `tes
 
 **Branching** — the change is on a feature branch, never on `main`; it lands through a PR; the branch is deleted locally and on origin when the PR merges. No exception for a one-line fix. `.githooks/` refuses direct commits and pushes mechanically. Full rule and the cleanup command: `AGENTS.md → Branching`.
 
-**Code quality** — every changed line traces to the current milestone spec (no drive-by cleanup) · not over-engineered · assumptions stated before implementation · **anything found but not required by the task gets logged as a `gh issue` (see "Issues by default" above)** — not fixed inline, and not left as a code comment or a plan-doc aside.
+**Code quality** — every changed line traces to the current milestone spec or is a tiny fix named in the PR · not over-engineered · assumptions stated before implementation · **anything bigger found but not required by the task gets logged as a `gh issue` (see "Issues by default" above)**, not left as a code comment or a plan-doc aside.
 
 **Documentation, same diff** — architecture boundaries changed → `docs/architecture-charter.md` + `docs/architecture/diagram.mmd` (Opus/high, maintainer sign-off) · CLI flags or behavior changed → `packages/adapters-cli/README.md` (Sonnet/medium) · a module's canonical file moved or a persona surface changed → that persona's or package's `README.md` (Sonnet/medium). A doc that now contradicts the code is a **blocking** defect: fix it in the diff that made it wrong. `tests/architecture/persona-readme-authority.test.js` enforces part of this.
 

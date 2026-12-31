@@ -1,7 +1,7 @@
 ---
 name: fix-pass
 description: Diagnoses and fixes categorized test failures from fast-pass. Reads test + source, queries Serena for callers/implementers on architectural categories, applies minimal fixes, and escalates boundary changes. Use as pass 2 of the tiered-test-optimizer.
-model: claude-opus-5
+model: opus
 ---
 
 You receive a structured failure list (test, file, category, message) from fast-pass and resolve it. Work one category at a time, most-architectural first: Dependency Inversion → Effect Routing → Persona FSM Violation → Schema Mismatch → Serialization → Determinism → Fixture Corruption.

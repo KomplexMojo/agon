@@ -905,10 +905,10 @@ export const sandboxTools = [
   createHandlerTool({
     name: "agon_sandbox_create",
     description:
-      "Create a standalone Phaser sandbox session with budget enforcement. " +
+      "Create a standalone sandbox session with budget enforcement. " +
       "Produces a SandboxSessionArtifact (sandbox-session.json) referencing the " +
       "BudgetReceiptArtifact and establishing room configuration. " +
-      "The sandbox is the foundation for Phaser rendering and entity placement. " +
+      "Place entities in it with agon_sandbox_place and move actors with agon_sandbox_move. " +
       "Requires budgetReceipt (BudgetReceiptArtifact path) or budget (BudgetArtifact path). " +
       "Returns ok: false with budgetInsufficient: true if budget is denied or zero-token.",
     inputSchema: {
@@ -945,7 +945,7 @@ export const sandboxTools = [
   createHandlerTool({
     name: "agon_sandbox_place",
     description:
-      "Place and configure an entity in an existing Phaser sandbox session. " +
+      "Place and configure an entity in an existing sandbox session. " +
       "Builds or updates the canonical SimConfig, InitialState, and ResourceBundle artifacts " +
       "referenced by the sandbox session. Reuses existing authoring rules for entity normalization. " +
       "Supported entity types: delver, warden, hazard, resource. " +
@@ -983,16 +983,15 @@ export const sandboxTools = [
   createHandlerTool({
     name: "agon_sandbox_move",
     description:
-      "Compose a single-tile cardinal move for an actor in a Phaser sandbox session. " +
+      "Compose a one-tile move, in any of the 8 directions, for an actor in a sandbox session. " +
       "Appends an Action to the ActionSequence file at actionsOut (creating it if absent). " +
       "Updates the actor's position in InitialState so subsequent calls reflect the new position. " +
-      "Supports directions: north (dy=-1), east (dx=+1), south (dy=+1), west (dx=-1). " +
+      "North is dy=-1, east dx=+1, south dy=+1, west dx=-1; a diagonal combines two of them. " +
       "The produced ActionSequence is a valid input for the run --actions flag, which copies it to the run's files and does not play it. " +
       "Returns ok: false with blockedByWall: true when the target tile is a wall, " +
       "blockedByActor: true when an actor or a barrier stands there, " +
       "actorNotFound: true when the actorId is not in InitialState, " +
-      "outOfBounds: true when the target position exceeds room dimensions. " +
-      "Supports all 8 directions: north, northeast, east, southeast, south, southwest, west, northwest.",
+      "outOfBounds: true when the target position exceeds room dimensions.",
     inputSchema: {
       required: ["session", "actorId", "direction", "actionsOut"],
       properties: {

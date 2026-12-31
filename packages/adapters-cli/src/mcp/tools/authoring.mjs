@@ -135,12 +135,12 @@ export const authoringTools = [
   }),
   createTool({
     name: "agon_room_plan",
-    description: "Build a room-only authoring plan.",
+    description: "Plan and price rooms on their own, and write the spec, plan and manifest files. For a whole level use agon_create.",
     command: "room-plan",
     inputSchema: {
       required: ["room"],
       properties: withCommonOutput({
-        room: stringArraySchema("Room specs."),
+        room: stringArraySchema(`Room specs, one string each. ${fields("room")}`),
         goal: stringSchema("Goal text override."),
         dungeonAffinity: stringSchema("Dungeon affinity override."),
         budgetTokens: integerSchema("Hard budget cap in tokens. Omitted: the Allocator's reference budget (2500) applies.", { minimum: 1 }),
@@ -164,12 +164,12 @@ export const authoringTools = [
   }),
   createTool({
     name: "agon_delver_plan",
-    description: "Build a delver-only authoring plan.",
+    description: "Plan and price delvers on their own, and write the spec, plan and manifest files. For a whole level use agon_create.",
     command: "delver-plan",
     inputSchema: {
       required: ["delver"],
       properties: withCommonOutput({
-        delver: stringArraySchema("Delver specs."),
+        delver: stringArraySchema(`Delver specs, one string each. ${fields("delver")}`),
         goal: stringSchema("Goal text override."),
         dungeonAffinity: stringSchema("Dungeon affinity override."),
         budgetTokens: integerSchema("Hard budget cap in tokens. Omitted: the Allocator's reference budget (2500) applies.", { minimum: 1 }),
@@ -193,12 +193,12 @@ export const authoringTools = [
   }),
   createTool({
     name: "agon_warden_plan",
-    description: "Build a warden-only authoring plan.",
+    description: "Plan and price wardens on their own, and write the spec, plan and manifest files. For a whole level use agon_create.",
     command: "warden-plan",
     inputSchema: {
       required: ["warden"],
       properties: withCommonOutput({
-        warden: stringArraySchema("Warden specs."),
+        warden: stringArraySchema(`Warden specs, one string each. ${fields("warden")}`),
         goal: stringSchema("Goal text override."),
         dungeonAffinity: stringSchema("Dungeon affinity override."),
         budgetTokens: integerSchema("Hard budget cap in tokens. Omitted: the Allocator's reference budget (2500) applies.", { minimum: 1 }),
@@ -222,12 +222,12 @@ export const authoringTools = [
   }),
   createTool({
     name: "agon_hazard_plan",
-    description: "Build a hazard-only authoring plan.",
+    description: "Plan and price hazards on their own, and write the spec, plan and manifest files. For a whole level use agon_create.",
     command: "hazard-plan",
     inputSchema: {
       required: ["hazard"],
       properties: withCommonOutput({
-        hazard: stringArraySchema("Hazard specs."),
+        hazard: stringArraySchema(`Hazard specs, one string each. affinity, expression and proximityRadius are required. ${fields("hazard")}`),
         goal: stringSchema("Goal text override."),
         dungeonAffinity: stringSchema("Dungeon affinity override."),
         budgetTokens: integerSchema("Hard budget cap in tokens. Omitted: the Allocator's reference budget (2500) applies.", { minimum: 1 }),
@@ -251,12 +251,12 @@ export const authoringTools = [
   }),
   createTool({
     name: "agon_resource_plan",
-    description: "Build a resource-only authoring plan.",
+    description: "Plan and price resources on their own, and write the spec, plan and manifest files. For a whole level use agon_create.",
     command: "resource-plan",
     inputSchema: {
       required: ["resource"],
       properties: withCommonOutput({
-        resource: stringArraySchema("Resource specs."),
+        resource: stringArraySchema(`Resource specs, one string each. permanenceMode is consumable, level or permanent. ${fields("resource")}`),
         goal: stringSchema("Goal text override."),
         dungeonAffinity: stringSchema("Dungeon affinity override."),
         budgetTokens: integerSchema("Hard budget cap in tokens. Omitted: the Allocator's reference budget (2500) applies.", { minimum: 1 }),

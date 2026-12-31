@@ -22,7 +22,7 @@ The full tool reference — every tool, its group, description, and input parame
 | Look at an existing run's artifacts, diff two runs, list runs, or check the schema catalog | **Inspection** |
 | Generate artifacts from a scenario or freeform text via a model | **LLM Planning** |
 | Touch IPFS or the blockchain adapter | **External Adapters** |
-| Run a turn-by-turn live game, a Phaser sandbox, or step the interactive tick cursor | **Sandbox / Interactive** (gameplay-flavored, but through code/tooling rather than `game-master`'s player-facing session) |
+| Run a turn-by-turn live game, a sandbox session, or step the interactive tick cursor | **Sandbox / Interactive** (gameplay-flavored, but through code/tooling rather than `game-master`'s player-facing session) |
 | Run the design-time harness agent loop (propose/validate/commit a level change) | **Harness** |
 | Scaffold, run, or triage tests via MCP instead of hand-writing them | **Test Authoring** (or `/structured-test-authoring`) |
 
@@ -32,16 +32,15 @@ Index and Tool Groups sections — open the one your task matches rather than re
 
 ## Gotchas
 
-- **`ak_*` is dead; the live prefix is `agon_*`.** The repo was `agent-kernel` before the
-  agon/primordial split, and the MCP tool allowlist in `.claude/settings.json` once had to be
-  fixed for exactly this (#801). If a doc, a memory, or your own assumption says `ak_create` or
-  similar, it's stale — there is no `ak_*` tool.
+- **Every tool name starts with `agon_`.** There is no `ak_*` tool; an `ak_*` name in a doc is out of date.
 - **`text` alone authors nothing** in `agon_create` / `agon_configure`. They take structured specs
   (`room[]`, `delver[]`, etc.); freeform natural language goes through `agon_llm_plan` or
   `agon_scenario` instead.
-- **Live model calls need `AGON_LLM_LIVE=1`** (or a fixture: `fixture`, `actorFixture`,
-  `tacticFixture` depending on the tool). Without either, LLM-backed tools error rather than
-  silently falling back to a model call you didn't expect.
+- **Live model calls mostly need `AGON_LLM_LIVE=1`** (or a fixture: `fixture`, `actorFixture`,
+  `tacticFixture` depending on the tool). Without either, `actors: "llm"`, `agon_harness_run` and an
+  `agon_llm_plan` from a prompt fail with an error, and `tactics: ["llm"]` uses the seeded plan and says
+  so in `tacticPlan`. `agon_llm` and `agon_ollama` don't check the variable: without `fixture` they call
+  the model server at once.
 - **IPFS gateway has no env override at the MCP layer** — pass `gateway` on each call, every time.
 - **Blockchain tools have no repo-wide RPC default** — `rpcUrl` is required. `agon_blockchain_mint`
   and `agon_blockchain_load` are fixture-only today (#836); the live chain path doesn't exist yet,
