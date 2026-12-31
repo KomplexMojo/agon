@@ -20,7 +20,7 @@ npm install @agon-engine/engine
 
 Every entry carries TypeScript declarations, read from the source and its comments. They name every export; an option or value the source does not describe is typed `any`.
 
-The file-path subpaths (`@agon-engine/engine/runtime/...` and so on) still resolve but are aliases and will be removed in a later minor release.
+No other path can be imported: the file-path subpaths (`@agon-engine/engine/runtime/...` and so on) were removed (#1233).
 
 ## The command line
 

@@ -1,8 +1,9 @@
 // Builds the publishable engine bundle (@agon-engine/engine): every module in the public
 // API (`apiSurface` in tests/architecture/framework-game-boundary.json) compiled to plain
-// ESM JavaScript, with core-ts and the other workspace packages inlined. Development keeps
-// running the unbuilt source; only the published artifact is built. The command line also writes
-// the type declarations beside the modules (engine-types.mjs, #822).
+// ESM JavaScript, with core-ts and the other workspace packages inlined. Only the named entries and
+// the command lines are exported (#1233). Development keeps running the unbuilt source; only the
+// published artifact is built. The command line also writes the type declarations beside the modules
+// (engine-types.mjs, #822).
 //
 //   node scripts/build/engine-bundle.mjs            # build into packages/engine/dist
 //   node scripts/build/engine-bundle.mjs --out DIR  # build somewhere else
@@ -92,21 +93,17 @@ const optionalPeers = {
   },
 };
 
-/** The public modules a game imports (not the command lines): built name without extension -> repo path. */
+/** The modules a game imports, the named entries: built name without extension -> repo path. */
 export function libraryModules() {
-  return Object.fromEntries(Object.keys(boundary.apiSurface).filter((modulePath) => !EXECUTABLES.has(modulePath))
-    .map((modulePath) => [publicSubpath(modulePath).slice(2).replace(/\.js$/, ""), modulePath]));
+  return Object.fromEntries(Object.keys(boundary.apiSurface).filter(isFacade)
+    .map((modulePath) => [publicSubpath(modulePath).slice(2), modulePath]));
 }
 
 export function engineExports() {
   const exports = { "./package.json": "./package.json" };
-  for (const modulePath of Object.keys(boundary.apiSurface).sort()) {
+  for (const modulePath of Object.keys(boundary.apiSurface).filter((m) => isFacade(m) || EXECUTABLES.has(m)).sort()) {
     const subpath = publicSubpath(modulePath);
     exports[subpath] = `./dist/${subpath.slice(2)}${isFacade(modulePath) ? ".js" : ""}`;
-  }
-  for (const file of DATA_FILES) {
-    const subpath = publicSubpath(file.replace(/\.json$/, ".mjs")).replace(/\.js$/, ".json");
-    exports[subpath] = `./dist/${subpath.slice(2)}`;
   }
   return exports;
 }
