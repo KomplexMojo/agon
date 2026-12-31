@@ -4,6 +4,8 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+## 0.19.0
+
 ### Changed (breaking)
 
 - The deprecated aliases are removed (#1193): each name below is now importable from one entry only. Import it from the entry named; the value is the same.
