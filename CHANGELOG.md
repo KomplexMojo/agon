@@ -4,6 +4,17 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Changed (breaking)
+
+- The file-path subpaths of `@agon-engine/engine` are removed (#1233): each path below no longer resolves. Import from the entry named. The two command lines, `adapters-cli/cli/agon.mjs` and `ui-ascii/character-cli.mjs`, stay.
+  - `runtime/render/client-surface.js`: `/client`, and `/skin` for the resource bundle and sprite names.
+  - `runtime/controls/{intents,game-controller,messages}.js`, `runtime/render/{affinity-role,window-size}.js`: `/client`.
+  - `runtime/contracts/game-elements.js`, `runtime/render/entity-sprite-composer.js`: `/skin` (the vocabulary names are on `/vocabulary`).
+  - `runtime/contracts/sound-cues.js`: `/vocabulary`.
+  - `runtime/commands/author-level.js`, `runtime/runner/character-sheet.js`, `adapters-web/adapters/solver-recorded/index.js`: `/authoring`, or `/authoring/browser` in a browser bundle.
+  - `adapters-cli/cli/playtest-scenarios.js` and `playtest-scenarios.json`: `/authoring` (`loadPlaytestScenarios()` returns what the JSON holds).
+  - `ui-ascii/{game,screen,keymap,html}.js`: `/terminal`.
+
 ## 0.19.0
 
 ### Changed (breaking)
@@ -15,14 +26,7 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
   - From `/skin`, now on `/vocabulary`: `GAME_AFFINITY_EXPRESSIONS`, `GAME_AFFINITY_KINDS`, `GAME_MOTIVATION_DISPLAY_GROUPS`, `GAME_MOTIVATION_FAMILIES`, `GAME_MOTIVATION_KINDS`, `GAME_MOTIVATION_KIND_IDS`, `GAME_VITAL_KEYS`.
   - From `/authoring`: `traitKinds`; use `affinityTraitKinds` on `/client`.
 
-- The file-path subpaths of `@agon-engine/engine` are removed (#1233): each path below no longer resolves. Import from the entry named. The two command lines, `adapters-cli/cli/agon.mjs` and `ui-ascii/character-cli.mjs`, stay.
-  - `runtime/render/client-surface.js`: `/client`, and `/skin` for the resource bundle and sprite names.
-  - `runtime/controls/{intents,game-controller,messages}.js`, `runtime/render/{affinity-role,window-size}.js`: `/client`.
-  - `runtime/contracts/game-elements.js`, `runtime/render/entity-sprite-composer.js`: `/skin` (the vocabulary names are on `/vocabulary`).
-  - `runtime/contracts/sound-cues.js`: `/vocabulary`.
-  - `runtime/commands/author-level.js`, `runtime/runner/character-sheet.js`, `adapters-web/adapters/solver-recorded/index.js`: `/authoring`, or `/authoring/browser` in a browser bundle.
-  - `adapters-cli/cli/playtest-scenarios.js` and `playtest-scenarios.json`: `/authoring` (`loadPlaytestScenarios()` returns what the JSON holds).
-  - `ui-ascii/{game,screen,keymap,html}.js`: `/terminal`.
+  The file-path subpaths are unchanged.
 - Types for what is inside `session.view()`, and for `view()` and `frame().view` on the game controller and `createGame` (#1192): `PlayView`, `PlayPlayer`, `PlayActor`, `PlayHazard`, `PlayStatus` and the rest, exported from `/client`. These fields were `any`, so a misspelt field compiled. A strict TypeScript game now has to allow for `player` being null and for an actor's `vitals`, `affinities` and `motivations` being hidden by fog. JavaScript games are not affected.
 
 ### Changed (rules)
