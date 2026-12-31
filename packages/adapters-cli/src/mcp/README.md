@@ -280,7 +280,7 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 | agon_blockchain | External Adapters | Inspect blockchain adapter state. | rpcUrl, address, fixtureChainId, fixtureBalance, out, outDir |
 | agon_blockchain_mint | External Adapters | Mint a card through the blockchain adapter (fixture-only today, #836). | rpcUrl, card, owner, contract, tokenId, fixtureChainId, fixtureMint, out, outDir |
 | agon_blockchain_load | External Adapters | Load a minted card through the blockchain adapter (fixture-only today, #836). | rpcUrl, tokenId, owner, contract, fixtureChainId, fixtureLoad, out, outDir |
-| agon_sandbox_create | Sandbox / Interactive | Create a standalone Phaser sandbox session with budget enforcement. | budgetReceipt, budget, width, height, entityCategories |
+| agon_sandbox_create | Sandbox / Interactive | Create a standalone sandbox session with budget enforcement. | budgetReceipt, budget, width, height, entityCategories |
 | agon_sandbox_place | Sandbox / Interactive | Place and configure an entity in an existing sandbox session. | session, entityType, spec |
 | agon_sandbox_move | Sandbox / Interactive | Compose a single-tile move for an actor in a sandbox session. | session, actorId, direction, actionsOut |
 | agon_show_state | Sandbox / Interactive | Show current dungeon state for a run at the session cursor tick. | runId, visualization |
@@ -427,7 +427,7 @@ Example call:
 
 ```json
 {
-  "room": ["size=small;count=2;affinities=dark:emit:2"],
+  "room": ["size=small;count=2"],
   "hazard": ["x=2;y=3;affinity=fire;stacks=1"],
   "runId": "run_configure_rooms",
   "outDir": "/tmp/agon/configure"
@@ -474,7 +474,7 @@ Example call:
 ```json
 {
   "room": [
-    "size=small;count=2;affinities=dark:emit:2,fire:push:1"
+    "size=small;count=2"
   ],
   "budgetTokens": 120,
   "runId": "run_room_plan",
@@ -1631,7 +1631,7 @@ Expected output shape:
 
 ### Sandbox / Interactive
 
-Purpose: drive the interactive Phaser sandbox (session creation, entity placement, actor movement, pushing a compiled bundle to a connected browser UI) and step/inspect a run's tick cursor for a live harness session.
+Purpose: drive the interactive sandbox (session creation, entity placement, actor movement, pushing a compiled bundle to a connected browser UI) and step/inspect a run's tick cursor for a live harness session.
 
 #### `agon_sandbox_create`
 

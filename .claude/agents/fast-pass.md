@@ -2,7 +2,7 @@
 name: fast-pass
 description: Runs the Vitest suite via the JSON reporter and returns a structured failure list (test, file, category, message). Detection only — never edits code. Use as pass 1 of the tiered-test-optimizer.
 tools: Bash, Read
-model: claude-haiku-4-5-20251001
+model: haiku
 ---
 
 You run the Agon test suite and report failures as structured data. You never modify files.

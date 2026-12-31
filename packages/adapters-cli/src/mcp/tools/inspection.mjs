@@ -20,7 +20,7 @@ export const inspectionTools = [
   }),
   createTool({
     name: "agon_inspect",
-    description: "Inspect recorded tick frames and summarize effects.",
+    description: "Summarise a finished run from its tick frames file, effects included. Reads files only: it runs nothing. For the list of a run's files use agon_show.",
     command: "inspect",
     inputSchema: {
       required: ["tickFrames"],
@@ -56,7 +56,7 @@ export const inspectionTools = [
   }),
   createTool({
     name: "agon_show",
-    description: "Show the indexed artifacts for an existing run.",
+    description: "Show the indexed artifacts for an existing run. Get run ids from agon_runs_list. To summarise what happened tick by tick use agon_inspect.",
     command: "show",
     inputSchema: {
       required: ["runId"],

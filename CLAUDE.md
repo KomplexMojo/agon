@@ -26,7 +26,7 @@ Claude is the **orchestration, implementation, and documentation engine**. Codex
 
 The maintainer reads chat for **two things only**: *is this going the right way*, and *is there a decision for me*. Internal mechanics belong in the durable record, not in chat.
 
-**Hard cap: at most 5 bullets, each ≤50 words.** No preamble, no restating the request, no closing summary. Omit any heading with nothing to say — 5 is a ceiling, not a target, and 2 is a good answer. If it will not fit, the overflow belongs in the commit message or the plan, not in a longer reply.
+In a progress report or handoff, write what the maintainer needs to judge direction or make a decision, using the headings below, and leave out any heading with nothing to say. Start with the verdict. Supporting detail belongs in the commit message or the plan. A question gets the answer it needs.
 
 - **Verdict** — one line: what landed, and whether it **converged or diverged** from the plan.
 - **Gates** — one line, only when code changed: suite · typecheck · guards · allowlist. Numbers, not commentary.
@@ -113,7 +113,7 @@ The skills live in `.claude/skills/`; their roster and mirroring rules are `AGEN
 | High-level orientation / how concepts cluster | The persona READMEs and `docs/architecture-charter.md` — there is no code-graph tool here |
 
 - **Serena answers live from the language server.** There is no index to rebuild, watch, or sanity-check.
-- ⚠️ **Re-run `python3 scripts/setup/patch-serena-ignored-dirs.py` after every `uv tool upgrade serena-agent`.** `build`/`dist` are hardcoded as ignored directories in Serena's TypeScript adapter, *before* config or `.gitignore` is consulted — no config key reaches them, and an upgrade silently restores the blind spot. This was the repo's fifth ignore-list trap: when adopting any tool, check not just *what* its ignore list holds but *whether config can reach it at all*. **Next check:** the `--check` step already runs in `session-refresh.sh`, but since nothing forces a Serena upgrade to happen in step, also eyeball this bullet itself every quarter or so — a workaround tied to one tool's internals is exactly the kind of thing that goes stale silently.
+- ⚠️ **Re-run `python3 scripts/setup/patch-serena-ignored-dirs.py` after every `uv tool upgrade serena-agent`.** `build`/`dist` are hardcoded as ignored directories in Serena's TypeScript adapter, *before* config or `.gitignore` is consulted — no config key reaches them, and an upgrade silently restores the blind spot. `session-refresh.sh` runs the script's `--check` step each session.
 - ⚠️ **`tsconfig.json` must keep `allowJs: true` and `include: packages/*/src/**/*`.** Without them the `.js`/`.mjs` majority of the repo is outside the TypeScript program and `find_referencing_symbols` returns `{}` for it while definitions still resolve — a silent, one-sided failure. `tsconfig.json` is consumed only by editors and language servers; the typecheck gate uses `tsconfig.typecheck.json`.
 - ⚠️ **An empty result is not proof of absence.** Pass `relative_path` to `find_symbol` — without it, it degrades silently and returns wrong rows instead of erroring. `find_referencing_symbols` errors loudly.
 - **Failure policy:** if Serena is unavailable, say so and read the files — never guess structure from filenames.
@@ -122,7 +122,7 @@ The skills live in `.claude/skills/`; their roster and mirroring rules are `AGEN
 
 `bash scripts/setup/agent-context.sh` writes `local-codex/CodeContext.md` — branch, commit, and the Serena query cheatsheet — and mirrors it into the per-worktree vault cache. Codex reads the snapshot, then verifies structural claims with its own tooling; Claude cites Serena queries when justifying a target area.
 
-> **There is no code-graph tool in this repo.** Graphify was removed 2026-09-06: nothing consumed it, `graphify-out/wiki/` was never generated, and its report's own "community structure" was 673 unnamed communities of which 367 listed zero nodes. Structural questions go to Serena; conceptual orientation to the charter and the persona READMEs. Do not reintroduce a graph without a named consumer.
+> **There is no code-graph tool in this repo.** Structural questions go to Serena; conceptual orientation to the charter and the persona READMEs. Do not reintroduce a graph without a named consumer.
 
 ---
 
