@@ -365,6 +365,35 @@
         "--hazard",
         "x=2;y=2;affinity=fire;expression=emit;stacks=2;intensity=2;vitals=mana:200:40,durability:30:2"
       ]
+    },
+    {
+      "id": "matched-guard",
+      "note": "a defending warden whose only push the delver cancels steps out of reach instead of standing still while it is hit (#1180)",
+      "ticks": 40,
+      "args": [
+        "--room",
+        "size=medium;count=1",
+        "--delver",
+        "count=1;id=atk;affinity=earth;affinities=earth:push:2:1,fire:push:2:1;equip=earth:push,fire:push;motivation=attacking;vitals=health:30:2,mana:60:6,stamina:20:3,durability:10:1",
+        "--warden",
+        "count=1;id=def;affinity=fire;affinities=fire:push:2:1;equip=fire:push;motivation=defending;vitals=health:40:1,mana:40:4,stamina:12:2,durability:10:1"
+      ]
+    },
+    {
+      "id": "duel-fortify-corrode",
+      "note": "fortify pull attacker vs corrode push defender: a restoring pull defeats no one, so the attacker gives up and walks out, round the barrier its foe knocks it back from (#1168)",
+      "ticks": 80,
+      "args": [
+        "--room",
+        "size=small;count=1",
+        "--delver",
+        "count=1;id=atk;affinity=fortify;affinities=fortify:pull:3;equip=fortify:pull;motivation=attacking;vitals=health:30:2,mana:30:3,stamina:10:1,durability:10:1",
+        "--warden",
+        "count=1;id=def;affinity=corrode;affinities=corrode:push:3;equip=corrode:push;motivation=defending;vitals=health:30:2,mana:30:3,stamina:10:1,durability:10:1"
+      ],
+      "expect": {
+        "exit": true
+      }
     }
   ]
 }

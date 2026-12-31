@@ -2,6 +2,9 @@ import { normalizeVitals } from "../contracts/domain-constants.js";
 
 // M9: declared in contracts/artifacts.ts, re-exported here under the name importers use.
 import { VISUALIZATION_SNAPSHOT_SCHEMA } from "../contracts/artifacts.ts";
+import { ASCII_TERRAIN_GLYPHS } from "../contracts/terrain-glyphs.js";
+
+export { ASCII_TERRAIN_GLYPHS };
 
 export { VISUALIZATION_SNAPSHOT_SCHEMA };
 export const VISUALIZATION_SNAPSHOT_VERSION = 1;
@@ -16,19 +19,6 @@ export const ASCII_ENTITY_GLYPHS = Object.freeze({
   warden: "W",
   hazard: "H",
   resource: "R",
-});
-
-/**
- * The ASCII glyph for each terrain kind of a unified layout (`layout.data.terrain`).
- * A level's own `layout.data.render` legend, when present, uses the same keys.
- * Destructible barriers are actors, drawn with the `barrier` glyph.
- */
-export const ASCII_TERRAIN_GLYPHS = Object.freeze({
-  wall: "#",
-  floor: ".",
-  spawn: "S",
-  exit: "E",
-  barrier: "B",
 });
 
 /** The glyph for a cell the viewer has not seen (fog of war); `resource-bundle.js` maps it to the `fog` tile. */

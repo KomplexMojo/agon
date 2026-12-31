@@ -13,8 +13,8 @@ const MAX_LOOKS = 30_000_000;
 /** Things must be further apart than this, or they touch (#370) or one sits in the other's field (#403, #473). */
 function clearance(left, right) {
   if (left.actor && right.actor) return 0;
-  if (left.actor) return left.reach;
-  if (right.actor) return right.reach;
+  if (left.actor) return Math.max(left.reach, left.offRingOf?.has(right.key) ? 1 : 0);
+  if (right.actor) return clearance(right, left);
   return Math.max(1, left.reach, right.reach);
 }
 
@@ -34,9 +34,10 @@ function everyoneFits(domains) {
 }
 
 /**
- * `things[i]` is `{ actor, reach, candidates }`, in objective order, with candidates as ascending
- * indexes into `cells`. `relations` are `{ left, right, near?, far? }` over things: at most `near`
- * or at least `far` cells between them. `fixedPoints` are hazards and resources in place, `{ x, y, reach }`.
+ * `things[i]` is `{ key, actor, reach, candidates, offRingOf? }`, in objective order, with candidates as
+ * ascending indexes into `cells`; `offRingOf` holds the keys of the pickups an actor must not touch (#1186).
+ * `relations` are `{ left, right, near?, far? }` over things: at most `near`
+ * or at least `far` cells between them. `fixedPoints` are hazards and resources in place, `{ key, x, y, reach }`.
  * Returns each thing's cell, or null when no seating keeps everything apart or none was found in time.
  */
 export function firstSeating({ cells, things, relations = [], fixedPoints = [] }) {

@@ -247,6 +247,9 @@ any field differs from `DEFAULT_VITALS`; the create result lists them under `vit
 is above its mana max: core never pays more than the pool holds, so that cast is never made and the Actor
 falls through to a weaker slot. It reports and changes nothing; `agon create` lists the rows under
 `unaffordableCasts` and warns on stderr.
+`reportUnpayableUpkeep` (#1185) does the same for a trap: each emit or draw whose upkeep a turn is above its
+mana max (no `mana=` is a max of 0), which goes off on the first turn and never comes back. `agon create`
+lists the rows under `unpayableTraps` and warns on stderr.
 
 The existing `configurator_satisfiability` constraint domain remains reserved for Z9 object-placement
 assignment, which is a genuine combinatorial search. It uses
@@ -449,7 +452,11 @@ sits inside another's lasting field (#403): an object whose emit or draw reaches
 counting the others within R of the cell it takes (one big-M row per candidate cell), and the total
 is minimised; objects with no field only keep from touching. An actor the search seats (a tactic's
 guard or retinue minion) with a lasting field of reach R >= 1 gets the same slack over the hazards and
-resources within R (#473), so a tactic never seats a field on the loot. Objects
+resources within R (#473), so a tactic never seats a field on the loot.
+Before all of that, a creature a tactic seats (`offRings`, from `compileTactics`) keeps off the king-move ring round
+every pickup (#1186), field or none, so the pickup's cage closes: one slack per creature counts the pickups it touches
+(`off_pickup_rings`). A pair an authored `--place` puts within 1 is not counted. When they cannot all keep off, each
+in turn does if the rest can still be seated, and the placement returns the others as `onRings`. Objects
 already in place (authored, or placed with the layout) count, their fields too. The
 problem uses binary placement variables plus integer path-flow variables, allowing both platform Z3
 adapters to compile it through their generic linear solver without learning Configurator policy.
@@ -556,6 +563,18 @@ times as many turns before the answer is `deferred`. Z3 was measured against the
 the verdict is in `docs/design/winnability-solver-ledger.md`. Pinned by
 `tests/personas/configurator/configurator-winnable.test.mjs`.
 
+### Actor references (#1187)
+
+`actor-refs.js` owns which names a spec may use for an actor. `resolveActorRefs` turns a spec's own id
+(`guard`) into the built id (`guard-1`) in every field that names an actor, as the specs are read, and
+refuses an id that stands for several actors. `requireKnownStrategyTargets` refuses a built level whose
+strategies name nobody; a level loaded for play is not checked (the goal stalls).
+
+### Seats in a run with no player (#1199)
+
+`autoplay.js`: `autoplaySeats` gives each `user_controlled` actor the motivations to play itself, and
+`idleSeats` names those that only waited in a run. The Allocator prices what autoplay adds.
+
 ### Relational placement constraints (#301, 2026-10-18)
 
 `placement-constraints.js` owns the shape, the `--place` grammar (`parsePlacementConstraint`,
@@ -591,6 +610,8 @@ compiles each it knows into #301 placement constraints over the level's own ward
 placement search seats them. Every tactic gets a report row, which the build returns as
 `tacticReport` and `agon create` appends to its `placementReport`; one not compiled yet is
 `{ tactic, params?, applied: false, note }`, so an asked-for tactic is never silently dropped.
+Its creatures keep off the ring round every pickup, where they would leave its cage open; `noteOnRings` says on the
+row who could not: `too little room to keep <ids> off the ring round <pickup>` (#1186).
 What the tactics add together must fit the level (#1041, `tactic-fit.js`): while the placement could not give
 every thing and every actor a tile (`levelSeats`, which counts by the rules of `placeActors`), the tactic adding the most gives one up, and its row says
 `the level has tiles for k of n minions` (or `hazards`). When giving things up does not help, nothing is, and the

@@ -57,9 +57,12 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
     if (context.contacts) copy.contacts = structuredClone(context.contacts);
     if (context.fields) copy.fields = structuredClone(context.fields);
     if (context.retreats) copy.retreats = structuredClone(context.retreats);
+    if (context.blockers) copy.blockers = structuredClone(context.blockers);
     if (context.allies) copy.allies = structuredClone(context.allies);
     if (context.patrols) copy.patrols = structuredClone(context.patrols);
     if (context.spentCasts) copy.spentCasts = structuredClone(context.spentCasts);
+    if (context.stalemates) copy.stalemates = structuredClone(context.stalemates);
+    if (context.heldBack) copy.heldBack = structuredClone(context.heldBack);
     if (context.flinches) copy.flinches = structuredClone(context.flinches);
     return { state, context: copy };
   }
@@ -128,6 +131,16 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete nextContext.contacts;
     }
 
+    // #1104 — per actor, the cells it knows are blocked though it does not see them now.
+    const blockerEntry = payload.blockerEntry;
+    if (blockerEntry && typeof blockerEntry.actorId === "string" && blockerEntry.actorId) {
+      const blockers = { ...(context.blockers || {}) };
+      if (Object.keys(blockerEntry.entry ?? {}).length > 0) blockers[blockerEntry.actorId] = structuredClone(blockerEntry.entry);
+      else delete blockers[blockerEntry.actorId];
+      if (Object.keys(blockers).length > 0) nextContext.blockers = blockers;
+      else delete nextContext.blockers;
+    }
+
     // #1109 — per actor walking out: harmful cells it remembers, and its rest after a lethal field.
     const fieldEntry = payload.fieldEntry;
     if (fieldEntry && typeof fieldEntry.actorId === "string" && fieldEntry.actorId) {
@@ -166,6 +179,26 @@ export function createActorStateMachine({ initialState = ActorStates.IDLE, clock
       else delete spentCasts[spentEntry.actorId];
       if (Object.keys(spentCasts).length > 0) nextContext.spentCasts = spentCasts;
       else delete nextContext.spentCasts;
+    }
+
+    // #1168 — per attacker, how little each target it has struck had left, and its casts since without getting there.
+    const stalemateEntry = payload.stalemateEntry;
+    if (stalemateEntry && typeof stalemateEntry.actorId === "string" && stalemateEntry.actorId) {
+      const stalemates = { ...(context.stalemates || {}) };
+      if (Object.keys(stalemateEntry.entry ?? {}).length > 0) stalemates[stalemateEntry.actorId] = structuredClone(stalemateEntry.entry);
+      else delete stalemates[stalemateEntry.actorId];
+      if (Object.keys(stalemates).length > 0) nextContext.stalemates = stalemates;
+      else delete nextContext.stalemates;
+    }
+
+    // #1180 — per fighter, whom it holds back from and why, and when they last struck it.
+    const heldBackEntry = payload.heldBackEntry;
+    if (heldBackEntry && typeof heldBackEntry.actorId === "string" && heldBackEntry.actorId) {
+      const heldBack = { ...(context.heldBack || {}) };
+      if (Object.keys(heldBackEntry.entry ?? {}).length > 0) heldBack[heldBackEntry.actorId] = structuredClone(heldBackEntry.entry);
+      else delete heldBack[heldBackEntry.actorId];
+      if (Object.keys(heldBack).length > 0) nextContext.heldBack = heldBack;
+      else delete nextContext.heldBack;
     }
 
     // #1120 — per reflexive actor, the field sources it flinched from, and when.

@@ -134,7 +134,7 @@ function buildGameplayBundleFromRunArtifacts({
   };
 }
 
-export async function summarizeRunOutput({ outDir, args, pricingReport } = {}) {
+export async function summarizeRunOutput({ outDir, args, pricingReport, autoplay, warnings } = {}) {
   const runSummary = await readJsonIfExists(join(outDir, "run-summary.json"));
   const resolvedSimConfigPath = join(outDir, "resolved-sim-config.json");
   const resolvedInitialStatePath = join(outDir, "resolved-initial-state.json");
@@ -235,6 +235,8 @@ export async function summarizeRunOutput({ outDir, args, pricingReport } = {}) {
     artifactPaths,
     ticks: runSummary?.metrics?.ticks,
     ...(pricingReport ? { pricingReport } : {}),
+    ...(autoplay ? { autoplay } : {}),
+    ...(warnings ? { warnings } : {}),
   };
 }
 

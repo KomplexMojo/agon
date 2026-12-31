@@ -276,7 +276,8 @@ Inputs/outputs:
 ### `runs list`
 Lists prior runs from the output root with their status, inputs, and key outputs in newest-first
 order. This is the index command for automation callers that need to enumerate recent runs before
-drilling into a specific `runId` with `show`.
+drilling into a specific `runId` with `show`. A command folder that cannot be read (a file that is not JSON) is
+listed with `status: "unreadable"` and an `error` naming the file; the other runs are listed as usual.
 
 Inputs/outputs:
 - Input: optional `--limit N`, `--since <ISO date>`, and `--out-dir`.
@@ -337,7 +338,7 @@ agon play-session start --session g2 --load artifacts/games/g.json    # reopen a
 
 - Output: `{ ok, action, name, session, level, turns, status, active, party, aiControlled?, orders?, inSight, legal, battleLog, results?, hud, screen, saved?, ended? }`.
   `party` is every actor authored `user_controlled` (the actors a player may seat); an actor authored `ai_controlled` (any role, hazards too) may also be seated, commanded and ordered by an AI through the same tools and is listed under `aiControlled`. Both lists give each actor a short label
-  (`D1`, `D2`), position, motivations and status; `legal` is the commands the seat can try now (#653; a step or sprint through a cell out of sight carries `unseen: true`, since a barrier can stand there unseen and core refuses it with ActorCollision, #672; a move onto or across a trap or a pickup is offered, and its label names it, #1007; so is a move through a barrier the seat raised itself, #1044), `legalNote` appears when stamina is why no step is offered (what a step costs, soak included, what you have, what waiting gives back, #671), `battleLog` the last 20 lines of the Annotator's battle log for the seat, newest last; `inSight` is every other actor and trap the seated actor sees now (an actor your side has hit adds `condition: { band, age, struckVital?, struckBand? }`, how hurt it looked (and the armour or other vital the hit wore down) and how many ticks ago, `unknown` once faded; never its vitals, #692),
+  (`D1`, `D2`), position, motivations and status; `legal` is the commands the seat can try now (#653; a step or sprint through a cell out of sight carries `unseen: true`, since a barrier can stand there unseen and core refuses it with ActorCollision, #672; a move onto or across a trap or a pickup is offered, and its label names it, #1007; so is a move through a barrier the seat raised itself, #1044), `legalNote` appears when stamina is why no step is offered (what a step costs, soak included, what you have, what waiting gives back, #671), `battleLog` the last 20 lines of the Annotator's battle log for the seat, newest last; `inSight` is every other actor and trap the seated actor sees now (an actor your side has hit adds `condition: { band, age, struckVital?, struckBand? }`, how hurt it looked (and the armour or other vital the hit wore down) and how many ticks ago, `unknown` once faded; never its vitals, #692; a fighter that does not cast because its casts do nothing to someone adds `holdsBack: { reason, targetId, targetLabel }`, #1180),
   with labels and motivations (the stack that explains how each acts on its own).
 - `--actor <id|label>` seats a party member before anything is played; a companion or warden answers `not_playable`
   in `results`. `--commands` is a JSON array of `{ kind, params?, actorId? }` (the play commands `move`, `wait`,
@@ -536,7 +537,9 @@ Inputs/outputs:
 - `--tactic` (repeatable, `tactics` on `agon_create`) asks for a placement tactic: `<ambush|retinue|minefield|shrine|torch|boss_room|maze>[;key=value...]`.
   The Director reads it and refuses an unknown tactic, naming the known ones; the list rides in the plan
   (`directives.tactics`) and the BuildSpec (`plan.hints.tactics`), and the result echoes it as `tactics`. Each tactic
-  gets a row in `placementReport`. `ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true]` (#398) puts that
+  gets a row in `placementReport`. A creature a tactic seats keeps off the cells round every resource, so the resource's
+  cage closes, unless `--place` puts it there; with too little room for that the level still builds and the row's `note`
+  names who stands there (#1186). `ambush[;guards=<n>][;resources=<n>][;room=<id>][;visible=true]` (#398) puts that
   many of the level's resources (default 1) in a room (`room=`, else one picked from the seed, never the entry room)
   and seats that many of its wardens (default 2) there out of sight of the room's doorways; `visible=true` seats them
   in the open within 2 of the loot instead. A room that can't hide them all hides what fits and the row says so
@@ -634,19 +637,25 @@ Inputs/outputs:
   A vital written exactly as the default (`health:1:0`, `mana:0:0`, `stamina:0:0`, `durability:1:0`) counts as unset.
   A held push or pull that costs more mana than the actor's mana max can never be cast; it is kept, warned on stderr,
   and listed in the result's `unaffordableCasts` as `{ actorId, affinity, range, intensity, mana, manaMax }` (#732).
+- A trap (`--hazard`, or one a tactic adds) whose emit or draw costs more mana a turn than its mana max can
+  never stay lit. It is kept, warned about on stderr and listed in the result's `unpayableTraps` as
+  `{ actorId, affinity, range, intensity, upkeep, manaMax }` (#1185). A trap with no `mana=` has a max of 0.
 - `--delver` and `--warden` accept `strategy=`: standing orders each actor the card makes follows on its own turns.
   Compact goals run in order: `reach:exit|reach:<x>/<y>`, `defeat:<id>`, `take:<id>`, `guard:<id>[:radius]`,
   `follow:<id>[:distance]`, `lead:<id>[:distance]` (to the exit), `hold:<x>/<y>:<ticks>`, `survive[:distance]`.
   JSON `{ goals, tactics? }` (inline or a `.json` file) adds tactics, `{ when, do }` rules checked first each turn.
   `goal_oriented` actors follow the goals, `strategy_focused` and `user_controlled` the tactics too; any other actor
   ignores it. The level keeps strategies in `initial-state.json` under `strategies`, keyed by actor id; the result's
-  `strategyReport` lists ignored parts and target ids the level lacks (reported, never refused). Strategies are free;
+  `strategyReport` lists ignored parts (reported, never refused). A target id the level lacks is refused (#1187). Strategies are free;
   the thinking motivation is what is priced.
   ```bash
   node packages/adapters-cli/src/cli/agon.mjs create --room "size=medium;count=2" \
     --delver "count=1;id=hero;affinity=light;motivation=user_controlled" \
     --delver "count=5;id=pal;affinity=earth;motivation=exploring+goal_oriented;strategy=follow:hero-1:2"
   ```
+- Every field that names an actor (`escort=`, `leader=`, `strategy=` targets, `--tactic`'s `leader=`, `--place`'s
+  `delver:`/`warden:`, `--objective`'s `actorId=`/`actorIds=`) takes the spec's own `id=` (`guard`) or the built id
+  (`guard-1`). A spec `id=` with `count` above 1 is refused, naming its actors (#1187).
 - `--delver` and `--warden` accept `escort=<id>[:<distance>]` for an `escorting` actor (#251): the ally it keeps near
   and within how many tiles. Leave the id out (`escort=:3`) to keep the default ally, the playable delver; leave the
   distance out for the default, 2. The level keeps escorts in `initial-state.json` under `escorts`, keyed by actor id;
@@ -1005,6 +1014,13 @@ bundle-free so CLI run output remains artifact-for-artifact equivalent to the br
 host's run output. The run also persists the Allocator-issued
 `runtime-budget-receipt.json`; when a gameplay bundle is stitched, it includes that
 artifact unchanged. The stitched bundle is the one file a client loads to play the run back.
+
+A run has no player, so a `user_controlled` actor does only what its other motivations do; one that only waited is named
+under `warnings` (`code: "idle_seat"`). `--autoplay` (#1199) has the computer play every such actor: it drops
+`user_controlled` and adds what is missing to move and think (`exploring` when it has no mobility and is not
+`attacking`; `goal_oriented` when it has no cognition; `strategy_focused` when its strategy has tactics). The Allocator
+prices the changed level as it does any override, the result lists the seats under `autoplay`, and the level as played is
+written to `resolved-initial-state.json` with its receipt.
 
 ### `configurator`
 Build `SimConfigArtifact` + `InitialStateArtifact` outputs from deterministic configurator inputs.

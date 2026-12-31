@@ -6,6 +6,9 @@
  */
 import { HUD_VITAL_LABELS } from "../render/actor-hud-model.js";
 import { formatMessage, msg, REJECTION_MESSAGES } from "./message-catalogue.js";
+import { LEVELS, motivationNote } from "./message-words.js";
+
+export { LEVELS, aimLabel, grantLabel, keyLabel, lootLabel, motivationNote, revealNote, signed } from "./message-words.js";
 
 /**
  * An affinity's range and intensity as `r6 ×2` (#345). A slot run below what is held shows
@@ -67,43 +70,9 @@ export function affinityLabel(pair) {
   return `${pair.kind} ${pair.expression} ${slotLevelLabel(null, pair)}`;
 }
 
-/**
- * What an equipped affinity runs at, per number: what is held unless run lower. `stacks`
- * is its range (#230), `intensity` its strength (#345).
- */
-export const LEVELS = Object.freeze({
-  stacks: { running: "equippedAffinityStacks", held: (pair) => pair.stacks, name: "range" },
-  intensity: { running: "equippedAffinityIntensity", held: (pair) => pair.intensity ?? 1, name: "intensity" },
-});
 export function runningLevel(player, pair, field) {
   const running = player?.[LEVELS[field].running]?.[`${pair.kind}:${pair.expression}`];
   return Number.isInteger(running) ? running : LEVELS[field].held(pair);
-}
-
-/** Where an aimed tile is from the player, in steps: "2 east, 1 north of you". */
-export function aimLabel(from, to) {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const parts = [...(dx ? [`${Math.abs(dx)} ${dx > 0 ? "east" : "west"}`] : []),
-    ...(dy ? [`${Math.abs(dy)} ${dy > 0 ? "south" : "north"}`] : [])];
-  return parts.length ? `${parts.join(", ")} of you` : "under you";
-}
-
-export function keyLabel(affinityKey) {
-  return String(affinityKey || "").replace(":", " ");
-}
-
-/** An actor's motivation stack, in brackets after its name (#310); nothing when it has none. */
-export function motivationNote(motivations) {
-  return Array.isArray(motivations) && motivations.length > 0 ? ` (${motivations.join(", ")})` : "";
-}
-
-/**
- * What you can read of an actor you see (#416): its motivations once light reveals it, `(?)`
- * while nothing does (the view leaves its properties out).
- */
-export function revealNote(actor) {
-  return actor?.revealed === 0 ? " (?)" : motivationNote(actor?.motivations);
 }
 
 /** A vital change as the HUD names it: `HP −8`, `MP +3` (#463). */
@@ -160,7 +129,6 @@ export function allyWarningLines(view) {
   return allyWarningData(view).map((line) => formatMessage(line));
 }
 
-export const signed = (value) => `${value < 0 ? "\u2212" : "+"}${Math.abs(value)}`;
 export const VITAL_LINE_LIMIT = 3;
 
 /**
@@ -199,21 +167,6 @@ export const castable = (player) => player?.castableAffinities || {};
 
 /** Equipped keys in equip order, as the play session reports them. */
 export const equippedKeys = (player) => player?.equippedAffinityKeys || [];
-
-/** What a vital grant changes: `MP max +5, regen +1` for a lasting grant, `HP +5` for a consumable (#487). */
-export function grantLabel(item) {
-  const lasting = item.permanenceMode !== "consumable";
-  return (item.vitals || []).map((grant) => {
-    const name = HUD_VITAL_LABELS[grant.key] ?? grant.key;
-    const sign = (n) => `${n < 0 ? "\u2212" : "+"}${Math.abs(n)}`;
-    return [`${name}${lasting ? " max" : ""} ${sign(grant.delta)}`, ...(grant.regen ? [`regen ${sign(grant.regen)}`] : [])].join(", ");
-  }).join("; ");
-}
-
-export function lootLabel(item) {
-  if (item.kind === "affinity") return `${item.affinity} ${item.expression}`;
-  return item.vitals?.length ? grantLabel(item) : "a vital boost";
-}
 
 /** Why `g` finds nothing (#479): who is next to the player and why their holdings are closed. */
 export function takeRefusalData(view) {

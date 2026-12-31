@@ -62,6 +62,9 @@ const configuratorApplyAuthoredActorVitalFloors = createConfiguratorPersona({ cl
 // #732: the casts an authored actor holds but its mana max can never pay for, for the create result.
 const configuratorReportUnaffordableCasts = createConfiguratorPersona({ clock: UNUSED_CLOCK })
   .authorCandidates.reportUnaffordableCasts;
+// #1185: the traps whose upkeep their mana max can never pay, for the create result.
+const configuratorReportUnpayableUpkeep = createConfiguratorPersona({ clock: UNUSED_CLOCK })
+  .authorCandidates.reportUnpayableUpkeep;
 
 const SCHEMAS = Object.freeze({
   solverRequest: SOLVER_REQUEST_SCHEMA,
@@ -245,6 +248,7 @@ export async function orchestrateBuild({
   // #371: values someone set that a vital floor raised, for the create result.
   const vitalsReport = [];
   const unaffordableCasts = [];
+  const unpayableTraps = [];
   let fieldReport;
   let solverRequest = null;
   let solverResult = null;
@@ -498,6 +502,8 @@ export async function orchestrateBuild({
       // #301: the authored relational placement constraints, then the compiled tactics (#398).
       ...(compiled.placement.length > 0 ? { placement: compiled.placement } : {}),
       ...(keepOpen.length > 0 ? { keepOpen } : {}),
+      // #1186: the creatures a tactic seats keep off the pickups' cages.
+      ...(compiled.offRings.length > 0 ? { offRings: compiled.offRings } : {}),
       meta: createBuildMeta(spec, producedBy, "object_placement"),
     });
     if (!objectPlacement?.ok) {
@@ -748,6 +754,9 @@ export async function orchestrateBuild({
 
     resolvedActors = resolvedActors || actorsInput.actors;
     const barrierCellKey = (point) => `${point?.x},${point?.y}`;
+    // #1185: asked once every trap is seated (authored, tactic and field ones) and the unaffordable dropped.
+    unpayableTraps.push(...placedActors.filter((actor) => actor?.category === "hazard")
+      .flatMap(configuratorReportUnpayableUpkeep));
     const rosterBeforeBarriers = [...actorsInput.actors, ...placedActors];
     const occupiedBeforeBarriers = new Set(
       rosterBeforeBarriers
@@ -823,6 +832,9 @@ export async function orchestrateBuild({
     if (bossRoom) {
       compiledTacticReport = configuratorBuild.finishBossRoom({ report: compiledTacticReport, layout, actors: actorsInput.actors });
     }
+    if (objectPlacement.onRings) {
+      compiledTacticReport = configuratorBuild.noteOnRings({ report: compiledTacticReport, onRings: objectPlacement.onRings });
+    }
     if (maze) {
       compiledTacticReport = configuratorBuild.finishMaze({ report: compiledTacticReport, layout, actors: actorsInput.actors });
     }
@@ -856,6 +868,8 @@ export async function orchestrateBuild({
     if (favour.length > 0) {
       fieldReport = configuratorBuild.finishFieldConditions({ conditions: favour, report: fieldReport, layout, actors: initialState.actors });
     }
+    // #1187 — a strategy may name only actors the level has.
+    configuratorBuild.requireKnownStrategyTargets(initialState);
     // #867 — the level's objectives, checked by the Configurator against the roster it just built.
     simConfig = configuratorBuild.withLevelObjectives({ simConfig, initialState, objectives: configuratorInputs?.objectives });
     // #893 — objectives are free; the Allocator lists them on the receipt as zero-cost lines.
@@ -953,6 +967,7 @@ export async function orchestrateBuild({
     solverDecisions,
     vitalsReport,
     unaffordableCasts,
+    unpayableTraps,
     spendProposal,
     budgetReceipt,
     affinityRules,

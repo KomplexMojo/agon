@@ -368,8 +368,8 @@ changes, never inside the loop. It is where comparison and qualification happen.
 the working clones, or the program docs below while the Codex effort is in flight — that includes
 committing its loose working-tree changes, moving files into git, or tidying. Report state; change nothing.
 
-- **The catalog and harness are under source control**, on agon's `codex/benchmark-catalog` branch (working clone `~/Documents/GitHub/agon-benchmark`). 28 tracked files under `tools/remote-ollama-control/benchmarks/` — the canonical content-gen catalog is **100 scenarios** (25 simple · 25 affinity · 25 complex · 25 constrained) plus the execution and abstract-plan catalogs and their schemas. Results publish to the `benchmark-results` branch.
-- **That branch has not merged**: 9 ahead of `main`, 20 behind. agon `main` no longer carries a harness; the copy that was under `tools/` is in agon-ops (#871).
+- **The catalog and harness are under source control in agon-ops** (#871), under `tools/remote-ollama-control/benchmarks/` — the canonical content-gen catalog is **100 scenarios** (25 simple · 25 affinity · 25 complex · 25 constrained) plus the execution and abstract-plan catalogs and their schemas. Results publish to the `benchmark-results` branch on agon's origin.
+- **agon `main` carries no harness.** The former `codex/benchmark-catalog` branch is not on origin and is not a source for anything; the copy that was under `tools/` is in agon-ops (#871).
 - `codex/benchmark-e3` exists **only locally** (`~/Documents/GitHub/agon-benchmark-e3`), with no commits of its own — its E3 work is entirely uncommitted working-tree change.
 - **The program roadmap and execution record are NOT under source control:** `local-codex/Plan-Benchmark.md` and `local-codex/Documentation-Benchmark.md` — `local-codex/` is gitignored, and unlike `Plan.md` these two are real files, not vault symlinks. They exist on one machine with no backup.
 - Run output (`tools/remote-ollama-control/results/`, 7.6 GB) is gitignored by design and stays that way.

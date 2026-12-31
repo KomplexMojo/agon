@@ -6,8 +6,7 @@
  *
  * Additive changes (a new field) are a minor engine version; a removed or renamed field is a
  * breaking change named in `CHANGELOG.md`. `PLAY_VIEW_VERSION` bumps only on a breaking change.
- * Values inside these fields (an actor's `vitals`, a `field` cell) keep their own shape; this lists
- * names, not nested value types.
+ * This lists names; `play-view-types.ts` gives each field's type, and the values inside it (#1192).
  */
 export const PLAY_VIEW_VERSION = 1;
 
@@ -40,13 +39,14 @@ export const PLAY_VIEW_PLAYER_FIELDS = Object.freeze({
 /**
  * Each entry of `view().actors` and `view().hazards`. With fog, `revealed` is how much of it the light
  * shows: at 0 its `vitals`, `affinities` and `motivations` are absent (#416), so read them only when present.
- * `restores` (#989) is on every hazard and on nothing else.
+ * `restores` (#989) is on every hazard and on nothing else. `holdsBack` (#1180) is on a fighter that
+ * does not cast because its casts do nothing: `{ reason: "casts_take_nothing", targetId, targetLabel }`.
  */
 export const PLAY_VIEW_ACTOR_FIELDS = Object.freeze({
   required: Object.freeze(["id", "role", "position", "blocksMovement", "activeAffinityKey"]),
   optional: Object.freeze([
     "vitals", "affinities", "motivations", "revealed", "label", "facing", "moved", "condition", "fixture", "soaked",
-    "affinityExhausted", "affinityOff", "affinityUnpayable", "tokenCost", "pickup", "minionRole", "restores",
+    "affinityExhausted", "affinityOff", "affinityUnpayable", "tokenCost", "pickup", "minionRole", "restores", "holdsBack",
   ]),
 });
 

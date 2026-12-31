@@ -653,6 +653,7 @@ export async function createPlaySession({
   /**
    * Where the seat stands and how the level is going. `endedBy` says the seat has nothing left to play,
    * and why, as the Moderator judges it (#893): "exited", "defeated", or "won" for a level won in place.
+   * @returns {import("../contracts/play-view-types.ts").PlayStatus}
    */
   function status() {
     const seat = statusOf(activeId);
@@ -679,6 +680,14 @@ export async function createPlaySession({
   function cognition() {
     const frame = runtime.getTickFrames().at(-1);
     return structuredClone(frame?.personaViews?.actor?.context?.cognition ?? {});
+  }
+
+  // #1180: why a fighter in sight does not cast, as the Actor keeps it: whom its casts take nothing from.
+  // Told of actors in sight, about the party or someone else in sight.
+  function withHoldsBack(actor, inSight) {
+    const { targetId, reason } = runtime.getTickFrames().at(-1)?.personaViews?.actor?.context?.heldBack?.[actor.id] ?? {};
+    if (!reason || !(partyIds.includes(targetId) || inSight.some((other) => other.id === targetId))) return actor;
+    return { ...actor, holdsBack: { reason, targetId, targetLabel: labels.get(targetId) ?? null } };
   }
 
   // Every actor id a strategy names may be given as a label.
@@ -1093,6 +1102,7 @@ export async function createPlaySession({
     });
   }
 
+  /** @returns {import("../contracts/play-view-types.ts").PlayView} */
   function view() {
     const fogOn = fog && !runtime.hasActorExited(activeId);
     const snapshot = readSnapshot();
@@ -1125,7 +1135,7 @@ export async function createPlaySession({
     return {
       ...built,
       // #692: what our side's hits read of each actor in sight (a band and its age), never its vitals.
-      ...(Array.isArray(built.actors) ? { actors: built.actors.map((actor) => withFacing(withCondition(actor, tickNow))) } : {}),
+      ...(Array.isArray(built.actors) ? { actors: built.actors.map((actor) => withHoldsBack(withFacing(withCondition(actor, tickNow)), built.actors)) } : {}),
       ...(Array.isArray(built.hazards) ? { hazards: built.hazards.map((actor) => withCondition(actor, tickNow)) } : {}),
       ...(built.player ? { player: withFacing(built.player) } : {}),
       party: partyView(snapshot),

@@ -45,6 +45,7 @@ import {
   applyAffinityDerivedVitalRequirements,
   applyAuthoredActorVitalFloors,
   reportUnaffordableCasts,
+  reportUnpayableUpkeep,
   applyMotivationDerivedVitalRequirements,
   applyViabilityDerivedVitalRequirements,
   assessDelverStructure,
@@ -97,10 +98,12 @@ import { composeMixedRooms } from "./mixed-room-composition.js";
 import { placeActors } from "./actor-placement.js";
 import { prepareObjectPlacement, completeObjectPlacement, levelObjectRequests } from "./object-placement.js";
 import { parsePlacementConstraint, normalizePlacementConstraints } from "./placement-constraints.js";
+import { requireKnownStrategyTargets, resolveActorRefs } from "./actor-refs.js";
+import { autoplaySeats, idleSeats } from "./autoplay.js";
 import { checkLevelObjectives, parseObjectiveSpec, withLevelObjectives } from "./objective-authoring.js";
 import { checkLevelWinnable, describeWinnable, requireLevelWinnable } from "./winnability.js";
 import { characterStateFromActor, seatArrivingCharacter, validateCharacterState } from "./character-carry.js";
-import { baitsOf, reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
+import { baitsOf, noteOnRings, reportTactics, compileTactics, validateTactics, themedTacticAdditions } from "./tactic-report.js";
 import { composeRetinue, fitRetinues, minionRolesOf, RETINUE_ROLES } from "./retinue.js";
 import { fitTacticHazards, composeFieldHazard, minefieldOpenCells } from "./minefield.js";
 import { describeFieldCondition, fieldConditionOptions, finishFieldConditions, parseFieldConditionSpec, planFieldCondition, seatFieldConditions } from "./field-condition.js";
@@ -405,6 +408,8 @@ export function attachConfiguratorServices({ fsm } = {}) {
     applyAuthoredActorVitalFloors,
     /** #732 — held casts dearer than the actor's mana max: reported, never raised. */
     reportUnaffordableCasts,
+    /** #1185 — a trap's emit or draw dearer a turn than its mana max: reported, never raised. */
+    reportUnpayableUpkeep,
     /**
      * "What are this card's vitals, with defaults applied?" — a question about card
      * shape, which is why the Allocator asks it rather than answering it. It priced
@@ -494,6 +499,10 @@ export function attachConfiguratorServices({ fsm } = {}) {
     completeObjectPlacement,
     levelObjectRequests,
     parsePlacementConstraint,
+    requireKnownStrategyTargets,
+    resolveActorRefs,
+    autoplaySeats,
+    idleSeats,
     normalizePlacementConstraints,
     parseObjectiveSpec,
     checkLevelObjectives,
@@ -507,6 +516,7 @@ export function attachConfiguratorServices({ fsm } = {}) {
     validateCharacterState,
     reportTactics,
     compileTactics,
+    noteOnRings,
     validateTactics,
     themedTacticAdditions,
     fitRetinues,

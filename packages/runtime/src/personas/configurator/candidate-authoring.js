@@ -44,8 +44,9 @@ import {
   SPEND_PROTOCOL_SCHEMA_VERSION,
 } from "../../contracts/spend-protocol.js";
 import { actorStrategyDepth, actorStrategyIgnoredParts } from "../actor/persona.js";
-import { resolveAffinityManaCost } from "./affinity-rules.js";
+import { resolveAffinityManaCost, resolveAffinityUpkeep } from "./affinity-rules.js";
 import { leftoverCategory } from "./unified-actors.js";
+import { strategyTargets } from "./actor-refs.js";
 import { normalizeMotivations } from "./motivation-loadouts.js";
 import {
   assessActorLogicalValidity,
@@ -239,11 +240,7 @@ export function reportActorStrategies(initialState) {
     if (!strategy) continue;
     const motivations = Array.isArray(actor.motivations) ? actor.motivations : [];
     const ignored = actorStrategyIgnoredParts(strategy, motivations);
-    const named = [
-      ...(strategy.goals || []).map((goal) => goal?.target),
-      ...(strategy.tactics || []).flatMap((tactic) => [tactic?.when?.defeated, tactic?.do?.params?.targetId]),
-    ].filter((id) => typeof id === "string" && id !== "nearest_hostile");
-    const unknownTargets = [...new Set(named.filter((id) => !ids.has(id)))];
+    const unknownTargets = [...new Set(strategyTargets(strategy).filter((id) => !ids.has(id)))];
     if (ignored.length === 0 && unknownTargets.length === 0) continue;
     findings.push({ actorId: actor.id, depth: actorStrategyDepth(motivations),
       ...(ignored.length > 0 ? { ignored } : {}), ...(unknownTargets.length > 0 ? { unknownTargets } : {}) });
@@ -358,6 +355,31 @@ export function reportUnaffordableCasts(actor) {
     const mana = resolveAffinityManaCost({ rules: null, kind, expression, stacks: range, intensity });
     if (Number.isInteger(mana) && mana > manaMax) {
       report.push({ actorId: actor.id, affinity: `${kind}:${expression}`, range, intensity, mana, manaMax });
+    }
+  }
+  return report;
+}
+
+/**
+ * #1185 — the lasting affinities a trap holds but can never pay for: an emit or draw whose upkeep a
+ * turn is above its mana max (no pool is a max of 0). Core switches it off on the first turn and only
+ * brings it back when full mana can pay (#441), so it never does. Reported, never raised: the
+ * authored pool stands. Returns `[{ actorId, affinity, range, intensity, upkeep, manaMax }]`.
+ */
+export function reportUnpayableUpkeep(actor) {
+  const affinities = Array.isArray(actor?.affinities) ? actor.affinities : [];
+  const manaMax = actor?.vitals?.mana?.max;
+  if (!Number.isInteger(manaMax)) return [];
+  const report = [];
+  for (const affinity of affinities) {
+    const kind = typeof affinity?.kind === "string" ? affinity.kind.trim().toLowerCase() : "";
+    const expression = typeof affinity?.expression === "string" ? affinity.expression.trim().toLowerCase() : "";
+    if (!kind) continue;
+    const range = Number.isInteger(affinity?.stacks) && affinity.stacks > 0 ? affinity.stacks : 1;
+    const intensity = Number.isInteger(affinity?.intensity) && affinity.intensity > 0 ? affinity.intensity : 1;
+    const upkeep = resolveAffinityUpkeep({ rules: null, kind, expression, stacks: range, intensity });
+    if (Number.isInteger(upkeep) && upkeep > manaMax) {
+      report.push({ actorId: actor.id, affinity: `${kind}:${expression}`, range, intensity, upkeep, manaMax });
     }
   }
   return report;

@@ -1,8 +1,7 @@
 import { AFFINITY_EXPRESSION_BY_CODE } from '../affinity-readers.ts';
 import { getAffinityExpressionBaseMagnitude, scaleAffinityVitalEffect } from '../state/affinity.ts';
-import type { createActorRegistry } from '../state/actor-registry.ts';
 import { AFFINITY_RECEIVER_RULES, AFFINITY_TABLE, isOutwardAffinityExpression } from '../state/affinity-table.ts';
-import type { AffinityKind, AffinityExpression, ActorVitalKind } from '../state/actor-types.ts';
+import type { AffinityKind, AffinityExpression, ActorVitalKind, ActorRegistryPort } from '../state/actor-types.ts';
 
 function applyEffect(effect: Effect, amount: number, defeatVital: ActorVitalKind,
   change: (vital: ActorVitalKind, delta: number) => number,
@@ -48,7 +47,7 @@ export interface ActorVitalChange { actorId: string; vital: ActorVitalKind; delt
  * equipment and mana charging.
  */
 export function resolveActorAffinity(
-  registry: Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital'>,
+  registry: Pick<ActorRegistryPort, 'getActor' | 'changeVital'>,
   sourceId: string, targetId: string, kind: AffinityKind, expression: AffinityExpression, amount: number,
 ): { operation: Effect['operation']; changes: ActorVitalChange[] } {
   if (!Number.isFinite(amount) || amount < 0) throw new Error('invalid affinity magnitude');

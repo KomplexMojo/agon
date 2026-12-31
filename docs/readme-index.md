@@ -23,7 +23,6 @@ the one question it exists to answer: an unlisted directory reads as "no owner d
 | `docs/playability-checklist.md` | Review checklist for changes that alter what a player sees, chooses, or is told (understand to return to play). |
 | `docs/pr-gameplay-change-report.md` | PR body template for gameplay changes: problem, change, decision impact, trade-offs, validation, uncertainty. |
 | `packages/engine/README.md` | The npm page of `@agon-engine/engine`: install, named entries, the `agon` command. |
-| `docs/brand/README.md` | Agon's banner and marks, and how they are rendered. |
 | `.claude/skills/README.md` | The repository's agent skills: who owns which, and how they are mirrored. |
 | `tests/README.md` | How the Vitest suite is organized and the contract for delegated test work (`## TODO: Test Permutations` stubs). |
 | `scripts/setup/README.md` | `setup-km.sh` and the vault-backed knowledge system it provisions. |

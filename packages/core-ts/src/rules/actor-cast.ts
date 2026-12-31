@@ -1,5 +1,4 @@
-import type { createActorRegistry } from '../state/actor-registry.ts';
-import type { ActorAffinityEntry, ActorAffinityKey, ActorPosition, ActorRecord } from '../state/actor-types.ts';
+import type { ActorAffinityEntry, ActorAffinityKey, ActorPosition, ActorRecord, ActorRegistryPort } from '../state/actor-types.ts';
 import { affinityIntensity, affinityKey, affinityPayableMana, equippedActorAffinities, isChargedAffinity } from '../state/actor-inventory.ts';
 import { actorAffinityMagnitude, getActorAffinityEffect, resolveActorAffinity, type ActorVitalChange } from './actor-affinity.ts';
 import { receiverAbsorbedAmount, receiverUnabsorbedAmount } from './actor-receiver.ts';
@@ -119,8 +118,8 @@ export function soakTurns(pair: Pick<ActorAffinityEntry, 'kind'> & Partial<Actor
   return affinityTableRow(pair.kind)?.trait === 'soak' && intensity > 0 ? intensity : 0;
 }
 
-type DisplaceRegistry = Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'explainMove' | 'moveActor' | 'getActorsAt'>;
-type SoakRegistry = Pick<ReturnType<typeof createActorRegistry>, 'soakActor'>;
+type DisplaceRegistry = Pick<ActorRegistryPort, 'getActor' | 'explainMove' | 'moveActor' | 'getActorsAt'>;
+type SoakRegistry = Pick<ActorRegistryPort, 'soakActor'>;
 
 /**
  * #419, #482 (Darren, 2026-10-26): every kind's landed push moves the target away from the
@@ -154,7 +153,7 @@ function displaceTarget(registry: DisplaceRegistry, source: ActorPosition, targe
 }
 
 export function castFocusedActorAffinity(
-  registry: Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital'> & Partial<Pick<ReturnType<typeof createActorRegistry>, 'spendAffinityCharge'>> & Partial<DisplaceRegistry> & Partial<SoakRegistry>,
+  registry: Pick<ActorRegistryPort, 'getActor' | 'changeVital'> & Partial<Pick<ActorRegistryPort, 'spendAffinityCharge'>> & Partial<DisplaceRegistry> & Partial<SoakRegistry>,
   sourceId: string, targetId: string, manaCosts: ActorCastPrices, castKey?: ActorAffinityKey, castFrom?: ActorPosition,
 ): ActorCastResult {
   assertActorCastPrices(manaCosts);
@@ -276,7 +275,7 @@ export interface ActorTileCastResult extends ActorCastResult {
   struckId?: string;
 }
 
-type TileCastRegistry = Pick<ReturnType<typeof createActorRegistry>, 'getActor' | 'changeVital' | 'spendAffinityCharge' | 'getActorsAt'
+type TileCastRegistry = Pick<ActorRegistryPort, 'getActor' | 'changeVital' | 'spendAffinityCharge' | 'getActorsAt'
   | 'isMovementBlocked' | 'isWall' | 'raiseBarrierAt' | 'leaveCastTrail'>;
 
 // The checks a cast and a raise at a tile share: a living caster that can cast, its slot, and reach.

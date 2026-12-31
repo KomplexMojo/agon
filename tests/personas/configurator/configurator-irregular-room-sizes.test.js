@@ -203,6 +203,7 @@ test("dense placement still produces mostly irregular rooms", async () => {
   assert.ok(irregular.length / rooms.length >= 0.8, `expected mostly irregular rooms, got ${irregular.length}/${rooms.length}`);
 });
 
+// STAYS SKIPPED — level generation ignores `preferIrregular: false` (#1228) (checked 2026-12-30).
 test.skip("generateGridLayout with preferIrregular explicitly disabled produces more square rooms on average", async () => {
   const { generateGridLayoutFromInput } = await import(
     "../../../packages/runtime/src/personas/configurator/level-layout.js"

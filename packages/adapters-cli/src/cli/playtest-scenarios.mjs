@@ -104,6 +104,27 @@ function armSpec(text, ownKind, oppositeKind) {
   return edit("equip", key)(edit("affinities", `${key}:3:1`)(text));
 }
 
+const equippedWeapons = (spec) => (/(?:^|;)equip=([^;]*)/.exec(spec)?.[1] ?? "").split(",")
+  .map((entry) => entry.split(":").slice(0, 2).join(":")).filter((entry) => /:(push|pull)$/.test(entry));
+
+/**
+ * #1191: a warden whose every weapon is one the player has equipped (arming a restoring kind hands
+ * both sides its opposite's push) takes another harmful kind's at the same range and intensity, so
+ * the price is unchanged. Its own `affinity=` stays.
+ */
+function rearmWarden(spec, playerWeapons) {
+  const own = equippedWeapons(spec);
+  if (!own.length || !own.every((weapon) => playerWeapons.includes(weapon))) return spec;
+  return own.reduce((text, weapon) => {
+    const [kind, expression] = weapon.split(":");
+    const after = AFFINITY_KINDS.indexOf(kind) + 1;
+    const next = [...AFFINITY_KINDS.slice(after), ...AFFINITY_KINDS.slice(0, after)].find((candidate) =>
+      affinityRole(candidate, expression) === "attack"
+        && !playerWeapons.includes(`${candidate}:${expression}`) && !text.includes(`${candidate}:${expression}`));
+    return next ? text.replaceAll(weapon, `${next}:${expression}`) : text;
+  }, spec);
+}
+
 export function playerDelverSpec(scenario, seed) {
   const picks = affinitiesForSeed(seed);
   const raw = scenario.args[playerDelverIndex(scenario)];
@@ -120,10 +141,16 @@ export function playerDelverSpec(scenario, seed) {
  */
 export function scenarioArgs(scenario, seed, grade, character) {
   const picks = affinitiesForSeed(seed);
-  const ownAt = character ? playerDelverIndex(scenario) : -1;
+  const playerAt = playerDelverIndex(scenario);
   const filled = (text) => text.replace(PLACEHOLDER, (_, key) => picks[key]);
-  const fill = (text, index) => (index === ownAt ? character
-    : ["--delver", "--warden"].includes(scenario.args[index - 1]) ? armActor(text, filled(text)) : filled(text));
+  const player = character || armActor(scenario.args[playerAt], filled(scenario.args[playerAt]));
+  const playerWeapons = equippedWeapons(player);
+  const fill = (text, index) => {
+    if (index === playerAt) return player;
+    const flag = scenario.args[index - 1];
+    if (flag === "--delver") return armActor(text, filled(text));
+    return flag === "--warden" ? rearmWarden(armActor(text, filled(text)), playerWeapons) : filled(text);
+  };
   const budget = budgetArgs(scenario, grade);
   // A tactic with no --seed draws one, so a scenario with tactics pins the build to its seed.
   const tacticSeed = scenario.args.includes("--tactic") ? ["--seed", String(seed)] : [];

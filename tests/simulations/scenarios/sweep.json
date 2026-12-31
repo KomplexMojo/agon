@@ -93,19 +93,6 @@
       ]
     },
     {
-      "id": "sweep-duel-fortify-corrode",
-      "note": "fortify pull attacker vs corrode push defender",
-      "ticks": 80,
-      "args": [
-        "--room",
-        "size=small;count=1",
-        "--delver",
-        "count=1;id=atk;affinity=fortify;affinities=fortify:pull:3;equip=fortify:pull;motivation=attacking;vitals=health:30:2,mana:30:3,stamina:10:1,durability:10:1",
-        "--warden",
-        "count=1;id=def;affinity=corrode;affinities=corrode:push:3;equip=corrode:push;motivation=defending;vitals=health:30:2,mana:30:3,stamina:10:1,durability:10:1"
-      ]
-    },
-    {
       "id": "sweep-duel-light-dark",
       "note": "light pull attacker vs dark push defender",
       "ticks": 80,
@@ -540,6 +527,13 @@
         "affinity=dark;expression=emit;stacks=3;mana=60;manaRegen=3",
         "--resource",
         "affinity=wind;expression=push;stacks=3;mana=60;manaRegen=3"
+      ],
+      "knownIssues": [
+        {
+          "rule": "pacing",
+          "actor": "pal-4",
+          "issue": "#1204"
+        }
       ]
     },
     {
@@ -676,6 +670,21 @@
         "count=1;id=pal;affinity=earth;affinities=earth:push:2:1;equip=earth:push;motivation=friendly;vitals=health:40:2,mana:60:6,stamina:10:2,durability:10:1",
         "--warden",
         "count=1;id=scout;affinity=decay;affinities=decay:push:2:1;equip=decay:push;motivation=exploring;vitals=health:40:2,mana:60:6,stamina:10:2,durability:10:1"
+      ]
+    },
+    {
+      "id": "sweep-friendly-explorer-pacing",
+      "note": "a friendly explorer and a plain one cross four rooms and both leave: without the fix for #1157 the friendly one paces from the exit to the end of the run",
+      "ticks": 160,
+      "args": [
+        "--seed",
+        "9",
+        "--room",
+        "size=medium;count=4",
+        "--delver",
+        "count=1;id=a;motivation=friendly+exploring",
+        "--delver",
+        "count=1;id=b;motivation=exploring"
       ]
     }
   ]

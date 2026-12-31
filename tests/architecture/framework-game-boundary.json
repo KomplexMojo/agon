@@ -10,7 +10,6 @@
     "packages/engine/src"
   ],
   "gameRoots": [
-    "scripts/brand",
     "scripts/design",
     "scripts/demo",
     "examples"

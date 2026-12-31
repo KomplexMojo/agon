@@ -1,6 +1,6 @@
 import { EIGHT_WAY_DELTAS } from "../_shared/movement-directions.js";
 import { deterministicRandom, hashRandomInputs } from "../_shared/seeded-random.js";
-import { ASCII_TERRAIN_GLYPHS } from "../../render/visualization-snapshot.js";
+import { ASCII_TERRAIN_GLYPHS } from "../../contracts/terrain-glyphs.js";
 import { lineOfSightSteps } from "../../../../core-ts/src/state/visibility.ts";
 import { RAISED_BARRIER_TILE_KIND } from "../../../../core-ts/src/rules/actor-cast.ts";
 import { affinityTableRow } from "../../../../core-ts/src/state/affinity-table.ts";
@@ -205,7 +205,7 @@ export function isDiagonalStepAllowed(current, next, tileKinds, baseTiles) {
  * keeps clear of those of a wall or a raised barrier. The movement grid closes an actor's cell, the
  * terrain does not.
  */
-function isSqueezeAllowed(current, next, tileKinds, baseTiles) {
+export function isSqueezeAllowed(current, next, tileKinds, baseTiles) {
   const leavesRoom = (cell) => isPassable(cell, tileKinds, baseTiles)
     || (isPassable(cell, null, baseTiles) && tileKinds?.[cell.y]?.[cell.x] !== RAISED_BARRIER_TILE_KIND);
   return leavesRoom({ x: next.x, y: current.y }) && leavesRoom({ x: current.x, y: next.y });

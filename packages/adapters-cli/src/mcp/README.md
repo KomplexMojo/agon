@@ -158,7 +158,9 @@ The repository root carries a project-scoped `.mcp.json` that registers this ser
 `agon-cli`. It starts from the repository root whatever directory Claude Code was
 opened in, and `.claude/settings.json` enables it and pre-allows the game tools
 (`agon_play_ascii`, `agon_create`, `agon_run`, `agon_show`, the tick tools and the other read-only
-inspection tools), so a session in this repository needs no setup. Check it with:
+inspection tools), so a session in this repository needs no setup. In a checkout with no `node_modules`
+(a new cloud session) the start command runs `pnpm install --frozen-lockfile` first, so `pnpm` must be on
+the path and the first start takes longer (#1195). Check it with:
 
 ```bash
 claude mcp get agon-cli
