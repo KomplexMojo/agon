@@ -6,7 +6,7 @@ repository (`../primordial`); the line between them is charter → "Framework vs
 
 ## Issues by default, batched builds (Darren, 2026-12-22) — READ FIRST
 
-Every identified change (bug, gap, follow-up, improvement) gets a GitHub issue in the right repo **by default, without asking Darren first**. Do not build it on the spot unless it blocks the current task. Issues are batched, scanned for overlap, sequenced, and implemented together in one large session. Output to Darren during that session stays minimal: only decisions that truly need him. The session ends with one completion brief (what merged, what was closed, what's left, any decisions). This supersedes older "fix it inline" or "issue for every fix" wording; the standalone-issue shape is in `AGENTS.md → Working agreement`.
+A tiny, safe fix (a few lines, no change in behaviour beyond the fix) goes in with the current work and is named in the PR (Darren, 2026-12-31). Every other identified change (bug, gap, follow-up, improvement) gets a GitHub issue in the right repo **by default, without asking Darren first**. Do not build it on the spot unless it blocks the current task. Issues are batched, scanned for overlap, sequenced, and implemented together in one large session. Output to Darren during that session stays minimal: only decisions that truly need him. The session ends with one completion brief (what merged, what was closed, what's left, any decisions). This supersedes older "fix it inline" or "issue for every fix" wording; the standalone-issue shape is in `AGENTS.md → Working agreement`.
 
 ---
 
@@ -142,7 +142,7 @@ pnpm run mcp:serve                                    # agon-cli MCP server (ago
 pnpm run demo:cli                                     # CLI demo
 ```
 
-**CI runs the gates.** `.github/workflows/ci.yml` runs typecheck, the full suite and the engine bundle build on every PR and on `main`; a PR merges when the `ci` check is green (see `AGENTS.md → Review`). Run the same gates locally before pushing. Benchmarks and `sim:sweep` stay out of CI.
+**CI runs the gates.** `.github/workflows/ci.yml` runs typecheck, the full suite and the engine bundle build on every PR and on `main`; a PR can merge once the `ci` check is green and Darren has said yes (see `AGENTS.md → Review`). Run the same gates locally before pushing. Benchmarks and `sim:sweep` stay out of CI.
 
 **Benchmarks never substitute for tests.** If a benchmark run surfaced it and a deterministic test could have, the fix is the test — a recorded failing `toolArgs` replays with no LLM. **Full-scale remote runs stay outside development** (maintainer, 2026-08-13): never start one from a session, never gate a diff on one. **Local `--local` subset runs are in the loop** (maintainer, 2026-08-25) for debugging code deltas, never as a gate, and `scripts/benchmark-preflight.sh` first. The harness, catalog, preflight and result reader live in the private **KomplexMojo/agon-ops** repository (#871), run from a checkout beside agon. Canonical content-gen scenario count: 100 (source: `loadScenarioCatalog()`). Read results rather than producing them — fetch `benchmark-results` and use `benchmark-result-reader.js` (`latest_attempt` for current health, `latest_success` for the last qualifying baseline; identity mismatch is an error). Full rule in `AGENTS.md → Benchmark strategy`.
 
@@ -191,7 +191,7 @@ Run on every diff. **Fix failures — don't just flag them.** The guards in `tes
 
 **Branching** — the change is on a feature branch, never on `main`; it lands through a PR; the branch is deleted locally and on origin when the PR merges. No exception for a one-line fix. `.githooks/` refuses direct commits and pushes mechanically. Full rule and the cleanup command: `AGENTS.md → Branching`.
 
-**Code quality** — every changed line traces to the current milestone spec (no drive-by cleanup) · not over-engineered · assumptions stated before implementation · **anything found but not required by the task gets logged as a `gh issue` (see "Issues by default" above)** — not fixed inline, and not left as a code comment or a plan-doc aside.
+**Code quality** — every changed line traces to the current milestone spec or is a tiny fix named in the PR · not over-engineered · assumptions stated before implementation · **anything bigger found but not required by the task gets logged as a `gh issue` (see "Issues by default" above)**, not left as a code comment or a plan-doc aside.
 
 **Documentation, same diff** — architecture boundaries changed → `docs/architecture-charter.md` + `docs/architecture/diagram.mmd` (Opus/high, maintainer sign-off) · CLI flags or behavior changed → `packages/adapters-cli/README.md` (Sonnet/medium) · a module's canonical file moved or a persona surface changed → that persona's or package's `README.md` (Sonnet/medium). A doc that now contradicts the code is a **blocking** defect: fix it in the diff that made it wrong. `tests/architecture/persona-readme-authority.test.js` enforces part of this.
 
