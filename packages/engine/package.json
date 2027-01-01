@@ -25,8 +25,6 @@
   "exports": {
     "./package.json": "./package.json",
     "./adapters-cli/cli/agon.mjs": "./dist/adapters-cli/cli/agon.mjs",
-    "./adapters-cli/cli/playtest-scenarios.js": "./dist/adapters-cli/cli/playtest-scenarios.js",
-    "./adapters-web/adapters/solver-recorded/index.js": "./dist/adapters-web/adapters/solver-recorded/index.js",
     "./authoring": "./dist/authoring.js",
     "./authoring/browser": "./dist/authoring/browser.js",
     "./client": "./dist/client.js",
@@ -34,23 +32,7 @@
     "./skin": "./dist/skin.js",
     "./terminal": "./dist/terminal.js",
     "./vocabulary": "./dist/vocabulary.js",
-    "./runtime/commands/author-level.js": "./dist/runtime/commands/author-level.js",
-    "./runtime/contracts/game-elements.js": "./dist/runtime/contracts/game-elements.js",
-    "./runtime/contracts/sound-cues.js": "./dist/runtime/contracts/sound-cues.js",
-    "./runtime/controls/game-controller.js": "./dist/runtime/controls/game-controller.js",
-    "./runtime/controls/intents.js": "./dist/runtime/controls/intents.js",
-    "./runtime/controls/messages.js": "./dist/runtime/controls/messages.js",
-    "./runtime/render/affinity-role.js": "./dist/runtime/render/affinity-role.js",
-    "./runtime/render/client-surface.js": "./dist/runtime/render/client-surface.js",
-    "./runtime/render/entity-sprite-composer.js": "./dist/runtime/render/entity-sprite-composer.js",
-    "./runtime/render/window-size.js": "./dist/runtime/render/window-size.js",
-    "./runtime/runner/character-sheet.js": "./dist/runtime/runner/character-sheet.js",
-    "./ui-ascii/character-cli.mjs": "./dist/ui-ascii/character-cli.mjs",
-    "./ui-ascii/game.js": "./dist/ui-ascii/game.js",
-    "./ui-ascii/html.js": "./dist/ui-ascii/html.js",
-    "./ui-ascii/keymap.js": "./dist/ui-ascii/keymap.js",
-    "./ui-ascii/screen.js": "./dist/ui-ascii/screen.js",
-    "./adapters-cli/cli/playtest-scenarios.json": "./dist/adapters-cli/cli/playtest-scenarios.json"
+    "./ui-ascii/character-cli.mjs": "./dist/ui-ascii/character-cli.mjs"
   },
   "peerDependencies": {
     "z3-solver": "^5.1.0"

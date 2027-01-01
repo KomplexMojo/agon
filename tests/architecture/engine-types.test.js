@@ -22,14 +22,12 @@ import { validateResourceBundleDressing } from "@agon-engine/engine/skin";
 import { createCharacterSheet } from "@agon-engine/engine/authoring";
 import { createHarnessSession, createRecordedHarnessProvider, resolveCapabilityProfile } from "@agon-engine/engine/harness";
 import { GAME_VITAL_KEYS } from "@agon-engine/engine/vocabulary";
-import { createPlaySession as byPath } from "@agon-engine/engine/runtime/render/client-surface.js";
 
 export async function play(simConfig: object, initialState: object) {
   // adapters and hibernationRadius have no JSDoc line and no default; they are still options.
   const session = await createPlaySession({ simConfig, initialState, fog: true, adapters: {}, hibernationRadius: 8 });
   session.view();
-  const same: typeof createPlaySession = byPath;
-  return { session, same };
+  return { session };
 }
 export const kinds: readonly string[] = GAME_VITAL_KEYS;
 export const uses = [createGameController, windowSizeForViewport];
@@ -102,6 +100,8 @@ createPlaySession({ simConfig: {}, initialState: {}, fog: "yes" });
 createPlaySession({ simConfig: {}, initialState: {}, fogg: true });
 // @ts-expect-error there is no such export
 import { createPlaySesion } from "@agon-engine/engine/client";
+// @ts-expect-error the file-path subpaths are gone (#1233)
+import { createPlaySession as byPath } from "@agon-engine/engine/runtime/render/client-surface.js";
 `;
 
 let game;
