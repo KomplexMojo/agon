@@ -148,6 +148,13 @@ export function validateTactics(tactics, { wardens = 0, resources = 0 } = {}) {
   return errors;
 }
 
+/** #1247: one tactic's own params, read by the reader the compile uses; throws, naming the tactic, when they do not hold. */
+export function checkTacticParams({ tactic, params = {} }) {
+  const read = PARAM_READERS[tactic];
+  if (!read) throw new Error(`unknown tactic "${tactic}"`);
+  read(params);
+}
+
 function pickRoom(rooms, data, seed, index) {
   const nonEntry = rooms.filter((room) => room.id !== data.entryRoomId);
   const inner = nonEntry.filter((room) => room.id !== data.exitRoomId);

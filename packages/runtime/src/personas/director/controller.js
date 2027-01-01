@@ -209,6 +209,17 @@ function buildArtifactProposalEffects({ intentEnvelope, planRef, personaRef = "d
 export { PLAN_TACTIC_IDS, AUTO_TACTIC } from "./tactics.js";
 /** #933 — the authoring request that drafts one injected element alone (pure). */
 export { draftInjectionRequest, INJECTION_DRAFT_ROOM } from "./harness-injection.js";
+/** #1245 — the level-build contract (tracker #1242): the model's tools and prompt, its choices checked, the plan they become. Pure. */
+export {
+  LEVEL_BUILD_CHOICE_PARAMETERS,
+  LEVEL_BUILD_LAYERS,
+  LEVEL_BUILD_MAX_CHOICES,
+  LEVEL_BUILD_TOOLS,
+  buildLevelBuildPlan,
+  buildLevelBuildPrompt,
+  levelBuildTools,
+  normalizeLevelBuildChoices,
+} from "./level-build-plan.js";
 
 export const directorSubscribePhases = Object.freeze([TickPhases.DECIDE]);
 

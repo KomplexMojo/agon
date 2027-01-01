@@ -1,0 +1,80 @@
+{
+  "_comment": "Encounter recipes (#1244): composite choices for building a level. DATA ONLY. Each one expands only to existing `agon create` specs (warden, resource and hazard specs, placement tactics); the Configurator validates and expands them (recipe-lookup.js), the Allocator prices the result. `layer` says where in a layered level the encounter belongs. `{recipe}`, `{kind}` and `{vital}` are the caller's picks (`params`); a param with a `default` may be left out.",
+  "recipes": [
+    {
+      "name": "boss-with-minions",
+      "title": "Boss with minions",
+      "layers": ["final", "threat"],
+      "description": "One strong warden in a larger room, with a retinue of minions seated around it.",
+      "params": { "recipe": { "kind": "config" }, "kind": { "kind": "affinity", "optional": true } },
+      "wardens": [{ "id": "boss", "recipe": "{recipe}", "kind": "{kind}", "motivation": "defending" }],
+      "tactics": ["retinue;leader=boss-1;size=3", "boss_room;leader=boss-1"]
+    },
+    {
+      "name": "guarded-cache",
+      "title": "Guarded cache",
+      "layers": ["reward"],
+      "description": "A resource that restores one vital, hidden behind a warden that guards it.",
+      "params": { "recipe": { "kind": "config" }, "vital": { "kind": "vital", "default": "health" } },
+      "wardens": [{ "id": "keeper", "recipe": "{recipe}", "motivation": "defending" }],
+      "resources": [{ "id": "cache", "permanenceMode": "consumable", "vital": "{vital}", "delta": 10 }],
+      "tactics": ["ambush;guards=1;resources=1;visible=false"],
+      "supports": "{vital}"
+    },
+    {
+      "name": "reward-off-route",
+      "title": "Reward off the route",
+      "layers": ["reward"],
+      "description": "A shrine whose field restores a vital, a detour worth taking off the way through.",
+      "params": { "kind": { "kind": "affinity", "optional": true } },
+      "tactics": ["shrine"],
+      "supports": "health"
+    },
+    {
+      "name": "health-cache",
+      "title": "Health cache",
+      "layers": ["reward", "entry"],
+      "description": "An unguarded resource that restores health.",
+      "resources": [{ "id": "health-cache", "permanenceMode": "consumable", "vital": "health", "delta": 10 }],
+      "supports": "health"
+    },
+    {
+      "name": "mana-cache",
+      "title": "Mana cache",
+      "layers": ["reward", "entry"],
+      "description": "An unguarded resource that restores mana.",
+      "resources": [{ "id": "mana-cache", "permanenceMode": "consumable", "vital": "mana", "delta": 10 }],
+      "supports": "mana"
+    },
+    {
+      "name": "stamina-cache",
+      "title": "Stamina cache",
+      "layers": ["reward", "entry"],
+      "description": "An unguarded resource that restores stamina.",
+      "resources": [{ "id": "stamina-cache", "permanenceMode": "consumable", "vital": "stamina", "delta": 10 }],
+      "supports": "stamina"
+    },
+    {
+      "name": "minefield-crossing",
+      "title": "Minefield crossing",
+      "layers": ["threat"],
+      "description": "A room of hazards with a safe line through it.",
+      "params": { "kind": { "kind": "affinity", "optional": true } },
+      "tactics": ["minefield"]
+    },
+    {
+      "name": "lit-halls",
+      "title": "Lit halls",
+      "layers": ["entry"],
+      "description": "Torches along the halls, so the way in can be seen.",
+      "tactics": ["torch"]
+    },
+    {
+      "name": "winding-halls",
+      "title": "Winding halls",
+      "layers": ["threat", "final"],
+      "description": "Extra halls, so there is more than one way through.",
+      "tactics": ["maze"]
+    }
+  ]
+}

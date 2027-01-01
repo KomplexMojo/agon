@@ -260,3 +260,7 @@ stronger one: a reachable builder still cannot stamp a round that is not running
 - Entry points are `.js`. There is no `.mts` twin (no `ts-node/esm` required).
 
 `buildHarnessLivePrompt` (#934): the prompt of a live harness round (director, narrative, strategist). A loop tool may name its `changeKind` (`author` by default; `inject`, `order`, `lore`), which rides on the loop's `propose` request, and the policy `requireTool: false` lets a round pass (answering in words stops it as `passed`).
+
+### Level-build model round (#1246)
+
+`level-build-round.js` wraps the harness loop for one bounded model round (lookups, choose, validate) and emits `agon/LevelBuildUsage`. It performs no IO; the host answers its requests.

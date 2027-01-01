@@ -20,6 +20,7 @@ import { tickTools } from "./tools/tick.mjs";
 import { playTools } from "./tools/play.mjs";
 import { sandboxTools } from "./tools/sandbox.mjs";
 import { harnessTools } from "./tools/harness.mjs";
+import { levelBuildTools } from "./tools/level-build.mjs";
 
 const SERVER_NAME = "agon-cli";
 const SERVER_VERSION = "1.0.0";
@@ -34,6 +35,7 @@ const TOOL_DEFINITIONS = [
   ...playTools,
   ...sandboxTools,
   ...harnessTools,
+  ...levelBuildTools,
 ];
 
 const TOOL_MAP = new Map(TOOL_DEFINITIONS.map((tool) => [tool.name, tool]));

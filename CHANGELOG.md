@@ -4,6 +4,12 @@ The engine API contract and stability policy are in `docs/engine-api.md`. Entrie
 
 ## Unreleased
 
+### Added
+
+- `agon build-level` and the `agon_build_level` MCP tool (#1242, #1251): build a level for a grade and a delver from recipes. A model (or `--choices`) picks recipes by id (`<kind>:<name>`); the Configurator assembles one `agon create` request; the Allocator fits it to the dungeon share, issues the receipt and reports the cost (`build-plan.json`, `build-usage.json`, `build-cost.json`). `--check-challenge` plays the delver's route against the wardens. `@agon-engine/engine/harness` exports `runLevelBuild` and `checkLevelChallenge`.
+- Encounter recipes (#1244): `agon recipes --kind encounter`, composite choices that expand only to existing create specs. Recipe rows carry an `id`.
+- Model providers report `inputTokens` and `outputTokens` beside the total.
+
 ### Changed (breaking)
 
 - The file-path subpaths of `@agon-engine/engine` are removed (#1233): each path below no longer resolves. Import from the entry named. The two command lines, `adapters-cli/cli/agon.mjs` and `ui-ascii/character-cli.mjs`, stay.

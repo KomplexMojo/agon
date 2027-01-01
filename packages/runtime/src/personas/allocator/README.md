@@ -866,3 +866,7 @@ The Allocator is therefore a **policy authority**, not a rule engine, designed t
 `buildHarnessReceipt` (#931): the receipt for a committed harness change, carrying this persona's own budget receipt; refuses a change its verdict did not approve, a budget receipt another module stamped, or a price that moved since the verdict. Pure. Published on the controller; called by `runner/harness-session.js`.
 
 `injectionBudgetForGrade`, `priceInjectedElement`, `checkInjectionSpend` (#933): a harness's injection pool is granted by the player's difficulty grade (`levelGradeInjectionPercent` of the grade's budget, base-costs.json), separate from the level budget; an injected element costs this persona's own receipt lines for it from the build that drafted it alone (`injectionDraftBudgetTokens`, never the limit), and the pool cannot be overspent. `buildHarnessReceipt` takes the `price` an injection spends (its lines, not the scaffolding's) and issues a free receipt with no budget receipt for a removal. Pure.
+
+### Level-build budget and cost (#1248, #1249)
+
+`level-build-budget.js` resolves the grade envelope, fits priced choices to the dungeon share (refusing unpriced ones) and reconciles the receipt. `level-build-cost.js` emits `agon/LevelBuildCost`; money is priced only from caller-supplied `modelPricing` and is `known:false` otherwise.

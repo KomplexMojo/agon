@@ -8,6 +8,9 @@
  */
 export { createHarnessSession } from "../../runtime/src/runner/harness-session.js";
 export { runHarnessAgent } from "../../runtime/src/commands/harness-host.js";
+// #1251: build a level from a grade, the player's delver, a seed and a model; and judge whether it can be beaten with its wardens acting.
+export { runLevelBuild } from "../../runtime/src/commands/level-build.js";
+export { checkLevelChallenge } from "../../runtime/src/commands/challenge-check.js";
 export { exportHarnessScenario, replayHarnessScenario, compareReplay } from "../../runtime/src/commands/harness-scenario.js";
 export { DEFAULT_HARNESS_POLICY, buildHarnessDesignPrompt, buildHarnessLivePrompt } from "../../runtime/src/personas/orchestrator/controller.js";
 export {

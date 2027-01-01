@@ -57,6 +57,12 @@ export {
   normalizeSummary,
 } from "./prompt-contract.js";
 
+/**
+ * #1246 — the model round that hosts recipe look-ups and one recipe-choice commit for building a level
+ * (tracker #1242), and the usage artifact every attempt leaves. No IO: the host performs each request.
+ */
+export { DEFAULT_LEVEL_BUILD_POLICY, buildLevelBuildUsage, createLevelBuildRound } from "./level-build-round.js";
+
 /** #402 — the prompt contract for an LLM-authored tactic plan; pure, the call is the adapter's. */
 export { buildTacticPlanPrompt, readTacticPlanResponse } from "./tactic-prompt.js";
 export { buildActorPlanPrompt, readActorPlanResponse } from "./actor-prompt.js";

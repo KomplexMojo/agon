@@ -43,6 +43,13 @@ export const allocatorSubscribePhases = Object.freeze([TickPhases.OBSERVE, TickP
 // A default in any of them would be a second, silently-diverging author of a
 // chartered Configurator decision — the CR.1 defect class, and invisible because the
 // resulting price stays a well-formed number.
+/**
+ * #1248 — the grade budget as a build envelope, the spend a set of recipe choices may have inside it, and a
+ * finished build reconciled against it (tracker #1242). Pure.
+ */
+export { buildLevelBuildCost, priceModelUsage } from "./level-build-cost.js";
+export { BUILD_SPEND_REFUSALS, LEVEL_BUILD_ENVELOPE_SCHEMA_VERSION, planBuildSpend, reconcileLevelBuild, resolveBuildEnvelope } from "./level-build-budget.js";
+
 export function createAllocatorPersona({
   initialState = AllocatorStates.IDLE,
   clock,
