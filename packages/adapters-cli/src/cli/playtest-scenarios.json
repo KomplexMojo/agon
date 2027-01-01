@@ -541,5 +541,347 @@
         }
       ]
     }
-  ]
+  ],
+  "builtLevels": {
+    "about": "Levels a model built with `agon build-level` (#1242). Each stores the grade, the delver, the seed and the recipe choices the model committed, so `agon build-level --choices` rebuilds the same level with no model call (planId is the check). Added 2027-01-01 from Haiku 5.5, Sonnet 5.6 and Opus 5.6 at grades H, D and S; Sonnet at H is missing because its build was refused (no Allocator price).",
+    "levels": [
+      {
+        "id": "built-haiku-h",
+        "title": "Haiku built, low (H)",
+        "model": "claude-haiku-5-5",
+        "grade": "H",
+        "seed": 11,
+        "delver": "recipe=shadowblade",
+        "choices": [
+          {
+            "layer": "entry",
+            "id": "encounter:stamina-cache",
+            "count": 1
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:minefield-crossing",
+            "params": {
+              "kind": "fire"
+            },
+            "count": 1
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:health-cache",
+            "count": 1
+          },
+          {
+            "layer": "final",
+            "id": "encounter:winding-halls",
+            "count": 1
+          }
+        ],
+        "planId": "sha256:fb5e9d6b03723a116f8dbbc0f7903c6c2401ece462cfec7bf067a4b254d70866",
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "modelTokens": 16786,
+        "challenge": "deferred"
+      },
+      {
+        "id": "built-haiku-d",
+        "title": "Haiku built, mid (D)",
+        "model": "claude-haiku-5-5",
+        "grade": "D",
+        "seed": 11,
+        "delver": "recipe=shadowblade",
+        "choices": [
+          {
+            "layer": "entry",
+            "id": "encounter:health-cache",
+            "count": 1
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:winding-halls",
+            "count": 1
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:health-cache",
+            "count": 1
+          },
+          {
+            "layer": "final",
+            "id": "encounter:winding-halls",
+            "count": 1
+          }
+        ],
+        "planId": "sha256:447ced3ab6281528461b09d15b674ce3ac236c6646d99ecf0ea6eeed074b52d7",
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "modelTokens": 48547,
+        "challenge": "winnable"
+      },
+      {
+        "id": "built-haiku-s",
+        "title": "Haiku built, high (S)",
+        "model": "claude-haiku-5-5",
+        "grade": "S",
+        "seed": 11,
+        "delver": "recipe=shadowblade",
+        "choices": [
+          {
+            "layer": "entry",
+            "id": "encounter:lit-halls",
+            "count": 1
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:winding-halls",
+            "count": 1
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:reward-off-route",
+            "params": {
+              "kind": "light"
+            },
+            "count": 1
+          },
+          {
+            "layer": "final",
+            "id": "encounter:winding-halls",
+            "count": 1
+          }
+        ],
+        "planId": "sha256:5662a57a34080bac4c58ade47656cdf5af06b4525e3ebbecb74fd75a49c7118f",
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "modelTokens": 99847,
+        "challenge": "winnable"
+      },
+      {
+        "id": "built-sonnet-d",
+        "title": "Sonnet built, mid (D)",
+        "model": "claude-sonnet-5-6",
+        "grade": "D",
+        "seed": 11,
+        "delver": "recipe=shadowblade",
+        "choices": [
+          {
+            "layer": "entry",
+            "id": "encounter:mana-cache"
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:minefield-crossing"
+          },
+          {
+            "layer": "threat",
+            "id": "config:pyromancer",
+            "count": 1
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:health-cache"
+          },
+          {
+            "layer": "final",
+            "id": "encounter:boss-with-minions",
+            "params": {
+              "recipe": "watcher"
+            }
+          }
+        ],
+        "planId": "sha256:5b8f319d9c35d6b05697e395efbc570f332b11cefeb3334e96ad11510bd73649",
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "modelTokens": 32187,
+        "challenge": "deferred"
+      },
+      {
+        "id": "built-sonnet-s",
+        "title": "Sonnet built, high (S)",
+        "model": "claude-sonnet-5-6",
+        "grade": "S",
+        "seed": 11,
+        "delver": "recipe=shadowblade",
+        "choices": [
+          {
+            "layer": "entry",
+            "id": "encounter:lit-halls"
+          },
+          {
+            "layer": "entry",
+            "id": "encounter:mana-cache"
+          },
+          {
+            "layer": "threat",
+            "id": "config:pyromancer",
+            "count": 2
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:minefield-crossing"
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:guarded-cache",
+            "params": {
+              "recipe": "hexer",
+              "vital": "health"
+            }
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:mana-cache"
+          },
+          {
+            "layer": "final",
+            "id": "encounter:boss-with-minions",
+            "params": {
+              "recipe": "watcher"
+            }
+          }
+        ],
+        "planId": "sha256:ef6e96c07fa13a415d8300de5e056568a1595a97ad805b7c4f0a141793aeda9e",
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "modelTokens": 34091,
+        "challenge": "bounded"
+      },
+      {
+        "id": "built-opus-h",
+        "title": "Opus built, low (H)",
+        "model": "claude-opus-5-6",
+        "grade": "H",
+        "seed": 11,
+        "delver": "recipe=shadowblade",
+        "choices": [
+          {
+            "layer": "entry",
+            "id": "encounter:mana-cache"
+          },
+          {
+            "layer": "threat",
+            "id": "tactic:ambush",
+            "params": {
+              "kind": "dark"
+            }
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:winding-halls"
+          },
+          {
+            "layer": "reward",
+            "id": "tactic:shrine",
+            "params": {
+              "kind": "fortify"
+            }
+          },
+          {
+            "layer": "final",
+            "id": "config:sneak"
+          }
+        ],
+        "planId": "sha256:626814adae4d64acc03bef97e2f5e43730a2f4cfd521fb9cb5ac33f7f1cb9eef",
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "modelTokens": 40375,
+        "challenge": "winnable"
+      },
+      {
+        "id": "built-opus-d",
+        "title": "Opus built, mid (D)",
+        "model": "claude-opus-5-6",
+        "grade": "D",
+        "seed": 11,
+        "delver": "recipe=shadowblade",
+        "choices": [
+          {
+            "layer": "entry",
+            "id": "encounter:mana-cache"
+          },
+          {
+            "layer": "entry",
+            "id": "encounter:health-cache"
+          },
+          {
+            "layer": "threat",
+            "id": "config:hexer",
+            "count": 1
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:winding-halls"
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:guarded-cache",
+            "params": {
+              "recipe": "shadowblade",
+              "vital": "health"
+            }
+          },
+          {
+            "layer": "final",
+            "id": "encounter:boss-with-minions",
+            "params": {
+              "recipe": "sneak"
+            }
+          }
+        ],
+        "planId": "sha256:749ecf5f1556133e6bd545b1a831e4d0799e52e5c2dbe5430b5226766860fd95",
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "modelTokens": 49761,
+        "challenge": "winnable"
+      },
+      {
+        "id": "built-opus-s",
+        "title": "Opus built, high (S)",
+        "model": "claude-opus-5-6",
+        "grade": "S",
+        "seed": 11,
+        "delver": "recipe=shadowblade",
+        "choices": [
+          {
+            "layer": "entry",
+            "id": "encounter:lit-halls"
+          },
+          {
+            "layer": "entry",
+            "id": "encounter:mana-cache"
+          },
+          {
+            "layer": "threat",
+            "id": "config:hexer",
+            "count": 2
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:minefield-crossing"
+          },
+          {
+            "layer": "threat",
+            "id": "encounter:winding-halls"
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:guarded-cache",
+            "params": {
+              "recipe": "leech",
+              "vital": "health"
+            }
+          },
+          {
+            "layer": "reward",
+            "id": "encounter:mana-cache"
+          },
+          {
+            "layer": "final",
+            "id": "encounter:boss-with-minions",
+            "params": {
+              "recipe": "watcher",
+              "kind": "light"
+            }
+          }
+        ],
+        "planId": "sha256:c9a8b82a24f7400313d572bc63cbf916de894d2bfdb67706a7076f3d968dce92",
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "modelTokens": 42199,
+        "challenge": "deferred"
+      }
+    ]
+  }
 }

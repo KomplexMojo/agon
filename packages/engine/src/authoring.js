@@ -7,6 +7,6 @@ export * from "../../runtime/src/commands/author-level.js";
 export * from "../../runtime/src/runner/character-sheet.js";
 export * from "../../adapters-web/src/adapters/solver-recorded/index.js";
 export {
-  AGON_CLI, affinitiesForSeed, createArgs, fillFocus, loadPlaytestScenarios, playerDelverSpec, scenarioArgs,
+  AGON_CLI, affinitiesForSeed, builtLevelArgs, createArgs, fillFocus, loadBuiltLevels, loadPlaytestScenarios, playerDelverSpec, scenarioArgs,
   traitsInPlay,
 } from "../../adapters-cli/src/cli/playtest-scenarios.mjs";
