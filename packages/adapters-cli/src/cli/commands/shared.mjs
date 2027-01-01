@@ -126,6 +126,7 @@ export function usage() {
   node ${rel} harness validate [--session name] --change-id id
   node ${rel} harness commit [--session name] --change-id id --verdict-id id [--full-receipt]
   node ${rel} harness run [--session name] --request text (--provider ollama|claude|claude-code --model model [--base-url url] | --fixture replies.json) [--max-turns n] [--no-final-check]
+  node ${rel} build-level --grade H-S --delver spec --seed n (--provider ollama|claude|claude-code --model model [--base-url url] | --fixture replies.json | --choices choices.json) [--budget-tokens n] [--request text] [--price-currency USD --price-input-per-mtok x --price-output-per-mtok y] [--check-challenge] [--out-dir dir]
 
 Options:
   --out-dir       Output directory (default: ./artifacts/runs/<runId>/<command>)

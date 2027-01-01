@@ -83,7 +83,7 @@ export function createClaudeHarnessProvider({ model = DEFAULT_CLAUDE_HARNESS_MOD
     const usage = response.usage || {};
     return {
       message: { content: text, toolCalls, raw: content },
-      usage: { totalTokens: (usage.input_tokens || 0) + (usage.output_tokens || 0) },
+      usage: { totalTokens: (usage.input_tokens || 0) + (usage.output_tokens || 0), inputTokens: usage.input_tokens ?? null, outputTokens: usage.output_tokens ?? null },
       stopReason: response.stop_reason ?? null,
     };
   }

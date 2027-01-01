@@ -67,7 +67,7 @@ export function createOllamaHarnessProvider({ model, baseUrl = DEFAULT_LLM_BASE_
           arguments: call.function?.arguments,
         })),
       },
-      usage: { totalTokens: response?.usage?.total_tokens || 0 },
+      usage: { totalTokens: response?.usage?.total_tokens || 0, inputTokens: response?.usage?.prompt_tokens ?? null, outputTokens: response?.usage?.completion_tokens ?? null },
     };
   }
 

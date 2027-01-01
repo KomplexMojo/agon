@@ -16,6 +16,9 @@ import {
   HARNESS_SCENARIO_SCHEMA,
   HARNESS_VERDICT_SCHEMA,
   INITIAL_STATE_SCHEMA,
+  LEVEL_BUILD_COST_SCHEMA,
+  LEVEL_BUILD_PLAN_SCHEMA,
+  LEVEL_BUILD_USAGE_SCHEMA,
   PLAN_ARTIFACT_SCHEMA,
   PRICE_LIST_SCHEMA,
   RUNTIME_BUDGET_RECEIPT_SCHEMA,
@@ -56,6 +59,10 @@ export const REQUIRED_PERSONA_STAMPS = Object.freeze({
   [HARNESS_VERDICT_SCHEMA]: PERSONA_IDS.configurator,
   [HARNESS_RECEIPT_SCHEMA]: PERSONA_IDS.allocator,
   [HARNESS_SCENARIO_SCHEMA]: PERSONA_IDS.orchestrator,
+  // #1242: a level built from recipes: the plan is the Director's, the model round's usage the Orchestrator's, the cost the Allocator's.
+  [LEVEL_BUILD_PLAN_SCHEMA]: PERSONA_IDS.director,
+  [LEVEL_BUILD_USAGE_SCHEMA]: PERSONA_IDS.orchestrator,
+  [LEVEL_BUILD_COST_SCHEMA]: PERSONA_IDS.allocator,
 });
 
 /**

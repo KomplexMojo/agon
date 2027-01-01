@@ -442,6 +442,93 @@ export interface HarnessReceiptArtifactV1 {
 
 export type HarnessReceiptArtifact = HarnessReceiptArtifactV1;
 
+// -------------------------
+// Build a level from recipes (#1242)
+// -------------------------
+// A grade, the player's delver, a seed and a model's recipe choices become a level. Each step leaves one
+// of these, stamped by the persona that produced it: the plan by the Director (intent translation), the
+// usage by the Orchestrator (the model round it hosted), the cost by the Allocator (spend and money).
+
+export const LEVEL_BUILD_PLAN_SCHEMA = "agon/LevelBuildPlan";
+export const LEVEL_BUILD_USAGE_SCHEMA = "agon/LevelBuildUsage";
+export const LEVEL_BUILD_COST_SCHEMA = "agon/LevelBuildCost";
+
+export type LevelBuildLayer = "entry" | "threat" | "reward" | "final";
+
+/** One recipe the model chose for one layer of the level. `id` is `<kind>:<name>`, never a raw spec. */
+export interface LevelBuildChoice {
+  layer: LevelBuildLayer;
+  id: string;
+  /** The recipe's own parameters (`recipe`, `kind`, `vital`), as its catalogue row lists them. */
+  params?: Record<string, string>;
+  count?: number;
+  /** A strategy recipe name, given beside a configuration recipe. */
+  strategy?: string;
+}
+
+/** The Director's constrained plan: same intent and seed, same plan. Names only retrievable recipes. */
+export interface LevelBuildPlanArtifactV1 {
+  schema: typeof LEVEL_BUILD_PLAN_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  /** `contentIdOf({ grade, budgetOverride?, delver, seed, choices })`. */
+  planId: string;
+  /** H (easiest) to S (ultra hard). */
+  grade: string;
+  /** Set only when the build's budget is not the grade's. */
+  budgetOverride?: number;
+  seed: number;
+  /** The player's delver: its spec as typed and the profile the fit is judged on. */
+  delver: { spec: string; profile: Record<string, unknown> };
+  choices: LevelBuildChoice[];
+  /** What the plan hands the BuildSpec (`plan.hints`): the placement tactics its choices name. */
+  hints: { tactics: string[] };
+}
+
+export type LevelBuildPlanArtifact = LevelBuildPlanArtifactV1;
+
+/** What a model round used, captured by the Orchestrator that hosted it. Every attempt leaves one. */
+export interface LevelBuildUsageArtifactV1 {
+  schema: typeof LEVEL_BUILD_USAGE_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  provider: string | null;
+  model: string | null;
+  /** Model calls, recipe look-ups included. */
+  rounds: number;
+  infoCalls: number;
+  /** Commit attempts the model made. */
+  turns: number;
+  /** Tokens as the provider reported them; the split is null when it reported only a total. */
+  tokens: { total: number; input: number | null; output: number | null };
+  llmMs: number;
+  llmRetries: number;
+  stopReason: string | null;
+  outcome: "chosen" | "no_plan";
+  /** Why a round produced no plan (model error, cap, no tool call). */
+  error: string | null;
+}
+
+export type LevelBuildUsageArtifact = LevelBuildUsageArtifactV1;
+
+/** The price of one model-assisted build, shown to the caller; unknown money is `known: false`, never zero. */
+export interface LevelBuildCostArtifactV1 {
+  schema: typeof LEVEL_BUILD_COST_SCHEMA;
+  schemaVersion: 1;
+  meta: ArtifactMeta;
+  planId: string;
+  /** The grade budget as a versioned envelope (`resolveBuildEnvelope`). */
+  envelope: Record<string, unknown>;
+  /** The build's receipt against the envelope (`reconcileLevelBuild`). */
+  spend: { status: string; budgetTokens: number; spentTokens: number | null; remainingTokens: number | null; withinBudget: boolean; budgetOverride?: number };
+  /** Model usage for the build, copied from the Orchestrator's artifact. */
+  usage: { provider: string | null; model: string | null; rounds: number; tokens: { total: number; input: number | null; output: number | null } };
+  /** Money, when the caller gave a price for the model. `known: false` carries the reason. */
+  money: { known: true; amount: number; currency: string; basis: string } | { known: false; reason: string };
+}
+
+export type LevelBuildCostArtifact = LevelBuildCostArtifactV1;
+
 /**
  * A failed or denied harness run, exported as a replayable regression scenario (#935). It holds the
  * request, the tools and policy the run had, and the model's replies in order, so replaying it calls

@@ -17,6 +17,33 @@ export {
 /** #934 — the Configurator's judgement of a seat's order and a lore beat: both free, all fairness (pure). */
 export { DEFAULT_LORE_FAIRNESS, LORE_SUBJECT_KINDS, judgeLoreBeat, judgeOrder, seenSubjects } from "./harness-live.js";
 
+/**
+ * #1244 — recipe identity, lookup fit and composite expansion for building a level from recipes
+ * (tracker #1242). Pure: the recipe catalogue (commands/recipe-catalogue.js) attaches the Allocator's prices.
+ */
+export {
+  DELVER_PROFILE_SCHEMA_VERSION,
+  RECIPE_ID_KINDS,
+  RECIPE_LAYERS,
+  delverFit,
+  delverNeeds,
+  describeEncounterRecipes,
+  encounterRecipe,
+  encounterRecipeNames,
+  expandRecipeChoice,
+  layerFitScore,
+  parseRecipeId,
+  profileDelver,
+  recipeId,
+} from "./recipe-lookup.js";
+/** #1250 — whether a level can be beaten with its wardens acting: the route to play, and the verdict on the play (pure; the host plays it). */
+export { CHALLENGE_STATUSES, judgeChallengePlay, prepareChallengeCheck } from "./challenge-check.js";
+/**
+ * #1247 — the build request a plan's recipe choices assemble to, and the fixed order a refused build
+ * backs off in (tracker #1242). Pure: the host runs the request through the existing authoring path.
+ */
+export { LEVEL_BUILD_GOAL_TEXT, MAX_LEVEL_BUILD_BACKOFFS, assembleLevelBuildRequest, levelBuildQuoteKeys, nextBackoff, playerDelverSpec } from "./level-build-assembly.js";
+
 export const configuratorSubscribePhases = Object.freeze([TickPhases.INIT, TickPhases.OBSERVE]);
 
 export function createConfiguratorPersona({ initialState = ConfiguratorStates.UNINITIALIZED, clock, from } = {}) {

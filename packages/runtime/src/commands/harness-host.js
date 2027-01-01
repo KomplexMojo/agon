@@ -20,7 +20,8 @@ import { dispatchEffect } from "../ports/effects.js";
 import { contentIdOf } from "../contracts/content-id.js";
 import { buildHarnessDesignPrompt, createHarnessLoop } from "../personas/orchestrator/controller.js";
 
-async function complete(provider, effect) {
+/** One model call through `ports/effects.js`: the provider's answer, or `{ error }`. Shared by every host that runs a model round (#1246). */
+export async function complete(provider, effect) {
   const dispatched = dispatchEffect({ harness: provider }, effect);
   if (dispatched.status !== "fulfilled") {
     return { error: { message: `No model was called: ${dispatched.reason}.`, status: null } };

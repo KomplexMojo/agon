@@ -51,7 +51,7 @@ test("Ollama: the agent-mode request body, and the reply mapped back", async () 
       { role: "tool", tool_call_id: "c1", content: "Valid: the engine would accept these arguments." },
     ],
   });
-  assert.deepEqual(answer, { message: { content: "", toolCalls: [{ id: "t9", name: "agon_create", arguments: "{\"room\":[\"size=small\"]}" }] }, usage: { totalTokens: 321 } });
+  assert.deepEqual(answer, { message: { content: "", toolCalls: [{ id: "t9", name: "agon_create", arguments: "{\"room\":[\"size=small\"]}" }] }, usage: { totalTokens: 321, inputTokens: null, outputTokens: null } });
   assert.equal(provider.id, "ollama");
   assert.equal(provider.model, "qwen4:35b");
 });

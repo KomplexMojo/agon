@@ -12,6 +12,7 @@ import { contentIdCommand, diffCommand, runsCommand, showCommand } from "./comma
 import { sandboxCreateCommand, sandboxMoveCommand, sandboxPlaceCommand } from "./commands/sandbox.mjs";
 import { playCommand, playSessionCommand } from "./commands/play.mjs";
 import { harnessCommand } from "./commands/harness.mjs";
+import { buildLevelCommand } from "./commands/level-build.mjs";
 import { emitJsonStdout, usage } from "./commands/shared.mjs";
 export { resolveFromRunArtifactPathsFromCommandOutDirs, summarizeRunDiff, summarizeRunShowFromCommandOutDirs } from "./commands/inspection.mjs";
 export { PLAY_SESSIONS_DIR } from "./commands/play.mjs";
@@ -23,6 +24,7 @@ const STRUCTURED_STDOUT_COMMANDS = new Set([
   "play",
   "play-session",
   "harness",
+  "build-level",
   "solve",
   "build",
   "budget",
@@ -86,6 +88,7 @@ export const COMMANDS = {
   play: playCommand,
   "play-session": playSessionCommand,
   harness: harnessCommand,
+  "build-level": buildLevelCommand,
   recipes: recipesCommand,
   recipe: recipeCommand,
 };

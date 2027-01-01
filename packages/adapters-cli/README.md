@@ -756,6 +756,10 @@ and whether it is a `z3-candidate`; `agon recipe kite --json` shows its goals an
 (`requires`) and what the list version leaves out (`limits`). They have no price of their own. Use a name
 as `strategy-recipe=` in a spec.
 
+### `build-level`
+
+Builds a level from recipes (#1242). `agon build-level --grade C --delver recipe=shadowblade --seed 3 --provider ollama --model <m>` lets a model look recipes up (`recipes_find`, `recipe_show`) and choose one per layer (entry, threat, reward, final) by id (`config:tank`, `encounter:lit-halls`); `--choices <file>` supplies the choices instead and calls no model. The Configurator assembles a single `agon create` request with the maximizer; the Allocator fits it to the dungeon share of the grade budget first, and the host backs choices off in a fixed order (extras, counts, reward, threat, entry; never the final layer) and retries without the maximizer if a pool is over-spent. Flags: `--grade --delver --seed --provider --model --base-url --fixture --choices --budget-tokens --request --run-id --created-at --out-dir --check-challenge`, and `--price-currency --price-input-per-mtok --price-output-per-mtok --price-source` for money. Money is `known:false` without rates (never zero). It writes the level outputs plus `build-plan.json`, `build-usage.json` and `build-cost.json`. `--check-challenge` reports `winnable`, `not_winnable`, `bounded` or `deferred`. `agon recipes --kind encounter` lists the composite encounter recipes.
+
 ### Scenario authoring example
 
 Author scenarios with `create` and play them with `play`. Actor motivations used by the

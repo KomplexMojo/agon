@@ -7,7 +7,7 @@
 - Server name: `agon-cli`
 - Server version: `1.0.0`
 - Transport: stdio
-- Tool count: `62`
+- Tool count: `63`
 - Tool source: `packages/adapters-cli/src/mcp/tools/*.mjs`
 
 The server is a thin adapter over the CLI command surface in `packages/adapters-cli/src/cli/agon-impl.mjs`. Each MCP tool maps to one CLI command, translates JSON input into CLI flags, executes the command, and returns structured JSON back to the client.
@@ -46,6 +46,7 @@ Use the CLI directly when you want:
 | LLM planning | `agon_llm`, `agon_ollama`, `agon_llm_plan` | Captured LLM responses and generated artifacts |
 | External adapters | `agon_ipfs`, `agon_ipfs_publish`, `agon_ipfs_load`, `agon_blockchain`, `agon_blockchain_mint`, `agon_blockchain_load` | Adapter response artifacts |
 | Harness (#931) | `agon_harness_observe`, `agon_harness_propose`, `agon_harness_validate`, `agon_harness_commit`, `agon_harness_run`, `agon_harness_replay` | A design-time harness session over `agon harness`: the four verbs and the agent loop with a model of the person's choice |
+| Build a level (#1251) | `agon_build_level` | A level built from a grade, the player's delver, a seed and a model's recipe choices, with the Allocator's receipt and the operation cost |
 | Sandbox / interactive | `agon_sandbox_create`, `agon_sandbox_place`, `agon_sandbox_move`, `agon_show_state`, `agon_tick_forward`, `agon_tick_backward`, `agon_play_ascii`, `agon_play_start`, `agon_play_act`, `agon_play_view`, `agon_play_switch`, `agon_play_order`, `agon_play_advance`, `agon_play_tick`, `agon_play_end` | Sandbox session, action sequence, tick/ASCII/image state, the terminal UI board |
 | Test authoring | `agon_test_list_suites`, `agon_test_discover_patterns`, `agon_test_plan_from_change`, `agon_test_run`, `agon_test_scaffold_case`, `agon_test_insert_case`, `agon_test_explain_failure`, `agon_test_lint_structure` | Inventory summaries, scaffolded test files, run results |
 
@@ -296,6 +297,7 @@ The MCP server stays the same. Only LLM-backed tools such as `agon_llm`, `agon_o
 | agon_harness_commit | Harness | Build a change its verdict approved; stale verdicts are refused. Receipt totals by category unless fullReceipt. | session, changeId, verdictId, fullReceipt |
 | agon_harness_run | Harness | Run the harness agent with a chosen provider and model, or recorded replies. | session, request, provider, model, baseUrl, fixture, maxTurns, exportScenario |
 | agon_harness_replay | Harness | Replay a saved failed or denied run with no model; says whether the failure still happens (#935). | scenario |
+| agon_build_level | Build a level | Build a level at a grade for the player's delver: a model (or recorded choices) picks recipes, the engine expands, places and prices them; returns the run id, plan, spend, usage and cost. | grade, delver, seed, provider, model, baseUrl, fixture, choices, budgetTokens, request, priceCurrency, priceInputPerMtok, priceOutputPerMtok, checkChallenge, outDir |
 | agon_play_view | Sandbox / Interactive | Show a live game's board without playing; optionally save a copy. | session, save |
 | agon_play_switch | Sandbox / Interactive | Seat another party member (a user_controlled actor) for free. | session, actor |
 | agon_play_order | Sandbox / Interactive | Give a party member or friendly companion a new strategy (goals, tactics); one turn. | session, actor, strategy |

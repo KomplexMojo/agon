@@ -21,6 +21,12 @@ export const integerSchema = (description, extras = {}) => ({
   description,
 });
 
+export const numberSchema = (description, extras = {}) => ({
+  type: "number",
+  ...extras,
+  description,
+});
+
 export const booleanSchema = (description) => ({
   type: "boolean",
   description,

@@ -224,6 +224,10 @@ export async function recipesCommand(argv) {
     } else if (row.kind === "tactic") {
       const costs = Object.entries(row.cost).map(([kind, cost]) => `${kind} ${cost}`).join(", ");
       console.log(`${row.name.padEnd(22)} tactic    ${row.spec.padEnd(30)} ${row.adds ? `adds ${row.count} ${row.adds}(s): ${costs} t` : row.note ?? "adds nothing; seats the level's own wardens and resources"}`);
+    } else if (row.kind === "encounter") {
+      const adds = Object.entries(row.adds ?? {}).map(([part, n]) => `${n} ${part}`).join(", ") || "nothing";
+      const price = row.cost === undefined ? (row.needs?.length ? `needs ${row.needs.join(", ")}` : "unpriced") : `${row.cost} t`;
+      console.log(`${row.name.padEnd(22)} encounter ${row.layers.join("/").padEnd(14)} adds ${adds}; ${price}`);
     } else {
       const tags = [row.postures.join("/"), row.mobility, row.fits === "list" ? null : row.fits].filter(Boolean).join(" · ");
       console.log(`${row.name.padEnd(22)} strategy  ${tags.padEnd(30)} ${row.title}`);
