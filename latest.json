@@ -1,11 +1,11 @@
 {
   "schemaVersion": "agon-benchmark-result/v2",
   "run": {
-    "id": "2027-01-02T05-05-48-586Z-5b410e2a2ba4-5059567280ff",
+    "id": "2027-01-02T05-47-36-628Z-5b410e2a2ba4-5059567280ff",
     "key": "5059567280ff15fba6aaad73e3c363381c84f3afcd3f41a1b0de267feb2aae0a",
     "status": "infrastructure_error",
-    "startedAt": "2027-01-02T05:05:48.586Z",
-    "completedAt": "2027-01-02T05:05:48.592Z",
+    "startedAt": "2027-01-02T05:47:36.628Z",
+    "completedAt": "2027-01-02T05:47:36.634Z",
     "durationMs": 6,
     "runnerContractVersion": "benchmark-agent-v3"
   },
