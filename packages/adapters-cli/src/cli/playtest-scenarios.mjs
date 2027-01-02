@@ -190,3 +190,23 @@ export function traitsInPlay(scenario, seed) {
   const byKind = Object.fromEntries(traitKinds().map((row) => [row.kind, row.trait]));
   return used.map((key) => `${picks[key]} (${byKind[picks[key]]})`).join(", ");
 }
+
+/**
+ * The levels a model built with `agon build-level` (#1242), as stored in `builtLevels.levels`: grade,
+ * delver, seed and the recipe choices the model committed. They are replayed, never rebuilt by a model.
+ */
+export function loadBuiltLevels() {
+  return loadPlaytestScenarios().builtLevels?.levels ?? [];
+}
+
+/**
+ * The `agon build-level` arguments that rebuild a built level with no model call. `choicesPath` is a
+ * file holding `level.choices` as JSON (the command reads its choices from a file). The same level
+ * always gives the same `planId`.
+ * @param {{id:string, grade:string, seed:number, delver:string, createdAt:string}} level
+ * @param {string} choicesPath
+ */
+export function builtLevelArgs(level, choicesPath) {
+  return ["build-level", "--run-id", `built-${level.id}`, "--created-at", level.createdAt, "--grade", level.grade,
+    "--delver", level.delver, "--seed", String(level.seed), "--choices", choicesPath];
+}

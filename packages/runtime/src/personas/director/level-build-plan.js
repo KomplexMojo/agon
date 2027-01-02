@@ -84,7 +84,24 @@ export function levelBuildTools() {
  * player's delver; `envelope` the Allocator's build envelope. Neither carries anything a seat would not
  * know: this is the level designer's prompt, never an actor's.
  */
-export function buildLevelBuildPrompt({ grade, delver, envelope, request } = {}) {
+/**
+ * #1257: the shortlist as prompt lines, so most builds need no look-up round. `shortlist` is
+ * `{ <layer>: [{ id, cost, band, description, needsParams?, params? }] }`, best fit first, already limited to
+ * what the grade's dungeon share can hold; none is a rule, the tools still reach every recipe.
+ */
+function shortlistLines(shortlist) {
+  const layers = Object.entries(shortlist ?? {}).filter(([, rows]) => rows.length > 0);
+  if (layers.length === 0) return [];
+  return [
+    `Shortlist: the best fits for this delver that the dungeon budget can hold, best first (cost in tokens). Choose from these and commit; use ${LEVEL_BUILD_TOOLS.list} or ${LEVEL_BUILD_TOOLS.show} only for a recipe that is not here, or for the parameters of one.`,
+    ...layers.flatMap(([layer, rows]) => [`${layer}:`, ...rows.map((row) => {
+      const params = [...(row.needsParams ? [`needs ${JSON.stringify(row.needsParams)}`] : []), ...(row.params ? [`params ${row.params.join(", ")}`] : [])];
+      return `- ${row.id} (${[`cost ${row.cost ?? "?"}`, row.band ? `fit ${row.band}` : null, ...params].filter(Boolean).join("; ")}): ${row.description}`;
+    })]),
+  ];
+}
+
+export function buildLevelBuildPrompt({ grade, delver, envelope, request, shortlist } = {}) {
   if (!delver) throw new Error("A level-build prompt needs the delver's profile.");
   const kinds = [...new Set((delver.affinities ?? []).map((entry) => entry.kind))];
   const vitals = Object.entries(delver.vitals ?? {}).map(([key, vital]) => `${key} ${vital.max}`).join(", ");
@@ -104,6 +121,7 @@ export function buildLevelBuildPrompt({ grade, delver, envelope, request } = {})
     `Delver: ${delver.recipe ? `recipe ${delver.recipe}` : "custom"}; affinities ${kinds.join(", ") || "none"}; vitals ${vitals || "unknown"}.`,
     ...(envelope ? [`Budget: ${envelope.budgetTokens} tokens in all, ${envelope.dungeonTokens} for the dungeon side${envelope.budgetOverride === undefined ? "" : " (an override of the grade's budget)"}.`] : []),
     ...(request ? [`The player asked for: ${request}`] : []),
+    ...shortlistLines(shortlist),
   ].join("\n");
   return { system, user };
 }
