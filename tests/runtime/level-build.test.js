@@ -57,4 +57,30 @@ test("a built level reports a challenge verdict (#1250)", async () => {
   assert.ok(["winnable", "not_winnable", "bounded", "deferred"].includes(verdict.status), verdict.status);
 });
 
+test("the first prompt carries a delver- and grade-scoped shortlist, so a build can commit in one round (#1257)", async () => {
+  const seen = [];
+  const recorded = createRecordedHarnessProvider({ replies: [call("choose_recipes", { choices: CHOICES }, "c1"), { message: { content: "DONE", toolCalls: [] }, usage: { inputTokens: 5, outputTokens: 1, totalTokens: 6 } }], model: "fake" });
+  const provider = Object.assign(Object.create(Object.getPrototypeOf(recorded)), recorded, { complete: (...args) => { seen.push(JSON.stringify(args)); return recorded.complete(...args); } });
+  const r = await runLevelBuild({ ...BASE, provider, adapter: await createSolverAdapter({}) });
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  assert.equal(r.usage.infoCalls, 0, "no look-up round was needed");
+  const first = seen[0];
+  assert.match(first, /Shortlist/);
+  for (const layer of ["entry", "threat", "reward", "final"]) assert.ok(first.includes(`${layer}:`), layer);
+  const dungeon = r.envelope.dungeonTokens;
+  assert.ok(!/encounter:boss-with-minions \(cost (\d+)/.test(first) || Number(/encounter:boss-with-minions \(cost (\d+)/.exec(first)[1]) <= dungeon, "nothing dearer than the dungeon share is listed");
+});
+
+test("a smaller grade's shortlist holds only what its dungeon share can hold (#1257)", async () => {
+  const seen = { H: "", S: "" };
+  for (const grade of ["H", "S"]) {
+    const recorded = createRecordedHarnessProvider({ replies: [call("choose_recipes", { choices: [{ layer: "entry", id: "encounter:health-cache" }, { layer: "threat", id: "encounter:winding-halls" }, { layer: "reward", id: "encounter:health-cache" }, { layer: "final", id: "encounter:winding-halls" }] }, "c1"), { message: { content: "DONE", toolCalls: [] }, usage: { inputTokens: 5, outputTokens: 1, totalTokens: 6 } }], model: "fake" });
+    const provider = Object.assign(Object.create(Object.getPrototypeOf(recorded)), recorded, { complete: (...args) => { seen[grade] += JSON.stringify(args); return recorded.complete(...args); } });
+    await runLevelBuild({ ...BASE, grade, provider, adapter: await createSolverAdapter({}) });
+  }
+  const costs = (text) => [...text.matchAll(/\(cost (\d+)/g)].map((m) => Number(m[1]));
+  assert.ok(Math.max(...costs(seen.H)) <= 500, "H's dungeon share is 500 tokens");
+  assert.ok(costs(seen.S).length >= costs(seen.H).length);
+});
+
 // ## TODO: Test Permutations

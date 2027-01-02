@@ -35,6 +35,7 @@ import {
   profileDelver,
 } from "../personas/configurator/persona.js";
 import {
+  LEVEL_BUILD_LAYERS,
   LEVEL_BUILD_TOOLS,
   buildLevelBuildPlan,
   buildLevelBuildPrompt,
@@ -60,6 +61,27 @@ function trimRow(row) {
     ...(row.fit ? { fit: row.fit } : {}),
     ...(row.fitsBudget === undefined ? {} : { fitsBudget: row.fitsBudget }),
   };
+}
+
+/** How many rows of each layer's shortlist the first prompt carries (#1257). */
+const SHORTLIST_LIMIT = 6;
+
+/**
+ * The first prompt's shortlist (#1257): for each layer, the catalogue's best fits for THIS delver that the
+ * grade's dungeon share can hold, found once here rather than by a model look-up (each look-up is a full
+ * round that resends the whole conversation). A ranking, not a rule: the look-up tools still reach every
+ * recipe. The same grade, delver and seed always give the same shortlist.
+ */
+function createShortlist({ catalogue, delver, envelope }) {
+  return Object.fromEntries(LEVEL_BUILD_LAYERS.map((layer) => [layer,
+    catalogue.find({ layer, delver, remainingTokens: envelope.dungeonTokens, onlyAffordable: true, limit: SHORTLIST_LIMIT }).map((row) => ({
+      id: row.id,
+      cost: typeof row.cost === "object" ? row.cost?.warden : row.cost,
+      band: row.fit?.band,
+      description: row.description,
+      ...(row.needs ? { needsParams: row.needs } : {}),
+      ...(row.params && Object.keys(row.params).length > 0 ? { params: Object.keys(row.params) } : {}),
+    }))]));
 }
 
 /** What the model's look-ups are answered with: the catalogue's own rows, trimmed to what a choice needs. */
@@ -137,7 +159,7 @@ export async function runLevelBuild({ grade, delver, seed, provider, choices: gi
     usage = buildLevelBuildUsage({ provider: {}, loop: null, outcome: "chosen", meta: { ...meta, id: `${runId}-usage` } });
   } else {
     if (!provider || typeof provider.complete !== "function") throw new Error("runLevelBuild needs a model provider, or the recipe choices to build from.");
-    const prompt = buildLevelBuildPrompt({ grade: envelope.grade, delver: profile, envelope, request });
+    const prompt = buildLevelBuildPrompt({ grade: envelope.grade, delver: profile, envelope, request, shortlist: createShortlist({ catalogue, delver: delverSpec, envelope }) });
     const round = createLevelBuildRound({ prompt, tools: levelBuildTools(), provider, policy, capability: provider.capability, now, meta: { ...meta, id: `${runId}-usage` } });
     const lookups = createLookups({ catalogue, delver: delverSpec, envelope });
     const validateChoices = (args) => {
